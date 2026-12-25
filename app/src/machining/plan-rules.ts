@@ -2,7 +2,7 @@
 // the files can be shown.
 
 import { hasErrors } from './read.ts'
-import type { Check, Editable, GcodeFile, Notice, Operation, Overrides, Plan, Setup, Text, Tool, Touch } from './types.ts'
+import type { Check, Editable, GcodeFile, Notice, Operation, Overrides, Plan, Setup, Text, Tool, Touch, Vec3 } from './types.ts'
 
 /** The operations of each setup, in the order they are done. */
 export function runs(plan: Plan): { setup: Setup; operations: Operation[] }[] {
@@ -201,6 +201,16 @@ export const dangers = (plan: Plan): Danger[] => [
   ...plan.notices.filter((n) => n.level === 'error').map((notice) => ({ op: null, notice })),
   ...plan.operations.flatMap((op) => op.notices.filter((n) => n.level === 'error' || n.code === 'dangerous_value').map((notice) => ({ op, notice }))),
 ]
+
+/**
+ * The notice of a vise that has no hold of the part and stops the plan, if there is one: it says itself to cut it from a sheet with tabs, and
+ * under it that is offered. The last one, if several setups say it.
+ */
+export const tabsWayOut = (plan: Plan): Notice | null => (plan.request.holding !== 'vise' ? null
+  : plan.notices.findLast((n) => n.level === 'error' && (n.code === 'round_outline' || n.code === 'short_grip')) ?? null)
+
+/** The size of the sheet the part is cut from when tabs hold it, null when it is held otherwise. What is left to do from a side is done later, in the vise. */
+export const sheetOf = (plan: Plan): Vec3 | null => (plan.request.holding === 'tabs' ? plan.setups[0]?.stock_mm ?? null : null)
 
 /** Where that is said: a step, or a whole setup. */
 export interface Place { op: Operation | null; setup: Setup | null }

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readWhatCan } from '../../src/machining/read.ts'
-import type { Hole } from '../../src/machining/types.ts'
-import { annotationOf, carryOver, defaultsOf, filterLibrary, newTool, NO_FILTER, otherReading, readNumber, saidOf, threadsFor, undecided, withKind } from '../../src/machining/wizard.ts'
+import type { Hole, Machine, Tool } from '../../src/machining/types.ts'
+import { annotationOf, carryOver, defaultsOf, filterLibrary, newTool, NO_FILTER, otherReading, readNumber, saidOf, supposedOfMachine, supposedOfTool, threadsFor, undecided, withKind } from '../../src/machining/wizard.ts'
 import { inspectOf, whatCan } from '../machining-plan.mjs'
 
 const can = readWhatCan(whatCan())
@@ -86,4 +86,32 @@ test('the magazine: a new tool takes the first free number and a name of its own
   const tap = withKind({ ...x, corner_radius_mm: 1 }, 'tap', ['M4'])
   assert.deepEqual([tap.thread, tap.d_mm, tap.corner_radius_mm], ['M4', 4, 0])
   assert.deepEqual([withKind({ ...tap, tip_angle_deg: 90 }, 'flat', []).thread, withKind({ ...tap, tip_angle_deg: 90 }, 'flat', []).tip_angle_deg], [null, null])
+})
+
+test('what is supposed of a machine stays marked until it is changed, also under another name; what the person writes is theirs', () => {
+  const why = { en: 'A sum of ours.', es: 'Cuenta nuestra.' }
+  const seen = readWhatCan({ ...whatCan(), machines: whatCan().machines.map((m: object, i: number) => (i === 0 ? { ...m, supposed: { spindle_w: why, coolant: why, travel_mm: why } } : m)) })
+  const [router, mill] = seen.machines.map((m) => m.machine) as [Machine, Machine]
+  const marked = (x: Machine) => Object.keys(supposedOfMachine(x, seen.machines)).toSorted()
+  assert.deepEqual(supposedOfMachine(router, seen.machines), { spindle_w: why, coolant: why, travel_mm: why })
+  assert.deepEqual(marked({ ...router, name: 'Mine' }), ['coolant', 'spindle_w', 'travel_mm'])
+  assert.deepEqual(marked({ ...router, spindle_w: router.spindle_w + 1, coolant: [...router.coolant, 'mist'] }), ['travel_mm'])
+  assert.deepEqual(marked({ ...router, travel_mm: [1, 2, 3] }), ['coolant', 'spindle_w'])
+  // Of another machine altogether, or of one that has everything from its maker, nothing.
+  assert.deepEqual(marked({ ...router, name: 'Mine', travel_mm: [1, 2, 3] }), [])
+  assert.deepEqual(marked(mill), [])
+  // A program that says nothing of it: nothing is marked, and it is read.
+  assert.deepEqual(readWhatCan({ ...whatCan(), machines: whatCan().machines.map(({ supposed: _, ...m }: any) => m), tools_supposed: undefined }).machines[0]!.supposed, {})
+})
+
+test('of a tool, the lengths that nobody has touched, also of one just added; what is empty is no figure', () => {
+  const why = { en: 'Typical.', es: 'Típico.' }
+  const seen = readWhatCan({ ...whatCan(), tools_supposed: { stickout_mm: why, holder_d_mm: why, tip_angle_deg: why } })
+  const marked = (x: Tool) => Object.keys(supposedOfTool(x, seen)).toSorted()
+  const mill = seen.tools.find((x) => x.kind === 'flat')!
+  assert.ok(marked(mill).includes('stickout_mm'))
+  assert.ok(!marked({ ...mill, stickout_mm: mill.stickout_mm + 1 }).includes('stickout_mm'))
+  assert.ok(!marked(mill).includes('tip_angle_deg'), 'a mill has no angle')
+  assert.deepEqual(marked(newTool(seen.tools)), ['stickout_mm'], 'its holder is empty')
+  assert.deepEqual(marked({ ...newTool(seen.tools), stickout_mm: 31 }), [])
 })

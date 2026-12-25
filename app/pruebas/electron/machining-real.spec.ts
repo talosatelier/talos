@@ -234,3 +234,48 @@ test('a part of an assembly, from a real STEP: whatever changes under it, the fi
     await app.close().catch(() => undefined)
   }
 })
+
+test('a round part in the vise, as the app comes: no files, and one press cuts it from a sheet, with files; the next session is in the vise again', async ({ carpeta }) => {
+  test.skip(!python, 'only with TALOS_REAL_PYTHON=<python>')
+  test.setTimeout(12 * MINUTES)
+  const { proyecto, estado } = crearProyecto(carpeta, 'completo')
+  const file = join(carpeta, 'spacer.step')
+  execFileSync(python!, ['-c', `import cadquery as cq; cq.exporters.export(cq.Workplane().circle(12.5).circle(4).extrude(12), ${JSON.stringify(file)})`])
+  const { app, ventana, errores } = await lanzarApp(['--project', proyecto, '--state', estado, '--server', PEGA], {
+    TALOS_PYTHON: python!, TALOS_WORKERS: join(RAIZ, '..', 'workers'), DBUS_SESSION_BUS_ADDRESS: 'disabled:',
+  })
+  await withoutScreen(app, file)
+  const hace = (x: string) => ventana.locator(`[data-hace="${x}"]`)
+  const step = (x: string) => ventana.locator(`[data-step="${x}"] button`)
+  try {
+    await expect(ventana.locator('[data-servicio="conectado"]')).toBeVisible({ timeout: 30_000 })
+    await hace('machining').click()
+    await ventana.locator('[data-value="imported"]').click()
+    await hace('machining-import').click()
+    await expect(ventana.locator('[data-machining-part="spacer.step"] [data-part-size]')).toBeVisible({ timeout: 2 * MINUTES })
+    await step('stock').click()
+    await ventana.getByRole('radio', { name: /POM/ }).check()
+    await step('machine').click()
+    await ventana.getByRole('radio', { name: /3018/ }).check()
+    await step('generate').click()
+    await hace('machining-generate').click()
+    await expect(ventana.locator('[data-plan]')).toBeVisible({ timeout: 9 * MINUTES })
+    await step('export').click()
+    await expect(ventana.locator('[data-plan-no-files="blocked"]')).toBeVisible()
+    await expect(ventana.locator('[data-plan-danger="round_outline"]')).toBeVisible()
+    if (out) await ventana.screenshot({ path: `${out}/real_round_1.png` })
+    await ventana.waitForTimeout(500)      // it takes no notice of a click right after something ended
+    await hace('plan-cut-from-sheet').click()
+    await expect(ventana.locator('[data-plan-file]').first()).toBeVisible({ timeout: 9 * MINUTES })
+    await expect(ventana.locator('[data-plan-no-files], [data-plan-danger]')).toHaveCount(0)
+    if (out) await ventana.screenshot({ path: `${out}/real_round_2.png` })
+    const plan = readPlan(JSON.parse(readFileSync(join(proyecto, 'machining', 'spacer-pom', 'plan.json'), 'utf8')))
+    expect([plan.request.holding, plan.simulation.ok, plan.gcode.blocked]).toEqual(['tabs', true, []])
+    // The plan of before is not left beside it: nobody had touched it.
+    expect(readdirSync(join(proyecto, 'machining')).sort()).toEqual(['imported', 'spacer-pom'])
+    expect(await ventana.evaluate(() => (JSON.parse(localStorage.getItem('talos-ventana-machining')!) as { holding: string }).holding)).toBe('vise')
+    expect(errores).toEqual([])
+  } finally {
+    await app.close().catch(() => undefined)
+  }
+})

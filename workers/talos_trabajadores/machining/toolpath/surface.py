@@ -31,6 +31,9 @@ STAYS = 0.1             # mm: less than this left on a face, because of the jaws
 SPARE = 1.1             # times `ap_mm`: with no more than that over the face, one pass
 STRING = 20.0           # mm of short rows, one after another, that it goes down along
 AROUND = 1.5            # mm a pass higher up begins before what it has to take, and ends after it: it comes in from the air
+POINTS = 200            # that the tool is dropped on at a time: on a finely drawn face there are thousands of edges under each one
+MANY = 5000             # points of an outline that are grown all together: 5000 may take 250 MB, and 10,000, 1 GB (executed)
+JOINED = 200            # triangles at a time
 
 
 class Dropper:
@@ -75,8 +78,8 @@ class Dropper:
 
     def __call__(self, xy: np.ndarray, low: float) -> np.ndarray:
         out = np.full(len(xy), float(low))
-        for k in range(0, len(xy), 20000):
-            out[k:k + 20000] = self._some(xy[k:k + 20000], low)
+        for k in range(0, len(xy), POINTS):
+            out[k:k + POINTS] = self._some(xy[k:k + POINTS], low)
         return out
 
     def _some(self, xy: np.ndarray, low: float) -> np.ndarray:
@@ -219,9 +222,15 @@ def surface_finish(g, w) -> None:
     drops, left = (Dropper(g.tri, r, ball), Dropper(faces, r, ball, inner=True)), Left(g)
 
     def region(some: np.ndarray):
-        """Where the axis is while the tool touches those faces: not over them, if it is a ball."""
-        t, out = faces[some][:, :, :2], faces[some][:, :, :2] + r * n[some][:, None, :2]
-        return unary_union(shapely.polygons(np.concatenate([t, out]) if ball else t).tolist()).buffer(step / 2)
+        """Where the axis is while the tool touches those faces: not over them, if it is a ball. On a curve drawn with many triangles they come
+        apart in thousands of slivers, and to grow them together takes gigabytes: then each is grown on its own, and joined later."""
+        t, moved = faces[some][:, :, :2], faces[some][:, :, :2] + r * n[some][:, None, :2]
+        shapes = shapely.polygons(np.concatenate([t, moved]) if ball else t)
+        whole = unary_union(shapes.tolist())
+        if shapely.get_num_coordinates(whole) <= MANY:
+            return whole.buffer(step / 2)
+        grown = (shapely.buffer(shapes[k:k + JOINED], step / 2, quad_segs=16) for k in range(0, len(shapes), JOINED))
+        return unary_union([shapely.union_all(few) for few in grown])
 
     middle, area, missed = faces[:, :, :2].mean(axis=1), g.area[mine], []
     axis = middle + r * n[:, :2] if ball else middle

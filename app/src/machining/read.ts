@@ -237,8 +237,8 @@ const whatCan: Read<WhatCan> = obj<WhatCan>({
     id: oneOf(MATERIALS), name: text, hazards: list(text), coolant: obj<WhatCan['materials'][number]['coolant']>({ preferred: list(str(40)), allowed: list(str(40)), forbidden: list(str(40)) }),
   })),
   controllers: list(obj<WhatCan['controllers'][number]>({ id: oneOf(CONTROLLERS), name: str(200), atc: bool, canned_cycles: bool })),
-  machines: list(obj<WhatCan['machines'][number]>({ id: str(200), name: str(200), machine, source: str() })),
-  tools: list(tool, 100), threads: list(str(40)),
+  machines: list(obj<WhatCan['machines'][number]>({ id: str(200), name: str(200), machine, source: str(), supposed: or(map(text), {}) })),
+  tools: list(tool, 100), tools_supposed: or(map(text), {}), threads: list(str(40)),
   library: list(obj<LibraryPart>({
     id: str(200), name: text, subsystem: oneOf(SUBSYSTEMS), description: text, material: oneOf(MATERIALS), holding: maybe(oneOf(HOLDINGS)), difficulty: int(1, 3) as Read<1 | 2 | 3>, needs: oneOf(NEEDS),
     params: list(obj<LibraryPart['params'][number]>({ id: str(100), name: text, default: num(), min: num(), max: num(), step: above0, unit: or(maybe(oneOf(['mm'])), 'mm') })), minutes: maybe(positive), critical: list(text),

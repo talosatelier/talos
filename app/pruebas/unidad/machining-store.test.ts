@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { filesHeld, inspected, lacksThickness, Machining, missingFor, outdated, partMoved, pending, requestOf, STEPS, type Shelf } from '../../src/machining/store.ts'
 import type { PartRef } from '../../src/machining/types.ts'
-import { RULES, whatCan } from '../machining-plan.mjs'
+import { realSpacer, RULES, whatCan } from '../machining-plan.mjs'
 import { machiningServer, makeMachiningBridge, type BridgeOptions } from '../puente-machining-pega.ts'
 
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0)) }
@@ -710,6 +710,67 @@ test('a plan held as its part asks for is not of somebody else; going to another
   assert.deepEqual([store.state.draft.machine?.name, store.state.draft.holding, heldIn(shelf.kept)], ['My mill', 'tabs', 'clamps'])
   store.choosePart(LEG)
   assert.equal(store.state.draft.holding, 'clamps')
+})
+
+/** A round spacer in the vise: the real plan, with no files, for as long as it is asked for in a vise. */
+async function spacer(o: BridgeOptions = {}) {
+  const b = await bench({ picks: 'spacer.step', ...o })
+  const real = realSpacer()
+  const keep = b.server.plans.set.bind(b.server.plans)
+  b.server.plans.set = (id, made) => keep(id, made.plan.request.holding === 'vise' ? real : made)
+  await b.store.importFile()
+  await settle()
+  const { material, machine, tools } = real.plan.request
+  b.store.set({ material, machine, tools })
+  await b.generate()
+  b.clock.t += 1000
+  return { ...b, real }
+}
+
+test('a round part in the vise: cut from a sheet, it is planned with tabs; that is of this part, not how the person holds things', async () => {
+  const { s, store, shelf, real } = await spacer()
+  assert.deepEqual([store.state.plan!.made_at, outdated(store.state), store.state.borrowed], [real.plan.made_at, false, false])
+  const kept = shelf.kept
+  await store.cutFromSheet()
+  await settle()
+  const [vise, tabs] = s.asked.filter((x) => x.do === 'plan')
+  assert.deepEqual([vise.holding, tabs], ['vise', { ...vise, holding: 'tabs' }], 'nothing else is asked for')
+  assert.deepEqual([store.state.plan!.request.holding, store.state.draft.holding, outdated(store.state), store.state.borrowed], ['tabs', 'tabs', false, false])
+  assert.equal(shelf.kept, kept)
+  // Nor when something else is put and what is kept is written again; with another part, theirs comes back.
+  store.set({ cost: { machine_eur_h: 20 } })
+  assert.equal(heldIn(shelf.kept), 'vise')
+  store.choosePart(LEG)
+  assert.equal(store.state.draft.holding, 'vise')
+})
+
+test('cut from a sheet over a plan opened from the list: what the person has is still theirs', async () => {
+  const old = await spacer()
+  const { store, shelf, clock } = await bench({}, null, 'clean', old.server)
+  store.set({ machine: { ...store.state.can!.machines[0]!.machine, name: 'My mill' }, holding: 'clamps' })
+  const kept = shelf.kept
+  await store.openPlan(store.state.list!.plans[0]!.id)
+  await settle()
+  clock.t += 1000
+  await store.cutFromSheet()
+  await settle()
+  assert.deepEqual([store.state.plan!.request.holding, store.state.borrowed, shelf.kept], ['tabs', true, kept])
+  store.choosePart(LEG)
+  assert.deepEqual([store.state.draft.machine?.name, store.state.draft.holding], ['My mill', 'clamps'])
+})
+
+test('cut from a sheet right after something ended, or with something running, changes nothing', async () => {
+  const { s, store, clock } = await spacer()
+  const asked = s.asked.length
+  clock.t -= 1000
+  await store.cutFromSheet()
+  assert.deepEqual([store.state.draft.holding, s.asked.length], ['vise', asked], 'the second click of a double one')
+  clock.t += 1000
+  s.options.waits = true
+  void store.generate()
+  await settle()
+  await store.cutFromSheet()
+  assert.deepEqual([store.state.draft.holding, s.asked.length], ['vise', asked + 1])
 })
 
 test('whoever had no machine yet does not get the one of the plan for good, but does keep the one put with it open', async () => {

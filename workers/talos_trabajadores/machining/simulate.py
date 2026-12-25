@@ -399,7 +399,7 @@ class Simulator:
         self.cell_mm = cell or round(min(max(math.sqrt(area / POINTS), 0.1), max(0.25, math.sqrt(area / (4 * POINTS)))), 3)
         self.fields = {s.id: Field(s, part, self.cell_mm) for s in sorted(setups, key=lambda s: s.n)}
         self.gouge_max_mm, self.leftover_max_mm = 0.0, None
-        self._threads, self._cut_out, self._free, self._said, self._pending = [], {}, set(), set(), {}
+        self._told, self._cut_out, self._free, self._said, self._pending = [], {}, set(), set(), {}
         self.slots = slots or {}
         self._made = {}                  # {(setup, hole): (its field, the hole, the last step that makes it, [limits of its fit])}
         for group in self._axes():
@@ -521,7 +521,9 @@ class Simulator:
             self._begin(f)
         found.other += self._pending.pop(f.setup.id, [])
         if op.kind == "tap":
-            self._threads += [(f, h["x"], h["y"], h["d_mm"] / 2 + 0.6) for h in op.holes]
+            self._told += [(f, h["x"], h["y"], h["d_mm"] / 2 + 0.6, None) for h in op.holes]
+        if any(n.code == "pointed_bottom" for n in op.notices):
+            self._told += [(f, h["x"], h["y"], h["d_mm"] / 2 + 0.6, h["z_bottom"]) for h in op.holes if not h["through"]]
         if op.kind == "cutout":
             self._cut_out[f.setup.id] = (op.tabs or {}).get("height_mm", 0.0) if (op.tabs or {}).get("count") else 0.0
         if op.kind in ("drill", "bore", "ream"):
@@ -1213,12 +1215,8 @@ class Simulator:
                 solid &= np.isin(name, np.unique(name[part & there])) & (name > 0) | (left == 2)
         above = np.where(solid, np.where(part, top - f.top, length), 0.0)
         below = np.where(solid & part, f.bottom - bottom, 0.0)
-        for t, x, y, r in self._threads:
-            if t in group:
-                p = (np.linalg.inv(t.matrix) @ [x, y, 0, 1])
-                q = f.matrix @ p
-                hole = (f.xs[None, :] - q[0]) ** 2 + (f.ys[:, None] - q[1]) ** 2 < r ** 2
-                above[hole] = below[hole] = 0.0
+        told = self._told_by_steps(f, group, f.xs[None, :], f.ys[:, None], top, bottom)
+        above[told] = below[told] = 0.0
         out, seen, skins, on_walls = [], np.zeros(shape, dtype=bool), set(), self._on_walls(f, group, run)
         near, walls_n = f.off == OUTSIDE[0], int(f.wall.max(initial=0)) + 1
         covered = np.bincount(f.wall[near], on_walls[0][near] > OUTSIDE[0], walls_n) > 0.5 * np.bincount(f.wall[near], None, walls_n)
@@ -1325,11 +1323,20 @@ class Simulator:
         lower = f.surface.at(f.w, -1)
         much = np.where(length > 0, np.where(f.wtop > GONE, np.maximum(top - f.wtop, lower - bottom), length), 0.0)
         much[f.off < 0] = 0.0
-        for t, x, y, r in self._threads:
-            if t in group:
-                q = f.matrix @ np.linalg.inv(t.matrix) @ [x, y, 0, 1]
-                much[np.hypot(f.w[:, 0] - q[0], f.w[:, 1] - q[1]) < r] = 0.0
+        much[self._told_by_steps(f, group, f.w[:, 0], f.w[:, 1], top, bottom)] = 0.0
         return much, top, bottom
+
+    def _told_by_steps(self, f: Field, group: list, x, y, top, bottom) -> np.ndarray:
+        """Where what is left is what a step says that it leaves: a thread, or, in a bottom that is drawn flat, what the point of the drill
+        does not take, which gets no higher than where its full diameter gets to."""
+        out = np.zeros(top.shape, dtype=bool)
+        for t, x0, y0, r, z in self._told:
+            if t in group:
+                to = f.matrix @ np.linalg.inv(t.matrix)
+                q = to @ [x0, y0, z or 0.0, 1]
+                here = (x - q[0]) ** 2 + (y - q[1]) ** 2 < r ** 2
+                out |= here if z is None else here & (top < q[2] + DEPTH if to[2, 2] > 0 else bottom > q[2] - DEPTH)
+        return out
 
     def _leftover_walls(self, f: Field, seen: tuple, told, skins: set) -> list:
         """What only the witnesses see: not where it is `told` already nor on the walls of `skins`, and of each wall its worst place."""

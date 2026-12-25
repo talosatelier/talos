@@ -6,15 +6,17 @@ up in what a machine executes. What takes long to load (CadQuery) is loaded only
 
 from __future__ import annotations
 
+import faulthandler
 import json
 import os
 import re
+import signal
 import sys
 import traceback
 from pathlib import Path
 
 from ..comun import demostracion as D
-from . import VERSION
+from . import VERSION, memory
 from . import model as M
 
 DATA = Path(__file__).with_name("data")
@@ -27,7 +29,17 @@ SAID = {k: M.Text(*v) for k, v in {                                 # those of `
                      "«machining» no es una carpeta de este proyecto: no se escribe en ella."),
     "busy": ("Another plan of this project is being saved and does not end: try again.",
                 "Otro plan de este proyecto se está guardando y no acaba: prueba otra vez."),
-    "internal": ("TALOS has failed. The detail is in the log.", "TALOS ha fallado. El detalle está en el registro."),
+    "no_memory": ("This part needs more memory than TALOS uses, and it has stopped: nothing has been saved. It is usually the curved "
+                  "faces, which are worked out as thousands of small triangles: simplify them in your CAD program, or leave out those you "
+                  "do not need, and try again.",
+                  "Esta pieza pide más memoria de la que TALOS usa, y se ha parado: no se ha guardado nada. Suelen ser las caras curvas, "
+                  "que se calculan como miles de triángulos pequeños: simplifícalas en tu programa de CAD, o quita las que no necesites, "
+                  "y prueba otra vez."),
+    # What it prints is not seen from the app: it says what whoever reads it can do.
+    "internal": ("Something has broken inside TALOS: the fault is ours, not yours. Your project is as it was. Try again; if it happens "
+                 "again, tell us at github.com/talosatelier/talos/issues which part it was and what you had chosen.",
+                 "Se ha roto algo dentro de TALOS: el fallo es nuestro, no tuyo. Tu proyecto está como estaba. Prueba otra vez; si vuelve a "
+                 "pasar, cuéntanos en github.com/talosatelier/talos/issues qué pieza era y qué habías elegido."),
 }.items()}
 
 
@@ -203,9 +215,11 @@ def what_can_be_done() -> dict:
                       for k, m in known["cutting_data"]["materials"].items()],
         "controllers": [{"id": k, "name": d["name"], "atc": k == "linuxcnc", "canned_cycles": bool(d["canned_cycles"])}
                         for k, d in known["dialects"]["dialects"].items()],
-        "machines": [{"id": m["id"], "name": m["name"], "machine": m["machine"], "source": m["source"] or ""}
+        "machines": [{"id": m["id"], "name": m["name"], "machine": m["machine"], "source": m["source"] or "",
+                      "supposed": {k: m["why"].get(k) or m["why"].get("*") or known["machines"]["why"] for k in m["assumed"]}}
                      for m in known["machines"]["machines"]],
         "tools": [{k: v for k, v in t.items() if k in fields} for t in known["tools"]["tools"]],
+        "tools_supposed": {k: known["tools"]["why"] for k in known["tools"]["assumed"]},
         "threads": [t["id"] for t in known["cutting_data"]["threads"]],
         "library": library.entries(),
         "programs": {"camotics": camotics.available(), "freecad": freecad.available()}}
@@ -228,6 +242,24 @@ def _project(path: str) -> Path:
     return Path(path)
 
 
+def _failed(code: str):
+    D.decir({"failure": {"code": code, "text": SAID[code].en, "texts": M.to_json(SAID[code])}})
+
+
+def _too_much(used: int, most: int):
+    """From the thread that looks at the memory: the main one may be inside a library and not hear. While this is looked at nothing has been
+    written in the project, so there is nothing to clean there; what it had started goes too."""
+    print(f"machining: stopped with {used >> 20} MB in memory; it may take {most >> 20}. It was here:", file=sys.stderr, flush=True)
+    faulthandler.dump_traceback()
+    for pid in memory.children():
+        try:
+            os.kill(int(pid), signal.SIGKILL)
+        except OSError:
+            pass
+    _failed("no_memory")
+    os._exit(1)
+
+
 def do(project: str, text: str, preview: str | None) -> dict:
     what, asked = request(text)
     where = _project(project)
@@ -236,8 +268,11 @@ def do(project: str, text: str, preview: str | None) -> dict:
     pipeline, store = _pipeline()
     if what == "inspect":
         _say("reading")
-        return store.preview(*pipeline.inspect(asked, where), preview)
-    plan, files = pipeline.run(asked, where, _say)
+        with memory.watched(_too_much):
+            seen = pipeline.inspect(asked, where)
+        return store.preview(*seen, preview)
+    with memory.watched(_too_much):
+        plan, files = pipeline.run(asked, where, _say)
     _say("saving")
     return store.save(plan, files, where)
 
@@ -280,9 +315,9 @@ def main(argv=None) -> int:
             line = {"code": e.codigo, "text": text.en if text else e.texto}
             D.decir({"failure": {**line, "texts": M.to_json(text)} if text else line})
             code = e.salida
-        except Exception:  # noqa: BLE001 — ours: the trace to the log, and to whoever called, its line
+        except Exception as e:  # noqa: BLE001 — ours: the trace to the log, and to whoever called, its line
             traceback.print_exc()
-            D.decir({"failure": {"code": "internal", "text": SAID["internal"].en, "texts": M.to_json(SAID["internal"])}})
+            _failed("no_memory" if isinstance(e, MemoryError) else "internal")
             code = 1
     return D.correr("machining", attend) or code
 

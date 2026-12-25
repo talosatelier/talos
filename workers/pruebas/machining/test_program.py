@@ -15,7 +15,7 @@ from unittest import mock
 
 from talos_trabajadores.comun import demostracion as D
 from talos_trabajadores import machining
-from talos_trabajadores.machining import __main__ as P, freecad, model as M, post
+from talos_trabajadores.machining import __main__ as P, freecad, memory, model as M, post
 
 from .test_sheet import plan as whole_plan
 
@@ -27,6 +27,13 @@ ASK = {"do": "plan", "part": {"source": "library", "id": "servo_bracket", "param
                  {"id": "tap-m3", "number": 2, "kind": "tap", "d_mm": 3, "thread": "M3"}],
        "stock": {"auto": False, "size_mm": [50, 40, 20]}, "annotations": {"h1": {"thread": "M3"}, "h2": {"plain": True}},
        "overrides": {"s1-face-1": {"rpm": 12000}}, "cost": {"machine_eur_h": 30, "tool_eur": {"flat-6": 12.5}}}
+
+LITTLE = """
+import sys
+from talos_trabajadores.machining import __main__, memory
+memory.limit = lambda: memory.used() + (30 << 20)
+sys.exit(__main__.main())
+"""
 
 
 def but(path: str, value) -> dict:
@@ -178,7 +185,9 @@ class Answers(unittest.TestCase):
         own.text = M.Text("There is no mill.", "No hay fresa.")
         for e, name, en in ((own, "no_tool", "There is no mill."),
                             (D.Fallo("no_space", "There is no room left on the disk."), "no_space", "The disk is full."),
-                            (RuntimeError("x"), "internal", "TALOS has failed."), (OSError(5, "x"), "internal", "TALOS has failed.")):
+                            (MemoryError(), "no_memory", "This part needs more memory than TALOS uses"),
+                            (RuntimeError("x"), "internal", "Something has broken inside TALOS"),
+                            (OSError(5, "x"), "internal", "Something has broken inside TALOS")):
             with self.subTest(name):
                 got, said = self.ask(ASK, pipeline=fails(e))
                 self.assertEqual((got, said[-1]["failure"]["code"]), (1, name))
@@ -186,6 +195,27 @@ class Answers(unittest.TestCase):
                 self.assertEqual(said[-1]["failure"]["text"], said[-1]["failure"]["texts"]["en"])
                 self.assertNotEqual(said[-1]["failure"]["texts"]["es"], said[-1]["failure"]["text"])
         self.assertFalse((self.project / "machining").exists())
+
+    def test_a_failure_of_ours_says_what_can_be_done_and_not_to_look_where_there_is_nothing(self):
+        """Nothing of what it prints can be seen from the app. And what it says of the project is true, also while it is being saved."""
+        from talos_trabajadores.machining import store
+        self.assertEqual(self.ask(ASK, pipeline=self.fake())[0], 0)
+        sheet = self.project / "machining/servo_plate-al6061/sheet.es.html"
+        sheet.write_text(sheet.read_text(encoding="utf-8") + "<!-- 11.98 measured -->", encoding="utf-8")
+        tree = lambda: {p.relative_to(self.project): p.is_file() and p.read_bytes() for p in self.project.rglob("*")}
+        before = tree()
+        for what, broken in (("sheet.html", mock.patch.object(store.sheet, "html", side_effect=RuntimeError("x"))),
+                             ("_sign", mock.patch.object(store, "_sign", side_effect=ValueError("x"))),
+                             ("rename", mock.patch.object(store.os, "rename", side_effect=OSError(5, "x")))):
+            with self.subTest(what), broken, mock.patch.object(D, "cambiar", return_value=False):
+                code, said = self.ask(ASK, pipeline=self.fake())
+                texts = said[-1]["failure"]["texts"]
+                self.assertEqual((code, said[-1]["failure"]["code"]), (1, "internal"))
+                for lang, log, kept in (("en", "log", "Your project is as it was"), ("es", "registro", "Tu proyecto está como estaba")):
+                    self.assertNotRegex(texts[lang], rf"\b{log}\b")
+                    self.assertIn(kept, texts[lang])
+                    self.assertIn("github.com/talosatelier/talos/issues", texts[lang])
+                self.assertEqual(tree(), before)
 
     def test_a_bad_request_is_code_2_and_loads_nothing(self):
         with mock.patch.object(P, "_pipeline", side_effect=AssertionError):
@@ -219,9 +249,9 @@ class Answers(unittest.TestCase):
 
 class Real(unittest.TestCase):
     """The program itself, in its process."""
-    def run_it(self, *args, python=()):
+    def run_it(self, *args, python=(), code=("-m", "talos_trabajadores.machining")):
         env = {x: v for x, v in os.environ.items() if not x.startswith("TALOS_")}
-        return subprocess.Popen([sys.executable, *python, "-m", "talos_trabajadores.machining", *map(str, args)], cwd=HERE, env=env,
+        return subprocess.Popen([sys.executable, *python, *code, *map(str, args)], cwd=HERE, env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
 
     def test_what_can_be_done_is_one_short_line_and_loads_no_cad(self):
@@ -230,13 +260,33 @@ class Real(unittest.TestCase):
         self.assertEqual(out.count("\n"), 1)
         self.assertLess(len(out), 200_000)
         x = json.loads(out)["machining"]
-        self.assertEqual(set(x), {"version", "rules", "materials", "controllers", "machines", "tools", "threads", "library", "programs"})
+        self.assertEqual(set(x), {"version", "rules", "materials", "controllers", "machines", "tools", "tools_supposed", "threads", "library", "programs"})
         self.assertEqual((x["version"], x["rules"]), (machining.VERSION, post.RULES))
         self.assertEqual([m["id"] for m in x["materials"]], list(M.MATERIALS))
         self.assertEqual({c["id"]: c["atc"] for c in x["controllers"]},
                          {"linuxcnc": True, "grbl": False, "grblhal": False, "fluidnc": False})
         self.assertEqual(len(x["library"]), 14)
         self.assertTrue(x["machines"] and all(isinstance(m["source"], str) for m in x["machines"]))
+
+    def test_what_is_supposed_goes_out_with_its_reason(self):
+        """Of each machine and of the tools: which of their figures do not come from a maker, and why, in one line."""
+        x = json.loads(self.run_it("options").communicate(timeout=60)[0])["machining"]
+        of = {m["id"]: m for m in x["machines"]}
+        for m in x["machines"]:
+            with self.subTest(m["id"]):
+                self.assertLessEqual(set(m["supposed"]), set(m["machine"]))
+                self.assertLessEqual({"rigidity", "homing", "probe", "coolant", "spinup_s"}, set(m["supposed"]))
+        for why in [*x["tools_supposed"].values(), *(w for m in x["machines"] for w in m["supposed"].values())]:
+            self.assertEqual(set(why), {"en", "es"})
+            self.assertTrue(all(0 < len(t) <= 150 and "\n" not in t for t in why.values()), why)
+        self.assertIn("700 W", of["longmill-mk2-30x30"]["supposed"]["spindle_w"]["en"])
+        self.assertNotIn("travel_mm", of["longmill-mk2-30x30"]["supposed"])
+        # Without a data sheet, nothing of it is said to be known: only what makes it that machine.
+        no_sheet = of["generic-3018"]
+        known = set(no_sheet["machine"]) - set(no_sheet["supposed"])
+        self.assertEqual((no_sheet["source"], known), ("", {"name", "controller", "kind", "atc", "rigid_tapping"}))
+        self.assertTrue(all("typical" in w["en"] for w in no_sheet["supposed"].values()))
+        self.assertEqual(set(x["tools_supposed"]), {"flute_length_mm", "stickout_mm", "shank_d_mm", "holder_d_mm", "tip_angle_deg"})
 
     def test_what_it_offers_is_what_it_accepts(self):
         """The magazine and the machines of the reference, sent back as they are: the first plan of whoever has touched nothing."""
@@ -268,6 +318,50 @@ class Real(unittest.TestCase):
             out, err = p.communicate(timeout=60)
             self.assertEqual(p.returncode, 128 + signal.SIGTERM, out + err)
             self.assertEqual(os.listdir(project), [])
+
+    @unittest.skipIf(memory.used() is None, "this system does not say how much memory a process has")
+    def test_a_part_that_needs_too_much_memory_stops_by_itself(self):
+        """With 30 MB more than it begins with, which a plan goes over at once: said in both languages, and nothing is left in the project."""
+        x = {"do": "plan", "part": {"source": "library", "id": "bearing_608"}, "material": "al6061", "machine": {"controller": "grbl"},
+             "tools": ASK["tools"]}
+        with tempfile.TemporaryDirectory() as project:
+            p = self.run_it("make", "--project", project, "--request", json.dumps(x), code=("-c", LITTLE))
+            out, err = p.communicate(timeout=120)
+            self.assertEqual(p.returncode, 1, out + err)
+            said = json.loads(out.splitlines()[-1])["failure"]
+            self.assertEqual(said["code"], "no_memory")
+            self.assertTrue(said["texts"]["en"] == said["text"] and said["texts"]["es"].startswith("Esta pieza pide más memoria"), said)
+            self.assertIn("pipeline.py", err, "where it was, for the log")
+            self.assertEqual(os.listdir(project), [])
+
+
+class Memory(unittest.TestCase):
+    def test_the_limit_is_half_of_what_the_computer_has_and_4_GB_at_most(self):
+        for gb, limit in ((4, 2), (8, 4), (32, 4)):
+            with mock.patch.object(os, "sysconf", lambda name, gb=gb: {"SC_PAGE_SIZE": 4096, "SC_PHYS_PAGES": gb << 18}[name]):
+                self.assertEqual(memory.limit(), limit << 30)
+        with mock.patch.object(os, "sysconf", side_effect=ValueError):
+            self.assertEqual(memory.limit(), 4 << 30)
+
+    @unittest.skipUnless(memory.children() or os.path.exists(f"/proc/self/task/{os.getpid()}/children"), "only Linux says its children")
+    def test_what_its_children_take_counts_too(self):
+        before = memory.used()
+        with subprocess.Popen([sys.executable, "-c", "x = bytearray(b'x' * (200 << 20)); print(flush=True); input()"], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE) as child:
+            child.stdout.readline()
+            during = memory.used()
+            child.communicate(b"\n")
+        self.assertGreater(during - before, 180 << 20)
+        self.assertLess(memory.used() - before, 100 << 20)
+
+    def test_it_is_said_once_and_only_while_it_is_watched(self):
+        said = []
+        with memory.watched(lambda *x: said.append(x), 1):
+            time.sleep(4 * memory.EVERY)
+        self.assertEqual([most for _, most in said], [1])
+        with memory.watched(lambda *x: said.append(x), 1 << 50):
+            time.sleep(2 * memory.EVERY)
+        self.assertEqual(len(said), 1)
 
 
 if __name__ == "__main__":

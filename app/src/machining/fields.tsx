@@ -1,16 +1,29 @@
 import { useId, useState, type ReactElement, type ReactNode } from 'react'
 import { Apagado } from '../componentes/Apagado.tsx'
+import { Info } from '../componentes/Info.tsx'
 import { idioma, t } from '../idioma/idioma.ts'
+import { say } from './store.ts'
+import type { Text } from './types.ts'
 import { limitsShown, otherReading, readNumber } from './wizard.ts'
 
 /** As it is written in a box: no thousands mark (it would be read back as a decimal one). */
 const written = (x: number): string => (idioma() === 'es' ? String(x).replace('.', ',') : String(x))
 
+/** Beside a figure that is not known, but supposed: the mark, and why when it is pressed or pointed at. */
+export function Supposed({ what, why }: { what: string; why: Text | undefined }): ReactElement | null {
+  return why ? <span className="machining-supposed" data-supposed><Info label={t('machining.supposed')} name={t('machining.supposed.of', { what })} rows={[{ label: t('machining.supposed.why'), text: say(why) }]} does="machining-supposed" /></span> : null
+}
+
+function Label({ id, label, hidden, supposed }: { id: string; label: string; hidden: boolean; supposed: Text | undefined }): ReactElement {
+  const itself = <label htmlFor={id} className={hidden ? 'machining-reader-only' : 'machining-field__label'}>{label}</label>
+  return supposed ? <span className="machining-field__head">{itself}<Supposed what={label} why={supposed} /></span> : itself
+}
+
 /**
  * A number with its unit. It counts on leaving the box or with Enter, not at each key: half a number is another number. One that does
  * not work is not taken, it says so and the one before stays. `optional`: it may be left empty (`onChange(null)`).
  */
-export function NumberBox({ label, value, onChange, min, max, decimals = 0, unit, hace, optional = false, hidden = false, help }: {
+export function NumberBox({ label, value, onChange, min, max, decimals = 0, unit, hace, optional = false, hidden = false, help, supposed }: {
   label: string; value: number | null; onChange: (x: number | null) => void; min: number; max: number; decimals?: number; unit?: string
   hace: string
   optional?: boolean
@@ -18,6 +31,8 @@ export function NumberBox({ label, value, onChange, min, max, decimals = 0, unit
   hidden?: boolean
   /** What it is, in a line under it. */
   help?: string
+  /** Not known, but supposed: why. */
+  supposed?: Text | undefined
 }): ReactElement {
   const id = useId()
   const [text, setText] = useState<string | null>(null)
@@ -41,7 +56,7 @@ export function NumberBox({ label, value, onChange, min, max, decimals = 0, unit
   }
   return (
     <div className={help ? 'machining-field machining-field--helped' : 'machining-field'}>
-      <label htmlFor={id} className={hidden ? 'machining-reader-only' : 'machining-field__label'}>{label}</label>
+      <Label id={id} label={label} hidden={hidden} supposed={supposed} />
       <span className="machining-field__box">
         <input
           id={id} className="campo" type="text" inputMode="decimal" autoComplete="off" value={text ?? now} aria-invalid={bad || undefined} aria-describedby={[bad ? `${id}-bad` : '', help ? `${id}-help` : ''].filter(Boolean).join(' ') || undefined}
@@ -64,13 +79,13 @@ export function NumberBox({ label, value, onChange, min, max, decimals = 0, unit
   )
 }
 
-export function Select<T extends string>({ label, value, options, onChange, hace, hidden = false }: {
-  label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (x: T) => void; hace: string; hidden?: boolean
+export function Select<T extends string>({ label, value, options, onChange, hace, hidden = false, supposed }: {
+  label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (x: T) => void; hace: string; hidden?: boolean; supposed?: Text | undefined
 }): ReactElement {
   const id = useId()
   return (
     <div className="machining-field">
-      <label htmlFor={id} className={hidden ? 'machining-reader-only' : 'machining-field__label'}>{label}</label>
+      <Label id={id} label={label} hidden={hidden} supposed={supposed} />
       <select id={id} className="campo" value={value} onChange={(e) => onChange(e.target.value as T)} data-hace={hace}>
         {options.map(([x, name]) => <option key={x} value={x}>{name}</option>)}
       </select>
@@ -110,13 +125,14 @@ export function Radios<T extends string>({ label, value, options, onChange, hace
   )
 }
 
-export function Check({ label, value, onChange, hace }: { label: string; value: boolean; onChange: (x: boolean) => void; hace: string }): ReactElement {
-  return (
+export function Check({ label, value, onChange, hace, supposed }: { label: string; value: boolean; onChange: (x: boolean) => void; hace: string; supposed?: Text | undefined }): ReactElement {
+  const itself = (
     <label className="machining-check">
       <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} data-hace={hace} />
       <span>{label}</span>
     </label>
   )
+  return supposed ? <span className="machining-field__head">{itself}<Supposed what={label} why={supposed} /></span> : itself
 }
 
 export function Group({ title, help, children, end }: { title: string; help?: ReactNode; children: ReactNode; end?: ReactNode }): ReactElement {
