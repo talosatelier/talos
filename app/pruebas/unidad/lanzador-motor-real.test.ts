@@ -385,7 +385,7 @@ test('D-276: con el motor de verdad y bwrap, la terminal del agente tiene python
     'command -v python3; command -v talos',
     'python3 -c "import cadquery, sys; print(\'CQ\', cadquery.__version__, sys.prefix)"',
     'talos stages . | head -c 300; echo',
-    `echo INICIO-CASA; ls -A ${casa} 2>&1; echo FIN-CASA`,
+    `echo INICIO-CASA; if [ -e ${casa} ]; then ls -A ${casa} 2>&1; else echo no-home; fi; echo FIN-CASA`,
     `(head -c 60 ${alLado}) 2>/dev/null || echo al-lado-no`,
     `(touch ${dirname(dirname(py))}/escrito) 2>/dev/null || echo venv-no-se-escribe`,
   ].join('; ')
@@ -413,7 +413,9 @@ test('D-276: con el motor de verdad y bwrap, la terminal del agente tiene python
   const enc = paraElEncierro({ python: progs.python, talos: progs.talos }, { proyecto: m.proyecto, estado: m.estado, datos: m.datos, home: casa })
   const camino = new Set([...enc.montar, m.proyecto].filter((d) => d.startsWith(`${casa}/`)).map((d) => relative(casa, d).split('/')[0]!))
   const vista = salida.slice(salida.indexOf('INICIO-CASA') + 'INICIO-CASA'.length, salida.indexOf('FIN-CASA')).split('\n').map((l) => l.trim()).filter((l) => l !== '')
-  for (const x of vista) assert.ok(camino.has(x), `en la carpeta personal se ve «${x}»:\n${salida}`)
+  // With nothing mounted under it (the repo and its `.venv` are elsewhere), the home folder is not even there.
+  if (camino.size === 0) assert.deepEqual(vista, ['no-home'], salida)
+  else for (const x of vista) assert.ok(camino.has(x), `en la carpeta personal se ve «${x}»:\n${salida}`)
   assert.ok(readdirSync(casa).length > vista.length, 'la carpeta personal de verdad tiene más que eso')
   // Lo sabe por sus instrucciones.
   const sistema = JSON.stringify(m.pv.mensajes()[0]!.cuerpo?.system)

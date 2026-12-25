@@ -31,7 +31,12 @@ files.
 > TALOS does not design. It **checks**. The design comes from the agent or the person; the proof comes from TALOS.
 
 The line on top is where we are going: from a sketch to a robot that walks, with a receipt for every step. Today TALOS
-checks parts and assemblies; the rest is not built yet (see the [roadmap](ROADMAP.md)).
+checks parts and assemblies, exports the robot for simulators and plans how to machine its parts; the rest is not built
+yet (see the [roadmap](ROADMAP.md)).
+
+> **The download is older than this page.** The packages of
+> [`v0.1.0-beta`](https://github.com/talosatelier/talos/releases/tag/v0.1.0-beta) are from 22 December 2026. For what
+> came [after them](#new-since-the-beta), [build the app](#build-the-app-appimage-and-deb) from `main`.
 
 ## What works today
 
@@ -55,6 +60,17 @@ Around those checks:
   cover, and simulations (stress fields painted on the part, always marked *demo* and never counted as proof; making
   them needs [gmsh](https://gmsh.info), which the packages do not include).
   Packaged as **AppImage** and **`.deb`**.
+- **CNC machining plans.** *Machining*, in the left column: choose a part of your robot, one of a library of 14, or your own
+  STEP or DXF; say the material, your machine and your tools, and TALOS works out the whole job: how to hold the part, each
+  step with its tool, speeds and the source of every figure, where to set the zero, the tool changes, the G-code (grbl,
+  grblHAL, FluidNC or LinuxCNC), a simulation of the material and a process sheet in PDF. It is a **help to start from, not a
+  proof**: if the simulation finds a fault, or the plan warns of a danger, there is no G-code. Nothing it writes has been cut
+  on a real machine yet.
+- **Export for simulators.** *Export*, in the title bar, or `talos export`: the assembly as a robot, with the shapes of its
+  parts, joints, masses and motors, as MJCF for MuJoCo or as USD with physics for Isaac Sim, Isaac Lab and Newton. To
+  train it, [the exporter by hand](workers/README.md#export-talos_trabajadoresexportar) also leaves its base free and
+  writes `trainable.json` with what **you** declare (trunk, feet, pose…): TALOS never guesses it. It is a demo, not a
+  check, and TALOS does not open the simulator or train anything. USD needs `usd-core`, which the packages do not include.
 - **Agents in the app.** Add an account in *Settings → Accounts* (a provider key, or a model on this computer through
   Ollama or LM Studio), type a task, attach photos with a note on each, and an agent works on the project. The app runs
   **its own agent engine** (no Claude Code needed): terminal commands run in a sandbox (bubblewrap: no network and, from
@@ -70,6 +86,20 @@ Around those checks:
   assembly → report) and how to read a receipt.
 - **Component datasheets.** [`datasheets/`](datasheets/) holds bought components as data (today: the ROBOTIS XL330-M288-T
   servo).
+
+### New since the beta
+
+On `main`, and not in the `v0.1.0-beta` packages:
+
+- **Machining** and **Export**, both described above.
+- **Bigger robots.** `simulate` goes through a robot with 15 motors, and the receipt of `holds` for one stays within its
+  size limit. That `holds` calculation still takes longer than a job is given: check it by parts, one assembly per leg.
+- **Stricter checks.** `fits` now looks at the head of each screw against the bought components it holds and the printed
+  part it threads into, and the volume of parts with free-form faces is right. A design that passed before can fail now.
+- **Everything in English:** commands, fields, codes and files. In the beta they are in Spanish, and a project from then
+  [needs converting](#repository-layout).
+- **Fixes.** The packaged app no longer asks Google for the spellchecker's dictionary, and the 3D viewer comes back by
+  itself when the graphics process restarts.
 
 ## Beta: what is not built or tested yet
 
@@ -96,6 +126,9 @@ TALOS is a **beta**. Before you try it:
   the `v0.1.0-beta` packages: the app opens, `talos setup` sets up CadQuery, and the agent's sandbox reaches
   TALOS's own commands and that Python. Not tried with a real model on those machines.
 - **Simulations are demos.** Stress fields are shown to help you look, never as proof. The proof is the receipt.
+- **Machining plans have only been simulated.** The simulation sees the material, the tool and what holds the part, not
+  forces: bending, vibration or a part that slips are not in it. Start slowly, over the block first, with a hand on the
+  emergency stop. TALOS sends nothing to the machine. 3 axes only.
 - **Strength is calculated, not confirmed by breaking parts.** With the material figures TALOS brings, `holds` says
   *to check* at best, not *pass*.
 
@@ -112,7 +145,7 @@ More detail in [`app/README.md`](app/README.md) and [`DECISIONS.md`](DECISIONS.m
 | The whole robot in 3D, exploded view | **Yes** |
 | *It assembles. Verified.* | **Yes**: the `fits` check |
 | *It holds* (stress field on the part) | **Partly**: `holds` is a check; the painted stress field is a demo, never proof |
-| *Ready to train*: Newton, Isaac Lab and MuJoCo scenes | No: rendered for the video (`simulate` uses MuJoCo only to check the motors) |
+| *Ready to train*: Newton, Isaac Lab and MuJoCo scenes | **Partly**: TALOS exports the robot for them, but does not open them or train; the scenes were rendered for the video |
 | Catalog with bill of materials and assembly steps | No: a design sketch |
 | Accounts from several providers, local models | **Partly**: the accounts screen is in; agents have run for real only with Anthropic and Ollama |
 | Voice notes | **Partly**: typed notes yes, voice *Coming soon* |

@@ -46,6 +46,8 @@ export const IconoExportar = (p: P) => <Base {...p}><path d="M8 9.5V2.25M5.25 5L
 export const IconoServicio = (p: P) => <Base {...p}><path d="M2 8h2.5l1.5-3.5 2.5 7 1.8-4.5.9 1H14" /></Base>
 export const IconoNotas = (p: P) => <Base {...p}><path d="M3 6v4M5.5 4v8M8 6.5v3M10.5 3.5v9M13 6v4" /></Base>
 export const IconoFotos = (p: P) => <Base {...p}><rect x="2.5" y="3.5" width="11" height="9" rx="1" /><path d="M2.5 10.5l3-3 3 3 2-2 3 3" /><circle cx="10.5" cy="6" r=".9" /></Base>
+/** Machining: an end mill over the block it is cutting. */
+export const IconMachining = (p: P) => <Base {...p}><path d="M6 1.75h4v3.5H6zM6.75 5.25v4M9.25 5.25v4M6.75 7.5l2.5-1.5M6.75 9.25h2.5" /><path d="M2.5 8.5h2.25v3h6.5v-3h2.25v5.25h-11z" /></Base>
 export const IconoPapelera = (p: P) => <Base {...p}><path d="M2.75 4.25h10.5M6.25 4.25V2.75h3.5v1.5M4 4.25l.6 9h6.8l.6-9M6.75 6.75v4M9.25 6.75v4" /></Base>
 export const IconoAmpliar = (p: P) => <Base {...p}><path d="M9.75 2.25h4v4M14 2l-4.75 4.75M6.25 13.75h-4v-4M2 14l4.75-4.75" /></Base>
 export const IconoPanelIzq = (p: P) => <Base {...p}><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M6 3v10" /></Base>

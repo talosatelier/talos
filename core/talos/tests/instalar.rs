@@ -2,12 +2,15 @@
 //! mentira: los binarios de verdad, un Python que es un guion de shell y un `curl` que copia de una carpeta. Lo de
 //! verdad (red, ruedas, las cinco pruebas) se comprueba en la máquina limpia: install/README.md.
 
+mod comun;
+
 use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::{Duration, Instant};
 
+use comun::{copy_executable, escribir_ejecutable};
 use serde_json::{json, Value};
 use talos_instalacion::paquete::huella;
 
@@ -38,7 +41,11 @@ impl Drop for Banco {
 
 fn escribir(ruta: &Path, texto: &str, modo: u32) {
     std::fs::create_dir_all(ruta.parent().unwrap()).unwrap();
-    std::fs::write(ruta, texto).unwrap();
+    if modo & 0o111 != 0 {
+        escribir_ejecutable(ruta, texto);
+    } else {
+        std::fs::write(ruta, texto).unwrap();
+    }
     std::fs::set_permissions(ruta, std::fs::Permissions::from_mode(modo)).unwrap();
 }
 
@@ -78,7 +85,7 @@ impl Banco {
         let p = self.paquete();
         let _ = std::fs::remove_dir_all(&p);
         std::fs::create_dir_all(&p).unwrap();
-        std::fs::copy(env!("CARGO_BIN_EXE_talos"), p.join("talos")).unwrap();
+        copy_executable(Path::new(env!("CARGO_BIN_EXE_talos")), &p.join("talos"));
         escribir(&p.join("talos-mcp"), "#!/bin/sh\n", 0o755);
         let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let plantilla =
@@ -154,7 +161,7 @@ impl Banco {
         let programa = d.join("programa").join(paquete);
         let suelto = Path::new("/bin/sleep");
         std::fs::create_dir_all(&programa).unwrap();
-        std::fs::copy(suelto, programa.join("talos-mcp")).unwrap();
+        copy_executable(suelto, &programa.join("talos-mcp"));
         escribir(&programa.join("talos"), "#!/bin/sh\n", 0o755);
         escribir(&programa.join("habilidad/SKILL.md"), "", 0o644);
         let python = d.join("python").join(entorno);

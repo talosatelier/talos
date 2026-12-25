@@ -11,6 +11,7 @@ import { enumerar, type Visto } from './inventario.ts'
 import { abrirContraMalo, borrarCarpeta, dormir, respuestasBase, type Respuestas } from './malo.ts'
 import { ESPACIO_FALSO, llamadas, ponerPuenteFalso } from './puente-ajustes.ts'
 import { ponerPuenteExportar } from './puente-exportar.ts'
+import { putMachiningBridge } from './puente-machining.ts'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const panelExportar = (page: Page) => page.getByRole('dialog', { name: 'Exportar' })
@@ -48,6 +49,24 @@ const HACE = new Map<string, Comprobacion>([
     await expect(panelExportar(page)).toBeVisible()
     await el.click()
     await expect(panelExportar(page)).toHaveCount(0)
+  }],
+  // What there is inside: machining.spec.ts, which has its own inventory.
+  ['machining', async (page, el) => {
+    await el.click()
+    await expect(page.locator('[data-machining]')).toBeVisible()
+    await page.locator('[data-hace="machining-leave"]').click()
+    await expect(page.locator('[data-machining]')).toHaveCount(0)
+    await trasPrimeraImagen(page)
+    // The 3D comes back with its list of parts folded, and the rest of this test needs it as it was.
+    await page.locator('.lista-cuerpos__cabecera').click()
+  }],
+  ['machine-this-part', async (page, el) => {
+    await el.click()
+    await expect(page.locator('[data-machining-part="tapa"]')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await trasPrimeraImagen(page)
+    await page.keyboard.press('Escape')
+    await page.locator('.lista-cuerpos__cabecera').click()
   }],
   // La pestaña del modo en que está la ventana (la única que hay hoy): está elegida y sigue elegida al pulsarla.
   ['modo-normal', async (_page, el) => {
@@ -518,6 +537,16 @@ const HACE_HOJA = new Map<string, Comprobacion>([
     await page.keyboard.press('Escape')
     await expect(panelExportar(page)).toHaveCount(0)
   }),
+  enHoja('atajos', 'atajo-close-machining', async (page, el) => {
+    await expect(el).toHaveText('Esc')
+    await cerrarHoja(page)
+    await page.locator('[data-hace="machining"]').click()
+    await expect(page.locator('[data-machining]')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('[data-machining]')).toHaveCount(0)
+    await trasPrimeraImagen(page)
+    await page.locator('.lista-cuerpos__cabecera').click()
+  }),
   enHoja('atajos', 'atajo-cerrar-supuestos', async (page, el) => {
     await expect(el).toHaveText('Esc')
     await cerrarHoja(page)
@@ -678,6 +707,7 @@ test('inventario: cada control de la página hace algo comprobable o está apaga
   r.mallas = base.mallas
   await ponerPuenteFalso(page, { espacio: ESPACIO_FALSO, respuesta: { ok: false, texto: 'No es un proyecto de TALOS. Sigues con el de antes.' } })
   await ponerPuenteExportar(page)
+  await putMachiningBridge(page)
   const a = await abrirContraMalo(page, { r })
   try {
     await trasPrimeraImagen(page)
@@ -757,7 +787,7 @@ test('inventario: cada control de la página hace algo comprobable o está apaga
       if ((await el.count()) === 0) {
         // Algunos solo salen en un estado: el resultado abierto (volver, datos) o una pieza elegida.
         if (que === 'volver-a-la-lista' || que === 'plegar-datos') await columna(page).locator('button[data-orden="fits"]').first().click()
-        else if (que === 'volver-al-conjunto') await page.getByLabel('Piezas del conjunto').locator('[data-cuerpo="tapa"]').click()
+        else if (que === 'volver-al-conjunto' || que === 'machine-this-part') await page.getByLabel('Piezas del conjunto').locator('[data-cuerpo="tapa"]').click()
         else if (que === 'imagen-de-simulacion') {
           await pulsarSimulacion(page, 'aire_demo')
           await expect(page.locator('[data-imagen-simulacion]')).toBeVisible({ timeout: 30_000 })
@@ -820,6 +850,7 @@ test('atajos: toda tecla que la ventana atiende está en «Atajos» de la hoja, 
   r.mallas = base.mallas
   await ponerPuenteFalso(page, { espacio: ESPACIO_FALSO })
   await ponerPuenteExportar(page)
+  await putMachiningBridge(page)
   const a = await abrirContraMalo(page, { r })
   try {
     await trasPrimeraImagen(page)

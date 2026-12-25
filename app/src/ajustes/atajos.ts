@@ -8,6 +8,7 @@
 //                    simulación abiertos, los cierra y no cierra la simulación
 //   Esc fuera        App.tsx: cierra la simulación abierta o, si no hay, el resultado abierto o, si no hay, suelta la
 //                    pieza elegida
+//   Esc machining    App.tsx: with «Mecanizado» open, back to the 3D; in one of its number boxes (machining/fields.tsx), what was there before
 //   Ctrl N           App.tsx: una nota en blanco con lo que se está mirando (con los ajustes o las fotos encima, nada)
 //   en una nota      PanelNotas.tsx (keydown de su campo): Intro y Esc la acaban, Mayús Intro salta de línea
 //   en las fotos     VentanaFotos.tsx (keydown de la ventana de encima): Esc vuelve a todas o cierra, ← → pasan de una a otra
@@ -35,6 +36,7 @@ export const ATAJOS_TECLADO: readonly Atajo[] = [
   { hace: 'atajo-acabar-nota', que: 'atajo.acabarNota', tecla: { clave: 'atajo.acabarNota.tecla' }, donde: 'atajo.acabarNota.donde' },
   { hace: 'atajo-cerrar-hoja', que: 'atajo.cerrarHoja', tecla: 'Esc', donde: 'atajo.cerrarHoja.donde' },
   { hace: 'atajo-cerrar-exportar', que: 'atajo.cerrarExportar', tecla: 'Esc', donde: 'atajo.cerrarExportar.donde' },
+  { hace: 'atajo-close-machining', que: 'atajo.closeMachining', tecla: 'Esc', donde: 'atajo.closeMachining.donde' },
   { hace: 'atajo-cerrar-supuestos', que: 'atajo.cerrarSupuestos', tecla: 'Esc', donde: 'atajo.cerrarSupuestos.donde' },
   { hace: 'atajo-cerrar-simulacion', que: 'atajo.cerrarSimulacion', tecla: 'Esc', donde: 'atajo.cerrarSimulacion.donde' },
   { hace: 'atajo-cerrar-resultado', que: 'atajo.cerrarResultado', tecla: 'Esc', donde: 'atajo.cerrarResultado.donde' },
