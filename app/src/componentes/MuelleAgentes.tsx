@@ -1,12 +1,16 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
 import { sinCuentas, type Agentes, type AgenteVista, type EstadoAgentes } from '../agentes.ts'
 import { ElegirCarpeta, nombreDelProyecto } from '../ajustes/ElegirCarpeta.tsx'
-import { A_LA_VEZ, aLaVista, comoSalenLosHooks, lineaDeHerramienta, leerTopes, nombreLibre, POR_BLOQUE, porcentajeDeUso, textoDeLleno, TOPES_MAXIMOS, type Linea, type TopesEscritos } from '../dominio/agentes.ts'
+import { A_LA_VEZ, aLaVista, comoSalenLosHooks, lineaDeHerramienta, leerTopes, nombreLibre, POR_BLOQUE, porcentajeDeUso, shortProblem, textoDeLleno, TOPES_MAXIMOS, type Linea, type TopesEscritos } from '../dominio/agentes.ts'
 import { Hace, IconoDeEstado, palabras, textoDeGasto, urge, useAgentes } from './ColumnaAgentes.tsx'
 import { IconoAbajo, IconoAviso, IconoCerrar, IconoDerecha, IconoEnviar, IconoMas, IconoMicro } from './iconos.tsx'
+import { Reply } from './Reply.tsx'
 import { TarjetaPendiente } from './TarjetaPendiente.tsx'
 import { HARA, Luego } from './Apagado.tsx'
+import { Info, type InfoRow } from './Info.tsx'
+import { irACuentas } from '../cuentas/cuentas.ts'
 import { BandejaDeFotos, FotosMandadas, useFotos } from './VentanaFotos.tsx'
+import { plainText } from '../dominio/markdown.ts'
 import { miles, t, type ClaveSimple } from '../idioma/idioma.ts'
 import { useIdioma } from '../idioma/react.ts'
 
@@ -55,7 +59,7 @@ function UnaLinea({ agentes, sesion, l }: { agentes: Agentes; sesion: string; l:
           {l.fotos > 0 && l.adjuntas.length === 0 && <div className="mensaje__quien">{t('muelle.conFotos', { n: l.fotos })}</div>}
         </div>
       )
-    case 'agente': return <div className="mensaje"><div className="texto-llano">{l.texto}</div>{l.cortado && <div className="mensaje__quien">{t('muelle.seCorto')}</div>}</div>
+    case 'agente': return <div className="mensaje"><Reply text={l.texto} />{l.cortado && <div className="mensaje__quien">{t('muelle.seCorto')}</div>}</div>
     case 'herramienta': return <Herramienta l={l} />
     case 'error': return <div className="mensaje mensaje--error" data-codigo={l.codigo}><IconoAviso /><span className="texto-llano"><b>{t(COMO_SE_LLAMA.get(l.codigo) ?? 'muelle.error')}.</b> {l.texto}</span></div>
     case 'nota': return <div className="mensaje mensaje--nota texto-llano">{l.texto}</div>
@@ -124,7 +128,7 @@ function Conversacion({ agentes, v, alCerrar }: { agentes: Agentes; v: AgenteVis
         )}
         {v.historial === 'cargando' && <p className="mensaje mensaje--nota">{t('muelle.leyendoAnterior')}</p>}
         {bloques}
-        {v.escribiendo !== '' && <div className="mensaje" data-escribiendo><div className="texto-llano">{v.escribiendo}</div></div>}
+        {v.escribiendo !== '' && <div className="mensaje" data-escribiendo><Reply text={v.escribiendo} /></div>}
         {v.historial === 'error' && (
           <div className="mensaje mensaje--nota" data-error-historial>{t('muelle.noLeido', { error: v.errorHistorial ?? '' })}<button type="button" className="boton boton--texto" onClick={() => agentes.releerHistorial(v.sesion)} data-hace="releer-historial">{t('muelle.volverIntentar')}</button></div>
         )}
@@ -134,6 +138,10 @@ function Conversacion({ agentes, v, alCerrar }: { agentes: Agentes; v: AgenteVis
     </section>
   )
 }
+
+/** What one line shows of a reply, without its format: how it ends while it is being written, how it begins once it is whole. Only that part is
+    read: it is painted again with every word that comes in. */
+const inOneLine = (v: AgenteVista): string => (v.escribiendo !== '' ? plainText(v.escribiendo.slice(-2000)).slice(-400) : plainText((v.ultima?.texto ?? '').slice(0, 2000)).slice(0, 400))
 
 /** Lo último de cada agente, encima de la caja. */
 function Ultimas({ agentes, e, alAbrir }: { agentes: Agentes; e: EstadoAgentes; alAbrir: () => void }): ReactElement | null {
@@ -153,7 +161,7 @@ function Ultimas({ agentes, e, alAbrir }: { agentes: Agentes; e: EstadoAgentes; 
       {vistas && con.slice(0, FILAS_PLEGADA).map((v) => (
         <button key={v.sesion} type="button" className="pila-estado__fila" onClick={abrir(v.sesion)} data-hace="abrir-conversacion-de" data-ultima={v.sesion}>
           <span className="pila-estado__quien"><span className={`agente__icono${urge(v) ? ' agente__guia--urge' : ''}`}><IconoDeEstado v={v} /></span><span className="recortar">{v.nombre}</span></span>
-          <span className="pila-estado__texto">{(v.escribiendo || v.ultima?.texto || t(v.historial === 'cargando' ? 'muelle.leyendo' : 'muelle.aunNada')).slice(-400).replace(/\s+/g, ' ')}</span>
+          <span className="pila-estado__texto">{inOneLine(v) || t(v.historial === 'cargando' ? 'muelle.leyendo' : 'muelle.aunNada')}</span>
           {v.ultima && v.escribiendo === '' && <span className="pila-estado__hora"><Hace t={v.ultima.t} /></span>}
         </button>
       ))}
@@ -188,7 +196,10 @@ function Hooks({ agentes, e, id }: { agentes: Agentes; e: EstadoAgentes; id: str
   )
 }
 
-/** Con quién y con qué tope se va a lanzar: se lee antes de enviar. */
+/**
+ * Con quién y con qué tope se va a lanzar: se lee antes de enviar. In one line (D-384): what costs money, what runs with
+ * the person's permissions and what stops the agent stay in view; the explanations are behind the (i).
+ */
 function ConQue({ agentes, e }: { agentes: Agentes; e: EstadoAgentes }): ReactElement {
   const c = e.cuentas.find((x) => x.id === e.cuentaElegida)
   const pct = porcentajeDeUso(c?.uso?.utilizacion ?? null)
@@ -196,9 +207,17 @@ function ConQue({ agentes, e }: { agentes: Agentes; e: EstadoAgentes }): ReactEl
   const malo = 'malo' in leidos ? leidos : null
   const [verHooks, setVerHooks] = useState(false)
   const conHooks = e.hooks.filter((h) => h.elegido).length
-  // habilidad null: el catálogo no ha contestado aún.
   const hooks = comoSalenLosHooks(e.habilidad !== null, e.hooks)
   const donde = nombreDelProyecto()
+  const noAccount = !c && e.cuentasLeidas && e.cuentas.length === 0
+  const rows: InfoRow[] = []
+  if (c?.problema) rows.push({ label: t('info.account'), text: c.problema })
+  if (noAccount) rows.push({ label: t('info.account'), text: sinCuentas() })
+  rows.push({ label: t('info.limits'), text: t(c?.sinPrecio ? 'info.limits.noPrice' : 'info.limits.text') })
+  if (c?.contextoSupuesto) rows.push({ label: t('info.context'), text: c.contextoSupuesto })
+  // habilidad null: el catálogo no ha contestado aún.
+  if (e.habilidad === null) rows.push({ label: t('info.skill'), text: t('info.skill.unknown') })
+  if (hooks !== 'nada') rows.push({ label: t('info.hooks'), text: t(hooks === 'luego' ? 'info.hooks.later' : 'info.hooks.text') })
   const campo = (cual: keyof TopesEscritos, modo: 'decimal' | 'numeric', que: string, hace: string) => (
     <input
       className="muelle__tope" type="text" inputMode={modo} maxLength={6} value={e.topes[cual]} disabled={e.enviando} aria-invalid={malo?.malo === cual}
@@ -215,13 +234,14 @@ function ConQue({ agentes, e }: { agentes: Agentes; e: EstadoAgentes }): ReactEl
         <select className="muelle__cuenta" value={e.cuentaElegida ?? ''} onChange={(x) => agentes.elegirCuenta(x.target.value)} aria-label={t('muelle.conQueCuenta')} data-hace="elegir-cuenta">
           {e.cuentas.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
         </select>
-      ) : <b>{c?.nombre ?? t(e.cuentasLeidas ? 'muelle.ningunaCuenta' : 'muelle.laQueDiga')}</b>}
+      ) : noAccount ? (
+        <span data-problema-de-la-cuenta><b>{t('muelle.ningunaCuenta')}</b> · <button type="button" className="muelle__cuenta" onClick={() => irACuentas('elegir')} data-hace="add-account-from-the-box">{t('muelle.addOne')}</button></span>
+      ) : <b>{c?.nombre ?? t('muelle.laQueDiga')}</b>}
       {pct !== null && t('muelle.usado', { pct })} ·{' '}
       {c?.sinPrecio
-        ? <><span data-sin-precio title={t('muelle.sinPrecio.titulo')}>{t('muelle.sinPrecio')}</span> · {t('muelle.tope')}{' '}</>
+        ? <><span data-sin-precio>{t('muelle.sinPrecio')}</span> · {t('muelle.tope')}{' '}</>
         : <>{t('muelle.tope')} {campo('gasto_usd', 'decimal', t('muelle.topeGasto', { max: TOPES_MAXIMOS.gasto_usd }), 'tope-de-gasto')} {t('muelle.usdO')}{' '}</>}
       {campo('vueltas', 'numeric', t('muelle.topeVueltas', { max: TOPES_MAXIMOS.vueltas }), 'tope-de-vueltas')} {t('muelle.vueltas')}
-      {c?.contextoSupuesto && <span data-contexto-supuesto title={c.contextoSupuesto}>{t('muelle.contextoSupuesto')}</span>}
       {malo && <span role="alert" data-tope-malo> · <b>{malo.texto}</b></span>}
       {hooks === 'elegir' && (
         <> · <button type="button" className="muelle__cuenta" aria-expanded={verHooks} aria-controls="hooks-del-agente" onClick={() => setVerHooks(!verHooks)} data-hace="ver-hooks">{conHooks === 0 ? t('muelle.sinHooks') : t('muelle.hooks', { n: conHooks })}</button></>
@@ -233,10 +253,9 @@ function ConQue({ agentes, e }: { agentes: Agentes; e: EstadoAgentes }): ReactEl
       )}
       {hooks === 'elegir' && (verHooks || conHooks > 0) && <span data-aviso-hooks>{t('muelle.avisoHooks', { n: conHooks })}</span>}
       <Otro e={e} />
-      {e.habilidad === null && t('muelle.habilidadNoSe')}
       {e.habilidad === false && t('muelle.sinHabilidad')}
-      {c?.problema && <span data-problema-de-la-cuenta>{t('muelle.ojo', { problema: c.problema })}</span>}
-      {!c && e.cuentasLeidas && e.cuentas.length === 0 && <span data-problema-de-la-cuenta>{t('muelle.ojoSinCuentas', { texto: sinCuentas() })}</span>}
+      {c?.problema && <> · <b data-problema-de-la-cuenta>{t('muelle.ojo', { problema: shortProblem(c.problema) })}</b></>}
+      {' '}<Info name={t('info.name')} label={c?.problema ? t('info.whatToDo') : undefined} rows={rows} does="about-the-next-agent" />
     </p>
     </>
   )

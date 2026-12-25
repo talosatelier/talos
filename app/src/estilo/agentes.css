@@ -92,6 +92,18 @@ button.pila-estado__fila { width: 100%; border: 0; background: transparent; text
 .muelle__cuenta option { background: var(--fondo-flotante); }
 /* «hooks» apagado (D-295): su «Coming soon» va pegado, con el hueco justo para leerse aparte. */
 .muelle__pie .todavia > .muelle__cuenta + .luego { margin-left: var(--esp-1); }
+/* The (i) of that line (Info.tsx, D-384). Its text spans the line and sits right above it, so it never leaves the window;
+   it takes 0.25 s to go, which is what the pointer needs to reach it. */
+.muelle__pie { position: relative; }
+.info__button { display: inline-flex; align-items: center; gap: var(--esp-1); padding: 0; border: 0; border-radius: var(--radio-control); background: transparent; color: var(--tinta-3); font: inherit; vertical-align: middle; cursor: pointer; }
+.info__button:hover, .info.is-pinned > .info__button { color: var(--tinta); }
+.info__button > .icono { width: 0.875rem; height: 0.875rem; }
+.info__text { position: absolute; z-index: 50; bottom: calc(100% + var(--esp-1)); left: 0; right: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--esp-15) var(--esp-3); max-height: 50vh; overflow-y: auto;
+  padding: var(--esp-3); color: var(--tinta-2); outline: none; overflow-wrap: anywhere; user-select: text; visibility: hidden; transition: visibility 0s linear 0.25s; }
+.info__row { display: contents; }
+.info__row > b { font-weight: var(--peso-normal); color: var(--tinta); }
+.info:not(.is-dismissed):is(:hover, .is-pinned, :has(> .info__button:focus-visible)) > .info__text { visibility: visible; transition-delay: 0s; }
+.info.is-dismissed > .info__text { transition-delay: 0s; }
 .muelle__pendientes { width: 100%; max-width: var(--ancho-caja-escribir); margin: 0 auto var(--esp-2); flex: 0 1 auto; min-height: 0; max-height: 45vh; overflow: auto; padding: 3px; }
 .muelle__pendientes .permiso:first-child { margin-top: 0; }
 .aviso-envio { display: flex; align-items: flex-start; gap: var(--esp-2); width: 100%; max-width: var(--ancho-caja-escribir); margin: 0 auto var(--esp-15); padding: var(--esp-15) var(--esp-2) var(--esp-15) var(--esp-3);
@@ -112,6 +124,30 @@ button.pila-estado__fila { width: 100%; border: 0; background: transparent; text
 .conversacion__abajo { position: absolute; bottom: var(--esp-3); left: 50%; transform: translateX(-50%); box-shadow: var(--sombra-flotante); }
 .texto-llano { white-space: pre-wrap; overflow-wrap: anywhere; }
 .mensaje--nota { font-size: var(--letra-mini); color: var(--tinta-3); }
+/* What an agent writes, with its format (Reply.tsx, D-388). */
+.reply { --reply-code: color-mix(in srgb, var(--tinta) 7%, transparent); overflow-wrap: anywhere; }
+.reply p, .reply ul, .reply ol, .reply blockquote, .reply__heading, .reply__code, .reply__table { margin: 0 0 var(--esp-2); }
+.reply :is(p, ul, ol, blockquote, .reply__heading, .reply__code, .reply__table):last-child { margin-bottom: 0; }
+.reply p { white-space: pre-wrap; }
+.reply strong, .reply__heading, .reply th { font-weight: var(--peso-fuerte); color: var(--tinta); }
+.reply > * + .reply__heading { margin-top: var(--esp-3); }
+.reply ul, .reply ol { padding-left: 1.4em; }
+.reply ul { list-style: disc; }
+.reply ol { list-style: decimal; }
+.reply li { margin: 0 0 var(--esp-05); }
+.reply li > p { margin-bottom: var(--esp-05); }
+.reply li::marker { color: var(--tinta-3); }
+.reply code { padding: 0.05em 0.3em; border-radius: var(--radio-control); background: var(--reply-code); font-family: var(--letra-mono); font-size: 0.88em; }
+.reply__code { padding: var(--esp-15) var(--esp-2); max-height: 18rem; overflow: auto; border-radius: var(--radio-caja); background: var(--reply-code);
+  font: var(--peso-normal) var(--letra-mini) / 1.5 var(--letra-mono); color: var(--tinta-2); white-space: pre-wrap; }
+.reply blockquote { padding-left: var(--esp-2); border-left: 2px solid var(--raya); color: var(--tinta-2); }
+.reply hr { margin: var(--esp-3) 0; border: 0; border-top: 1px solid var(--raya-suave); }
+/* A wide table scrolls by itself, and its words are not broken: the conversation never gets a bar at the bottom. */
+.reply__table { overflow-x: auto; }
+.reply table { border-collapse: collapse; font-size: var(--letra-peq); overflow-wrap: normal; }
+.reply th, .reply td { padding: var(--esp-1) var(--esp-3) var(--esp-1) 0; border-bottom: 1px solid var(--raya-suave); text-align: left; vertical-align: top; }
+.reply [data-align="right"] { text-align: right; }
+.reply [data-align="center"] { text-align: center; }
 .mensaje--error { display: flex; align-items: flex-start; gap: var(--esp-15); padding: var(--esp-15) var(--esp-2); border-left: 2px solid var(--acento); background: var(--fondo-suave); font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-2); }
 .mensaje--error .icono { flex: 0 0 auto; margin-top: 0.1rem; color: var(--acento-texto); }
 .mensaje--error b { font-weight: var(--peso-fuerte); color: var(--tinta); }

@@ -98,6 +98,8 @@ On `main`, and not in the `v0.1.0-beta` packages:
   part it threads into, and the volume of parts with free-form faces is right. A design that passed before can fail now.
 - **Everything in English:** commands, fields, codes and files. In the beta they are in Spanish, and a project from then
   [needs converting](#repository-layout).
+- **Agents easier to read.** What an agent writes is shown with its format (bold, code, lists, tables), its permissions say
+  in words what it wants to do, and the long explanations under the box are behind an ⓘ.
 - **Fixes.** The packaged app no longer asks Google for the spellchecker's dictionary, and the 3D viewer comes back by
   itself when the graphics process restarts.
 
