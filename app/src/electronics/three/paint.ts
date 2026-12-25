@@ -45,9 +45,15 @@ vec3 movedBy() {
 }
 `
 
+/**
+ * A face seen edge on is a hair wide, and its depth goes so far within one point that, being hidden, it comes out in dots through the wall before
+ * it (the end of a plug, through its housing). Taken back by half a point of its own slope, it does not; one seen face on stays where it is.
+ */
+const EDGE_ON = { polygonOffset: true, polygonOffsetFactor: 0.5, polygonOffsetUnits: 0 } as const
+
 /** For the boards and what is on them. `lit`: 1 as it is, 0 faded; `hot`: a bit lighter, under the pointer. */
 export function solidPaint(shared: Shared, lit: { value: number }, hot: { value: number }): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true })
+  const m = new THREE.MeshStandardMaterial({ ...EDGE_ON, vertexColors: true })
   m.onBeforeCompile = (s: Shader) => {
     Object.assign(s.uniforms, { uBack: shared.back, uLit: lit, uHot: hot })
     s.vertexShader = swap(s.vertexShader, {
@@ -70,7 +76,7 @@ const VEIL = new THREE.Color().setRGB(0.036, 0.039, 0.047)
 
 /** For the faces of a board: its texture says what is ink, what is metal and how much light gets there; the edges are sharp from near. */
 export function facePaint(shared: Shared, lit: { value: number }, hot: { value: number }, print: THREE.Texture, area: { x: number; y: number; w: number; h: number }, mask: string): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color: mask })
+  const m = new THREE.MeshStandardMaterial({ ...EDGE_ON, color: mask })
   m.color.add(VEIL.clone().multiplyScalar(Math.max(0, 1 - 6 * Math.max(m.color.r, m.color.g, m.color.b)))) // only the dark ones: the others have a colour of their own
   m.onBeforeCompile = (s: Shader) => {
     Object.assign(s.uniforms, { uBack: shared.back, uLit: lit, uHot: hot, uPrint: { value: print }, uArea: { value: new THREE.Vector4(area.x, area.y, area.w, area.h) } })
@@ -99,7 +105,7 @@ export function facePaint(shared: Shared, lit: { value: number }, hot: { value: 
 
 /** For all the cables at once, with their plugs. */
 export function cablePaint(shared: Shared): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true })
+  const m = new THREE.MeshStandardMaterial({ ...EDGE_ON, vertexColors: true })
   m.onBeforeCompile = (s: Shader) => {
     Object.assign(s.uniforms, { uBack: shared.back, uTable: shared.table, uApart: shared.apart, uTime: shared.time })
     s.vertexShader = swap(s.vertexShader, {
