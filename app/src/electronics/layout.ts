@@ -38,6 +38,8 @@ export interface LayoutOptions {
   margin: number
   /** Beside those with no labels on that side (`<column>:<side>`), less. */
   bare?: ReadonlySet<string>
+  /** Beside those whose labels are longer (`<column>:<side>`), this much more. */
+  more?: ReadonlyMap<string, number>
   /** Rows between two blocks with nothing in between. */
   gap: number
 }
@@ -65,7 +67,7 @@ export function layout(blocks: readonly BlockIn[], edges: readonly EdgeIn[], o: 
 }
 
 /** `lower`: how much lower the odd columns go, in rows. Null: with that, two lines would go one over the other. */
-function attempt(blocks: readonly BlockIn[], edges: readonly EdgeIn[], { margin, gap, bare }: LayoutOptions, lower: number): Placed | null {
+function attempt(blocks: readonly BlockIn[], edges: readonly EdgeIn[], { margin, gap, bare, more }: LayoutOptions, lower: number): Placed | null {
   const used = [...new Set(blocks.map((b) => b.column))].sort((a, b) => a - b)
   const columns: Block[][] = used.map(() => [])
   const known = new Map<string, Block>()
@@ -292,7 +294,7 @@ function attempt(blocks: readonly BlockIn[], edges: readonly EdgeIn[], { margin,
   const xOf: number[] = []
   const channelAt: number[] = []
   /** To the right of the blocks of a column, or to its left. */
-  const beside = (column: number, side: Side): number => (bare?.has(`${used[column]}:${side}`) ? BARE : margin)
+  const beside = (column: number, side: Side): number => (bare?.has(`${used[column]}:${side}`) ? BARE : margin + (more?.get(`${used[column]}:${side}`) ?? 0))
   let x = 0
   for (let c = 0; c <= columns.length; c++) {
     channelAt.push(x)
@@ -300,7 +302,7 @@ function attempt(blocks: readonly BlockIn[], edges: readonly EdgeIn[], { margin,
     const outside = c === 0 || c === columns.length
     // Outside there is something at one side only.
     // Outside and with no line, only the labels there are.
-    const alone = outside ? (bare && before + after !== BARE ? margin : 0) : Math.max(before, after)
+    const alone = outside ? (bare && before + after !== BARE ? before + after : 0) : Math.max(before, after)
     x += tracks[c] === 0 ? alone : (tracks[c]! - 1) * TRACK + before + after + (outside ? TRACK / 2 : 0)
     if (c < columns.length) {
       xOf.push(x)

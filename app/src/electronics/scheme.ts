@@ -16,8 +16,8 @@ export interface Row {
   strong: string
   text: string
   pins: string[]
-  /** The label at its end: a voltage, or what the line does. */
-  chip: { text: string; fn: Function } | null
+  /** The label at its end: of a supply, its voltage; of the rest, what the line does. `volts`: the level it works at, in a second one beside it. */
+  chip: { text: string; fn: Function; volts?: string } | null
 }
 export type Symbol = 'motor' | 'plug'
 export interface Block {
@@ -43,6 +43,8 @@ export const SIZE = { row: 10, title: 12, sub: 9.5, chip: 8.5 } as const
 const SANS: [RegExp, number][] = [[/[MWmw@%]/u, 0.9], [/\p{Lu}/u, 0.72], [/[0-9+_=]/u, 0.64], [/[iljtfr.,:;'| ()\-/]/u, 0.38]]
 export const sansWidth = (s: string): number => [...s].reduce((n, c) => n + (SANS.find(([of]) => of.test(c))?.[1] ?? 0.58), 0)
 const MARGIN = 46
+/** What the second label takes, with the gap before it. */
+export const VOLTS = { width: 26, gap: 2 } as const
 const SYMBOL: Record<Symbol, number> = { motor: 30, plug: 38 }
 const cut = (s: string, most: number, wide: (s: string) => number = (x) => x.length): string => {
   if (wide(s) <= most) return s
@@ -81,7 +83,8 @@ function draw(drafts: Draft[], edges: (EdgeIn & { strands: Strand[] })[], widest
   // Where there are no labels, no room is kept for them.
   const labelled = new Set(drafts.flatMap((d) => d.rows.flatMap((r) => (r.chip ? [`${d.column}:${r.side}`] : []))))
   const bare = new Set(drafts.flatMap((d) => (['left', 'right'] as const).map((s) => `${d.column}:${s}`)).filter((k) => !labelled.has(k)))
-  const p = layout([...blocks.values()].map((b) => b.block), edges, { margin: MARGIN, gap: 1, bare })
+  const more = new Map(drafts.flatMap((d) => d.rows.flatMap((r) => (r.chip?.volts === undefined ? [] : [[`${d.column}:${r.side}`, VOLTS.width + VOLTS.gap] as const]))))
+  const p = layout([...blocks.values()].map((b) => b.block), edges, { margin: MARGIN, gap: 1, bare, more })
   const at = new Map(p.blocks.map((b) => [b.id, b]))
   const lines = new Map(p.edges.map((e) => [e.id, e]))
   return {
@@ -273,11 +276,12 @@ export function inside(x: Indexed, id: string, words: Words): Scheme | null {
   const edges: (EdgeIn & { strands: Strand[] })[] = []
   const add = (l: Link, block: string, side: Side) => {
     const pins = l.pins.filter((q) => home(q) === block)
+    const volts = ['spi', 'i2c', 'uart'].includes(l.function) ? voltsLabel(l.level_v) : null
     if (rows.get(block)!.some((r) => r.key === l.id && r.side === side)) return
     rows.get(block)!.push({
       key: l.id, side, pins: pins.map((q) => `${id}:${q}`), strong: cut(pins.map((q) => names.get(q)!).join(' '), 16), text: '',
-      // Of a bus between chips, the voltage it works at; of the rest, what it is for.
-      chip: { text: cut((['spi', 'i2c', 'uart'].includes(l.function) ? voltsLabel(l.level_v) : null) ?? words.fn(l.function), 6), fn: l.function },
+      // Of a bus between chips, also the voltage it works at. Never that alone: it would be read as a supply.
+      chip: { text: cut(words.fn(l.function), 6), fn: l.function, ...(volts === null ? {} : { volts }) },
     })
   }
   for (const l of signals) {

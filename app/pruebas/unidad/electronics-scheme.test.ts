@@ -69,7 +69,7 @@ test('one board with those it is joined to: its lines, wire by wire, by the side
   assert.deepEqual(troddenOn(bare), [])
 })
 
-test('inside a motor board: the microcontroller in the middle, its SPI with its 3V3, and the supplies as labels', () => {
+test('inside a motor board: the microcontroller in the middle, its SPI said to be SPI and at 3V3, and the supplies as labels', () => {
   const s = inside(x, 'knee', words)!
   assert.deepEqual(troddenOn(s), [])
   const part = x.opened.parts['moteus-c1']!
@@ -80,12 +80,16 @@ test('inside a motor board: the microcontroller in the middle, its SPI with its 
   for (const l of spi) {
     const line = s.lines.find((y) => y.id.startsWith(`${l.id}/`))
     assert.ok(line, l.id)
-    assert.equal(mcu!.rows.find((r) => r.key === l.id)!.chip!.text, '3V3', l.id)
+    // «3V3» alone, as in the labels of the supplies, is read as «this pin goes to the 3V3».
+    for (const b of s.blocks) for (const r of b.rows.filter((q) => q.key === l.id)) assert.deepEqual(r.chip, { text: 'SPI', fn: 'spi', volts: '3V3' }, `${b.id} ${l.id}`)
+    assert.ok(mcu!.rows.some((r) => r.key === l.id), l.id)
     // Chosen, it is a pin of its chip: that is what lights the line up in the other views.
     assert.match(line.strands[0]!.target.id, /^knee:/)
   }
   assert.ok(s.blocks.some((b) => b.rows.some((r) => r.key.startsWith('=') && r.chip!.fn === 'ground')))
   assert.ok(s.lines.every((l) => l.strands[0]!.fn !== 'ground' && l.strands[0]!.fn !== 'power'))
+  // A voltage as the text of a label is only for what is a supply.
+  for (const b of s.blocks) for (const r of b.rows) if (r.chip && /^(VBAT|GND|\d+V\d*)$/.test(r.chip.text)) assert.ok(['power', 'ground'].includes(r.chip.fn), `${b.id} ${r.strong}: ${r.chip.text} on ${r.chip.fn}`)
   assert.equal(inside(x, 'hip_motor', words), null)
 })
 

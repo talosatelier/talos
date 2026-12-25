@@ -1,10 +1,10 @@
 import { memo, type ReactElement } from 'react'
 import { Chip, Contact, Roving } from './Drawing.tsx'
 import type { PlacedRow } from './layout.ts'
-import { MONO, SIZE, type Block, type Line, type Row, type Scheme, type Strand } from './scheme.ts'
+import { MONO, SIZE, type Block, type Line, type Row, type Scheme, type Strand, VOLTS } from './scheme.ts'
 import { FUNCTION_COLOURS } from './three/colours.ts'
 import type { Related } from './three/viewer.ts'
-import type { Selection } from './types.ts'
+import type { Function, Selection } from './types.ts'
 import { t } from '../idioma/idioma.ts'
 
 type Point = [number, number]
@@ -169,6 +169,17 @@ function RowDrawing({ row: q, at, looks, hidden: gone }: { row: Row; at: PlacedR
       </text>
       {Array.from({ length: n }, (_, i) => <Contact key={i} x={at.x} y={at.y + (i - (n - 1) / 2) * (n > 1 ? STEP : 0)} r={n > 1 ? 1.6 : 2.8} />)}
       {q.chip && !gone && <Chip x={left ? at.x - LABEL.gap - LABEL.width : at.x + LABEL.gap} y={at.y - LABEL.height / 2} width={LABEL.width} height={LABEL.height} fn={q.chip.fn} text={q.chip.text} size={SIZE.chip} />}
+      {q.chip?.volts !== undefined && !gone && <Volts x={left ? at.x - LABEL.gap - LABEL.width - VOLTS.gap - VOLTS.width : at.x + LABEL.gap + LABEL.width + VOLTS.gap} y={at.y - LABEL.height / 2} fn={q.chip.fn} text={q.chip.volts} />}
+    </g>
+  )
+}
+
+/** The level a line works at: in outline, so that it is not taken for the label of a supply, which is full. */
+function Volts({ x, y, fn, text }: { x: number; y: number; fn: Function; text: string }): ReactElement {
+  return (
+    <g className="drawing-volts">
+      <rect x={x + 0.5} y={y + 0.5} width={VOLTS.width - 1} height={LABEL.height - 1} rx={2.5} stroke={FUNCTION_COLOURS[fn]} />
+      <text x={x + VOLTS.width / 2} y={y + LABEL.height / 2} fontSize={SIZE.chip} textAnchor="middle" dominantBaseline="central">{text}</text>
     </g>
   )
 }

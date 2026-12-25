@@ -191,7 +191,8 @@ test('inside a motor board: its microcontroller and its driver with their SPI at
     await expect(inside.locator('[data-main] .scheme-block__title')).toContainText('STM32')
     for (const x of ['DRV_CS', 'DRV_SCK', 'DRV_MOSI', 'DRV_MISO']) {
       await expect(inside.locator(`[data-line^="${x}/"]`), x).toHaveCount(1)
-      await expect(inside.locator(`[data-main] [data-row="${x}"] .drawing-chip`)).toHaveText('3V3')
+      await expect(inside.locator(`[data-main] [data-row="${x}"] .drawing-chip`)).toHaveText('SPI')
+      await expect(inside.locator(`[data-main] [data-row="${x}"] .drawing-volts`)).toHaveText('3V3')
     }
     // The 120 Ω are where the bus ends, and nowhere else.
     await expect(page.locator('[data-bus] .bus-end')).toHaveCount(2)
@@ -422,7 +423,7 @@ for (const [style, theme, width, height, lang] of [['hoy', 'claro', 1280, 800, '
         expect(cut, `${where}: cut`).toEqual([])
         // Of the drawings: what is written in a label or in a board fits in it.
         const wide = await page_(page).evaluate((m) => [
-          ...[...m.querySelectorAll('.drawing-chip')].filter((e) => e.querySelector('text')!.getBoundingClientRect().width > e.querySelector('rect')!.getBoundingClientRect().width),
+          ...[...m.querySelectorAll('.drawing-chip, .drawing-volts')].filter((e) => e.querySelector('text')!.getBoundingClientRect().width > e.querySelector('rect')!.getBoundingClientRect().width),
           ...[...m.querySelectorAll('.scheme-block')].filter((e) => { const r = e.querySelector('.scheme-block__body')!.getBoundingClientRect(); return [...e.querySelectorAll('.scheme-block__title, .scheme-block__sub, .scheme-row > text')].some((x) => { const q = x.getBoundingClientRect(); return q.left < r.left - 0.5 || q.right > r.right + 0.5 }) }),
         ].map((e) => e.textContent))
         expect(wide, `${where}: does not fit`).toEqual([])

@@ -59,6 +59,16 @@ test('two blocks joined by a line are at the same height, and the line goes stra
   assert.deepEqual(layout([], [], { margin: 40, gap: 1 }), { width: 0, height: 0, blocks: [], edges: [] })
 })
 
+test('where the labels have a second part, that side of that column keeps more room, and the others the same', () => {
+  const blocks = [{ id: 'a', column: 0, width: 60, head: 1, left: [], right: ['1'] }, { id: 'b', column: 1, width: 60, head: 1, left: ['2'], right: ['3'] }, { id: 'c', column: 2, width: 60, head: 1, left: ['4'], right: [] }]
+  const edges = [{ id: 'e', from: { block: 'a', row: '1' }, to: { block: 'b', row: '2' } }, { id: 'f', from: { block: 'b', row: '3' }, to: { block: 'c', row: '4' } }]
+  const o = { margin: 40, gap: 1, bare: new Set(['0:left', '2:right']) }
+  const [p, q] = [layout(blocks, edges, o), layout(blocks, edges, { ...o, more: new Map([['1:right', 28]]) })]
+  const x = (of: typeof p) => of.blocks.map((b) => b.x)
+  assert.deepEqual([x(q)[0], x(q)[1], x(q)[2]], [x(p)[0], x(p)[1], x(p)[2]! + 28])
+  assert.equal(q.width, p.width + 28)
+})
+
 test('the margin beside the blocks, where the labels go, has no line but the one of its row', () => {
   for (let seed = 1; seed <= 200; seed++) {
     const { blocks, edges } = byChance(seed)
