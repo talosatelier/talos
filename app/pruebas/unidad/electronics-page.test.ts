@@ -75,7 +75,8 @@ test('the termination a part has is a figure of it, with its citation; what the 
   type E = Part['electrical']
   const of = (has: E['can_termination'], from?: E['can_termination_from']) => {
     const p = partOf('mjcanfd-usb-1x')
-    const changed = { ...p, sources: SOURCES, electrical: { ...p.electrical, can_termination: has, ...(from ? { can_termination_from: from } : {}) } }
+    const { can_termination_from: _, ...electrical } = p.electrical
+    const changed = { ...p, sources: SOURCES, electrical: { ...electrical, can_termination: has, ...(from ? { can_termination_from: from } : {}) } }
     return page(stateOf(openedOf({}, {}, { [p.id]: changed }), { selection: { kind: 'component', id: 'can' } }))
   }
   const said = (...x: Parameters<typeof of>) => row(of(...x), 'Terminación CAN')
@@ -86,14 +87,15 @@ test('the termination a part has is a figure of it, with its citation; what the 
   assert.equal(said('fixed', { origin: 'assumed', note: 'By eye' }), '120 Ω, fija | supuesto | By eye | ')
   assert.equal(said(null, { origin: 'not_read', note: 'Not opened' }), ' | sin leer | Not opened | ')
   // And in the band, as any other figure.
-  assert.match(text(of('fixed', { origin: 'assumed', note: 'By eye' })), /adaptador CAN «[^»]+» \(terminación CAN, 120 Ω, fija\)/)
-  assert.match(text(of(null, { origin: 'not_read', note: 'Not opened' })), /adaptador CAN «[^»]+» \(terminación CAN, sin leer\)/)
+  assert.match(text(of('fixed', { origin: 'assumed', note: 'By eye' })), /adaptador CAN «[^»]+» \(terminación CAN, 120 Ω, fija[;)]/)
+  assert.match(text(of(null, { origin: 'not_read', note: 'Not opened' })), /adaptador CAN «[^»]+» \(terminación CAN, sin leer[;)]/)
   assert.doesNotMatch(text(of('fixed', { origin: 'source', source: 'sheet' })), /terminación CAN,/)
 })
 
 test('the figures of the text of a part say where they come from, or that nobody says it', () => {
   const of = (summary: string, from?: Part['summary_from']) => {
-    const p = { ...battery(), summary: { en: summary, es: summary }, ...(from ? { summary_from: from } : {}) }
+    const { summary_from: _, conditions: __, ...plain } = battery()
+    const p = { ...plain, summary: { en: summary, es: summary }, ...(from ? { summary_from: from } : {}) }
     return text(page(stateOf(openedOf({}, {}, { [p.id]: p }), { selection: { kind: 'component', id: 'battery' } }))).split('| Modelo |')[0]!.split(summary)[1]
   }
   assert.equal(of('Hasta 250 W y 20 A.'), ' | Las cifras de este texto van sin cita. ')

@@ -67,7 +67,7 @@ test('the band counts what nobody has read, what is not of the maker and the pin
   const only = (p: Part) => assumedIn([component({})], { 'moteus-c1': p })
   const sure = (value: number | null) => ({ value, origin: 'source' as const, source: 'sheet' })
   const clean = { supply_min_v: sure(10), supply_max_v: sure(51), supply_abs_max_v: sure(54), typical_a: sure(1), max_a: sure(14) }
-  const pins = (all: Part['pins'], origin: 'source' | 'assumed') => all.map((q) => ({ ...q, origin, source: 'sheet' }))
+  const pins = (all: Part['pins'], origin: 'source' | 'assumed') => all.map(({ figures_from: _, ...q }) => ({ ...q, origin, source: 'sheet' }))
   const base = board({}, clean)
   const certain = { ...base, pins: pins(base.pins, 'source'), devices: base.devices.map((d) => ({ ...d, pins: pins(d.pins, 'source') })) }
   assert.deepEqual(only(certain), [])
@@ -87,7 +87,8 @@ test('the band counts what nobody has read, what is not of the maker and the pin
 })
 
 test('each figure of a pin says where it comes from, if it is not where the pin does; a peak is called a peak', () => {
-  const pin: Part['pins'][number] = { ...board().pins[0]!, level_v: null, max_v: 51, max_a: null }
+  const { figures_from: _, ...plain } = board().pins[0]!
+  const pin: Part['pins'][number] = { ...plain, level_v: null, max_v: 51, max_a: null }
   const from = { max_a: { origin: 'not_published' as const, note: 'Only the peak' }, peak_a: { origin: 'source' as const, source: 'sheet', at: 'p. 3' } }
   assert.deepEqual(figuresOfPin(pin), [{ key: 'max_v', name: 'Aguanta hasta', value: '51 V', from: null }])
   assert.deepEqual(figuresOfPin({ ...pin, peak_a: 20, figures_from: from }), [

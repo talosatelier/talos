@@ -173,7 +173,7 @@ const REAL_ENDS: [string, string, Vec2, Vec2][] = [ // part, reference, where th
   ['pololu-4091-d36v50f5', 'C1', [1, 0], [1, 0]], ['pololu-4091-d36v50f5', 'C2', [1, 0], [0, 1]], ['pololu-4091-d36v50f5', 'Q1', [0, 1], [-1, 0]],
   ['openrb-150', 'TC1', [-1, 0], [1, 0]], ['openrb-150', 'D1', [-1, 0], [1, 0]], ['openrb-150', 'D3', [-1, 0], [0, 1]], ['openrb-150', 'D4', [-1, 0], [0, 1]],
 ]
-test('the parts with polarity of the library are turned as on the real board', { todo: 'their `rotation` in the library is still to be corrected: all but C1' }, () => {
+test('the parts with polarity of the library are turned as on the real board', () => {
   const wrong = REAL_ENDS.flatMap(([id, ref, [x, y], real]) => {
     const p = libraryPart(id).board!.placed.find((q) => q.ref === ref)!
     const [c, n] = [Math.cos(THREE.MathUtils.degToRad(p.rotation)), Math.sin(THREE.MathUtils.degToRad(p.rotation))]
