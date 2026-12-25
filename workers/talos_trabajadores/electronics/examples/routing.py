@@ -32,6 +32,12 @@ def unit(v):
     return [c / long for c in v]
 
 
+def mirrored(v, n):
+    """On the other side of the plane whose normal is `n`."""
+    square = dot(n, n)
+    return add(v, times(-2 * dot(v, n) / square, n)) if square > 1e-18 else v
+
+
 class Frame:
     """Where something is: `at` its origin, and `rows` those of its rotation, as in the design."""
     def __init__(self, at, x=(1, 0, 0), y=(0, 1, 0)):
@@ -65,11 +71,21 @@ def evenly(line: list, count: int) -> list:
     return out
 
 
-def rod(line: list, first: list, last: list, via: list, hold: float) -> list:
-    """The line that a springy rod takes, held at its ends with their direction, and with a spring of stiffness `hold` from it to each point
-    of `via`. The least bending, solved at once: a system of five diagonals."""
+def nearest(line: list, p: list) -> tuple[int, float]:
+    """Which stretch of the line is the closest to the point, and where in it: from 0 to 1."""
+    best = (math.inf, 0, 0.0)
+    for i, (a, b) in enumerate(zip(line, line[1:])):
+        ab = add(b, times(-1, a))
+        t = max(0.0, min(1.0, dot(add(p, times(-1, a)), ab) / (dot(ab, ab) or 1)))
+        best = min(best, (math.dist(p, add(a, times(t, ab))), i, t))
+    return best[1:]
+
+
+def rod(line: list, first: list, last: list, via: list, holds: list) -> list:
+    """The line that a springy rod takes, held at its ends with their direction, and with a spring from it to each point of `via`: `holds`
+    says how stiff each one is. The least bending, solved at once: a system of five diagonals."""
     n, h = len(line), math.dist(line[0], line[1])
-    fixed = {0: line[0], 1: add(line[0], times(h, first)), n - 2: add(line[-1], times(-h, last)), n - 1: line[-1]}
+    fixed = {0: line[0], n - 1: line[-1]}
     k = 1 / h ** 3
     main, one, two = [0.0] * n, [0.0] * n, [0.0] * n                # the diagonal, and the two over it
     right = [[0.0] * 3 for _ in range(n)]
@@ -79,13 +95,19 @@ def rod(line: list, first: list, last: list, via: list, hold: float) -> list:
         one[i - 1] -= 2 * k
         one[i] -= 2 * k
         two[i - 1] += k
-    for v in via:
-        i = min(range(2, n - 2), key=lambda j: math.dist(line[j], v))
-        main[i] += hold
-        right[i] = add(right[i], times(hold, v))
-    free = range(2, n - 2)
+    for i, wanted in ((1, add(line[0], times(h, first))), (n - 2, add(line[-1], times(-h, last)))):
+        main[i] += 2 * k                                            # the ends keep their direction
+        right[i] = add(right[i], times(2 * k, wanted))
+    for v, hold in zip(via, holds):
+        i, t = nearest(line, v)
+        main[i] += hold * (1 - t) ** 2
+        main[i + 1] += hold * t ** 2
+        one[i] += hold * t * (1 - t)
+        right[i] = add(right[i], times(hold * (1 - t), v))
+        right[i + 1] = add(right[i + 1], times(hold * t, v))
+    free = range(1, n - 1)
     for i in free:                                                  # what the fixed ones pull goes to the other side
-        for j, c in ((i - 2, two[i - 2]), (i - 1, one[i - 1]), (i + 1, one[i]), (i + 2, two[i])):
+        for j, c in ((i - 2, two[max(i - 2, 0)]), (i - 1, one[i - 1]), (i + 1, one[i]), (i + 2, two[i])):
             if j in fixed:
                 right[i] = add(right[i], times(-c, fixed[j]))
     d, l1, l2 = {}, {}, {}
@@ -106,17 +128,29 @@ def rod(line: list, first: list, last: list, via: list, hold: float) -> list:
     return out
 
 
+def bends(line: list) -> list:
+    """The radius of the line at each of its points."""
+    return [math.inf, *(harness.tightest(line[i:i + 3]) or math.inf for i in range(len(line) - 2)), math.inf]
+
+
 def through(points: list, first: list, last: list, radius: float) -> list:
-    """A smooth line from the first point to the last one, close to those in between: as close as it can without bending under `radius`."""
-    hold, line = 0.3, points
-    for _ in range(14):
-        for _ in range(3):
-            count = max(8, round(harness.length(line) / STEP) + 1)
-            line = rod(evenly(line, count), first, last, points[1:-1], hold)
-        if (harness.tightest(line) or radius) >= radius:
+    """A smooth line from the first point to the last one, close to those in between: as close as it can without bending under `radius`.
+    Where it would bend more, the points around let go of it little by little."""
+    via, best = points[1:-1], (0.0, points)
+    holds = [10.0] * len(via)
+    line = points
+    for _ in range(60):
+        line = rod(evenly(line, max(8, round(harness.length(line) / STEP) + 1)), first, last, via, holds)
+        bent = bends(line)
+        if min(bent) > best[0]:
+            best = min(bent), line
+        if min(bent) >= radius:
             break
-        hold /= 2.2
-    return line
+        for p, r in zip(line, bent):
+            if r < radius:
+                for i in sorted(range(len(via)), key=lambda i: math.dist(via[i], p))[:2]:
+                    holds[i] *= 0.8
+    return best[1]
 
 
 def ends(component: dict, part: dict, pin: str) -> tuple[list, list]:
@@ -134,63 +168,99 @@ def smooth(u: float) -> float:
 
 
 def bundle(starts: list, finishes: list, via: list, d: float, radius: float, pitch: float | None = None, gap: float = 1.25,
-           open_mm: float = 22.0) -> list:
+           keep: float = 0.0) -> list:
     """The path of each wire of a cable. `starts` and `finishes`: (point, direction out) of each one. `via`: the points the cable goes through.
-    `radius`: the least it may bend. `pitch`: how long each turn is, if it is twisted."""
+    `radius`: the least a wire may bend; the line of the cable bends a bit less, until they all do. `pitch`: how long each turn is, if it is
+    twisted. `keep`: how long the wires stay as far from each other as the pins they come from."""
+    best = (0.0, [])
+    for more in (1.05, 1.1, 1.2, 1.35, 1.5, 1.8):
+        paths = wires(starts, finishes, via, d, radius * more, pitch, gap, keep)
+        bend = min(harness.tightest(p) or math.inf for p in paths)
+        if bend > best[0]:
+            best = bend, paths
+        if bend >= radius:
+            break
+    return [[[round(c, 2) for c in p] for p in path] for path in best[1]]
+
+
+def levels(a: list, b: list) -> list:
+    """How far out of the row each wire has to go for those that change places not to touch: 0, 1, 2…"""
+    def cross(i, j):
+        return (a[i] - a[j]) * (b[i] - b[j]) < 0
+    out = {}
+    for i in sorted(range(len(a)), key=lambda i: -sum(cross(i, j) for j in range(len(a)))):
+        out[i] = next(k for k in range(len(a)) if not any(cross(i, j) and out[j] == k for j in out))
+    return [out[i] for i in range(len(a))]
+
+
+def wires(starts: list, finishes: list, via: list, d: float, radius: float, pitch: float | None, gap: float, keep: float) -> list:
     count = len(starts)
     a, b = (times(1 / count, add(*(p for p, _ in side))) for side in (starts, finishes))
-    out_a, out_b = starts[0][1], finishes[0][1]
-    line = through([a, *via, b], unit(out_a), unit(times(-1, out_b)), radius)
+    out_a, out_b = unit(starts[0][1]), unit(times(-1, finishes[0][1]))
+    line = through([a, *via, b], out_a, out_b, radius)
     along = [unit(add(q, times(-1, p))) for p, q in zip([line[0], *line], [*line[1:], line[-1]])]
-    along[0], along[-1] = unit(out_a), unit(times(-1, out_b))
-    side = [unit(cross(along[0], [0.31, 0.47, 0.83]))]              # carried along the line without turning around it
-    for t in along[1:]:
-        s = add(side[-1], times(-dot(side[-1], t), t))
-        side.append(unit(s))
+    along[0], along[-1] = out_a, out_b
+    side = [unit(cross(along[0], [0.31, 0.47, 0.83]))]              # carried along the line without turning around it: two reflections
+    for p, q, t, after in zip(line, line[1:], along, along[1:]):
+        step = add(q, times(-1, p))
+        s = mirrored(side[-1], step)
+        side.append(unit(mirrored(s, add(after, times(-1, mirrored(t, step))))))
     up = [cross(t, s) for t, s in zip(along, side)]
     travelled = [0.0]
     for p, q in zip(line, line[1:]):
         travelled.append(travelled[-1] + math.dist(p, q))
     total = travelled[-1]
-    in_a = [(dot(add(p, times(-1, a)), side[0]), dot(add(p, times(-1, a)), up[0])) for p, _ in starts]
-    in_b = [(dot(add(p, times(-1, b)), side[-1]), dot(add(p, times(-1, b)), up[-1])) for p, _ in finishes]
-    # Their places around the line: in a row, or as close as they go if they are twisted. Turned to be as in the pins of each end
+
+    def seen(pins, middle, k):
+        return [(dot(add(p, times(-1, middle)), side[k]), dot(add(p, times(-1, middle)), up[k])) for p, _ in pins]
+    in_a, in_b = seen(starts, a, 0), seen(finishes, b, -1)
+
+    def order(pins):                                                # along the row that the pins make
+        axis = max(pins, key=lambda p: math.hypot(*p))
+        return [p[0] * axis[0] + p[1] * axis[1] for p in pins], axis
+    # Their places around the line: in a row, or in a triangle if there are three twisted ones. Turned to be as the pins of each end
     wide = gap * d
     if count == 1:
         places = [(0.0, 0.0)]
-    elif pitch and count == 3:
+    elif pitch and count == 3:                                      # three pins in a row: the middle one goes to the top
         r = wide / math.sqrt(3)
-        order = sorted(range(3), key=lambda i: math.atan2(in_a[i][1], in_a[i][0]) if math.hypot(*in_a[i]) > 1e-6 else 0)
-        places = [(0.0, 0.0)] * 3
-        for k, i in enumerate(order):
-            places[i] = (r * math.cos(2 * math.pi * k / 3), r * math.sin(2 * math.pi * k / 3))
+        places = [(r * math.cos(t), r * math.sin(t)) for t in (math.radians(210), math.radians(90), math.radians(330))]
     else:
-        far = max(range(count), key=lambda i: math.hypot(*in_a[i]))
-        axis = in_a[far]
-        rank = sorted(range(count), key=lambda i: in_a[i][0] * axis[0] + in_a[i][1] * axis[1])
-        places = [(0.0, 0.0)] * count
-        for k, i in enumerate(rank):
-            places[i] = ((k - (count - 1) / 2) * wide, 0.0)
+        far = order(in_b)[0]
+        rank = sorted(range(count), key=lambda i: far[i])
+        places = [((rank.index(i) - (count - 1) / 2) * wide, 0.0) for i in range(count)]
 
     def turned_to(pins):
-        s = sum(p[0] * q[1] - p[1] * q[0] for p, q in zip(places, pins))
-        c = sum(p[0] * q[0] + p[1] * q[1] for p, q in zip(places, pins))
-        return math.atan2(s, c)
+        if pitch or count == 1:
+            s = sum(p[0] * q[1] - p[1] * q[0] for p, q in zip(places, pins))
+            return math.atan2(s, sum(p[0] * q[0] + p[1] * q[1] for p, q in zip(places, pins)))
+        far, axis = order(pins)                                     # along the row, in the sense in which fewer wires change places
+        row, angle = [x for x, _ in places], math.atan2(axis[1], axis[0])
+        return angle if max(levels(far, row)) <= max(levels([-f for f in far], row)) else angle + math.pi
+
+    def opens(pins, angle):                                         # how long a wire takes to get to its place without bending under the radius
+        c, n = math.cos(angle), math.sin(angle)
+        off = max(math.dist(q, (x * c - y * n, x * n + y * c)) for q, (x, y) in zip(pins, places))
+        return min(max(6.0, 1.6 * math.sqrt(6 * off * radius)), 0.48 * total)
     start, finish = turned_to(in_a), turned_to(in_b)
+    open_a, open_b = opens(in_a, start), opens(in_b, finish)
     turn = (finish - start + math.pi) % (2 * math.pi) - math.pi
     if pitch:
-        turn += 2 * math.pi * round(total / pitch)
-    opens = min(open_mm, total * 0.4)
+        turn += 2 * math.pi * round((total - open_a - open_b) / pitch)
+    row = math.cos(start), math.sin(start)
+    lift = [0] * count if pitch else levels([dot(p, row) for p in in_a], [x for x, _ in places])
     paths = [[] for _ in starts]
     for p, s, u, far in zip(line, side, up, travelled):
-        angle = start + turn * (smooth(far / total) if not pitch else far / total)
+        turned = (far - open_a) / (total - open_a - open_b)
+        angle = start + turn * (max(0.0, min(1.0, turned)) if pitch else smooth(turned))
         c, n = math.cos(angle), math.sin(angle)
-        near_a, near_b = 1 - smooth(far / opens), 1 - smooth((total - far) / opens)
+        near_a, near_b = 1 - smooth((far - keep) / open_a), 1 - smooth((total - far) / open_b)
         for i, (x, y) in enumerate(places):
+            y += lift[i] * wide * smooth(4 * far / open_a) * (1 - smooth((far - open_a) / (0.5 * (total - open_a - open_b) or 1)))
             x, y = x * c - y * n, x * n + y * c
             x += near_a * (in_a[i][0] - x) + near_b * (in_b[i][0] - x)
             y += near_a * (in_a[i][1] - y) + near_b * (in_b[i][1] - y)
             paths[i].append(add(p, times(x, s), times(y, u)))
     for path, (p, _), (q, _) in zip(paths, starts, finishes):
         path[0], path[-1] = p, q
-    return [[[round(c, 2) for c in p] for p in path] for path in paths]
+    return paths

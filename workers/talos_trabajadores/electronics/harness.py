@@ -5,7 +5,9 @@ from __future__ import annotations
 import math
 
 COPPER_OHM_M = 1.7241e-8                                            # IACS, at 20 °C; a stranded wire has a few per cent more
-TIGHTEST = 4.0                                                      # times the outside of the wire: ours, for soft silicone wire that does not move
+# Times the outside of the wire. Of a silicone wire of one core, laid to stay still: HELUKABEL SiFF, page of the SiFF, read on 2026-12-25.
+TIGHTEST = 5.0
+SIFF = "https://docs.rs-online.com/2dd7/A700000013423595.pdf"
 
 
 def section_mm2(awg: float) -> float:
