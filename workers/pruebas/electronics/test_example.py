@@ -326,14 +326,14 @@ class Biped(unittest.TestCase):
 
     def test_what_turns_of_a_motor_has_room(self):
         """1 mm all around to any shell. The fixed face it is held by touches its wall."""
-        tight = []
-        for c, made, _ in self.placed():
-            if self.parts[c["part"]]["kind"] == "motor":
-                bell, = (s for s in made if s[0] == BELL)
-                for ident, (points, _) in self.shells.items():
-                    near = points[np.linalg.norm(points - c["position_mm"], axis=1) < 60]
-                    if len(near) and (room := outside((near - c["position_mm"]) @ np.array(c["rotation"]), bell).min()) < 1 - TOUCH:
-                        tight.append((c["id"], ident, round(float(room), 2)))
+        tight, motors = [], [(c, made) for c, made, _ in self.placed() if self.parts[c["part"]]["kind"] == "motor"]
+        self.assertEqual(len(motors), 10)
+        for c, made in motors:
+            bell, = (s for s in made if s[0] == BELL)
+            for ident, (points, _) in self.shells.items():
+                near = points[np.linalg.norm(points - c["position_mm"], axis=1) < 60]
+                if len(near) and (room := outside((near - c["position_mm"]) @ np.array(c["rotation"]), bell).min()) < 1 - TOUCH:
+                    tight.append((c["id"], ident, round(float(room), 2)))
         self.assertEqual(tight, [], "of which motor, to which shell, and mm")
 
     def test_no_part_goes_through_another(self):
