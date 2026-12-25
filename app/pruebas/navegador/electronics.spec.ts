@@ -311,7 +311,7 @@ test('with the keyboard alone: the arrows go from one board to another, Enter ch
 
 test('from the card of a component of the assembly: it goes in with it, and it is chosen if the design has it', async ({ page, vigilancia }) => {
   void vigilancia
-  const renamed = openedOf()
+  const renamed = openedOf({ assembly: 'banco' })
   for (const c of renamed.design.components) if (c.id === 'imu') c.id = 'motor'
   const swap = (p: string) => p.replace(/^imu:/, 'motor:')
   for (const n of renamed.design.nets) n.pins = n.pins.map(swap)

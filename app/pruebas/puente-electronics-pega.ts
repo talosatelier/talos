@@ -50,7 +50,7 @@ export function electronicsServer(example: Opened = openedOf()): ElectronicsServ
       return { sha256: own?.sha256 ?? null }
     }
     if (what === 'read') return s.files.get(x)?.toString('base64') ?? null
-    return { designs: [...s.designs].map(([id, { opened, sha256 }]) => ({ id, name: opened.design.name, sha256 })), more: 0 }
+    return { designs: [...s.designs].map(([id, { opened, sha256 }]) => ({ id, name: opened.design.name, sha256 })), misnamed: [], more: 0, project: true, trouble: null }
   }, { designs: new Map<string, { opened: Opened; sha256: string }>(), example, files: new Map<string, Buffer>(), leaves: (o: Opened) => filesOf(o) })
   return s
 }

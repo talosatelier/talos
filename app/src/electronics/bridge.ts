@@ -14,7 +14,17 @@ export interface WhatCan { version: string; rules: number; examples: Example[]; 
 
 /** A design of the project, as its file says it. `name` null: the file is there and cannot be read. `sha256`: of it and of the parts of the project it names. */
 export interface DesignEntry { id: string; name: Text | null; sha256: string | null }
-export interface DesignList { designs: DesignEntry[]; more: number }
+export interface DesignList {
+  designs: DesignEntry[]
+  /** Files that are there with a name a design cannot have: they cannot be opened. */
+  misnamed: string[]
+  /** Those that do not fit. */
+  more: number
+  /** Whether there is a project open. */
+  project: boolean
+  /** Why it is not known which ones there are, or null. */
+  trouble: string | null
+}
 
 export interface Running extends About { phase: string }
 export interface Failure extends About { text: string; code: string | null }

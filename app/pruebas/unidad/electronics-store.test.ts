@@ -1,8 +1,9 @@
 // The state of the page (src/electronics/store.ts) with a stand-in bridge: one selection for all the views, and nothing lost on the way.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { changed, Electronics, GHOST } from '../../src/electronics/store.ts'
+import { changed, Electronics, GHOST, unsure } from '../../src/electronics/store.ts'
 import { designOf, openedOf } from '../electronics-design.mjs'
+import { whenTurnEnds } from '../../src/electronics/turns.ts'
 import { electronicsServer, makeElectronicsBridge, type BridgeOptions } from '../puente-electronics-pega.ts'
 
 const until = async (f: () => boolean, what: string) => {
@@ -16,7 +17,7 @@ const EXAMPLE = { source: 'example', id: 'leg' } as const
 const MINE = { source: 'project', id: 'mine' } as const
 function bench(o: BridgeOptions = {}) {
   const server = electronicsServer()
-  server.designs.set('mine', { opened: openedOf({ id: 'mine' }), sha256: 'a'.repeat(64) })
+  server.designs.set('mine', { opened: openedOf({ id: 'mine', assembly: 'robot' }), sha256: 'a'.repeat(64) })
   const b = makeElectronicsBridge(server, o)
   const s = new Electronics(b.bridge)
   s.start()
@@ -132,17 +133,123 @@ test('«Open another», asked for while one is being opened again: what ends doe
   assert.equal(s.state.choosing, false)
 })
 
-test('come in from the card of a component: it is chosen as soon as a design that has it is open', async () => {
+test('come in from the card of a component: it is chosen as soon as a design of its assembly is open', async () => {
   const { s, open } = bench()
-  s.enter('knee_motor')
-  assert.equal(s.state.selection, null)
-  await open()
-  assert.deepEqual(s.state.selection, { kind: 'component', id: 'knee_motor' })
+  s.enter({ assembly: 'robot', id: 'knee_motor' })
+  assert.deepEqual([s.state.selection, s.state.notHere], [null, null])
+  await open(MINE)
+  assert.deepEqual([s.state.selection, s.state.notHere], [{ kind: 'component', id: 'knee_motor' }, null])
   s.leave()
-  s.enter('hip')
+  s.enter({ assembly: 'robot', id: 'hip' })
   assert.deepEqual(s.state.selection, { kind: 'component', id: 'hip' })
-  s.enter('a_part_of_something_else')
-  assert.deepEqual(s.state.selection, { kind: 'component', id: 'hip' })
+})
+
+test('come in from the card of a component the design does not have: it is said, and the card of another one does not answer for it', async () => {
+  const { s, open } = bench()
+  s.enter()
+  await open(MINE)
+  s.select({ kind: 'component', id: 'hip' })
+  s.leave()
+  s.enter({ assembly: 'robot', id: 'camera' })
+  assert.deepEqual([s.state.selection, s.state.related, s.state.notHere], [null, null, { assembly: 'robot', id: 'camera', why: 'absent' }])
+  // Something is chosen: that question is over, also if the design is opened again.
+  s.select({ kind: 'component', id: 'knee' })
+  assert.equal(s.state.notHere, null)
+  await open(MINE)
+  assert.deepEqual([s.state.selection, s.state.notHere], [{ kind: 'component', id: 'knee' }, null])
+})
+
+test('come in from a component of the robot with the design of something else open: the one with the same name in it is not chosen', async () => {
+  const { s, open } = bench()
+  s.enter()
+  await open(EXAMPLE)
+  s.select({ kind: 'component', id: 'hip' })
+  s.leave()
+  s.enter({ assembly: 'robot', id: 'battery' })
+  assert.deepEqual([s.state.selection, s.state.notHere], [null, { assembly: 'robot', id: 'battery', why: 'elsewhere' }])
+  // It is read, and taken away; the design it is of finds it all the same.
+  s.dismiss('notHere')
+  assert.deepEqual(s.state.notHere, null)
+  await open(MINE)
+  assert.deepEqual(s.state.selection, { kind: 'component', id: 'battery' })
+  // Coming in by the row asks for nothing.
+  s.leave()
+  s.enter({ assembly: 'another', id: 'battery' })
+  assert.deepEqual(s.state.notHere, { assembly: 'another', id: 'battery', why: 'elsewhere' })
+  s.enter()
+  assert.equal(s.state.notHere, null)
+})
+
+test('the list says why it could not be read, and then nobody says that the design has not changed', async () => {
+  const { s, b, open } = bench()
+  await open(MINE)
+  await until(() => changed(s.state) === false, 'the list')
+  assert.equal(unsure(s.state), false)
+  const { lista } = b.bridge
+  b.bridge.lista = async () => ({ designs: [], misnamed: [], more: 0, project: true, trouble: 'TALOS no tiene permiso.' })
+  await s.readList()
+  assert.deepEqual([s.state.list, s.state.listTrouble, changed(s.state), unsure(s.state)], [null, 'TALOS no tiene permiso.', null, true])
+  b.bridge.lista = lista
+  await s.lookAgain()
+  assert.deepEqual([s.state.listTrouble, changed(s.state), unsure(s.state)], [null, false, false])
+  // Its file could not be read when the list was.
+  b.bridge.lista = async () => ({ designs: [{ id: 'mine', name: null, sha256: null }], misnamed: [], more: 0, project: true, trouble: null })
+  await s.readList()
+  assert.deepEqual([changed(s.state), unsure(s.state)], [null, true])
+})
+
+test('a design that does not fit in the list is not said to be gone', async () => {
+  const { s, b, open } = bench()
+  await open(MINE)
+  await until(() => s.state.list !== null, 'the list')
+  const designs = Array.from({ length: 200 }, (_, i) => ({ id: `a${i}`, name: null, sha256: null }))
+  b.bridge.lista = async () => ({ designs, misnamed: [], more: 1, project: true, trouble: null })
+  await s.readList()
+  assert.deepEqual([changed(s.state), unsure(s.state)], [null, true])
+  b.bridge.lista = async () => ({ designs, misnamed: [], more: 0, project: true, trouble: null })
+  await s.readList()
+  assert.equal(changed(s.state), true)
+})
+
+test('with the page open, what the agent leaves is seen when its turn ends; with it closed, nobody looks', async () => {
+  const { s, server, open } = bench()
+  let tell = () => undefined as void
+  const agents = { estado: { agentes: [{ sesion: 'a', estado: 'trabajando' }, { sesion: 'b', estado: 'espera_mensaje' }] as { sesion: string; estado: 'trabajando' | 'espera_permiso' | 'espera_mensaje' | 'terminado' | null }[] }, suscribir: (f: () => void) => { tell = f; return () => { tell = () => undefined } } }
+  const says = (...all: (typeof agents.estado.agentes)[number]['estado'][]) => { agents.estado = { agentes: all.map((estado, i) => ({ sesion: 'ab'[i]!, estado })) }; tell() }
+  let looks = 0
+  const off = whenTurnEnds(agents, () => { looks++; s.refresh() })
+  s.enter()
+  await open(MINE)
+  await until(() => changed(s.state) === false, 'the list')
+  server.designs.set('mine', { opened: openedOf({ id: 'mine' }), sha256: 'b'.repeat(64) })
+  server.designs.set('other', { opened: openedOf({ id: 'other' }), sha256: 'c'.repeat(64) })
+  says('espera_permiso', 'espera_mensaje')
+  assert.equal(looks, 0, 'it is still at work')
+  says('espera_mensaje', 'espera_mensaje')
+  await until(() => changed(s.state) === true, 'the list, read again')
+  assert.deepEqual([looks, s.state.list!.designs.length], [1, 2])
+  says('espera_mensaje', 'trabajando')
+  says('espera_mensaje')
+  assert.equal(looks, 2, 'one that goes while it was at work has ended')
+  off()
+  says('trabajando')
+  says('terminado')
+  assert.equal(looks, 2)
+  // The last one asked for is over.
+  await s.readList()
+  s.leave()
+  const { list } = s.state
+  s.refresh()
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(s.state.list, list)
+})
+
+test('what could not be opened is taken away when it has been read', async () => {
+  const { s } = bench()
+  await s.openDesign({ source: 'project', id: 'gone' })
+  await until(() => s.state.failure !== null, 'why')
+  s.dismiss('failure')
+  assert.equal(s.state.failure, null)
 })
 
 test('what fails is said, and takes nothing away from what is open', async () => {

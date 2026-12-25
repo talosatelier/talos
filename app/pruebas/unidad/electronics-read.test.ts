@@ -78,6 +78,7 @@ test('the state and the list: what is odd is left out, and never breaks the page
   assert.deepEqual(readState({ estado: null, fallo: null }), { running: null, failure: null, done: null })
   assert.equal(readState({ estado: { do: 'open', design: { source: 'example', id: 'leg' }, fase: 'reading' } }).running?.phase, 'reading')
   for (const x of [null, 3, 'x', [], { estado: 7 }, { hecho: {} }, { fallo: [] }]) assert.doesNotThrow(() => readState(x), JSON.stringify(x))
-  assert.deepEqual(readList({ designs: [{ id: 'leg', name: null, sha256: null }], more: 2 }), { designs: [{ id: 'leg', name: null, sha256: null }], more: 2 })
+  const list = { designs: [{ id: 'leg', name: null, sha256: null }], misnamed: ['My leg.json'], more: 2, project: true, trouble: null }
+  assert.deepEqual(readList(list), list)
   assert.deepEqual([nameIn({ format: 'talos-electronics/1', name: { en: 'a', es: 'b' } }), nameIn({ format: 'talos-electronics/1', name: 'a' }), nameIn(null)], [{ en: 'a', es: 'b' }, null, null])
 })

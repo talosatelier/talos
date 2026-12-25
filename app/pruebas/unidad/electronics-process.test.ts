@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import test, { after } from 'node:test'
@@ -178,14 +178,95 @@ test('it does not read through links, from pipes, nor more than the most', async
   assert.ok(statSync(join(folder, 'big.glb')).size > 32 << 20)
 })
 
-test('a folder of designs that is a link out of the project is not followed', async () => {
+const NOTHING = { designs: [], misnamed: [], more: 0, project: true, trouble: null }
+
+test('a folder of designs that is a link out of the project is not followed, and it is said', async () => {
   const { e, project } = bench('good')
   const outside = join(project, '..', 'outside')
   mkdirSync(outside)
   writeFileSync(join(outside, 'mine.json'), JSON.stringify(designOf()))
   rmSync(join(project, 'electronics'), { recursive: true })
   symlinkSync(outside, join(project, 'electronics'))
-  assert.deepEqual(await e.list(), { designs: [], more: 0 })
+  assert.deepEqual(await e.list(), { ...NOTHING, trouble: '«electronics» no es una carpeta de dentro de este proyecto: no se lee nada de ella.' })
+})
+
+test('a folder of designs, or of parts, that is a link to another one of the project is that one', async () => {
+  const { e, project, ended } = bench('good')
+  const design = designOf({ id: 'mine' })
+  design.components[0]!.part = 'my-board'
+  mkdirSync(join(project, 'docs', 'boards'), { recursive: true })
+  writeFileSync(join(project, 'docs', 'mine.json'), JSON.stringify(design))
+  writeFileSync(join(project, 'docs', 'boards', 'my-board.json'), JSON.stringify(partOf('moteus-c1')))
+  rmSync(join(project, 'electronics'), { recursive: true })
+  symlinkSync(join(project, 'docs'), join(project, 'electronics'))
+  symlinkSync(join(project, 'docs', 'boards'), join(project, 'docs', 'parts'))
+  const list = await e.list()
+  assert.deepEqual([list.trouble, list.designs.map((d) => d.id)], [null, ['mine']])
+  await e.do(OWN)
+  await ended()
+  assert.deepEqual([e.ahora().fallo, e.ahora().hecho?.sha256], [null, list.designs[0]!.sha256])
+  writeFileSync(join(project, 'docs', 'boards', 'my-board.json'), `${JSON.stringify(partOf('moteus-c1'))} `)
+  assert.notEqual((await e.list()).designs[0]!.sha256, list.designs[0]!.sha256, 'a part that changes there is seen')
+})
+
+test('«there are no designs» is only said when the folder is not there; if it cannot be read, why', async () => {
+  const { e, project, save } = bench('good')
+  save('mine', designOf({ id: 'mine' }))
+  const folder = join(project, 'electronics')
+  if (process.getuid?.() !== 0) {
+    chmodSync(folder, 0)
+    try {
+      assert.deepEqual(await e.list(), { ...NOTHING, trouble: 'TALOS no tiene permiso para leer la carpeta «electronics» del proyecto.' })
+    } finally {
+      chmodSync(folder, 0o755)
+    }
+  }
+  rmSync(folder, { recursive: true })
+  assert.deepEqual(await e.list(), NOTHING)
+  writeFileSync(folder, 'not a folder')
+  assert.match((await e.list()).trouble!, /no es una carpeta/)
+  rmSync(project, { recursive: true })
+  assert.match((await e.list()).trouble!, /ENOENT/, 'it is the project that is not there')
+})
+
+test('a file with a name a design cannot have is on the list, apart: it is not opened, but it is not hidden', async () => {
+  const { e, project, save } = bench('good')
+  save('mine', designOf({ id: 'mine' }))
+  for (const f of ['Biped.json', 'my robot.json', 'leg.JSON', 'notes.txt']) writeFileSync(join(project, 'electronics', f), '{}')
+  const list = await e.list()
+  assert.deepEqual([list.designs.map((d) => d.id), list.misnamed, list.more], [['mine'], ['Biped.json', 'leg.JSON', 'my robot.json'], 0])
+})
+
+test('without a project it is said that there is none; an example is opened all the same, and a design of a project is not', async () => {
+  const { e, x, ended, previews, started } = bench('good')
+  x.project = null
+  assert.deepEqual(await e.list(), { ...NOTHING, project: false })
+  assert.equal(code(await e.do(OWN)), 'sin_proyecto')
+  assert.deepEqual(await e.do(EXAMPLE), { ok: true })
+  await ended()
+  assert.deepEqual([e.ahora().fallo, e.ahora().hecho?.design.id, (await e.read({ file: 'design.json' })).ok], [null, 'leg', true])
+  const { args } = started().at(-1)!
+  assert.equal(args[args.indexOf('--project') + 1], previews)
+  assert.equal(readdirSync(previews).length, 1)
+})
+
+test('what is not opened leaves nothing behind', async () => {
+  const { e, ended, previews } = bench('good')
+  await e.do(EXAMPLE)
+  await ended()
+  const open = readdirSync(previews)
+  for (let i = 0; i < 3; i++) {
+    await e.do({ do: 'open', design: { source: 'project', id: 'none' } })
+    await ended()
+    assert.ok(e.ahora().fallo)
+  }
+  await until(() => readdirSync(previews).length === 1, 'those of the ones that failed, cleared')
+  assert.deepEqual(readdirSync(previews), open)
+  const slow = bench('slow')
+  await slow.e.do(EXAMPLE)
+  await until(() => slow.started().length === 1, 'the program')
+  await slow.e.cancelar()
+  await until(() => existsSync(slow.previews) && readdirSync(slow.previews).length === 0, 'that of the one that was stopped, cleared')
 })
 
 test('only one at a time; stopping it leaves nothing running nor half made; on changing project, what was open goes', async () => {
@@ -204,6 +285,6 @@ test('only one at a time; stopping it leaves nothing running nor half made; on c
   assert.equal(code(await other.e.read({ file: 'design.json' })), 'no_esta')
   assert.deepEqual(readdirSync(other.previews), [])
   x.project = null
-  assert.deepEqual(await e.list(), { designs: [], more: 0 })
+  assert.deepEqual(await e.list(), { ...NOTHING, project: false })
   void previews
 })

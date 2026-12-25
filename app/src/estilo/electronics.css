@@ -38,6 +38,7 @@
   font-size: var(--letra-peq); line-height: var(--interlineado-peq); }
 .electronics-bar { background: var(--fondo-suave); }
 .electronics-bar > span { min-width: 0; overflow-wrap: anywhere; user-select: text; }
+.electronics-bar > .boton-icono { flex: 0 0 auto; }
 .electronics-paper { color: var(--tinta-2); }
 .electronics-paper p { margin: 0; min-width: 0; user-select: text; }
 .electronics-paper b { font-weight: var(--peso-fuerte); }

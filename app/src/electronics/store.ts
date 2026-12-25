@@ -28,6 +28,10 @@ export interface OpenDesign {
   sha256: string | null
   index: Indexed
 }
+/** A component of an assembly of the project, as the 3D has it. */
+export interface Wanted { assembly: string; id: string }
+/** Why what was asked for is not on screen. `absent`: the design is of its assembly and does not have it. `elsewhere`: it is not of it. */
+export interface NotHere extends Wanted { why: 'absent' | 'elsewhere' }
 export interface ElectronicsState {
   open: boolean
   view: ReadyView
@@ -37,7 +41,7 @@ export interface ElectronicsState {
   cannot: string | null
   running: Running | null
   failure: Failure | null
-  /** The designs of the project; null until read. */
+  /** The designs of the project; null until read, and if they cannot be read. */
   list: DesignList | null
   listTrouble: string | null
   design: OpenDesign | null
@@ -46,6 +50,8 @@ export interface ElectronicsState {
   /** With a design open, the page of the designs is on screen to change it. */
   choosing: boolean
   selection: Selection | null
+  /** The component it was come in from, if the design that is open has nothing to say of it. */
+  notHere: NotHere | null
   /** What is lit: what goes with what is chosen, or all that one finding is about. */
   related: Related | null
   /** The finding whose places are lit, by its place in the list; with it, nothing is chosen. */
@@ -74,16 +80,23 @@ export const sameDesign = (a: DesignRef, b: DesignRef): boolean => a.source === 
 
 const NONE = { functions: new Set<Function>(), voltages: new Set<number | null>() } as const
 const quiet = (): ElectronicsState => ({
-  open: false, view: 'wiring', can: null, cannot: null, running: null, failure: null, list: null, listTrouble: null, design: null, reading: false, choosing: false, selection: null, related: null, finding: null, focus: null,
+  open: false, view: 'wiring', can: null, cannot: null, running: null, failure: null, list: null, listTrouble: null, design: null, reading: false, choosing: false, selection: null, notHere: null, related: null, finding: null, focus: null,
   hidden: NONE, mechanics: true, ghost: GHOST.start, explode: 0, flow: false, byFunction: false, from: { view: 'iso', n: 0 }, pointed: 0, zoom: 1,
 })
 
 /** The file of the design it was opened from is no longer that one. Null: it is not known. */
 export function changed(s: ElectronicsState): boolean | null {
-  if (!s.design || s.design.ref.source === 'example' || s.list === null || s.design.sha256 === null) return s.design?.ref.source === 'example' ? false : null
-  const now = s.list.designs.find((d) => d.id === s.design!.ref.id)
-  return now ? (now.sha256 === null ? null : now.sha256 !== s.design.sha256) : true
+  const { design, list } = s
+  if (!design) return null
+  if (design.ref.source === 'example') return false
+  if (list === null || design.sha256 === null) return null
+  const now = list.designs.find((d) => d.id === design.ref.id)
+  if (now) return now.sha256 === null ? null : now.sha256 !== design.sha256
+  // It may be one of those that do not fit in the list.
+  return list.more > 0 ? null : true
 }
+/** It has been looked at, and it cannot be known. */
+export const unsure = (s: ElectronicsState): boolean => s.design !== null && (s.list !== null || s.listTrouble !== null) && changed(s) === null
 
 export class Electronics {
   state: ElectronicsState = quiet()
@@ -98,7 +111,7 @@ export class Electronics {
   private confirmed = false
   private files = new Map<string, Promise<Uint8Array>>()
   /** What is to be chosen as soon as a design that has it is open: it was come in from its card in the assembly. */
-  private wanted: string | null = null
+  private wanted: Wanted | null = null
   /** «Open another» was asked for while one was opening: that one does not take the person away when it is done. */
   private elsewhere = false
 
@@ -130,9 +143,9 @@ export class Electronics {
 
   // ---------------------------------------------------------------- in, out and around
 
-  /** `component`: the one chosen in the assembly, to find it here if the design has it. */
-  enter(component?: string): void {
-    this.put({ open: true })
+  /** `component`: the one chosen in the assembly, to find it here if the design is of it and has it. */
+  enter(component?: Wanted): void {
+    this.put({ open: true, notHere: null })
     this.wanted = component ?? null
     this.findWanted()
     void this.ask()
@@ -141,6 +154,21 @@ export class Electronics {
 
   leave(): void {
     this.put({ open: false })
+  }
+
+  /** The two things that may be missing: the program and the designs. */
+  async lookAgain(): Promise<void> {
+    await Promise.all([this.ask(), this.readList()])
+  }
+
+  /** Somebody may have written in the project: with the page open, it is looked at again. */
+  refresh(): void {
+    if (this.state.open) void this.readList()
+  }
+
+  /** What was said has been read. */
+  dismiss(what: 'failure' | 'notHere'): void {
+    this.put({ [what]: null })
   }
 
   show(view: ReadyView): void {
@@ -165,9 +193,11 @@ export class Electronics {
     const listing = ++this.listing
     let read: Partial<ElectronicsState>
     try {
-      read = { list: readList(await this.bridge.lista()), listTrouble: null }
+      const list = readList(await this.bridge.lista())
+      // What it was before is of no use: nobody knows whether it still is.
+      read = list.trouble === null ? { list, listTrouble: null } : { list: null, listTrouble: list.trouble }
     } catch {
-      read = { listTrouble: t('electronics.list.trouble') }
+      read = { list: null, listTrouble: t('electronics.list.trouble') }
     }
     if (listing === this.listing) this.put(read)
   }
@@ -221,7 +251,7 @@ export class Electronics {
     const again = before !== null && sameDesign(before.ref, ref)
     const selection = again && this.state.selection && exists(found, this.state.selection) ? this.state.selection : null
     this.put({
-      reading: false, choosing: this.elsewhere, failure: null, design: { ref, turn, sha256, index: found }, selection, related: related(found, selection), finding: null,
+      reading: false, choosing: this.elsewhere, failure: null, notHere: null, design: { ref, turn, sha256, index: found }, selection, related: related(found, selection), finding: null,
       focus: again && this.state.focus !== null && found.components.has(this.state.focus) ? this.state.focus : null, ...(again ? {} : { hidden: NONE, explode: 0, zoom: 1 }),
     })
     this.findWanted()
@@ -262,11 +292,13 @@ export class Electronics {
   select(selection: Selection | null): void {
     const { design, focus } = this.state
     if (!design || (selection && !exists(design.index, selection))) return
+    // With something else chosen, what was come in for is no longer waited for.
+    if (selection) this.wanted = null
     const lit = related(design.index, selection)
     let board = focus
     if (selection?.kind === 'component') board = selection.id
     else if (selection?.kind === 'pin' && (focus === null || !lit!.components.has(focus))) board = splitPin(selection.id).component
-    this.put({ selection, related: lit, finding: null, focus: board })
+    this.put({ selection, related: lit, finding: null, focus: board, ...(selection ? { notHere: null } : {}) })
   }
 
   /** All that a finding is about, lit at once: one of a hundred wires is one thing that is wrong. Again, and it is put out. */
@@ -290,9 +322,13 @@ export class Electronics {
   }
 
   private findWanted(): void {
-    if (this.wanted === null || !this.state.design?.index.components.has(this.wanted)) return
-    this.select({ kind: 'component', id: this.wanted })
-    this.wanted = null
+    const { wanted, state: { design } } = this
+    if (wanted === null || !design) return
+    const its = design.index.opened.design.assembly === wanted.assembly
+    if (its && design.index.components.has(wanted.id)) return this.select({ kind: 'component', id: wanted.id })
+    // Two robots may have a «battery»: the card of another one does not answer for this one.
+    this.select(null)
+    this.put({ notHere: { ...wanted, why: its ? 'absent' : 'elsewhere' } })
   }
 
   // ---------------------------------------------------------------- how it is looked at

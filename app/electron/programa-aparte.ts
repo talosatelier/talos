@@ -150,6 +150,10 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
   protected abstract vale(q: Q): boolean
   /** Por qué no se puede hacer esto en el proyecto abierto, o null. Si falla, es que no se ha podido leer. */
   protected abstract impide(p: P): Promise<string | null>
+  /** The folder this is asked for in: that of the open project. Null: there is none, and it cannot be done without it. */
+  protected folderFor(_p: P): string | null {
+    return this.d.proyecto()
+  }
   /** Lanza lo suyo (`lanzar`) y lo sigue (`correr`). */
   protected abstract hacer(p: P, proyecto: string, donde: Sitio, mia: number): void
 
@@ -221,7 +225,7 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
     if (!p) return no('peticion_mala', this.palabras.peticionMala())
     if (turno !== this.turno) return no('sin_proyecto', this.palabras.cambioProyecto())
     if (this.e.estado) return no('ocupado', this.palabras.ocupado())
-    const proyecto = this.d.proyecto()
+    const proyecto = this.folderFor(p)
     if (!proyecto) return no('sin_proyecto', this.palabras.sinProyecto())
     const donde = this.d.donde()
     if ('motivo' in donde) return no(this.codigoSinPrograma, donde.motivo)
@@ -242,7 +246,7 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
       this.poner({ estado: null, fallo: null })
       return r
     }
-    if (this.d.proyecto() !== proyecto) return quitar(no('sin_proyecto', this.palabras.cambioProyecto()))
+    if (this.folderFor(p) !== proyecto) return quitar(no('sin_proyecto', this.palabras.cambioProyecto()))
     if (!leido) return quitar(no('sin_servicio', this.palabras.noLee()))
     if (impide !== null) return quitar(no('peticion_mala', impide))
     try {

@@ -55,17 +55,18 @@ const WORDS: Palabras = {
   noSeEntiende: () => tr('electronics.program.notUnderstood'),
 }
 
-/** Whatever the disk takes, up to the limit; null if it does not answer or fails. */
-async function within<T>(p: Promise<T>): Promise<T | null> {
+/** Whatever the disk takes, up to the limit: past it, it fails with `ETIMEDOUT`. */
+async function inTime<T>(p: Promise<T>): Promise<T> {
   let clock: NodeJS.Timeout | undefined
   try {
-    return await Promise.race([p, new Promise<null>((done) => { clock = setTimeout(() => done(null), DISK_MS) })])
-  } catch {
-    return null
+    return await Promise.race([p, new Promise<never>((_, fails) => { clock = setTimeout(() => fails(Object.assign(new Error('the disk does not answer'), { code: 'ETIMEDOUT' })), DISK_MS) })])
   } finally {
     clearTimeout(clock)
   }
 }
+/** The same; null if it does not answer or fails. */
+const within = <T>(p: Promise<T>): Promise<T | null> => inTime(p).catch(() => null)
+const codeOf = (e: unknown): string => (e as NodeJS.ErrnoException).code ?? '?'
 
 /** A normal file of that folder of at most `max` bytes, without following links or waiting for whoever writes in a pipe. */
 async function readNormal(folder: string, file: string, max: number): Promise<Buffer> {
@@ -85,14 +86,25 @@ async function readNormal(folder: string, file: string, max: number): Promise<Bu
 
 const hashOf = (b: Uint8Array | string): string => createHash('sha256').update(b).digest('hex')
 
+/** It is there and it is not a folder of the project. */
+class Outside extends Error {}
+/** A folder of the project, where it really is: a link takes it to another one of the project, and to nowhere else. As the program does. */
+async function folderOf(project: string, ...name: string[]): Promise<string> {
+  const folder = await realpath(join(project, ...name))
+  if (!folder.startsWith(project + sep)) throw new Outside(name.join(sep))
+  return folder
+}
+
+interface Parts { folder: string; ids: ReadonlySet<string> }
 /** The parts written beside the designs, by their id. */
-async function partsIn(folder: string): Promise<Set<string>> {
-  const names = await within(readdir(join(folder, PARTS))) ?? []
-  return new Set(names.flatMap((x) => (x.endsWith('.json') && isDesignId(x.slice(0, -5)) ? [x.slice(0, -5)] : [])))
+async function partsIn(project: string): Promise<Parts> {
+  const folder = await within(folderOf(project, FOLDER, PARTS))
+  const names = folder === null ? [] : await within(readdir(folder)) ?? []
+  return { folder: folder ?? '', ids: new Set(names.flatMap((x) => (x.endsWith('.json') && isDesignId(x.slice(0, -5)) ? [x.slice(0, -5)] : []))) }
 }
 
 /** Of a design and of those parts of the project it names: any of them changes, and it is another one. `read`: those already read. */
-async function fingerprint(folder: string, design: Buffer, parts: ReadonlySet<string>, read = new Map<string, Promise<string>>()): Promise<string> {
+async function fingerprint(design: Buffer, { folder, ids: parts }: Parts, read = new Map<string, Promise<string>>()): Promise<string> {
   const own = hashOf(design)
   if (parts.size === 0) return own
   let named: string[] = []
@@ -102,7 +114,7 @@ async function fingerprint(folder: string, design: Buffer, parts: ReadonlySet<st
   } catch { /* the program is the one that says what is wrong in it */ }
   if (named.length === 0) return own
   const each = await Promise.all(named.map((p) => {
-    if (!read.has(p)) read.set(p, readNormal(folder, join(PARTS, `${p}.json`), MAX_PART).then(hashOf, () => 'unread'))
+    if (!read.has(p)) read.set(p, readNormal(folder, `${p}.json`, MAX_PART).then(hashOf, () => 'unread'))
     return read.get(p)!.then((h) => `${p} ${h}`)
   }))
   return hashOf([own, ...each].join('\n'))
@@ -120,6 +132,8 @@ export class Electronics extends ProgramaAparte<Request, CanDo, ElectronicsData,
   /** Where the design that is open is. */
   private preview: string | null = null
   private opened = 0
+  /** That of the one being opened: it is only kept if it ends well. */
+  private making: string | null = null
 
   protected leerQuePuede(lines: Record<string, unknown>[]): CanDo | null {
     const x = lines.find((l) => objeto(l.electronics))
@@ -158,10 +172,25 @@ export class Electronics extends ProgramaAparte<Request, CanDo, ElectronicsData,
     return Promise.resolve(null)
   }
 
+  /** An example is of no project: without one, the program is given the folder of the previews, which it does not look at. */
+  protected override folderFor(p: Request): string | null {
+    return super.folderFor(p) ?? (p.design.source === 'example' ? this.d.previewFolder : null)
+  }
+
+  protected override poner(e: State): void {
+    // It has failed or it has been stopped: what it left half made goes with it.
+    if (e.estado === null && this.making !== null) {
+      if (this.making !== this.preview) void within(rm(this.making, { recursive: true, force: true }))
+      this.making = null
+    }
+    super.poner(e)
+  }
+
   protected hacer(p: Request, project: string, where: Sitio, mine: number): void {
     // Its folder is made on the way: it is waited for as if it were part of the program.
     void this.prepare(p, project).then(({ folder, sha256 }) => {
       if (this.vuelta !== mine) return void within(rm(folder, { recursive: true, force: true }))
+      this.making = folder
       const args = ['make', '--project', project, '--request', JSON.stringify({ do: 'open', design: p.design }), '--preview', folder]
       this.correr(this.lanzar(where, args), p, mine, (said) => this.finish(p, mine, folder, sha256, said))
     }).catch((e: unknown) => {
@@ -174,10 +203,15 @@ export class Electronics extends ProgramaAparte<Request, CanDo, ElectronicsData,
 
   private async prepare(p: Request, project: string): Promise<{ folder: string; sha256: string | null }> {
     // Read before the program does: if somebody writes it in between, it is said that it has changed, and never the other way round.
-    const sha256 = p.design.source === 'project' ? await within(this.designs(project).then(async (f) => fingerprint(f, await readNormal(f, `${p.design.id}.json`, MAX_DESIGN), await partsIn(f)))) : null
+    const sha256 = p.design.source === 'project' ? await within(this.fingerprintOf(project, p.design.id)) : null
     // A new folder each time: whoever is reading the one before does not find half of each.
     await mkdir(this.d.previewFolder, { recursive: true })
     return { folder: await mkdtemp(join(this.d.previewFolder, 'design-')), sha256 }
+  }
+
+  private async fingerprintOf(project: string, id: string): Promise<string> {
+    const root = await realpath(project)
+    return fingerprint(await readNormal(await folderOf(root, FOLDER), `${id}.json`, MAX_DESIGN), await partsIn(root))
   }
 
   private finish(p: Request, mine: number, folder: string, sha256: string | null, said: Record<string, unknown>): void {
@@ -205,13 +239,6 @@ export class Electronics extends ProgramaAparte<Request, CanDo, ElectronicsData,
     await this.clearPreviews(null)
   }
 
-  /** The folder of the designs, only if it is really in the project: a link in its place does not take the page anywhere else. */
-  private async designs(project: string): Promise<string> {
-    const folder = join(await realpath(project), FOLDER)
-    if ((await realpath(folder)) !== folder) throw new Error(FOLDER)
-    return folder
-  }
-
   /** A file of the design that is open, by its name in the contract. */
   async read(x: unknown): Promise<{ ok: true; bytes: Uint8Array } | Refused> {
     const file = objeto(x)?.file
@@ -221,15 +248,37 @@ export class Electronics extends ProgramaAparte<Request, CanDo, ElectronicsData,
     return b ? { ok: true, bytes: new Uint8Array(b) } : (no('no_esta', tr('electronics.program.fileGone', { file })) as Refused)
   }
 
-  /** The designs of the open project, by their name. One that cannot be read is said, never left out. What is in the folder of its parts is not a design. */
+  /**
+   * The designs of the open project, by their name. One that cannot be read is said, never left out; nor is a file whose name a design cannot
+   * have. That there are none is only said if their folder is not there or has none; otherwise, why it is not known. What is in the folder of
+   * its parts is not a design.
+   */
   async list(): Promise<DesignList> {
     const project = this.d.proyecto()
-    const folder = project && await within(this.designs(project))
-    if (!folder) return { designs: [], more: 0 }
-    const names = (await within(readdir(folder)) ?? []).flatMap((x) => (x.endsWith('.json') && isDesignId(x.slice(0, -5)) ? [x.slice(0, -5)] : [])).sort()
-    const more = names.splice(MAX_DESIGNS).length
+    const nothing: DesignList = { designs: [], misnamed: [], more: 0, project: project !== null, trouble: null }
+    if (project === null) return nothing
+    let root: string
+    let folder: string
+    let files: string[]
+    try {
+      root = await inTime(realpath(project))
+    } catch (e) {
+      return { ...nothing, trouble: tr('electronics.list.failed', { why: codeOf(e) }) }
+    }
+    try {
+      folder = await inTime(folderOf(root, FOLDER))
+      files = (await inTime(readdir(folder))).filter((x) => /\.json$/i.test(x)).sort()
+    } catch (e) {
+      const why = codeOf(e)
+      if (why === 'ENOENT') return nothing
+      return { ...nothing, trouble: e instanceof Outside || why === 'ENOTDIR' ? tr('electronics.list.outside') : why === 'EACCES' || why === 'EPERM' ? tr('electronics.list.permission') : tr('electronics.list.failed', { why }) }
+    }
+    const named = (x: string) => x.endsWith('.json') && isDesignId(x.slice(0, -5))
+    const names = files.filter(named).map((x) => x.slice(0, -5))
+    const misnamed = files.filter((x) => !named(x))
+    const more = names.splice(MAX_DESIGNS).length + misnamed.splice(MAX_DESIGNS).length
     const designs: DesignEntry[] = []
-    const parts = await partsIn(folder)
+    const parts = await partsIn(root)
     const read = new Map<string, Promise<string>>()
     for (const id of names) {
       const b = await within(readNormal(folder, `${id}.json`, MAX_DESIGN))
@@ -237,8 +286,8 @@ export class Electronics extends ProgramaAparte<Request, CanDo, ElectronicsData,
       try {
         if (b) name = nameIn(JSON.parse(b.toString('utf8')))
       } catch { /* half written, or not a design: its row says that it cannot be read */ }
-      designs.push({ id, name, sha256: b && await within(fingerprint(folder, b, parts, read)) })
+      designs.push({ id, name, sha256: b && await within(fingerprint(b, parts, read)) })
     }
-    return { designs, more }
+    return { ...nothing, designs, misnamed, more }
   }
 }

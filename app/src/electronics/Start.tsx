@@ -8,6 +8,7 @@ import type { Electronics, ElectronicsState } from './store.ts'
 export function Start({ store, state }: { store: Electronics; state: ElectronicsState }): ReactElement {
   const { list, listTrouble, can, cannot, running, reading, design } = state
   const busy = running !== null || reading
+  const again = <button type="button" className="boton boton--contorno boton--peq" onClick={() => void store.lookAgain()} data-hace="electronics-look-again">{t('electronics.askAgain')}</button>
   return (
     <div className="electronics-start" data-electronics-start>
       <div className="electronics-start__width">
@@ -18,8 +19,9 @@ export function Start({ store, state }: { store: Electronics; state: Electronics
 
         <section aria-label={t('electronics.start.project')}>
           <h2 className="rotulo-gris">{t('electronics.start.project')}</h2>
-          {listTrouble !== null ? <p className="parrafo estado--mirar" role="alert">{listTrouble}</p> : list === null ? <p className="parrafo" role="status">{t('electronics.start.reading')}</p>
-            : list.designs.length === 0 ? <p className="parrafo" data-no-designs>{t('electronics.start.none')}</p> : (
+          {listTrouble !== null ? <><p className="parrafo estado--mirar" role="alert" data-list-trouble>{listTrouble}</p>{again}</> : list === null ? <p className="parrafo" role="status">{t('electronics.start.reading')}</p>
+            : !list.project ? <p className="parrafo" data-no-project>{t('electronics.start.noProject')}</p>
+            : list.designs.length + list.misnamed.length === 0 ? <p className="parrafo" data-no-designs>{t('electronics.start.none')}</p> : (
               <div className="lista">
                 {list.designs.map((d) => (
                   <button key={d.id} type="button" className="fila fila--doble" disabled={busy || cannot !== null} onClick={() => void store.openDesign({ source: 'project', id: d.id })} data-hace="electronics-open-own" data-design={d.id}>
@@ -27,11 +29,18 @@ export function Start({ store, state }: { store: Electronics; state: Electronics
                     <span className="fila__cuerpo"><span className="fila__texto">{d.name ? say(d.name) : d.id}</span><span className={d.name ? 'fila__sub' : 'fila__sub estado--mirar'}>{d.name ? `electronics/${d.id}.json` : t('electronics.start.unreadable')}</span></span>
                   </button>
                 ))}
+                {list.misnamed.map((f) => (
+                  <button key={f} type="button" className="fila fila--doble" disabled data-hace="electronics-misnamed" data-misnamed={f}>
+                    <span className="fila__guia"><IconElectronics /></span>
+                    <span className="fila__cuerpo"><span className="fila__texto">{f}</span><span className="fila__sub estado--mirar">{t('electronics.start.misnamed')}</span></span>
+                  </button>
+                ))}
               </div>
             )}
           {list !== null && list.more > 0 && <p className="parrafo texto-mini">{t('electronics.start.more', { n: list.more })}</p>}
         </section>
 
+        {can === null && cannot === null && <p className="parrafo" role="status" data-asking>{t('electronics.start.asking')}</p>}
         {can !== null && can.examples.length > 0 && (
           <section aria-label={t('electronics.start.examples')}>
             <h2 className="rotulo-gris">{t('electronics.start.examples')}</h2>
@@ -51,6 +60,7 @@ export function Start({ store, state }: { store: Electronics; state: Electronics
           <p className="parrafo">{t('electronics.start.how.text')}</p>
           <blockquote className="electronics-start__sample">{t('electronics.start.how.sample')}</blockquote>
           <p className="parrafo">{t('electronics.start.how.then')}</p>
+          {list !== null && list.project && again}
         </section>
       </div>
     </div>

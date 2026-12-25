@@ -178,7 +178,7 @@ export const readWhatCan = (x: unknown): WhatCan => obj<WhatCan>({
   parts: list(obj<LibraryEntry>({ id: fileId, name, maker: name, kind: name }), 5000),
 })(x, '')
 export const readList = (x: unknown): DesignList => obj<DesignList>({
-  designs: list(obj<DesignEntry>({ id: fileId, name: maybe(text), sha256: maybe(matching(/^[0-9a-f]{64}$/)) }), 500), more: int(0),
+  designs: list(obj<DesignEntry>({ id: fileId, name: maybe(text), sha256: maybe(matching(/^[0-9a-f]{64}$/)) }), 500), misnamed: list(str(1000), 500), more: int(0), project: bool, trouble: maybe(str()),
 })(x, '')
 /** The name a file of the project gives its design, or null if it is not one. It is read whole when it is opened. */
 export function nameIn(x: unknown): Text | null {
