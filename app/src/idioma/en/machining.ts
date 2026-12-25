@@ -236,7 +236,7 @@ export const MACHINING: Traduccion<typeof ES> = {
   'machining.change.m6.off': 'only with LinuxCNC. With {controller}, a change inside the file gives an error, or it may go on cutting without stopping.',
   'machining.tools': 'Tool magazine',
   'machining.tools.help': 'Only the ones listed here are used.',
-  'machining.tools.typical': 'The reference ones are common tools, without brand or data sheet: what is marked «supposed» when you open one is a typical value. Write that of yours.',
+  'machining.tools.typical': 'The reference ones are common tools, without brand or data sheet: what is marked “supposed” when you open one is a typical value. Write that of yours.',
   'machining.tools.add': 'Add a tool',
   'machining.tools.reference': 'Back to the reference ones',
   'machining.tools.remove': 'Remove {tool}',

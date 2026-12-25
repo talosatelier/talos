@@ -91,7 +91,10 @@ Around those checks:
 
 On `main`, and not in the `v0.1.0-beta` packages:
 
-- **Machining** and **Export**, both described above.
+- **Machining** and **Export**, both described above. *Machining* says that nothing it writes has been cut on a real machine
+  yet, and marks what is supposed of each reference machine and tool. It drills blind holes drawn with a flat bottom,
+  finishes round floors, such as a bowl's, and offers to cut from a sheet, with tabs, a round part that a vise cannot hold.
+  Its LinuxCNC files raise the tool after each change, and a plan that would take too much memory stops and says so.
 - **Bigger robots.** `simulate` goes through a robot with 15 motors, and the receipt of `holds` for one stays within its
   size limit. That `holds` calculation still takes longer than a job is given: check it by parts, one assembly per leg.
 - **Stricter checks.** `fits` now looks at the head of each screw against the bought components it holds and the printed
