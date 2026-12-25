@@ -7,7 +7,7 @@ Between the app (`app/electron/electronics.ts`, `app/src/electronics/`), whoever
 | File | What |
 |---|---|
 | `design.schema.json` | a design: components, lines, cables and wires. What is written in `<project>/electronics/<id>.json` |
-| `part.schema.json` | a part of the library: how it is drawn, its pins, what is inside and its figures |
+| `part.schema.json` | a part: how it is drawn, its pins, what is inside and its figures. One of the library, or one of the project, in `<project>/electronics/parts/<id>.json` |
 | `opened.schema.json` | `design.json` of the preview: a design, its parts and its check |
 
 One JSON line per thing said, exit code 0 done, 1 could not be done, 2 bad request, 128 + signal stopped: as in
@@ -39,14 +39,39 @@ Answers `{"done": {"id": "preview"}}`. It writes nothing in the project. A desig
 
 Phases (`phase`): `reading`, `mechanics` (only of an example), `checking`, `saving`.
 Codes of `failure`: `bad_request`, `no_design` (there is none with that id), `design_unreadable` (with the place: `wires[3].awg`),
-`unknown_part`, `too_big` (over 16 MB), `no_permission`, `no_space`, `bad_folder`, `internal`. A `failure` carries `text`, in English, and
+`unknown_part` (it is neither in the library nor in the project), `part_twice` (one of the project with the `id` of one of the library), `too_big` (a design, or
+the parts of the project it names between them all, over 16 MB; one of those parts, over 1 MB; components with more than 5000 pins between them all; its parts, with more
+than 20 000 legs, chips, shapes, holes, points of an outline and ways between them all; supplies one
+after another too many times to be followed), `no_permission`, `no_space`, `bad_folder`, `internal`. A `failure` carries `text`, in English, and
 `texts`, in both languages.
 
 A design is read whole before anything is used: every field has to be there, and none that is not in its schema. Besides what the schema says, it stops:
 
 - two things with the same `id` in one list; an `id` that is not that of its file; a field written twice;
-- a pin, a component, a line or a cable that is not there, and a part that is not in the library;
+- a pin, a component, a line or a cable that is not there, and a part that is neither in the library nor in the project;
 - a `rotation` that is not a rotation, and an `i2c_address` that its part cannot have.
+
+A text is measured as the page does, in UTF-16 units: an emoji counts as two.
+
+## A part of the project
+
+What the library does not have (a board of one's own, a battery, a plug) is written in `<project>/electronics/parts/<id>.json`, as `part.schema.json` says, and the
+`part` of a component names it by its `id`. It is read when the design that is opened names it; the others in the folder are not looked at, and `options` does not
+list them. It never takes the place of one of the library: with the same `id` it is a failure, `part_twice`. A link does not take it out of the project.
+
+It is read as strictly as a design, and what is wrong is said with its file: `parts/my-board.json: pins[3].type`. What the rules and the page take for granted in the
+library is looked at here. Besides what the schema says, it stops:
+
+- a `model`: it is always null, and `shapes` and `board` are what is drawn. Files of others are not copied from a project;
+- two connectors, pins, chips, links, sources or `placed` with the same name; a chip called as a connector;
+- a pin that is not a way of a connector (`J2.1`), a way that has no pin, and a pin of a chip that does not begin with its name (`U1.PA15`);
+- a pin of `links` or of `banks` that is not there. Each pin is in one bank, and only in one: without it, it would not be drawn;
+- a `source` that is not in `sources`, and a `url` that is not `http://` or `https://`;
+- `out`, `along` or `axis` that are not of length 1, or `along` that is not square to `out`; two `rows` with an odd number of `ways`; more than one way, and no pitch;
+- a size of 0 or less, and an `outline` that goes round nothing;
+- a least supply over the greatest one, or that one over what it takes without harm; a negative current; a `default_address` that is not one of its `addresses`;
+- what is out of measure: places and sizes over 1000 mm, or 200 mm in a board; over 1000 V or 10 000 A; 100 connectors, 200 ways in each one, 2000 pins, 100 chips, 1000 links,
+  500 shapes, 300 `placed`, 500 holes, 400 points of an `outline`, or a package with more than 2000 legs in its name.
 
 ## Frames and places
 

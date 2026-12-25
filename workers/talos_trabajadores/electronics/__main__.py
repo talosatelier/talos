@@ -16,7 +16,7 @@ from ..comun import demostracion as D
 from . import RULES, VERSION, library, reading
 from .reading import Text, fail
 
-FOLDER = "electronics"
+FOLDER, PARTS = "electronics", "electronics/parts"
 SAID = {k: Text(*v) for k, v in {                                   # those of `comun`, which only speak English
     "no_permission": ("The folder of the preview cannot be written.", "No se puede escribir en la carpeta de la vista previa."),
     "no_space": ("The disk is full.", "No queda sitio en el disco."),
@@ -30,19 +30,54 @@ def what_there_is() -> dict:
             "parts": [{k: p[k] for k in ("id", "name", "maker", "kind")} for p in library.parts().values()]}
 
 
-def _of_project(project: Path, ident: str) -> dict:
-    folder, file = project / FOLDER, project / FOLDER / f"{ident}.json"
-    if folder.exists() and project.resolve() not in folder.resolve().parents:
-        raise fail("bad_folder", "The folder «electronics» is not a folder of this project: nothing is read from it.",
-                   "«electronics» no es una carpeta de este proyecto: no se lee nada de ella.")
-    if not file.is_file() or folder.resolve() not in file.resolve().parents:
-        raise fail("no_design", f"The project has no design «{ident}».", f"El proyecto no tiene ningún diseño «{ident}».")
+def _written(project: Path, name: str, ident: str, most: int) -> bytes | None:
+    """What there is in a file of this folder of the project, up to a byte over `most`, or None if it is not there. A link takes it nowhere else."""
+    folder = project / name
+    file = folder / f"{ident}.json"
     try:
+        if folder.exists() and project.resolve() not in folder.resolve().parents:
+            raise fail("bad_folder", f"The folder «{name}» is not a folder of this project: nothing is read from it.",
+                       f"«{name}» no es una carpeta de este proyecto: no se lee nada de ella.")
+        if not file.is_file() or folder.resolve() not in file.resolve().parents:
+            return None
         with file.open("rb") as f:
-            data = f.read(reading.MOST_BYTES + 1)
+            return f.read(most + 1)
     except PermissionError:
-        raise fail("no_permission", "The design cannot be read: TALOS has no permission.", "No se puede leer el diseño: TALOS no tiene permiso.") from None
-    return reading.design(reading.parsed(data), library.parts(), ident)
+        raise fail("no_permission", f"«{name}/{ident}.json» cannot be read: TALOS has no permission.",
+                   f"No se puede leer «{name}/{ident}.json»: TALOS no tiene permiso.") from None
+
+
+def _of_project(project: Path, ident: str) -> tuple[dict, dict]:
+    """(a design of the project, the parts it names, by their id): those of the library and those written beside it."""
+    data = _written(project, FOLDER, ident, reading.MOST_BYTES)
+    if data is None:
+        raise fail("no_design", f"The project has no design «{ident}».", f"El proyecto no tiene ningún diseño «{ident}».")
+    found, taken = {}, 0
+
+    def find(part: str) -> dict | None:
+        nonlocal taken
+        if part not in found:
+            written, ours = _written(project, PARTS, part, reading.MOST_PART_BYTES), library.parts().get(part)
+            if written is not None and ours is not None:
+                raise fail("part_twice", f"The part «{part}» is already in the library of TALOS: give another id to the one of the project.",
+                           f"La pieza «{part}» ya está en la biblioteca de TALOS: ponle otro id a la del proyecto.")
+            taken += len(written or b"")
+            if taken > reading.MOST_BYTES:
+                raise fail("too_big", "The parts of the project that this design names are over 16 MB.",
+                           "Las piezas del proyecto que nombra este diseño pasan de 16 MB.")
+            found[part] = ours if written is None else reading.part(reading.parsed(written, part), part)
+        return found[part]
+    design = reading.design(reading.parsed(data), find, ident)
+    return design, dict(sorted(found.items()))
+
+
+def _checked(design: dict, parts: dict) -> dict:
+    from . import rules
+    try:
+        return rules.check(design, parts)
+    except RecursionError:                                          # what feeds what is followed one inside another
+        raise fail("too_big", "The supplies of the design go one after another too many times to be followed.",
+                   "Las alimentaciones del diseño van una detrás de otra demasiadas veces para poder seguirlas.") from None
 
 
 def do(project: str, text: str, preview: str | None) -> dict:
@@ -51,13 +86,16 @@ def do(project: str, text: str, preview: str | None) -> dict:
         raise fail("bad_request", "The folder of the project is not there.", "La carpeta del proyecto no está.", asked=True)
     if not preview:
         raise fail("bad_request", "--preview is missing: the folder to leave it in.", "Falta --preview: la carpeta donde dejarlo.", asked=True)
-    from . import examples, rules
+    from . import examples
     D.decir({"phase": "reading"})
     folder, mechanics = Path(preview), []
     if source == "example" and ident not in examples.ALL:
         raise fail("no_design", f"There is no example «{ident}».", f"No hay ningún ejemplo «{ident}».")
-    design = examples.design(ident) if source == "example" else _of_project(Path(project), ident)
-    parts = {p: library.parts()[p] for p in sorted({c["part"] for c in design["components"]})}
+    if source == "example":
+        design = examples.design(ident)
+        parts = {p: library.parts()[p] for p in sorted({c["part"] for c in design["components"]})}
+    else:
+        design, parts = _of_project(Path(project), ident)
     try:
         folder.mkdir(parents=True, exist_ok=True)
         if source == "example":
@@ -66,7 +104,7 @@ def do(project: str, text: str, preview: str | None) -> dict:
                 import cadquery  # noqa: F401
             mechanics = examples.mechanics(ident, folder)
         D.decir({"phase": "checking"})
-        check = rules.check(design, parts)
+        check = _checked(design, parts)
         D.decir({"phase": "saving"})
         models = {}
         for ident_, p in parts.items():

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-electronic-part/1",
-  "title": "A part of the electronics library, by TALOS",
+  "title": "A part of the electronics, of the library of TALOS or of a project",
   "description": "A board, a motor, a battery, a fuse…: how it is drawn, its pins, what is inside it and its figures, each with its origin. In its own frame (mm): of a board, the origin is the centre of its top face, X to the right and Z out of the side of the components.",
   "type": "object",
   "additionalProperties": false,
@@ -488,7 +488,7 @@
           },
           "url": {
             "type": "string",
-            "pattern": "^https://"
+            "pattern": "^https?://"
           },
           "read": {
             "type": "string",

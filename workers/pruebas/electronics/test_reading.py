@@ -3,6 +3,7 @@ import copy
 import json
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from jsonschema import Draft202012Validator
 
@@ -64,7 +65,8 @@ MEANING = [
     (["components", 0, "settings", "i2c_address"], 0x29, "components[0].settings.i2c_address"), (["nets", 0, "pins", 0], "c:JP1.1", "nets[0].pins[0]"),
     (["nets", 0, "pins", 0], "a:JP1.99", "nets[0].pins[0]"), (["wires", 0, "net"], "m", "wires[0].net"), (["wires", 0, "cable"], "z", "wires[0].cable"),
     (["wires", 0, "to"], "b:JP9.1", "wires[0].to"), (["wires", 0, "path_mm", 0, 0], float("nan"), "wires[0].path_mm[0][0]"),
-    (["wires", 0, "path_mm", 0, 0], float("inf"), "wires[0].path_mm[0][0]")]
+    (["wires", 0, "path_mm", 0, 0], float("inf"), "wires[0].path_mm[0][0]"), (["nets", 0, "name"], "\U0001F916" * 51, "nets[0].name"),
+    (["\ud800"], 1, "\ufffd"), (["wires", 0, "d_mm"], 10**400, "wires[0].d_mm"), (["components", 0, "settings", "can_id"], 10**400, "components[0].settings.can_id")]
 
 
 class Reading(unittest.TestCase):
@@ -72,7 +74,7 @@ class Reading(unittest.TestCase):
         self.schema = Draft202012Validator(SCHEMA)
 
     def read(self, x, ident="mine"):
-        return reading.design(x, library.parts(), ident)
+        return reading.design(x, library.parts().get, ident)
 
     def wrong(self, x):
         with self.assertRaises(D.Fallo) as e:
@@ -101,6 +103,16 @@ class Reading(unittest.TestCase):
                 e = self.wrong(put(small(), path, value))
                 self.assertEqual(e.codigo, "design_unreadable")
                 self.assertIn(f"«{where}»", e.text["en"])
+                e.text["en"].encode("utf-8")                        # it can be said, whatever it quotes
+
+    def test_the_components_have_a_limit_of_pins(self):
+        x = small()
+        self.read(x)
+        pins = 2 * len(library.parts()["adafruit-4754-bno085"]["pins"])
+        with mock.patch.object(reading, "MOST_PINS", pins):
+            self.read(x)
+        with mock.patch.object(reading, "MOST_PINS", pins - 1):
+            self.assertEqual(self.wrong(x).codigo, "too_big")
 
     def test_a_part_that_is_not_there(self):
         e = self.wrong(put(small(), ["components", 1, "part"], "moteus-x9"))

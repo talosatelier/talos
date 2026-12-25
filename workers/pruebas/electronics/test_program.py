@@ -19,6 +19,7 @@ from talos_trabajadores import electronics
 from talos_trabajadores.comun import demostracion as D
 from talos_trabajadores.electronics import __main__ as P, examples, library, reading
 
+from .test_parts import board
 from .test_reading import small
 
 HERE = Path(__file__).resolve().parents[2]
@@ -47,6 +48,14 @@ class Answers(unittest.TestCase):
         file = self.project / "electronics" / f"{name}.json"
         file.write_text(design if isinstance(design, str) else json.dumps(design), encoding="utf-8")
         return file
+
+    def with_part(self, part=None, name="my-board"):
+        """The design with a part of the project in it, and that part, written."""
+        x = small()
+        x["components"].append({**x["components"][1], "id": "c", "part": name})
+        self.write(x)
+        (self.project / "electronics" / "parts").mkdir(exist_ok=True)
+        return self.write(board() if part is None else part, f"parts/{name}")
 
     def run_it(self, *args):
         out = io.StringIO()
@@ -118,8 +127,73 @@ class Answers(unittest.TestCase):
             os.symlink(outside, self.project / "electronics")
             self.fails(1, "bad_folder")
 
+    def test_a_part_of_the_project(self):
+        self.with_part()
+        self.write("{", "parts/another")                            # nobody names it: it is not read
+        before = {f: f.read_bytes() for f in self.project.rglob("*.json")}
+        self.assertEqual(self.ask()[0], 0)
+        opened = json.loads((self.preview / "design.json").read_text(encoding="utf-8"))
+        self.assertEqual(valid("opened", opened), [])
+        self.assertEqual(set(opened["parts"]), {"adafruit-4754-bno085", "my-board"})
+        self.assertEqual(opened["parts"]["my-board"], board())
+        self.assertEqual(set(opened["models"]), {"adafruit-4754-bno085"})
+        self.assertIn("needed_pin_free", {f["code"] for f in opened["check"]["findings"]}, "the rules look at it")
+        self.assertEqual({f: f.read_bytes() for f in self.project.rglob("*.json")}, before, "it writes nothing in the project")
+
+    def test_what_is_wrong_in_a_part(self):
+        x = board()
+        x["pins"][3]["type"] = "output"
+        self.with_part(x)
+        text = self.fails(1, "design_unreadable")
+        for language in text.values():
+            self.assertIn("«parts/my-board.json: pins[3].type»", language)
+        self.with_part("{")
+        self.assertIn("my-board", self.fails(1, "design_unreadable")["es"])
+        self.with_part({**board(), "id": "other"})
+        self.assertIn("«parts/my-board.json: id»", self.fails(1, "design_unreadable")["en"])
+        file = self.with_part()
+        with mock.patch.object(reading, "MOST_PART_BYTES", 100):
+            self.assertIn("my-board", self.fails(1, "too_big")["en"])
+        with mock.patch.object(reading, "MOST_BYTES", file.stat().st_size - 1):
+            self.assertIn("parts", self.fails(1, "too_big")["en"])
+        file.unlink()
+        self.assertIn("my-board", self.fails(1, "unknown_part")["en"])
+        (self.project / "electronics" / "parts").rmdir()
+        self.fails(1, "unknown_part")
+
+    def test_a_part_does_not_take_the_place_of_one_of_the_library(self):
+        ident = "adafruit-4754-bno085"
+        self.with_part(board(ident), ident)
+        self.assertIn(ident, self.fails(1, "part_twice")["es"])
+
+    def test_no_part_is_read_from_outside_the_project(self):
+        with tempfile.TemporaryDirectory() as outside:
+            Path(outside, "my-board.json").write_text(json.dumps(board()), encoding="utf-8")
+            file = self.with_part()
+            file.unlink()
+            os.symlink(Path(outside, "my-board.json"), file)
+            self.fails(1, "unknown_part")
+            file.unlink()
+            os.mkfifo(file)                                         # it would wait for whoever writes in it
+            self.fails(1, "unknown_part")
+            file.unlink()
+            file.parent.rmdir()
+            os.symlink(outside, file.parent)
+            self.assertIn("electronics/parts", self.fails(1, "bad_folder")["en"])
+
+    def test_supplies_one_after_another_without_end(self):
+        self.write(small())
+        with mock.patch("talos_trabajadores.electronics.rules.check", side_effect=RecursionError):
+            self.fails(1, "too_big")
+
     @unittest.skipIf(os.geteuid() == 0, "root can read and write everything")
     def test_no_permission(self):
+        part = self.with_part()
+        for closed in (part, part.parent):
+            before = closed.stat().st_mode
+            closed.chmod(0)
+            self.assertIn("my-board.json" if closed is part else "parts/", self.fails(1, "no_permission")["en"])
+            closed.chmod(before)
         file = self.write(small())
         file.chmod(0)
         self.fails(1, "no_permission")
