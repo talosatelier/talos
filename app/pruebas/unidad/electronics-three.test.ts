@@ -1,0 +1,288 @@
+// What is worked out before drawing the electronics in 3D: solids that are closed and look outwards, the legs of each package, letters that
+// step on nothing, wires that do not wring, and the order that keeps the glass clean. What is seen is looked at in a browser.
+
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import test from 'node:test'
+import * as THREE from 'three'
+import { drawBoard, faceGeometry, meet, placeLabel, sideFrame, within, type BoardDrawn } from '../../src/electronics/three/board.ts'
+import { drawCables, drawTube, framesOf, smoothed, straightRun, turnsOf, twisted } from '../../src/electronics/three/cables.ts'
+import { FUNCTION_COLOURS, FUNCTIONS, inkOn } from '../../src/electronics/three/colours.ts'
+import { creased } from '../../src/electronics/three/crease.ts'
+import { GHOST_MAX, GHOST_MIN, ORDER, skinOpacity } from '../../src/electronics/three/ghost.ts'
+import { drawPackage } from '../../src/electronics/three/packages.ts'
+import { frameOf, mouthOf, wayAt } from '../../src/electronics/three/places.ts'
+import { circle, ink, plate, rounded, Solid } from '../../src/electronics/three/solid.ts'
+import { textLength, textStrokes } from '../../src/electronics/three/strokes.ts'
+import type { Connector, Design, Part, Vec2, Vec3 } from '../../src/electronics/types.ts'
+
+const LIBRARY = new URL('../../../workers/talos_trabajadores/electronics/library/', import.meta.url)
+const PARTS = readdirSync(LIBRARY).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(new URL(f, LIBRARY), 'utf8')) as Part)
+const K = ink('#808080', 0.5)
+const near = (a: number, b: number, by = 1e-6, say = ''): void => assert.ok(Math.abs(a - b) <= by, `${say} ${a} ≠ ${b}`)
+const dist = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+const point = (s: Solid, v: number): THREE.Vector3 => new THREE.Vector3().fromArray(s.position, v * 3)
+
+/** What a closed solid holds: negative if it is inside out. And how many triangles look the other way than their vertices say. */
+function look(s: Solid): { volume: number; wrong: number; open: number } {
+  let [volume, wrong] = [0, 0]
+  const sides = new Map<string, number>()
+  const key = (v: number): string => [0, 1, 2].map((i) => Math.round(s.position[v * 3 + i]! * 1e4)).join()
+  for (let i = 0; i < s.index.length; i += 3) {
+    const t = [0, 1, 2].map((j) => s.index[i + j]!) as [number, number, number]
+    const [a, b, c] = t.map((v) => point(s, v)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3]
+    const n = b.clone().sub(a).cross(c.clone().sub(a))
+    volume += a.dot(b.clone().cross(c)) / 6
+    if (n.length() < 1e-9) continue
+    const said = t.reduce((sum, v) => sum.add(new THREE.Vector3().fromArray(s.normal, v * 3)), new THREE.Vector3())
+    if (said.dot(n) <= 0) wrong++
+    for (let j = 0; j < 3; j++) {
+      const [p, q] = [key(t[j]!), key(t[(j + 1) % 3]!)]
+      sides.set(`${p}|${q}`, (sides.get(`${p}|${q}`) ?? 0) + 1)
+    }
+  }
+  let open = 0
+  for (const [side, n] of sides) if (sides.get(side.split('|').reverse().join('|')) !== n) open++
+  return { volume, wrong, open }
+}
+
+test('each solid is closed, looks outwards and holds what it should', () => {
+  const one = (draw: (s: Solid) => void): ReturnType<typeof look> => { const s = new Solid(); draw(s); return look(s) }
+  const cases: [string, (s: Solid) => void, number, number][] = [
+    ['a box', (s) => s.box([1, 2, 3], [2, 3, 4], 0, K), 24, 1e-6],
+    ['a box with its edges softened', (s) => s.box([1, 2, 3], [2, 3, 4], 0.2, K), 23.3, 0.5],
+    ['a plate with a hole', (s) => s.prism([[-5, -5], [5, -5], [5, 5], [-5, 5]], 0, 2, 0, K, [circle(0, 0, 2, 64)]), 200 - 2 * Math.PI * 4, 0.1],
+    ['a plate with its corners cut', (s) => s.prism(plate(10, 6, 1), 0, 2, 0.1, K), 2 * (60 - 2), 2],
+    ['a round one', (s) => s.prism(rounded(10, 6, 2, 12), 0, 2, 0, K), 2 * (60 - (4 - Math.PI) * 4), 0.1],
+    ['a cylinder', (s) => s.cylinder(2, 0, 5, 0.1, 96, K), Math.PI * 20, 0.4],
+    ['a leg', (s) => s.strip([[0, 1], [1, 1], [1.5, 0.1], [2.5, 0.1]], 0.4, 0.2, K), 0.4 * 0.2 * (1 + Math.hypot(0.5, 0.9) + 1), 0.01],
+    ['a wire', (s) => { drawTube(s, [[0, 0, 0], [5, 0, 0], [10, 0, 0]], 2, 48) }, Math.PI * 10, 0.2],
+  ]
+  for (const [name, draw, volume, by] of cases) {
+    const l = one(draw)
+    near(l.volume, volume, by, name)
+    assert.equal(l.wrong, 0, `${name}: triangles that look inwards`)
+    assert.equal(l.open, 0, `${name}: open sides`)
+  }
+  // Turned and moved, the same.
+  const l = one((s) => s.placed(new THREE.Matrix4().makeRotationX(Math.PI).setPosition(3, 4, 5), () => s.box([0, 0, 0], [1, 2, 3], 0.1, K)))
+  assert.ok(l.volume > 5.8 && l.wrong === 0)
+})
+
+test('letters: all on their grid, one after the other and centred', () => {
+  for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-_./:()=%#·><*\',&?!~') {
+    const lines = textStrokes(c, 6)
+    assert.ok(lines.length > 0, c)
+    for (const line of lines) {
+      assert.ok(line.length >= 2, `${c}: a stroke of a point`)
+      for (const [x, y] of line) assert.ok(Math.abs(x) <= 2.01 && Math.abs(y) <= 3.01 && Number.isFinite(x + y), `${c}: ${x}, ${y}`)
+    }
+  }
+  const all = textStrokes('STM32G474', 1.2).flat().map(([x]) => x)
+  near(Math.min(...all) + Math.max(...all), 0, 0.05)
+  assert.ok(Math.max(...all) - Math.min(...all) <= textLength('STM32G474') * 1.2 + 1e-9)
+  assert.deepEqual(textStrokes('µ', 1), textStrokes('u', 1))
+  assert.equal(textStrokes('€', 1).length, 1) // one without a drawing is a box, and not a hole
+})
+
+test('each package has its legs, on the board and within its height', () => {
+  const legs: [string, Vec3, number][] = [
+    ['SOT-23-3', [2.8, 2.9, 1], 3], ['SOT-23-5', [1.6, 2.9, 1.1], 5], ['SOT-23-5', [2.9, 1.6, 1.1], 5], ['SOT-23-6', [3, 3, 1.1], 6], ['SOT-353', [2, 2, 1], 5], ['SOIC-8', [3.9, 4.9, 1.6], 8], ['MSOP-10', [3, 3, 1.1], 10],
+    ['TSSOP-14', [6.4, 5.1, 1.1], 14], ['LQFP-64', [12, 12, 1.6], 64], ['LQFP-48', [7, 7, 1.6], 48], ['UFQFPN-48', [7, 7, 0.55], 49], ['QFN-40', [6, 6, 0.75], 41], ['DFN-8', [2, 2, 0.75], 9], ['C0402', [1, 0.5, 0.5], 2], ['R2512', [6.35, 3.2, 0.65], 2], ['D2PAK', [15.3, 10, 4.5], 3],
+  ]
+  for (const [name, size, pads] of legs) {
+    const s = new Solid()
+    assert.equal(drawPackage(s, { package: name, size_mm: size, value: 'X1' }).length, pads, name)
+  }
+  for (const part of PARTS) {
+    for (const p of part.board?.placed ?? []) {
+      const s = new Solid()
+      const pads = drawPackage(s, p)
+      const z = s.position.filter((_, i) => i % 3 === 2)
+      const say = `${part.id} ${p.ref} ${p.package}`
+      assert.ok(s.triangles > 0 && s.position.every(Number.isFinite) && pads.every((q) => q.w > 0 && q.h > 0), say)
+      assert.ok(z.reduce((a, b) => Math.min(a, b), 0) > -0.12, `${say}: goes into the board`)
+      assert.ok(z.reduce((a, b) => Math.max(a, b), 0) < p.size_mm[2] * 1.03 + 0.06, `${say}: over its height`)
+      assert.ok(z.reduce((a, b) => Math.min(a, b), 9) < 0.13, `${say}: in the air`)
+      assert.equal(look(s).wrong, 0, `${say}: triangles that look inwards`)
+    }
+  }
+  // One that nobody has heard of is a block of its size.
+  const s = new Solid()
+  assert.deepEqual(drawPackage(s, { package: 'ZIP-99', size_mm: [4, 3, 2], value: '' }), [])
+  near(look(s).volume, 24, 0.6)
+})
+
+test('pin 1 is up on the left, and the legs go down that side and up the other', () => {
+  const s = new Solid()
+  const pads = drawPackage(s, { package: 'SOIC-8', size_mm: [3.9, 4.9, 1.6], value: '' })
+  const [one, four, five, eight] = [0, 3, 4, 7].map((i) => pads[i]!)
+  assert.ok(one!.x < 0 && one!.y > 0 && four!.x < 0 && four!.y < 0 && five!.x > 0 && five!.y < 0 && eight!.x > 0 && eight!.y > 0)
+})
+
+const drawn = new Map<string, BoardDrawn>(PARTS.filter((p) => p.board).map((p) => [p.id, drawBoard(p, p.board!)]))
+
+test('no letter steps on a part, on a pad, on another letter or out of the board', () => {
+  let letters = 0
+  for (const [id, b] of drawn) {
+    for (const f of b.faces) {
+      const all = [...f.labels, ...(f.patch ? [f.patch] : [])]
+      letters += f.labels.length
+      all.forEach((l, i) => {
+        const say = `${id} ${f.side} ${l.text}`
+        for (const m of all.slice(i + 1)) assert.ok(!meet(l.rect, m.rect), `${say} on ${m.text}`)
+        for (const p of f.pads) assert.ok(!(p.x > l.rect[0] && p.x < l.rect[2] && p.y > l.rect[1] && p.y < l.rect[3]), `${say} on a pad`)
+        for (const c of [[l.rect[0], l.rect[1]], [l.rect[2], l.rect[3]], [l.rect[0], l.rect[3]], [l.rect[2], l.rect[1]]] as Vec2[]) assert.ok(within(f.outline, c, 0), `${say} out of the board`)
+      })
+    }
+  }
+  assert.ok(letters > 100, `${letters}`)
+  assert.equal(placeLabel('U1', [0, 0, 1, 1], [1], () => false), null)
+})
+
+test('the lower side is the same board turned over: its parts hang from it, and it is read from below', () => {
+  const part = PARTS.find((p) => p.id === 'moteus-c1')!
+  const b = drawn.get('moteus-c1')!
+  const z = b.solid.position.filter((_, i) => i % 3 === 2)
+  assert.ok(z.reduce((m, v) => Math.min(m, v), 0) < -b.thickness - 0.5)
+  const chip = part.board!.placed.find((p) => p.side === 'bottom')!
+  const at = new THREE.Vector3(chip.at[0], -chip.at[1], 0).applyMatrix4(sideFrame('bottom', b.thickness))
+  near(at.x, chip.at[0]); near(at.y, chip.at[1]); near(at.z, -b.thickness)
+  for (const f of b.faces) {
+    const g = faceGeometry(f, b.thickness)
+    const [n, p] = [g.getAttribute('normal'), g.getAttribute('position')]
+    for (let i = 0; i < n.count; i++) {
+      near(n.getZ(i), f.side === 'top' ? 1 : -1)
+      near(p.getZ(i), f.side === 'top' ? 0 : -b.thickness)
+    }
+  }
+})
+
+test('where the ways of a connector are, as the program says', () => {
+  const k: Connector = { id: 'J8', family: 'header-2.54', ways: 40, rows: 2, at: [-10, 24.5, 8.5], out: [0, 0, 1], along: [1, 0, 0], pitch_mm: 2.54 }
+  const at = (way: number): number[] => new THREE.Vector3(...wayAt(k, way)).applyMatrix4(mouthOf(k)).toArray().map((v) => Number(v.toFixed(3)))
+  assert.deepEqual(at(1), [-34.13, 23.23, 8.5])
+  assert.deepEqual(at(2), [-34.13, 25.77, 8.5])
+  assert.deepEqual(at(40), [14.13, 25.77, 8.5])
+  const one: Connector = { ...k, rows: 1, ways: 3, at: [0, 0, 0], out: [0, -1, 0], pitch_mm: 2 }
+  assert.deepEqual([1, 2, 3].map((w) => wayAt(one, w)[0]), [-2, 0, 2])
+})
+
+// ---------------------------------------------------------------- wires
+
+const helix = (n: number, turns: number, r: number, long: number, from = 0): Vec3[] => Array.from({ length: n }, (_, i) => {
+  const a = from + (2 * Math.PI * turns * i) / (n - 1)
+  return [r * Math.cos(a), r * Math.sin(a), (long * i) / (n - 1)]
+})
+
+test('a wire goes through all its points, without corners', () => {
+  const path: Vec3[] = [[0, 0, 0], [3, 0, 0], [6, 1, 0], [7, 4, 1], [7, 8, 4], [7, 8, 20]]
+  const line = smoothed(path, 0.8)
+  for (const p of path) assert.ok(line.some((q) => dist(p, q) < 1e-9), `${p}`)
+  for (let i = 1; i < line.length - 1; i++) {
+    const [a, b] = [new THREE.Vector3(...line[i]!).sub(new THREE.Vector3(...line[i - 1]!)), new THREE.Vector3(...line[i + 1]!).sub(new THREE.Vector3(...line[i]!))]
+    assert.ok(a.angleTo(b) < 0.4, `corner of ${a.angleTo(b)} at ${i}`)
+  }
+  assert.deepEqual(smoothed([[0, 0, 0], [0, 0, 0], [1, 0, 0]], 1), [[0, 0, 0], [1, 0, 0]])
+})
+
+test('the tube does not wring: its frame is square to it and turns no more than the line does', () => {
+  for (const line of [helix(200, 3, 10, 60), smoothed([[0, 0, 0], [0, 0, 10], [0, 5, 15], [0, 0, 20], [0, 0, 0.1]], 0.8), [[0, 0, 0], [0, 0, 1], [0, 0, 2]] as Vec3[]]) {
+    const frames = framesOf(line)
+    frames.forEach((f, i) => {
+      const [t, s, u] = [f.along, f.side, f.up].map((v) => new THREE.Vector3(...v)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3]
+      for (const v of [t, s, u]) near(v.length(), 1, 1e-6)
+      near(t.dot(s), 0, 1e-6); near(t.dot(u), 0, 1e-6)
+      if (i === 0) return
+      const before = frames[i - 1]!
+      const [bend, turned] = [t.angleTo(new THREE.Vector3(...before.along)), s.angleTo(new THREE.Vector3(...before.side))]
+      assert.ok(turned <= bend * 1.05 + 1e-6, `at ${i} it bends ${bend} and turns ${turned}`)
+    })
+  }
+})
+
+test('how long a plug may be: as far as its wires go straight', () => {
+  near(straightRun([[0, 0, 0], [0, 0, 5], [0, 0, 9]], [0, 0, 1], 0.5), 9)
+  near(straightRun([[0, 0, 0], [0, 0, 5], [0, 4, 8]], [0, 0, 1], 0.5), 5 + 3 / 8)
+  near(straightRun([[0, 0, 0], [4, 0, 0]], [0, 0, 1], 0.5), 0)
+})
+
+test('a twisted cable: wound, its wires do not touch and end where they ended', () => {
+  const [d, pitch] = [1.3, 18]
+  for (const n of [2, 3]) {
+    const straight = Array.from({ length: n }, (_, w): Vec3[] => Array.from({ length: 41 }, (_, i) => [(w - (n - 1) / 2) * 2, 0.4 * Math.sin(i / 9), i * 3]))
+    const wound = twisted(straight, d, pitch)
+    wound.forEach((p, w) => { assert.ok(dist(p[0]!, straight[w]![0]!) < 1e-6 && dist(p.at(-1)!, straight[w]!.at(-1)!) < 1e-6) })
+    assert.ok(turnsOf(wound[0]!, wound[1]!) > 4, `${turnsOf(wound[0]!, wound[1]!)}`)
+    assert.ok(turnsOf(straight[0]!, straight[1]!) < 0.3)
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (const p of wound[a]!) assert.ok(Math.min(...wound[b]!.map((q) => dist(p, q))) > d * 0.93, 'two of its wires touch')
+  }
+  assert.ok(turnsOf(helix(300, 5, 2, 100), helix(300, 5, 2, 100, Math.PI)) > 3) // a wound one is seen to be
+})
+
+const pads: Connector = { id: 'P', family: 'pads', ways: 2, rows: 1, at: [0, 0, 0], out: [0, 0, 1], along: [1, 0, 0], pitch_mm: 2.54 }
+const small: Part = { ...PARTS.find((p) => p.id === 'moteus-c1')!, id: 'small', connectors: [pads, { ...pads, id: 'J', family: 'JST-PH', at: [10, 0, 2.75], out: [1, 0, 0], along: [0, 1, 0], pitch_mm: 2 }] }
+const design = (twist: boolean, wound = false): Design => ({
+  format: 'talos-electronics/1', id: 'x', name: { en: '', es: '' }, description: { en: '', es: '' }, built: false, assembly: null,
+  components: [{ id: 'a', part: 'small', label: { en: '', es: '' }, position_mm: [0, 0, 0], rotation: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], body: null, settings: {} }, { id: 'b', part: 'small', label: { en: '', es: '' }, position_mm: [0, 0, 120], rotation: [[1, 0, 0], [0, -1, 0], [0, 0, -1]], body: null, settings: {} }],
+  nets: [{ id: 'n1', name: 'H', function: 'can', voltage_v: null, pins: ['a:P.1', 'b:P.1'] }, { id: 'n2', name: 'L', function: 'can', voltage_v: null, pins: ['a:P.2', 'b:P.2'] }],
+  cables: [{ id: 'c', name: { en: '', es: '' }, function: 'can', twisted: twist }],
+  wires: [1, 2].map((i) => ({ id: `w${i}`, net: `n${i}`, from: `a:P.${i}`, to: `b:P.${i}`, cable: 'c', awg: 26, colour: null, d_mm: 1.3, path_mm: wound ? helix(120, 6, 0.8, 120, i * Math.PI) : Array.from({ length: 41 }, (_, k): Vec3 => [(i - 1.5) * 2.54, 0, k * 3]) })),
+})
+
+test('the cables of a design: a column for each wire and each plug, and what is drawn twisted is not twisted again', () => {
+  const parts = { small }
+  const plain = drawCables(design(false), parts)
+  assert.deepEqual(plain.wires.map((w) => w.id), ['w1', 'w2'])
+  assert.deepEqual(plain.plugs.map((p) => [p.component, p.connector, p.wires]), [['a', 'P', ['w1', 'w2']], ['b', 'P', ['w1', 'w2']]])
+  near(plain.wires[0]!.length, 120, 1e-6)
+  assert.ok(Math.max(...plain.solid.wire) < 4)
+  assert.ok(drawCables(design(true), parts).wires[0]!.length > 121.5)
+  near(drawCables(design(true, true), parts).wires[0]!.length, drawCables(design(false, true), parts).wires[0]!.length, 1e-9)
+  // A pin that is not there, or a part, does not stop the others.
+  const odd = design(false)
+  odd.wires[0]!.from = 'nobody:P.1'
+  odd.wires[1]!.path_mm = []
+  assert.equal(drawCables(odd, parts).wires.length, 2)
+})
+
+test('a component is where the design says', () => {
+  const m = frameOf({ position_mm: [1, 2, 3], rotation: [[0, -1, 0], [1, 0, 0], [0, 0, 1]] })
+  assert.deepEqual(new THREE.Vector3(10, 0, 0).applyMatrix4(m).toArray(), [1, 12, 3])
+})
+
+// ---------------------------------------------------------------- the glass
+
+test('a cube has twelve edges, and a cylinder is smooth around and sharp at its ends', () => {
+  const cube = creased(new THREE.BoxGeometry(10, 10, 10).toNonIndexed().getAttribute('position').array as Float32Array)
+  assert.equal(cube.edges.length / 6, 12)
+  assert.equal(cube.position.length / 3, 24)
+  const tube = creased(new THREE.CylinderGeometry(5, 5, 20, 48).toNonIndexed().getAttribute('position').array as Float32Array)
+  assert.equal(tube.edges.length / 6, 96)
+  for (let i = 0; i < tube.position.length; i += 3) {
+    const [p, n] = [[0, 1, 2].map((k) => tube.position[i + k]!), [0, 1, 2].map((k) => tube.normal[i + k]!)]
+    if (Math.abs(n[1]!) > 0.5) continue
+    near(Math.hypot(...n), 1, 1e-3)
+    near((p[0]! * n[0]! + p[2]! * n[2]!) / 5, 1, 2e-3)
+  }
+  // A side that only one face has is an edge too.
+  assert.equal(creased(Float32Array.from([0, 0, 0, 1, 0, 0, 0, 1, 0])).edges.length / 6, 3)
+})
+
+test('the glass is clearer face on than where it turns away, and is drawn after what is inside', () => {
+  for (const o of [GHOST_MIN, 0.12, GHOST_MAX]) {
+    const steps = [1, 0.8, 0.5, 0.2, 0].map((c) => skinOpacity(o, c))
+    for (let i = 1; i < steps.length; i++) assert.ok(steps[i]! >= steps[i - 1]!)
+    assert.ok(steps[0]! < o && steps.at(-1)! > steps[0]! * 3 && steps.at(-1)! <= 0.8)
+    near(skinOpacity(o, -0.3), skinOpacity(o, 0.3))
+  }
+  const order = [ORDER.solid, ORDER.edgesBehind, ORDER.depth, ORDER.skin, ORDER.edges, ORDER.pins]
+  assert.deepEqual([...order].sort((a, b) => a - b), order)
+})
+
+test('each function has its colour, and an ink that is read on it', () => {
+  assert.equal(new Set(Object.values(FUNCTION_COLOURS)).size, 14)
+  assert.equal(FUNCTIONS.length, 14)
+  assert.equal(inkOn(FUNCTION_COLOURS.ground), '#ffffff')
+  assert.equal(inkOn(FUNCTION_COLOURS.pwm), '#14171c')
+})
