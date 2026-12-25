@@ -72,6 +72,7 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 
 - **Pins** are `component:pin`; the pin, `connector.way` (`J2.1`) or `chip.name` (`U1.PA15`).
 - **`links`**: what is one line inside the part. Of a fuse, a switch, an emergency stop, a distribution board or a connector, what is joined **when it is closed**.
+  A supply that a board measures is also on a second line, `analog`, that goes to its chip through a divider; that one joins no two pins of the part.
 - **A chain**, in which the supply or a bus gets into a part by one connector and goes on by another one, can be written as one line or as one for each
   stretch: the current, the voltage and the bus are followed through the part.
 - **`power_in` / `power_out`**: takes, or gives. A supply pin that does both (`bidir`), such as the 5 V of a Raspberry Pi, takes if something else gives. Those of a fuse

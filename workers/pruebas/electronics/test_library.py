@@ -1,0 +1,109 @@
+"""The parts of the library hold together: what their pins, their lines, their banks and their figures name is there."""
+import json
+import math
+import re
+import unittest
+
+from talos_trabajadores.electronics import library
+
+
+class Library(unittest.TestCase):
+    def test_no_pin_is_twice_and_what_names_one_finds_it(self):
+        for p in library.parts().values():
+            with self.subTest(p["id"]):
+                own = [x["id"] for x in p["pins"]]
+                chips = [x["id"] for d in p["devices"] for x in d["pins"]]
+                self.assertEqual(len(own + chips), len(set(own + chips)))
+                self.assertLessEqual({i for b in p["banks"] for i in b["left"] + b["right"]}, set(own))
+                self.assertLessEqual({i for k in p["links"] for i in k["pins"]}, set(own + chips))
+                measured = {i for k in p["links"] if k["function"] == "analog" for i in k["pins"] if i in own and k["pins"].index(i)}
+                linked = [i for k in p["links"] for i in k["pins"] if not (k["function"] == "analog" and i in measured)]
+                self.assertEqual(len(linked), len(set(linked)), "a pin on two lines")
+                for k in p["links"]:
+                    self.assertFalse(k["function"] == "analog" and len(set(k["pins"]) & set(own)) > 1, "a divider that joins two pins")
+
+    def test_every_way_of_a_connector_is_a_pin_and_no_other(self):
+        for p in library.parts().values():
+            with self.subTest(p["id"]):
+                ways = {f"{c['id']}.{i}" for c in p["connectors"] for i in range(1, c["ways"] + 1)}
+                self.assertEqual({x["id"] for x in p["pins"]} - ways, set())
+                self.assertEqual(ways - {x["id"] for x in p["pins"]}, set())
+
+    def test_a_pin_is_in_one_bank(self):
+        for p in library.parts().values():
+            with self.subTest(p["id"]):
+                banked = [i for b in p["banks"] for i in b["left"] + b["right"]]
+                self.assertEqual(len(banked), len(set(banked)))
+                self.assertEqual(set(banked), {x["id"] for x in p["pins"]})
+
+    def test_every_figure_has_its_source(self):
+        def figures(x):
+            if isinstance(x, dict):
+                if "origin" in x:
+                    yield x
+                for v in x.values():
+                    yield from figures(v)
+            elif isinstance(x, list):
+                for v in x:
+                    yield from figures(v)
+        for p in library.parts().values():
+            with self.subTest(p["id"]):
+                known = {s["id"] for s in p["sources"]}
+                for f in figures(p):
+                    if f["origin"] == "source":
+                        self.assertIn(f.get("source"), known, f)
+
+    def test_the_directions_of_a_connector_are_square(self):
+        for p in library.parts().values():
+            with self.subTest(p["id"]):
+                for c in p["connectors"]:
+                    self.assertAlmostEqual(math.hypot(*c["out"]), 1)
+                    self.assertAlmostEqual(math.hypot(*c["along"]), 1)
+                    self.assertAlmostEqual(sum(a * b for a, b in zip(c["out"], c["along"])), 0)
+                    self.assertEqual(c["pitch_mm"] > 0, c["ways"] > 1)
+
+    def test_the_parts_of_a_board_are_on_it(self):
+        for p in library.parts().values():
+            with self.subTest(p["id"]):
+                if p["board"]:
+                    xs, ys = zip(*p["board"]["outline"])
+                    for q in p["board"]["placed"]:
+                        self.assertTrue(min(xs) <= q["at"][0] <= max(xs) and min(ys) <= q["at"][1] <= max(ys), q["ref"])
+                    self.assertEqual(len(p["board"]["placed"]), len({q["ref"] for q in p["board"]["placed"]}))
+
+    def test_a_model_is_there_with_its_notice(self):
+        notice = (library.HERE / "models" / "README.md").read_text(encoding="utf-8")
+        for p in library.parts().values():
+            with self.subTest(p["id"]):
+                if p["model"]:
+                    file = library.HERE / p["model"]
+                    data = file.read_bytes()
+                    self.assertEqual(data[:4], b"glTF")
+                    self.assertLess(len(data), 1_000_000)
+                    self.assertTrue(p["drawn"]["licence"])
+                    self.assertIn(file.name, notice)
+                    size = int.from_bytes(data[12:16], "little")
+                    scene = json.loads(data[20:20 + size])
+                    box = [(a["min"], a["max"]) for a in scene["accessors"] if a.get("type") == "VEC3" and "min" in a]
+                    wide = max(hi[0] for _, hi in box) - min(lo[0] for lo, _ in box)
+                    xs = [x for x, _ in p["board"]["outline"]]
+                    self.assertAlmostEqual(wide, max(xs) - min(xs), delta=2)    # in millimetres, and in its frame
+
+    def test_what_is_of_others_is_in_the_readme(self):
+        readme = (library.HERE / "README.md").read_text(encoding="utf-8")
+        for p in library.parts().values():
+            with self.subTest(p["id"]):
+                if p["drawn"]["licence"]:
+                    repo = re.match(r"https://github\.com/[^/]+/[^/]+", p["drawn"]["from"])[0]
+                    self.assertIn(f"`{p['id']}`", readme)
+                    self.assertIn(repo, readme)
+
+    def test_the_two_languages_are_there(self):
+        for p in library.parts().values():
+            with self.subTest(p["id"]):
+                for t in [p["summary"], p["drawn"]["note"], *(b["name"] for b in p["banks"])]:
+                    self.assertTrue(t is None or (t["en"].strip() and t["es"].strip()))
+
+
+if __name__ == "__main__":
+    unittest.main()

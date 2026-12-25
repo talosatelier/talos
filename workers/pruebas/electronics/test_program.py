@@ -1,0 +1,195 @@
+"""The program as the app runs it: what it answers, what it leaves, and that what is wrong stops it with its code and in the two languages."""
+import contextlib
+import errno
+import io
+import json
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from jsonschema import Draft202012Validator
+
+from talos_trabajadores import electronics
+from talos_trabajadores.comun import demostracion as D
+from talos_trabajadores.electronics import __main__ as P, examples, library, reading
+
+from .test_reading import small
+
+HERE = Path(__file__).resolve().parents[2]
+CONTRACTS = HERE.parent / "contracts" / "electronics"
+MINE = {"do": "open", "design": {"source": "project", "id": "mine"}}
+
+
+def valid(name, x):
+    schema = json.loads((CONTRACTS / f"{name}.schema.json").read_text(encoding="utf-8"))
+    return [f"{e.json_path}: {e.message[:200]}" for e in Draft202012Validator(schema).iter_errors(x)]
+
+
+class Answers(unittest.TestCase):
+    def setUp(self):
+        self.project, self.preview = (Path(self.enter(tempfile.TemporaryDirectory())).resolve() for _ in range(2))
+        (self.project / "electronics").mkdir()
+        before = {s: signal.getsignal(s) for s in D.SENALES}
+        self.addCleanup(lambda: [signal.signal(s, h) for s, h in before.items()])
+
+    def enter(self, manager):
+        x = manager.__enter__()
+        self.addCleanup(manager.__exit__, None, None, None)
+        return x
+
+    def write(self, design, name="mine"):
+        file = self.project / "electronics" / f"{name}.json"
+        file.write_text(design if isinstance(design, str) else json.dumps(design), encoding="utf-8")
+        return file
+
+    def run_it(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = P.main([str(a) for a in args])
+        return code, [json.loads(x) for x in out.getvalue().splitlines()]
+
+    def ask(self, x=MINE, preview=True):
+        return self.run_it("make", "--project", self.project, "--request", json.dumps(x), *(("--preview", self.preview) if preview else ()))
+
+    def fails(self, code, name, x=MINE, **k):
+        got, said = self.ask(x, **k)
+        failure = said[-1]["failure"]
+        self.assertEqual((got, failure["code"]), (code, name))
+        self.assertEqual(failure["text"], failure["texts"]["en"])
+        self.assertTrue(failure["texts"]["es"] and failure["texts"]["es"] != failure["text"])
+        self.assertFalse((self.preview / "design.json").exists())
+        return failure["texts"]
+
+    def test_a_design_of_the_project_is_opened(self):
+        self.write(small())
+        code, said = self.ask()
+        self.assertEqual((code, said), (0, [{"phase": "reading"}, {"phase": "checking"}, {"phase": "saving"}, {"done": {"id": "preview"}}]))
+        opened = json.loads((self.preview / "design.json").read_text(encoding="utf-8"))
+        self.assertEqual(valid("opened", opened), [])
+        self.assertEqual((opened["design"], opened["mechanics"]), (small(), []))
+        self.assertEqual(set(opened["parts"]), {"adafruit-4754-bno085"})
+        self.assertEqual(opened["models"], {"adafruit-4754-bno085": "adafruit-4754-bno085.glb"})
+        self.assertEqual({f.name for f in self.preview.iterdir()}, {"design.json", "adafruit-4754-bno085.glb"})
+        self.assertEqual([f.name for f in self.project.rglob("*")], ["electronics", "mine.json"], "it writes nothing in the project")
+
+    def test_a_design_with_errors_is_opened_too(self):
+        self.write(small())
+        self.assertEqual(self.ask()[0], 0)
+        found = json.loads((self.preview / "design.json").read_text(encoding="utf-8"))["check"]["findings"]
+        self.assertIn("error", {f["level"] for f in found})
+
+    def test_one_with_nothing_in_it(self):
+        self.write({**small(), "components": [], "nets": [], "cables": [], "wires": []})
+        self.assertEqual(self.ask()[0], 0)
+        self.assertEqual(json.loads((self.preview / "design.json").read_text(encoding="utf-8"))["check"]["findings"], [])
+
+    def test_what_is_not_there(self):
+        self.assertIn("mine", self.fails(1, "no_design")["es"])
+        self.fails(1, "no_design", {"do": "open", "design": {"source": "example", "id": "mine"}})
+        (self.project / "electronics").rmdir()
+        self.fails(1, "no_design")
+
+    def test_what_is_wrong_in_it(self):
+        self.write("{")
+        self.fails(1, "design_unreadable")
+        self.write({**small(), "id": "other"})
+        self.assertIn("«id»", self.fails(1, "design_unreadable")["en"])
+        x = small()
+        x["components"][0]["part"] = "moteus-x9"
+        self.write(x)
+        self.assertIn("moteus-x9", self.fails(1, "unknown_part")["en"])
+        with mock.patch.object(reading, "MOST_BYTES", 100):
+            self.write(small())
+            self.fails(1, "too_big")
+
+    def test_nothing_is_read_from_outside_the_project(self):
+        with tempfile.TemporaryDirectory() as outside:
+            Path(outside, "mine.json").write_text(json.dumps(small()), encoding="utf-8")
+            os.symlink(Path(outside, "mine.json"), self.project / "electronics" / "mine.json")
+            self.fails(1, "no_design")
+            os.unlink(self.project / "electronics" / "mine.json")
+            (self.project / "electronics").rmdir()
+            os.symlink(outside, self.project / "electronics")
+            self.fails(1, "bad_folder")
+
+    @unittest.skipIf(os.geteuid() == 0, "root can read and write everything")
+    def test_no_permission(self):
+        file = self.write(small())
+        file.chmod(0)
+        self.fails(1, "no_permission")
+        file.chmod(0o600)
+        self.preview.chmod(0o500)
+        self.addCleanup(self.preview.chmod, 0o700)
+        self.fails(1, "no_permission")
+
+    def test_the_disk_is_full_or_it_is_our_fault(self):
+        self.write(small())
+        with mock.patch.object(P.shutil, "copyfile", side_effect=OSError(errno.ENOSPC, "x")):
+            self.fails(1, "no_space")
+        for e in (OSError(errno.EIO, "x"), RuntimeError("x")):
+            with mock.patch.object(P.shutil, "copyfile", side_effect=e):
+                self.fails(1, "internal")
+
+    def test_a_bad_request_is_code_2(self):
+        self.write(small())
+        self.fails(2, "bad_request", {"do": "close"})
+        self.fails(2, "bad_request", preview=False)
+        for args in ((), ("erase",), ("make",), ("make", "--project", self.project / "no", "--request", json.dumps(MINE), "--preview", self.preview)):
+            with self.subTest(args):
+                code, said = self.run_it(*args)
+                self.assertEqual((code, said[-1]["failure"]["code"]), (2, "bad_request"))
+
+
+class Real(unittest.TestCase):
+    """The program itself, in its process."""
+    def run_it(self, *args, python=()):
+        env = {x: v for x, v in os.environ.items() if not x.startswith("TALOS_")}
+        return subprocess.Popen([sys.executable, *python, "-m", "talos_trabajadores.electronics", *map(str, args)], cwd=HERE, env=env,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
+
+    def test_what_there_is_is_one_short_line_and_loads_no_cad(self):
+        out, err = self.run_it("options", python=("-X", "importtime")).communicate(timeout=60)
+        self.assertNotRegex(err, r"\b(cadquery|OCP|numpy|foc_biped)\b")
+        self.assertEqual(out.count("\n"), 1)
+        self.assertLess(len(out), 200_000)
+        x = json.loads(out)["electronics"]
+        self.assertEqual(set(x), {"version", "rules", "examples", "parts"})
+        self.assertEqual((x["version"], x["rules"]), (electronics.VERSION, electronics.RULES))
+        self.assertEqual([e["id"] for e in x["examples"]], list(examples.ALL))
+        self.assertEqual({p["id"] for p in x["parts"]}, set(library.parts()))
+        started = time.monotonic()
+        self.run_it("options").communicate(timeout=60)
+        self.assertLess(time.monotonic() - started, 1)              # 0.1 s here
+
+    def test_the_example_is_opened_and_can_be_stopped(self):
+        x = json.dumps({"do": "open", "design": {"source": "example", "id": "foc_biped"}})
+        with tempfile.TemporaryDirectory() as project, tempfile.TemporaryDirectory() as preview:
+            p = self.run_it("make", "--project", project, "--request", x, "--preview", preview)
+            out, err = p.communicate(timeout=300)
+            self.assertEqual(p.returncode, 0, err)
+            self.assertEqual([json.loads(line) for line in out.splitlines()],
+                             [{"phase": "reading"}, {"phase": "mechanics"}, {"phase": "checking"}, {"phase": "saving"}, {"done": {"id": "preview"}}])
+            opened = json.loads(Path(preview, "design.json").read_text(encoding="utf-8"))
+            self.assertEqual(valid("opened", opened), [])
+            self.assertEqual(valid("design", opened["design"]), [])
+            files = {"design.json", *(m["file"] for m in opened["mechanics"]), *opened["models"].values()}
+            self.assertEqual({f.name for f in Path(preview).iterdir()}, files)
+            self.assertEqual(os.listdir(project), [])
+        with tempfile.TemporaryDirectory() as project, tempfile.TemporaryDirectory() as preview:
+            p = self.run_it("make", "--project", project, "--request", x, "--preview", preview)
+            while "mechanics" not in (line := p.stdout.readline()):
+                self.assertTrue(line, "it ended before")
+            p.send_signal(signal.SIGTERM)
+            p.communicate(timeout=60)
+            self.assertEqual(p.returncode, 128 + signal.SIGTERM)
+            self.assertFalse(Path(preview, "design.json").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
