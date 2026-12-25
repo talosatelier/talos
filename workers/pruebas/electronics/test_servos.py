@@ -1,4 +1,5 @@
 """A chain of servos on their board: the supply gets into each one by a connector and goes on by the other."""
+import time
 import unittest
 
 from .bench import Bench
@@ -72,6 +73,48 @@ class Servos(unittest.TestCase):
         b.nets["gnd"]["pins"].append("other:J1.2")
         b.net("end", "power", "other:J1.1", "s2:TTL-B.2")
         self.assertEqual(self.errors(b), {"supplies_in_parallel"})
+
+    def test_what_hangs_from_two_fuses_at_once_is_counted_once(self):
+        b = chain(1)
+        b.nets["v1"]["pins"].remove("board:J8.2")
+        for i in (1, 2):
+            b.put(f"f{i}", "fuse-ato-5a")
+            b.nets["v1"]["pins"].append(f"f{i}:OUT.1")
+        b.net("before", "power", "board:J8.2", "f1:IN.1", "f2:IN.1")
+        b.components["s1"]["settings"]["max_a"] = 2.0               # twice that would be more than the port gives
+        self.assertEqual(self.errors(b), set())
+
+    def test_rings_of_fuses_do_not_hang_it(self):
+        b = chain(1)
+        lines = [f"r{i}" for i in range(12)]
+        for n in lines:
+            b.net(n, "power")
+        for i, n in enumerate(lines):
+            for m in lines[:i]:
+                b.put(f"{n}{m}", "fuse-ato-5a")
+                b.nets[n]["pins"].append(f"{n}{m}:IN.1")
+                b.nets[m]["pins"].append(f"{n}{m}:OUT.1")
+        b.nets["bat"]["pins"].append("r0r1:IN.1" if "r0r1" in b.components else "r1r0:OUT.1")
+        started = time.monotonic()
+        b.check()
+        self.assertLess(time.monotonic() - started, 5)              # it is 0.02 s; going through each path took minutes
+
+    def test_wires_in_a_ring_say_that_their_current_is_not_known(self):
+        b = chain(1)
+        ends = ["reg:J1.1", "board:J4.2"]
+        b.put("tap", "pololu-4091-d36v50f5")
+        b.nets["five"]["pins"].append("tap:J1.4")
+        ends.append("tap:J1.4")
+        for i in range(3):
+            b.design["wires"].append({"id": f"w{i}", "net": "five", "from": ends[i], "to": ends[(i + 1) % 3], "cable": None, "awg": 28, "colour": None,
+                                      "d_mm": 1, "path_mm": [[0, 0, 0], [50, 0, 0]]})
+        self.assertIn("five", b.lit("not_checkable"))
+        b.design["wires"].pop()
+        self.assertNotIn("five", b.lit("not_checkable"))
+
+    def test_the_longest_chain(self):
+        b = chain(240, amps=0.001)
+        self.assertEqual(self.errors(b), set())
 
     def test_a_line_of_3v3_that_gets_5v_from_the_servos(self):
         b = chain()

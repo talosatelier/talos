@@ -433,6 +433,11 @@ def not_checkable(c: Circuit):
         yield found("The voltage of " + ", ".join(f"«{n['name']}»" for n in unfed) + " is not known: it has not been checked against what each one takes.",
                     "No se sabe el voltaje de " + ", ".join(f"«{n['name']}»" for n in unfed) + ": no se ha comprobado con lo que aguanta cada uno.",
                     *(("net", n["id"]) for n in unfed))
+    tangled = [n for n in c.nets.values() if n["function"] == "power" and c.wires_of([n["id"]]) and c.fed(n["id"]) and not c.carried(n["id"])]
+    if tangled:
+        yield found("How much current each wire of " + ", ".join(f"«{n['name']}»" for n in tangled) + " carries has not been worked out: they close a ring, or more than one thing feeds it.",
+                    "No se ha calculado cuánta corriente lleva cada hilo de " + ", ".join(f"«{n['name']}»" for n in tangled) + ": cierran un anillo, o lo alimenta más de una cosa.",
+                    *(("net", n["id"]) for n in tangled))
     for _, pins in role(c, "canh"):
         who = sorted({owner(p) for p in pins})
         blind = [x for x in who if c.part[x]["kind"] == "foc_driver" and "can_id" not in c.components[x]["settings"]]
