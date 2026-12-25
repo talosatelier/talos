@@ -21,7 +21,8 @@ KINDS = ("foc_driver", "mcu_board", "sbc", "imu", "encoder", "servo_bus", "motor
          "switch", "estop", "can_transceiver")
 MOST_BYTES = 16 * 1024 * 1024                                       # of a design, and of all its parts together
 MOST_PART_BYTES = 1024 * 1024                                       # the biggest one of the library has 56 KB
-MOST_PINS = 5000                                                    # of all the components of a design: over that, the rules take too long
+MOST_PINS = 5000                                                    # of all the components of a design; and its lines name twice that, at most
+MOST_POINTS = 200_000                                               # of the paths of all the wires: a hundred for each one of the most there can be
 MOST_LEGS = 2000                                                    # of a package
 MOST_DRAWN = 20_000                                                 # of all the parts of a design: with 600,000 legs the page ran out of memory
 
@@ -374,6 +375,12 @@ def design(x: object, find, ident: str) -> dict:
             raise wrong(at, f"there is no component «{component}»", f"no hay ningún componente «{component}»")
         if name not in has[component]:
             raise wrong(at, f"«{component}» has no pin «{name}»", f"«{component}» no tiene la patilla «{name}»")
+    if sum(len(n["pins"]) for n in d["nets"]) > 2 * MOST_PINS:       # one in two lines is a fault that the rules find: not all of them in all
+        raise fail("too_big", f"The lines of the design name more than {2 * MOST_PINS} pins between them all.",
+                   f"Las líneas del diseño nombran más de {2 * MOST_PINS} patillas entre todas.")
+    if sum(len(w["path_mm"]) for w in d["wires"]) > MOST_POINTS:
+        raise fail("too_big", f"The wires of the design have more than {MOST_POINTS} points between them all.",
+                   f"Los hilos del diseño tienen más de {MOST_POINTS} puntos entre todos.")
     for i, n in enumerate(d["nets"]):
         for j, p in enumerate(n["pins"]):
             there(p, f"nets[{i}].pins[{j}]")

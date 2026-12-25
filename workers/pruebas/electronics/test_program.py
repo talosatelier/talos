@@ -181,11 +181,6 @@ class Answers(unittest.TestCase):
             os.symlink(outside, file.parent)
             self.assertIn("electronics/parts", self.fails(1, "bad_folder")["en"])
 
-    def test_supplies_one_after_another_without_end(self):
-        self.write(small())
-        with mock.patch("talos_trabajadores.electronics.rules.check", side_effect=RecursionError):
-            self.fails(1, "too_big")
-
     @unittest.skipIf(os.geteuid() == 0, "root can read and write everything")
     def test_no_permission(self):
         part = self.with_part()

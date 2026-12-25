@@ -8,6 +8,7 @@ from .harness import measure
 
 SIGNALS = ("gpio", "pwm", "i2c", "spi", "uart", "servo", "control")   # lines whose voltage is that of a 1
 PASSES = ("fuse", "switch", "estop", "distribution", "connector")  # what goes in comes out: its links join the way in with the way out
+MOST_NAMED = 20                                                     # of the pins that feed a line, those that are said
 EFFICIENCY = 0.85                                                   # of a regulator, where nobody says it: ours
 
 
@@ -27,6 +28,66 @@ class Joined:
             self.up[self.of(x)] = self.of(items[0])
 
 
+def listed(names, last: str = "", most: int = 4) -> str:
+    """«a», «b» and «c». Of many, the first ones and how many more there are: nobody reads two hundred names. `last`: the word before the last one."""
+    said = [f"«{n}»" for n in names]
+    if len(said) > most + 1:                                        # "and 1 more" would be as long as its name
+        said[most:] = [f"{len(said) - most} {'más' if last == 'y' else 'more'}"]
+    return said[0] if len(said) == 1 else f"{', '.join(said[:-1])} {last} {said[-1]}"
+
+
+def widest(ranges) -> tuple | None:
+    """(the least, the most) of some (least, most), leaving out those that are not known."""
+    known = [r for r in ranges if r]
+    return (min(r[0] for r in known), max(r[1] for r in known)) if known else None
+
+
+def ones(bits: int) -> int:
+    return bin(bits).count("1")
+
+
+def summed(taken: list) -> tuple[float, int]:
+    """(amperes, components of which it is not known) of several of the same."""
+    blind = 0
+    for _, more in taken:
+        blind |= more
+    return sum(amps for amps, _ in taken), blind
+
+
+def in_order(after: dict) -> list:
+    """The nodes of a graph (node → those it leads to), each one after all those it leads to. Those that lead to each other go together."""
+    number, low, stack, held, out = {}, {}, [], set(), []
+    for start in after:
+        if start in number:
+            continue
+        way = [(start, iter(after[start]))]
+        number[start] = low[start] = len(number)
+        stack.append(start)
+        held.add(start)
+        while way:
+            node, left = way[-1]
+            for m in left:
+                if m not in number:
+                    number[m] = low[m] = len(number)
+                    stack.append(m)
+                    held.add(m)
+                    way.append((m, iter(after[m])))
+                    break
+                if m in held:
+                    low[node] = min(low[node], number[m])
+            else:
+                way.pop()
+                if way:
+                    low[way[-1][0]] = min(low[way[-1][0]], low[node])
+                if low[node] == number[node]:
+                    together = [stack.pop()]
+                    while together[-1] != node:
+                        together.append(stack.pop())
+                    held.difference_update(together)
+                    out.append(together[::-1])
+    return out
+
+
 class Circuit:
     def __init__(self, design: dict, parts: dict):
         self.design, self.nets = design, {n["id"]: n for n in design["nets"]}
@@ -44,30 +105,35 @@ class Circuit:
             self.with_rail[r].append(p)
         self.type = {p: x["type"] for p, x in self.pin.items()}
         self.whole, self.nets, self.wires, self.blind = self.nets, {}, defaultdict(list), {}
+        written = defaultdict(list)
+        for w in design["wires"]:
+            written[w["net"]].append(w)
         for n in self.whole.values():
-            self._stretches(n)
+            self._stretches(n, written[n["id"]])
         self.on = defaultdict(list)                                 # pin → its nets
         for n in self.nets.values():
             for p in n["pins"]:
                 self.on[p].append(n["id"])
         self.handed = set()                                         # supply pins that hand on what gets in by another one of their part
         self._through()
+        self._index()
         for pins in self.with_rail.values():                        # lines that a part joins, such as a bus that goes in and out of it
             nets = [n for p in pins for n in self.on.get(p, ()) if self.nets[n]["function"] not in ("power", "ground")]
             if nets:
                 self.bus_of.join(nets)
         self.measured = {w["id"]: measure(w) for w in design["wires"]}
-        self._volts, self._takes = {}, {}                           # worked out once
         self.ringed = self._rings()
         self.buses = defaultdict(list)
         for n in self.nets:
             self.buses[self.bus_of.of(n)].append(n)
+        self._carried, self._inside = {}, {}                        # worked out once
+        self._upstream()
+        self._downstream()
 
-    def _stretches(self, net: dict):
+    def _stretches(self, net: dict, wires: list):
         """A supply line that keeps its name past a plug, a fuse or a servo of a chain is one line for each stretch, as if its author had given
         them different names: what goes through a part is what hangs from it. Its wires say where each one ends. Without all of them nobody
         knows (`blind`: the parts it cannot be said of), and the line is left whole."""
-        wires = [w for w in self.design["wires"] if w["net"] == net["id"]]
         ways = defaultdict(list)                                    # those that are one line inside their part
         for p in net["pins"] if net["function"] == "power" else ():
             ways[self.rail[p]].append(p)
@@ -110,19 +176,24 @@ class Circuit:
         lines = {p: {n for n in self.on.get(p, ()) if self.nets[n]["function"] == "power"} for p in self.pin}
         given, seen = {n for p, t in self.type.items() if t == "power_out" for n in self.on.get(p, ())}, set()
 
+        ways = {}                                                   # rail → its pins by which what gets in may go on
+
+        def through(rail: str) -> dict:
+            if rail not in ways:
+                if self.kind(rail) in PASSES:
+                    same = [q for q in self.with_rail[rail] if self.type[q] == "passive" and lines[q]]
+                else:
+                    same = [q for q in self.with_rail[rail] if self.pin[q]["function"] == "power" and self.type[q] in ("power_in", "bidir") and lines[q]]
+                    if len({n for q in same for n in lines[q]}) < 2:
+                        same = []
+                ways[rail] = dict.fromkeys(same)
+            return ways[rail]
+
         def goes_on(start):
             left = list(start)
-            while left:
-                for p in self.nets[left.pop(0)]["pins"]:
-                    if self.rail[p] in seen or not lines[p]:
-                        continue
-                    if self.kind(p) in PASSES:
-                        same = [q for q in self.with_rail[self.rail[p]] if self.type[q] == "passive" and lines[q]]
-                    else:
-                        same = [q for q in self.with_rail[self.rail[p]] if self.pin[q]["function"] == "power" and self.type[q] in ("power_in", "bidir") and lines[q]]
-                        if len({n for q in same for n in lines[q]}) < 2:
-                            continue
-                    if p not in same:
+            for net in left:                                        # it grows as it is gone through
+                for p in self.nets[net]["pins"]:
+                    if self.rail[p] in seen or not lines[p] or p not in (same := through(self.rail[p])):
                         continue
                     seen.add(self.rail[p])
                     for q in same:
@@ -140,6 +211,7 @@ class Circuit:
             gives = any(self.type[p] == "power_out" for p in n["pins"])
             for i, p in enumerate(either):
                 self.type[p] = "power_in" if gives or i else "power_out"
+                ways.pop(self.rail[p], None)
             if either and not gives and n["id"] not in given:
                 given.add(n["id"])
                 goes_on([n["id"]])
@@ -186,9 +258,10 @@ class Circuit:
         """The line of the design that this one is, or is a stretch of."""
         return net if net in self.whole else net.rsplit(" ", 1)[0]
 
-    def called(self, nets) -> str:
-        """The names of some lines, each one once."""
-        return ", ".join(dict.fromkeys(f"«{self.nets[n]['name']}»" for n in nets))
+    def called(self, nets) -> tuple[str, str]:
+        """The names of some lines, or of stretches of them, each one once, in the two languages."""
+        names = list(dict.fromkeys(self.whole[self.line(n)]["name"] for n in nets))
+        return listed(names, "and"), listed(names, "y")
 
     def passes(self, pin: str) -> bool:
         """Whether what this pin gives comes from another one of its part."""
@@ -203,35 +276,60 @@ class Circuit:
     def pins_of(self, nets) -> list:
         return [(p, self.pin[p]) for n in nets for p in self.nets[n]["pins"]]
 
+    def _index(self):
+        """What is on each line, once it is known which pins give and which ones take."""
+        self._feeders = {n: [p for p in x["pins"] if self.type[p] == "power_out"] for n, x in self.nets.items()}
+        self._takers, self._ways_in, self._gets_in = {}, defaultdict(list), set()
+        for n, x in self.nets.items():
+            into = [p for p in x["pins"] if self.type[p] == "power_in"]
+            self._takers[n] = sorted({p.split(":")[0] for p in into if self.pin[p]["function"] != "ground"})
+            for p in into:
+                self._ways_in[p.split(":")[0], n].append(self.rail[p])
+                self._gets_in.add((self.rail[p], n))
+        self._given_by = {c: defaultdict(list) for c in self.part}
+        for p, kind in self.type.items():
+            for n in self.on.get(p, ()) if kind == "power_out" else ():
+                self._given_by[p.split(":")[0]][n].append(p)
+
     def feeders(self, net: str) -> list:
         """The pins that give voltage to this line."""
-        return [p for p in self.nets[net]["pins"] if self.type[p] == "power_out"]
+        return self._feeders[net]
 
-    def _other_side(self, pin: str, kind: str) -> list:
-        """The lines at the other side of a fuse, a switch… : those of its pins of this type."""
-        return [n for p in self.with_rail[self.rail[pin]] if self.type[p] == kind for n in self.on.get(p, ())]
+    def given_by(self, component: str) -> dict:
+        """line → the pins of this component that feed it."""
+        return self._given_by[component]
 
-    def _goes_on_to(self, component: str, net: str) -> set:
-        """The lines that this component feeds with what it gets from this one, as it is."""
-        return {n for p in self.nets[net]["pins"] if p.startswith(f"{component}:") and self.type[p] == "power_in"
-                for q in self.with_rail[self.rail[p]] if self.type[q] == "power_out" and self.passes(q) for n in self.on.get(q, ())} - {net}
+    def takers(self, net: str) -> list:
+        """The components that take from this line."""
+        return self._takers[net]
 
-    def _all_from(self, nets, next_ones) -> list:
-        """These lines and those that follow them, each one once: a design may close rings."""
-        found, left = dict.fromkeys(nets), list(nets)
-        while left:
-            for n in next_ones(left.pop()):
-                if n not in found:
-                    found[n] = None
-                    left.append(n)
-        return list(found)
-
-    def _before(self, net: str) -> list:
-        return self._all_from([net], lambda n: [m for p in self.feeders(n) if self.passes(p) for m in self._other_side(p, "power_in")])
+    def _upstream(self):
+        """What gets to each line from those before it, going back through fuses, plugs and chains: each line is worked out once, also in a ring."""
+        after = {n: [self.rail[p] for p in self._feeders[n] if self.passes(p)] for n in self.nets}
+        for r in {r: 0 for rails in list(after.values()) for r in rails}:
+            after[r] = [n for p in self.with_rail[r] if self.type[p] == "power_in" for n in self.on.get(p, ())]
+        nothing = (None, None, False, ())
+        self._gets, group = {}, {}                                  # line → (volts, the same with what the design says, whether some are not known, by what pins)
+        for i, together in enumerate(in_order(after)):
+            group.update(dict.fromkeys(together, i))
+            comes = [self._gets[m] for m in {group[m]: m for n in together for m in after[n] if group[m] != i}.values()]
+            for n in together:
+                if n not in self.nets:
+                    continue
+                own = [p for p in self._feeders[n] if not self.passes(p)]
+                known = [gives for p in own if (gives := self._gives(p))]
+                said = self.nets[n]["voltage_v"]
+                or_said = [(said, said)] if not known and said is not None and not after[n] else known
+                if own or or_said:
+                    comes.append((widest(known), widest(or_said), len(known) < len(own), tuple(own)))
+            if len(comes) > 1:
+                pins = dict.fromkeys(p for x in reversed(comes) for p in x[3])
+                comes = [(widest(x[0] for x in comes), widest(x[1] for x in comes), any(x[2] for x in comes), tuple(pins)[:MOST_NAMED])]
+            self._gets.update(dict.fromkeys(together, comes[0] if comes else nothing))
 
     def fed(self, net: str) -> bool:
         """Whether voltage gets to it from something that has it, and not only from a fuse with nothing before it."""
-        return any(not self.passes(p) for n in self._before(net) for p in self.feeders(n))
+        return bool(self._gets[net][3])
 
     def _gives(self, pin: str) -> tuple | None:
         """(least, most) this pin gives of itself."""
@@ -241,15 +339,15 @@ class Circuit:
 
     def behind(self, net: str) -> tuple[tuple | None, list]:
         """The same as `given`, of a line that is not of supply and gets its voltage by a passive pin that is one inside its part."""
-        ranges, by = [], []
+        by = {}
         for p in self.nets[net]["pins"]:
             if self.type[p] == "passive":
-                lines = {n for q in self.with_rail[self.rail[p]] for n in self.on.get(q, ()) if self.nets[n]["function"] == "power"}
-                known = [gives for n in sorted(lines) if (gives := self.given(n)[0])]
-                if known:
-                    ranges += known
-                    by.append(p)
-        return (min(r[0] for r in ranges), max(r[1] for r in ranges)) if ranges else None, by
+                r = self.rail[p]
+                if r not in self._inside:
+                    self._inside[r] = widest(self.given(n)[0] for q in self.with_rail[r] for n in self.on.get(q, ()) if self.nets[n]["function"] == "power")
+                if self._inside[r]:
+                    by[p] = self._inside[r]
+        return widest(by.values()), list(by)
 
     def given(self, net: str) -> tuple[tuple | None, list]:
         """((least, most) volts that what feeds this line gives it, whatever the design says; the pins that do). None if it is not known of all."""
@@ -257,87 +355,118 @@ class Circuit:
         if function == "ground":
             return (0.0, 0.0), []
         if function == "power":
-            by = [p for n in self._before(net) for p in self.feeders(n) if not self.passes(p)]
-        else:
-            by = [p for p in self.nets[net]["pins"] if function in SIGNALS and self.type[p] in ("out", "bidir", "open_drain", "power_out")]
-            if not by:
-                return self.behind(net)
+            volts, _, blind, by = self._gets[net]
+            return None if blind else volts, list(by)
+        by = [p for p in self.nets[net]["pins"] if function in SIGNALS and self.type[p] in ("out", "bidir", "open_drain", "power_out")]
+        if not by:
+            return self.behind(net)
         ranges = [self._gives(p) for p in by]
-        return (min(r[0] for r in ranges), max(r[1] for r in ranges)) if ranges and None not in ranges else None, by
+        return None if None in ranges else widest(ranges), by
 
     def volts(self, net: str) -> tuple | None:
         """(least, most) this line may have: that of what feeds it, or what the design says if nobody does."""
-        if net not in self._volts:
-            ranges = []
-            for n in self._before(net):
-                known = [r for p in self.feeders(n) if not self.passes(p) and (r := self._gives(p))]
-                said = self.nets[n]["voltage_v"]
-                if not known and said is not None and not any(self.passes(p) for p in self.feeders(n)):
-                    known = [(said, said)]
-                ranges += known
-            said = self.nets[net]["voltage_v"]
-            self._volts[net] = (min(r[0] for r in ranges), max(r[1] for r in ranges)) if ranges else None if said is None else (said, said)
-        return self._volts[net]
+        said = self.nets[net]["voltage_v"]
+        return self._gets[net][1] or (None if said is None else (said, said))
 
-    def asks(self, component: str, net: str) -> tuple[float, set]:
-        """(amperes a component may take from this line, with what hangs from it further on, and components of which it is not known)."""
-        amps, unknown = self._own(component, net)
-        more, blind = self._loads(self._goes_on_to(component, net), but=net)
-        return amps + more, unknown | blind
+    def _downstream(self):
+        """What is taken from each line with all that hangs from it, from the last ones to the first: each line counts once, though it is got to by two
+        ways. A regulator takes what is taken from the lines it feeds, at their voltage; if it feeds itself, without what it takes."""
+        after = {n: list({self.rail[p]: 0 for p in x["pins"] if self.type[p] == "power_in" and self.pin[p]["function"] != "ground"}) for n, x in self.nets.items()}
+        for r in {r: 0 for rails in list(after.values()) for r in rails}:
+            after[r] = list({n: 0 for p in self.with_rail[r] if self.type[p] == "power_out" and self.passes(p) for n in self.on.get(p, ())})
+        self._after, self._names = after, list(self.nets)
+        self._bit = {n: 1 << i for i, n in enumerate(self._names)}  # a set of lines is a whole number, with a bit for each one
+        self._group, self._reach, self._total, inside, kids = {}, [], {}, [], []
+        for i, together in enumerate(in_order(after)):
+            self._group.update(dict.fromkeys(together, i))
+            kids.append(list({self._group[m]: 0 for n in together for m in after[n] if self._group[m] != i}))
+            inside.append([n for n in together if n in self.nets])
+            lines = 0
+            for x in (*(self._bit[n] for n in inside[i]), *(self._reach[k] for k in kids[i])):
+                lines |= x
+            self._reach.append(lines)
 
-    def asked(self, net: str) -> tuple[float, set]:
-        """(amperes that everything on this line may take at once, components of which it is not known)."""
-        return self._loads([net])
+        feeds = {c: [n for n, pins in self._given_by[c].items() if not self.handed.issuperset(pins)] for c, part in self.part.items() if part["kind"] == "regulator"}
+        self._members = list(self.components)
+        one = {c: 1 << i for i, c in enumerate(self._members)}      # and one of components, another
+        self._takes, self._load, fed_from = {}, {}, defaultdict(list)
+        for n, takers in self._takers.items():
+            for c in takers:
+                if c in feeds:
+                    fed_from[c].append(n)
+                else:
+                    amps = self._own(c, n)
+                    self._takes[c, n] = (0.0, one[c]) if amps is None else (amps, 0)
 
-    def _loads(self, nets, but: str | None = None) -> tuple[float, set]:
-        """What takes everything that hangs from these lines, each thing once."""
-        every = self._all_from(nets, lambda n: [m for c in self.takers(n) for m in self._goes_on_to(c, n) if m != but])
-        each = [self._own(c, n) for n in every for c in self.takers(n)]
-        return sum(amps for amps, _ in each), set().union(*(unknown for _, unknown in each))
+        def load(n: str):
+            taken = [self._takes[c, n] for c in self._takers[n] if (c, n) in self._takes]
+            self._load[n] = summed(taken)
 
-    def _own(self, component: str, net: str) -> tuple[float, set]:
-        """What it takes for itself. Of a regulator, that of what it feeds, at its voltage."""
-        if (component, net) not in self._takes:
-            self._takes[component, net] = 0.0, set()                # a regulator that feeds itself ends here
-            self._takes[component, net] = self._worked_out(component, net)
-        return self._takes[component, net]
+        whole = {**after, **{n: after[n] + [(c,) for c in self._takers[n] if c in feeds] for n in self.nets}, **{(c,): lines for c, lines in feeds.items()}}
+        for together in in_order(whole):
+            regulators = [x[0] for x in together if isinstance(x, tuple)]
+            for n in together:
+                if n in self.nets:
+                    load(n)
+            for c in regulators:
+                watts, blind = 0.0, 0
+                for n in feeds[c]:
+                    (amps, more), gives = self._sum(self._reach[self._group[n]], [self._group[n]]), self.volts(n)
+                    blind |= more | (one[c] if amps and not gives else 0)
+                    watts += amps * gives[1] if gives else 0
+                for n in fed_from[c]:
+                    volts = self.volts(n)
+                    known = volts and volts[0] > 0
+                    self._takes[c, n] = (watts / volts[0] / EFFICIENCY if known else 0.0, blind | (one[c] if watts and not known else 0))
+                    if n in self._load:                             # it feeds itself
+                        load(n)
+            for k in sorted({self._group[x] for x in together if not isinstance(x, tuple)}):
+                self._total[k] = self._sum(self._reach[k], kids[k], inside[k])
 
-    def _worked_out(self, component: str, net: str) -> tuple[float, set]:
+    def _sum(self, lines: int, groups: list, own: list = ()) -> tuple[float, int]:
+        """What is taken from these lines, that are those of some groups and some others. Those that are in two groups count once."""
+        if all(k in self._total for k in groups) and sum(ones(self._reach[k]) for k in groups) + len(own) == ones(lines):
+            return summed([self._total[k] for k in groups] + [self._load[n] for n in own])
+        return summed([self._load[n] for n, b in zip(self._names, reversed(bin(lines)[2:])) if b == "1" and n in self._load])
+
+    def _own(self, component: str, net: str) -> float | None:
+        """What a component that is not a regulator takes from this line for itself, or None if it is not known."""
         part, settings, volts = self.part[component], self.components[component]["settings"], self.volts(net)
         if part["kind"] in PASSES:
-            return 0.0, set()
-        if part["kind"] == "regulator":
-            total, unknown = 0.0, set()
-            for n, pins in self.given_by(component).items():
-                if self.handed.issuperset(pins):
-                    continue
-                amps, more = self.asked(n)
-                unknown |= more
-                gives = self.volts(n)
-                if amps and not (volts and gives and volts[0] > 0):
-                    unknown.add(component)
-                elif amps:
-                    total += amps * gives[1] / volts[0] / EFFICIENCY
-            return total, unknown
+            return 0.0
         if "max_a" in settings:
-            return settings["max_a"], set()
+            return settings["max_a"]
         if "max_power_w" in settings and volts and volts[0] > 0:
-            return settings["max_power_w"] / volts[0], set()
-        most = part["electrical"]["max_a"]["value"]
-        return (0.0, {component}) if most is None else (most, set())
+            return settings["max_power_w"] / volts[0]
+        return part["electrical"]["max_a"]["value"]
 
-    def given_by(self, component: str) -> dict:
-        """line → the pins of this component that feed it."""
-        out = defaultdict(list)
-        for x in self.part[component]["pins"]:
-            pin = f"{component}:{x['id']}"
-            if self.type[pin] == "power_out":
-                for n in self.on.get(pin, ()):
-                    out[n].append(pin)
-        return out
+    def asks(self, component: str, net: str) -> float:
+        """Amperes a component may take from this line, with what hangs from it further on."""
+        own, lines = self._takes.get((component, net), (0.0, 0))[0], 0
+        ways = list(dict.fromkeys(r for r in self._ways_in[component, net] if r in self._group))
+        for r in ways:
+            lines |= self._reach[self._group[r]]
+        if not lines & self._bit[net]:
+            return own + self._sum(lines, [self._group[r] for r in ways])[0]
+        found = dict.fromkeys(ways)                                 # it is in a ring: what there is without going past the line again
+        left = list(found)
+        for x in left:
+            for m in self._after[x]:
+                if m not in found and m != net:
+                    found[m] = None
+                    left.append(m)
+        return own + sum(self._load[n][0] for n in found if n in self._load)
 
-    def takers(self, net: str) -> list:
-        return sorted({p.split(":")[0] for p in self.nets[net]["pins"] if self.type[p] == "power_in" and self.pin[p]["function"] != "ground"})
+    def asked(self, net: str) -> float:
+        """Amperes that everything on this line, and on those that hang from it, may take at once."""
+        return self._total[self._group[net]][0]
+
+    def unknown(self, nets) -> list:
+        """The components that take from these lines, or from those that hang from them, and nobody knows how much."""
+        blind = 0
+        for n in nets:
+            blind |= self._total[self._group[n]][1]
+        return [c for c, b in zip(self._members, reversed(bin(blind)[2:])) if b == "1"]
 
     def wires_of(self, nets) -> list:
         return [w for n in dict.fromkeys(nets) for w in self.wires.get(n, ())]
@@ -345,6 +474,11 @@ class Circuit:
     def carried(self, net: str) -> dict:
         """wire → amperes it may carry, where its wires go from what feeds the line without closing a ring. Several between the same two ends
         share it out."""
+        if net not in self._carried:
+            self._carried[net] = self._shared_out(net)
+        return self._carried[net]
+
+    def _shared_out(self, net: str) -> dict:
         roots = {self.rail[p] for p in self.feeders(net)}
         if len(roots) != 1 or net in self.ringed:
             return {}
@@ -364,8 +498,8 @@ class Circuit:
                 order.append(other)
         total, out = defaultdict(float), {}
         for node in reversed(order[1:]):
-            if any(self.type[p] == "power_in" and net in self.on.get(p, ()) for p in self.with_rail[node]):
-                total[node] += self.asks(node.split(":")[0], net)[0]
+            if (node, net) in self._gets_in:
+                total[node] += self.asks(node.split(":")[0], net)
             wires = between[frozenset((node, back[node]))]
             out.update({w: total[node] / len(wires) for w in wires})
             total[back[node]] += total[node]

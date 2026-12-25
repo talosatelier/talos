@@ -48,40 +48,38 @@ def bend(path: list, outside: float) -> float | None:
 
     A turn of up to `ARC` beside another one is taken for an arc drawn with points, and between them the path goes along that arc. Any other
     turn is a corner, as it looks."""
-    points, at = [path[0]], [0.0]
-    for p in path[1:]:
-        step = math.dist(points[-1], p)
-        if step:
-            points.append(p)
-            at.append(at[-1] + step)
-    last = len(points) - 1
-    if last < 2:
+    import numpy as np                                              # `options` does without it
+    points = np.asarray(path, float)
+    points = points[np.concatenate(([True], np.any(points[1:] != points[:-1], axis=1)))]
+    if len(points) < 3:
         return None
-    turns = [0.0, *(_turn(*points[i - 1:i + 2])[2] for i in range(1, last)), 0.0]
-    curved = [(0.0, 0.0, 0.0)] * (last + 1)                         # how much the direction changes per millimetre at each point of an arc
-    for i in range(1, last):
-        if turns[i] <= ARC and max(turns[i - 1], turns[i + 1]) > turns[i] / 3:
-            u, v = at[i] - at[i - 1], at[i + 1] - at[i]
-            curved[i] = tuple(2 * ((r - q) / v - (q - p) / u) / (u + v) for p, q, r in zip(*points[i - 1:i + 2]))
+    sides = np.diff(points, axis=0)
+    long = np.linalg.norm(sides, axis=1)
+    at, ways = np.concatenate(([0.0], np.cumsum(long))), sides / long[:, None]
 
-    def on(x: float, i: int) -> list:
-        """The point of the path at this length of it, looked for from the stretch `i` on."""
-        while i < last - 1 and at[i + 1] < x:
-            i += 1
-        while i > 0 and at[i] > x:
-            i -= 1
-        long = at[i + 1] - at[i]
-        t = (x - at[i]) / long
-        out = long * long * t * (1 - t) / 6                         # with the change of direction going evenly from one to the other
-        return [p + t * (q - p) - out * ((2 - t) * k + (1 + t) * m) for p, q, k, m in zip(points[i], points[i + 1], curved[i], curved[i + 1])]
-    side, least = min(OVER * outside, at[-1] / 2), None
+    def turn(a, b):
+        return np.arccos(np.clip(np.sum(a * b, axis=1), -1.0, 1.0))
+    turns = np.concatenate(([0.0], turn(ways[:-1], ways[1:]), [0.0]))
+    arc = (turns[1:-1] <= ARC) & (np.maximum(turns[:-2], turns[2:]) > turns[1:-1] / 3)
+    curved = np.zeros_like(points)                                  # how much the direction changes per millimetre at each point of an arc
+    curved[1:-1] = np.where(arc[:, None], 2 * np.diff(ways, axis=0) / (long[:-1] + long[1:])[:, None], 0.0)
+
+    def on(x):
+        """The points of the path at these lengths of it."""
+        i = np.clip(np.searchsorted(at, x) - 1, 0, len(long) - 1)
+        t = ((x - at[i]) / long[i])[:, None]
+        out = long[i][:, None] ** 2 * t * (1 - t) / 6               # with the change of direction going evenly from one to the other
+        return points[i] + t * sides[i] - out * ((2 - t) * curved[i] + (1 + t) * curved[i + 1])
+    side = min(OVER * outside, at[-1] / 2)
     # What is nearer to an end than that is seen from the first and from the last place where both sides fit
-    for x, i in [(side, 0), (at[-1] - side, last - 1), *((at[i], i) for i in range(1, last) if side <= at[i] <= at[-1] - side)]:
-        u, v, turn = _turn(on(x - side, i), on(x, i), on(x + side, i))
-        if turn > 1e-3:
-            radius = (u + v) / 4 / math.sin(turn / 2)
-            least = radius if least is None else min(least, radius)
-    return least
+    x = np.concatenate(([side, at[-1] - side], at[1:-1][(side <= at[1:-1]) & (at[1:-1] <= at[-1] - side)]))
+    before, here, after = on(x - side), on(x), on(x + side)
+    u, v = np.linalg.norm(here - before, axis=1), np.linalg.norm(after - here, axis=1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        turned = turn((here - before) / u[:, None], (after - here) / v[:, None])
+        radii = (u + v) / 4 / np.sin(turned / 2)
+    radii = radii[turned > 1e-3]
+    return float(radii.min()) if len(radii) else None
 
 
 def measure(wire: dict) -> dict:

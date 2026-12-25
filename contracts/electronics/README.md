@@ -18,7 +18,7 @@ One JSON line per thing said, exit code 0 done, 1 could not be done, 2 bad reque
 One line, without loading CadQuery (< 1 s):
 
 ```json
-{"electronics": {"version": "0.1.0", "rules": 2,
+{"electronics": {"version": "0.1.0", "rules": 4,
   "examples": [{"id": "foc_biped", "name": {"en": "", "es": ""}, "description": {"en": "", "es": ""}}],
   "parts":    [{"id": "moteus-c1", "name": "moteus-c1", "maker": "mjbots", "kind": "foc_driver"}]}}
 ```
@@ -40,9 +40,9 @@ Answers `{"done": {"id": "preview"}}`. It writes nothing in the project. A desig
 Phases (`phase`): `reading`, `mechanics` (only of an example), `checking`, `saving`.
 Codes of `failure`: `bad_request`, `no_design` (there is none with that id), `design_unreadable` (with the place: `wires[3].awg`),
 `unknown_part` (it is neither in the library nor in the project), `part_twice` (one of the project with the `id` of one of the library), `too_big` (a design, or
-the parts of the project it names between them all, over 16 MB; one of those parts, over 1 MB; components with more than 5000 pins between them all; its parts, with more
-than 20 000 legs, chips, shapes, holes, points of an outline and ways between them all; supplies one
-after another too many times to be followed), `no_permission`, `no_space`, `bad_folder`, `internal`. A `failure` carries `text`, in English, and
+the parts of the project it names between them all, over 16 MB; one of those parts, over 1 MB; components with more than 5000 pins between them all; lines that name more than
+10 000 between them all; wires with more than 200 000 points in their paths; its parts, with more than 20 000 legs, chips, shapes, holes, points of an outline
+and ways between them all), `no_permission`, `no_space`, `bad_folder`, `internal`. A `failure` carries `text`, in English, and
 `texts`, in both languages.
 
 A design is read whole before anything is used: every field has to be there, and none that is not in its schema. Besides what the schema says, it stops:
@@ -115,7 +115,7 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 
 | Rule | What it finds |
 |---|---|
-| `no_common_ground` | a part that shares a line with others and not their ground: the one, or ones, out of the biggest ground there is on its lines. If there is no biggest one, all |
+| `no_common_ground` | a part that shares a line with others and not their ground: the one, or ones, out of the biggest ground there is on its lines. If there is no biggest one, all. The line and the ground go on through a plug, a fuse or a contact, though they have another name past it; these need no ground themselves |
 | `output_against_output` | two outputs on one line |
 | `bus_lines_crossed` | on one line, pins with a different `role` of the same bus: `canh` and `canl`, `sda` and `scl`, `dp` and `dm`, or two of `sck`, `mosi`, `miso` and `cs`. Pins without a `role`, such as those of an RS485, are not looked at |
 | `uart_not_crossed` | a line where all listen and nobody talks |
@@ -124,12 +124,12 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 | `can_termination` | not two terminations of 120 Ω, not at the two ends, or a bus with branches (`warning`). Up to 500 mm, with one, a `warning` |
 | `can_id_twice` | two with the same identifier |
 | `servo_id_twice` | two servos with the same `servo_id` on one `servo` or `rs485` bus |
-| `level_too_high` | a signal with more voltage than a pin takes |
+| `level_too_high` | a signal with more voltage than a pin takes, by what drives it, by what feeds it from inside its part, or by what its line says |
 | `supply_out_of_range` | a supply under or over what a part takes; also over what a fuse or a contact can cut |
 | `voltage_differs` | a line whose `voltage_v` is not what feeds it gives |
 | `no_supply` | a supply line that nothing gives voltage to. Only the first of those that hang from it |
-| `supplies_in_parallel` | two that feed the same line |
-| `too_much_current` | a branch that may ask for more than what feeds it gives, or than a wire takes; a `warning` if it is over a cautious table |
+| `supplies_in_parallel` | two that feed the same line, also past a fuse or a plug. Not past a switch, which may be open |
+| `too_much_current` | a branch that may ask for more than what feeds it gives, or than a wire takes; a `warning` if it is over a cautious table. What goes through a plug, a fuse or a servo of a chain is what hangs from it following the wires, though the line keeps its name past it; if wires are missing, `not_checkable` says so |
 | `breaks_too_much` | a switch or an emergency stop that opens a line with more current than its contact breaks |
 | `needed_pin_free` | a pin its part does not work without, joined to nothing |
 | `pin_in_two_nets`, `wire_off_its_net`, `net_not_wired` | what the lines say and what the wires do are not the same |
@@ -139,13 +139,19 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 They are errors where it says nothing else. **A rule without its figure never says that it is right**, and `not_checked` lists what no rule looks at: the page shows it
 always. The window never decides by a code it does not know: it goes by `level`.
 
+What is said has up to 2000 characters. A name in it is cut at 60, and of a long list the first four are said and how many more there are; `at` has them all, up to 5000.
+Wires that bend too tight, that are too thin, that go to a pin off their line, and lines without all their wires come in one finding each, with the worst or the first
+four. Of one rule and `level`, 200 findings at most, and one more with what the rest light up. A regulator that feeds itself does not count in what it asks for.
+
 ### Where its figures come from
 
 - The current of a wire, in the open and on its own: the «chassis wiring» column of the table of
   [PowerStream](https://www.powerstream.com/Wire_Size.htm), over which it is an error. The cautious one, over which it is a warning: NASA
   [EEE-INST-002](https://nepp.nasa.gov/docuploads/FFB52B88-36AE-4378-A05B2C084B5EE2CC/EEE-INST-002_add1.pdf), table 4A, a single wire in vacuum. In a bundle, less.
+  A gauge between two of the table, such as 21, uses the figure of the thinner one, and `not_checkable` says so.
 - The bend: 5 times the outside for a wire that does not move, of the [HELUKABEL SiFF](https://docs.rs-online.com/2dd7/A700000013423595.pdf), a silicone wire. The same sheet
-  asks for 12.5 for one that moves, and which ones move is in `not_checked`.
+  asks for 12.5 for one that moves, and which ones move is in `not_checked`. `min_radius_mm` is that of the arc through a point of the path and those 2 outsides before and after it (ours):
+  it hardly depends on how many points the path is drawn with, and nothing reads tighter than one outside.
 - 500 mm of CAN with a single termination: what the
   [documentation of moteus](https://github.com/mjbots/moteus/blob/5d9c6693123a68a71894b2b1acdaa12868313307/docs/reference/pinouts.md) says.
 - The resistance: 1.7241·10⁻⁸ Ω·m (IACS copper at 20 °C) and the section of its gauge (ASTM B258). A stranded wire has a little more.

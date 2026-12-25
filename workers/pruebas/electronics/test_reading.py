@@ -114,6 +114,26 @@ class Reading(unittest.TestCase):
         with mock.patch.object(reading, "MOST_PINS", pins - 1):
             self.assertEqual(self.wrong(x).codigo, "too_big")
 
+    def test_the_lines_have_a_limit_of_pins(self):
+        """Twice those there are: a pin in two lines is a fault that the rules say, and all of them in all the lines would never end."""
+        x = small()
+        parts = library.parts()
+        pins = [f"{c['id']}:{p['id']}" for c in x["components"] for p in parts[c["part"]]["pins"]]
+        with mock.patch.object(reading, "MOST_PINS", len(pins)):
+            x["wires"], line = [], {**x["nets"][0], "pins": pins}
+            x["nets"] = [{**line, "id": f"n{i}"} for i in range(2)]
+            self.read(x)
+            x["nets"].append({**line, "id": "n2", "pins": pins[:1]})
+            self.assertEqual(self.wrong(x).codigo, "too_big")
+
+    def test_the_wires_have_a_limit_of_points(self):
+        x = small()
+        points = sum(len(w["path_mm"]) for w in x["wires"])
+        with mock.patch.object(reading, "MOST_POINTS", points):
+            self.read(x)
+        with mock.patch.object(reading, "MOST_POINTS", points - 1):
+            self.assertEqual(self.wrong(x).codigo, "too_big")
+
     def test_a_part_that_is_not_there(self):
         e = self.wrong(put(small(), ["components", 1, "part"], "moteus-x9"))
         self.assertEqual(e.codigo, "unknown_part")

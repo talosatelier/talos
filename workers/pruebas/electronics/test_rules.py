@@ -1,4 +1,5 @@
 """Each rule is broken on purpose, starting from the example, which breaks none."""
+import time
 import unittest
 
 from talos_trabajadores.electronics import rules
@@ -115,6 +116,33 @@ class EachRule(unittest.TestCase):
         self.b.put("second", "raspberry-pi-zero-2-w")
         self.b.net("line", "uart", "computer:J8.8", "second:J8.10")
         self.assertFalse(self.b.of("bus_lines_crossed"))
+
+    def past_a_plug(self, *grounds):
+        """A computer that talks to another one past a plug, with other names there. `grounds`: the ways of the plug on the ground of each side."""
+        b = Bench(empty=True)
+        loose = b.parts["fuse-ato-5a"]["pins"][0]
+        made = {**b.parts["can-terminator-ph3"], "id": "plug", "banks": [], "pins": [{**loose, "id": p, "function": f, "type": "passive", "needed": False}
+                for p, f in (("A.1", "uart"), ("A.2", "ground"), ("B.1", "uart"), ("B.2", "ground"))],
+                "links": [{"id": "S", "function": "uart", "level_v": None, "pins": ["A.1", "B.1"]}, {"id": "G", "function": "ground", "level_v": 0, "pins": ["A.2", "B.2"]}]}
+        made["electrical"] = {**made["electrical"], "can_termination": None}
+        b.parts["plug"] = made
+        b.put("one", "raspberry-pi-zero-2-w")
+        b.put("other", "raspberry-pi-zero-2-w")
+        b.put("plug", "plug")
+        b.net("here", "uart", "one:J8.8", "plug:A.1")
+        b.net("there", "uart", "plug:B.1", "other:J8.10")
+        b.net("gnd", "ground", "one:J8.6", *(["plug:A.2"] if "A" in grounds else []))
+        b.net("gnd2", "ground", "other:J8.6", *(["plug:B.2"] if "B" in grounds else []))
+        self.b = b
+
+    def test_no_common_ground_past_a_plug(self):
+        """The line and the ground have another name at the other side."""
+        self.past_a_plug("A", "B")
+        self.assertFalse(self.b.of("no_common_ground"))
+        for grounds in (("A",), ("B",), ()):
+            self.past_a_plug(*grounds)
+            found, = self.breaks("no_common_ground", "one", "other", "here", "there")
+            self.assertNotIn("plug", {a["id"] for a in found["at"]})
 
     def test_output_against_output(self):
         self.b.put("second", "raspberry-pi-zero-2-w")
@@ -495,7 +523,7 @@ class OneNameOrSeveral(unittest.TestCase):
     """A line may go on being «5 V» past a plug or a box of splices, or be another one there. What goes through them is the same."""
     PARTS = {"plug": ("connector", 3, ["A.1", "B.1"]), "box": ("distribution", None, ["IN.1", "X.1", "Y.1", "Z.1"]), "fuse": ("fuse", 8, ["IN.1", "OUT.1"])}
 
-    def robot(self, one_name, *, amps=1.0, third=2.0, rest=(), wires=True):
+    def robot(self, one_name, *, amps=1.0, third=2.0, rest=(), wires=True, ground=True):
         """A regulator, a plug, a box and, from it: a chain of three servos, and by another plug and a fuse, a computer."""
         b = Bench(empty=True)
         loose = b.parts["fuse-ato-5a"]["pins"][0]
@@ -511,7 +539,8 @@ class OneNameOrSeveral(unittest.TestCase):
         for i in (1, 2, 3):
             b.put(f"s{i}", "xl330-m288-t", max_a=amps, servo_id=i)
         b.net("bat", "power", "battery:XT60.1", "reg:J1.4")
-        b.net("gnd", "ground", "battery:XT60.2", "reg:J1.2", "pc:J8.6", *(f"s{i}:TTL-A.1" for i in (1, 2, 3)))
+        if ground:
+            b.net("gnd", "ground", "battery:XT60.2", "reg:J1.2", "pc:J8.6", *(f"s{i}:TTL-A.1" for i in (1, 2, 3)))
         pairs = [("reg:J1.1", "main:A.1"), ("main:B.1", "box:IN.1"), ("box:X.1", "s1:TTL-A.2"), ("s1:TTL-B.2", "s2:TTL-A.2"), ("s2:TTL-B.2", "s3:TTL-A.2"),
                  ("box:Y.1", "branch:B.1"), ("branch:A.1", "fuse:OUT.1"), ("fuse:IN.1", "pc:J8.2"), *rest]
         for i, pair in enumerate(pairs):
@@ -533,8 +562,9 @@ class OneNameOrSeveral(unittest.TestCase):
         self.maxDiff = None
         for amps, third in ((0.1, 0.1), (1.0, 2.0), (0.5, 3.5), (2.0, 9.0), (4.0, 0.1)):
             with self.subTest(amps, third=third):
-                one, several = (self.robot(x, amps=amps, third=third) for x in (True, False))
-                self.assertEqual(self.said(one), self.said(several))
+                for ground in (True, False):
+                    one, several = (self.robot(x, amps=amps, third=third, ground=ground) for x in (True, False))
+                    self.assertEqual(self.said(one), self.said(several))
 
     def test_a_plug_carries_what_hangs_from_it(self):
         """The servos ask for 3 A and the computer for 2: the first plug, of 3 A, does not let the 5 through, and the one of the computer does."""
@@ -566,6 +596,48 @@ class OneNameOrSeveral(unittest.TestCase):
         self.assertFalse({"main", "box", "branch", "fuse"} & b.lit("too_much_current"))
 
 
+class LongChains(unittest.TestCase):
+    """One after another, as many as a design may have. On two busy cores of a laptop, 0.1 s the first one and 0.3 s the second. Before, one
+    went out of the stack and the other took more than 100 s."""
+    def test_regulators(self):
+        b = Bench(empty=True)
+        b.put("battery", "tattu-funfly-6s-1300")
+        back = "battery:XT60.1"
+        for i in range(498):
+            b.put(f"r{i}", "pololu-4091-d36v50f5")
+            b.net(f"n{i}", "power", back, f"r{i}:J1.4")
+            back = f"r{i}:J1.1"
+        b.put("pc", "raspberry-pi-zero-2-w", max_a=1e-30)
+        b.net("end", "power", back, "pc:J8.2")
+        started = time.monotonic()
+        findings = b.check()["findings"]
+        self.assertLess(time.monotonic() - started, 2.5)
+        self.assertIn("r0", {a["id"] for f in findings if f["code"] == "too_much_current" for a in f["at"]})    # each one asks for a little more
+
+    def test_fuses(self):
+        b, ways = Bench(empty=True), 500
+        fuse = b.parts["fuse-ato-5a"]
+        pins = [{**fuse["pins"][0], "id": f"{x}.{i}", "max_a": 5} for i in range(ways) for x in ("IN", "OUT")]
+        b.parts["fuses"] = {**fuse, "id": "fuses", "pins": pins, "banks": [], "links": [
+            {"id": f"L{i}", "function": "power", "level_v": None, "pins": [f"IN.{i}", f"OUT.{i}"]} for i in range(ways)]}
+        b.put("battery", "tattu-funfly-6s-1300")
+        back, n = "battery:XT60.1", 0
+        for c in range(4):
+            b.put(f"f{c}", "fuses")
+            for i in range(ways):
+                b.net(f"n{n}", "power", back, f"f{c}:IN.{i}")
+                b.design["wires"].append({"id": f"w{n}", "net": f"n{n}", "from": back, "to": f"f{c}:IN.{i}", "cable": None, "awg": 20, "colour": None,
+                                          "d_mm": 1.8, "path_mm": [[0, 0, 0], [50, 0, 0]]})
+                back, n = f"f{c}:OUT.{i}", n + 1
+        b.put("pc", "raspberry-pi-zero-2-w", max_a=6)
+        b.net("end", "power", back, "pc:J8.2")
+        started = time.monotonic()
+        findings = b.check()["findings"]
+        self.assertLess(time.monotonic() - started, 2.5)
+        lit = {a["id"] for f in findings if f["code"] == "too_much_current" for a in f["at"]}
+        self.assertLessEqual({"f0", "f1", "f2", "f3"}, lit)         # the 6 A of the last one go through all of them
+
+
 class WhatItSays(unittest.TestCase):
     def test_what_is_lit_up_exists(self):
         b = Bench()
@@ -582,6 +654,56 @@ class WhatItSays(unittest.TestCase):
     def test_the_figures_in_spanish_have_a_comma_and_the_names_keep_their_points(self):
         f = rules.found("«a 1.5» 2.5 A J1.1", "«a 1.5» 2.5 A J1.1")
         self.assertEqual(f["text"]["es"], "«a 1.5» 2,5 A J1.1")
+
+    def many(self, function="gpio", letters=100):
+        """A hundred and fifty lines with the longest names there can be, that say a voltage nobody gives, and boards with names as long."""
+        b = Bench(empty=True)
+        for i in range(60):
+            b.put(f"c{i}", "raspberry-pi-zero-2-w", servo_id=7, can_id=7)
+            b.components[f"c{i}"]["label"] = {"en": f"{i} ".ljust(letters, "a"), "es": f"{i} ".ljust(letters, "ñ")}
+        pins = [p["id"] for p in b.parts[b.components["c0"]["part"]]["pins"] if p["function"] != "ground"]
+        for i in range(150):
+            b.net(f"n{i}", function, *(f"c{(i + j) % 60}:{pins[(i // 60 + 3 * j) % len(pins)]}" for j in range(12)), volts=9)
+            b.nets[f"n{i}"]["name"] = f"{i} ".ljust(letters, "»" if i % 2 else "x")
+        return b
+
+    def test_what_is_said_fits_however_many_and_long_the_names(self):
+        for function in ("gpio", "power", "uart", "servo", "i2c", "analog"):
+            for wired in (False, True):
+                with self.subTest(function, wired=wired):
+                    b = self.many(function)
+                    if wired:                                       # half of them, and to where they should not go
+                        b.design["wires"] = [{"id": f"w{i}", "net": f"n{i}", "from": b.nets[f"n{i}"]["pins"][0], "to": b.nets[f"n{i + 1}"]["pins"][1], "awg": 28,
+                                              "cable": None, "colour": None, "d_mm": 9, "path_mm": [[0, 0, 0], [3, 0, 0], [3, 3, 0]]} for i in range(75)]
+                    findings = b.check()["findings"]
+                    self.assertTrue(findings)
+                    for f in findings:
+                        for text in f["text"].values():
+                            self.assertLessEqual(len(text), rules.LONGEST)
+                            self.assertFalse(text.endswith("…"), text)   # it is whole: what is left out are names
+                        self.assertLessEqual(len(f["at"]), rules.MOST_LIT)
+
+    def test_a_long_list_says_how_many_more(self):
+        said = next(f for f in self.many("rs485").check()["findings"] if f["code"] == "not_checkable" and "es solo lo que dice el diseño" in f["text"]["es"])
+        self.assertIn("y 146 más es solo", said["text"]["es"])
+        self.assertIn("and 146 more is only", said["text"]["en"])
+        self.assertEqual(len(said["at"]), 150)
+
+    def test_what_does_not_fit_is_cut(self):
+        text = rules.found("word " * 1000, "🙂" * 1500)["text"]
+        for x in text.values():
+            self.assertLessEqual(len(x.encode("utf-16-le")) // 2, rules.LONGEST)
+            self.assertTrue(x.endswith("…"))
+
+    def test_the_same_fault_hundreds_of_times_is_not_said_one_by_one(self):
+        b = Bench(empty=True)
+        for i in range(rules.MOST_ALIKE + 50):
+            b.put(f"i{i}", "pololu-4091-d36v50f5")
+            b.net(f"n{i}", "power", f"i{i}:J1.4", volts=500)
+        found = b.of("supply_out_of_range")
+        self.assertEqual(len(found), rules.MOST_ALIKE + 1)
+        self.assertIn("50 más", found[-1]["text"]["es"])
+        self.assertEqual(len({a["id"] for f in found for a in f["at"] if a["kind"] == "pin"}), rules.MOST_ALIKE + 50)
 
     def test_errors_go_first(self):
         b = Bench()

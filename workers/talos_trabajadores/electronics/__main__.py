@@ -71,22 +71,13 @@ def _of_project(project: Path, ident: str) -> tuple[dict, dict]:
     return design, dict(sorted(found.items()))
 
 
-def _checked(design: dict, parts: dict) -> dict:
-    from . import rules
-    try:
-        return rules.check(design, parts)
-    except RecursionError:                                          # what feeds what is followed one inside another
-        raise fail("too_big", "The supplies of the design go one after another too many times to be followed.",
-                   "Las alimentaciones del diseño van una detrás de otra demasiadas veces para poder seguirlas.") from None
-
-
 def do(project: str, text: str, preview: str | None) -> dict:
     source, ident = reading.request(text)
     if not Path(project).is_dir():
         raise fail("bad_request", "The folder of the project is not there.", "La carpeta del proyecto no está.", asked=True)
     if not preview:
         raise fail("bad_request", "--preview is missing: the folder to leave it in.", "Falta --preview: la carpeta donde dejarlo.", asked=True)
-    from . import examples
+    from . import examples, rules
     D.decir({"phase": "reading"})
     folder, mechanics = Path(preview), []
     if source == "example" and ident not in examples.ALL:
@@ -104,7 +95,7 @@ def do(project: str, text: str, preview: str | None) -> dict:
                 import cadquery  # noqa: F401
             mechanics = examples.mechanics(ident, folder)
         D.decir({"phase": "checking"})
-        check = _checked(design, parts)
+        check = rules.check(design, parts)
         D.decir({"phase": "saving"})
         models = {}
         for ident_, p in parts.items():
