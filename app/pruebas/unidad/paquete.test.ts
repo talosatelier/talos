@@ -13,6 +13,7 @@ import {
 } from '../../electron/arranque.ts'
 import { tEn } from '../../src/idioma/idioma.ts'
 
+const VERSION = (JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', 'package.json'), 'utf8')) as { version: string }).version
 const RECURSOS = '/tmp/.mount_TALOS a ñ/resources'
 
 test('empaquetada y sin --server ni TALOS_APP_BIN, lanza el servicio que va en sus recursos', () => {
@@ -138,23 +139,23 @@ test('la salida de errores empieza siempre por la misma frase, corta y sin culpa
 
 test('aviso con una bandera que quita el aislamiento (también en el AppImage): dice cuál y que se abra sin ella, sin órdenes', () => {
   for (const appimage of [null, APPIMAGE]) {
-    const a = avisoSinAislamiento({ appimage, version: '0.1.0', quita: ['--disable-seccomp-filter-sandbox'], motivo: null, equipo: UBUNTU_24 })
+    const a = avisoSinAislamiento({ appimage, version: VERSION, quita: ['--disable-seccomp-filter-sandbox'], motivo: null, equipo: UBUNTU_24 })
     assert.deepEqual(a.ordenes, [])
     assert.match(a.detalle, /con --disable-seccomp-filter-sandbox, que quita o rebaja el aislamiento\. Ábrelo sin esa opción\./)
     assert.doesNotMatch(`${a.mensaje}\n${a.detalle}`, /AppArmor|apt install/)
   }
-  const dos = avisoSinAislamiento({ appimage: null, version: '0.1.0', quita: ['--in-process-gpu', 'ELECTRON_DISABLE_SANDBOX'], motivo: null, equipo: null })
+  const dos = avisoSinAislamiento({ appimage: null, version: VERSION, quita: ['--in-process-gpu', 'ELECTRON_DISABLE_SANDBOX'], motivo: null, equipo: null })
   assert.match(dos.detalle, /con --in-process-gpu y la variable ELECTRON_DISABLE_SANDBOX, que quitan o rebajan el aislamiento\. Ábrelo sin esas opciones\./)
 })
 
 test('aviso cuando la comprobación en positivo no pasa: dice qué se vio, sin órdenes', () => {
-  const a = avisoSinAislamiento({ appimage: APPIMAGE, version: '0.1.0', quita: [], motivo: 'La página corre con Seccomp 0 y NoNewPrivs 1 (hacen falta 2 y 1).', equipo: UBUNTU_24 })
+  const a = avisoSinAislamiento({ appimage: APPIMAGE, version: VERSION, quita: [], motivo: 'La página corre con Seccomp 0 y NoNewPrivs 1 (hacen falta 2 y 1).', equipo: UBUNTU_24 })
   assert.deepEqual(a.ordenes, [])
   assert.match(a.mensaje, /no ha arrancado con el aislamiento/)
   assert.match(a.detalle, /^La página corre con Seccomp 0/)
 })
 
-const APPIMAGE = '/home/ana/Descargas/TALOS-0.1.0-x86_64.AppImage'
+const APPIMAGE = `/home/ana/Descargas/TALOS-${VERSION}-x86_64.AppImage`
 /** Ubuntu 24.04 de serie, como lo ve el aviso (probado en la máquina: `unshare -Ur true` falla, sysctl a 1). */
 const UBUNTU_24: Equipo = { espaciosDeNombres: false, appArmorRestringe: true, apt: true, apparmorParser: true }
 
@@ -246,10 +247,10 @@ test('una ruta que no vale para un perfil (relativa, con saltos de línea) no da
 })
 
 test('aviso del AppImage en Ubuntu 24.04: dice que es AppArmor, recomienda primero el .deb y da las dos órdenes para copiar', () => {
-  const a = avisoSinAislamiento({ appimage: APPIMAGE, version: '0.1.0', quita: ['--no-sandbox'], motivo: null, equipo: UBUNTU_24 })
+  const a = avisoSinAislamiento({ appimage: APPIMAGE, version: VERSION, quita: ['--no-sandbox'], motivo: null, equipo: UBUNTU_24 })
   assert.equal(a.titulo, 'TALOS no se abre')
   assert.deepEqual(a.ordenes.map((o) => o.boton), ['Copiar la orden del .deb', 'Copiar la orden del AppImage'])
-  assert.equal(a.ordenes[0]!.orden, 'sudo apt install ./TALOS-0.1.0-amd64.deb')
+  assert.equal(a.ordenes[0]!.orden, `sudo apt install ./TALOS-${VERSION}-amd64.deb`)
   assert.equal(a.ordenes[1]!.orden, ordenPerfilAppImage(APPIMAGE))
   const todo = `${a.mensaje}\n${a.detalle}`
   for (const o of a.ordenes) assert.ok(todo.includes(o.orden), o.orden)
@@ -265,30 +266,30 @@ test('aviso del AppImage en Ubuntu 24.04: dice que es AppArmor, recomienda prime
 
 test('aviso del AppImage donde no es AppArmor lo que lo impide: no lo culpa ni da la orden del perfil; sin apt, tampoco la del .deb', () => {
   const sinAppArmor = { espaciosDeNombres: false, appArmorRestringe: false, apt: true, apparmorParser: true }
-  const a = avisoSinAislamiento({ appimage: APPIMAGE, version: '0.1.0', quita: ['--no-sandbox'], motivo: null, equipo: sinAppArmor })
-  assert.deepEqual(a.ordenes.map((o) => o.orden), ['sudo apt install ./TALOS-0.1.0-amd64.deb'])
+  const a = avisoSinAislamiento({ appimage: APPIMAGE, version: VERSION, quita: ['--no-sandbox'], motivo: null, equipo: sinAppArmor })
+  assert.deepEqual(a.ordenes.map((o) => o.orden), [`sudo apt install ./TALOS-${VERSION}-amd64.deb`])
   assert.doesNotMatch(a.detalle, /AppArmor no|Ubuntu 24|apparmor_parser|[Rr]ecomendad/)
   assert.match(a.detalle, /Este equipo no lo deja/)
   assert.match(a.detalle, /La orden pide la contraseña/)
   // Fedora y parecidos: ni apt ni AppArmor.
   const fedora = { espaciosDeNombres: false, appArmorRestringe: false, apt: false, apparmorParser: false }
-  const f = avisoSinAislamiento({ appimage: APPIMAGE, version: '0.1.0', quita: ['--no-sandbox'], motivo: null, equipo: fedora })
+  const f = avisoSinAislamiento({ appimage: APPIMAGE, version: VERSION, quita: ['--no-sandbox'], motivo: null, equipo: fedora })
   assert.deepEqual(f.ordenes, [])
   assert.doesNotMatch(f.detalle, /apt|AppArmor|apparmor_parser|sudo/)
   assert.match(f.detalle, /Pide a quien administre el equipo/)
   // AppArmor restringe pero no hay apparmor_parser: solo el .deb.
-  const sinParser = avisoSinAislamiento({ appimage: APPIMAGE, version: '0.1.0', quita: ['--no-sandbox'], motivo: null, equipo: { ...UBUNTU_24, apparmorParser: false } })
+  const sinParser = avisoSinAislamiento({ appimage: APPIMAGE, version: VERSION, quita: ['--no-sandbox'], motivo: null, equipo: { ...UBUNTU_24, apparmorParser: false } })
   assert.deepEqual(sinParser.ordenes.map((o) => o.boton), ['Copiar la orden del .deb'])
 })
 
 test('AppImage con --no-sandbox en un equipo que sí deja crear espacios de nombres: lo puso quien lo lanzó, no el lanzador', () => {
-  const a = avisoSinAislamiento({ appimage: APPIMAGE, version: '0.1.0', quita: ['--no-sandbox'], motivo: null, equipo: { ...UBUNTU_24, espaciosDeNombres: true } })
+  const a = avisoSinAislamiento({ appimage: APPIMAGE, version: VERSION, quita: ['--no-sandbox'], motivo: null, equipo: { ...UBUNTU_24, espaciosDeNombres: true } })
   assert.deepEqual(a.ordenes, [])
   assert.match(a.detalle, /Lo han lanzado con --no-sandbox/)
 })
 
 test('aviso sin aislamiento fuera del AppImage (p. ej. el .deb lanzado con --no-sandbox): sin órdenes que no vienen al caso', () => {
-  const a = avisoSinAislamiento({ appimage: null, version: '0.1.0', quita: ['--no-sandbox'], motivo: null, equipo: UBUNTU_24 })
+  const a = avisoSinAislamiento({ appimage: null, version: VERSION, quita: ['--no-sandbox'], motivo: null, equipo: UBUNTU_24 })
   assert.deepEqual(a.ordenes, [])
   assert.match(`${a.mensaje}\n${a.detalle}`, /--no-sandbox/)
   assert.doesNotMatch(`${a.mensaje}\n${a.detalle}`, /apparmor_parser|apt install/)

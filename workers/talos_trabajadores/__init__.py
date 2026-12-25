@@ -2,4 +2,4 @@
 
 # The folder of the code of each command.
 MODULES = {"prints": "se_imprime", "measure": "medir", "fits": "encaja", "simulate": "simula", "holds": "aguanta"}
-__version__ = "0.1.0"
+__version__ = "0.2.0"
