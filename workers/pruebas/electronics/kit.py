@@ -77,12 +77,13 @@ CAN = tuple(pin(f"C{k}.{n}", "can", "bidir", 3.3, 58, role=r) for k in (1, 2) fo
 CAN_LINKS = (("can", "C1.1", "C2.1"), ("can", "C1.2", "C2.2"))
 
 
-def driver(ident="drv", amps=20):
-    return board(ident, *(pin(f"X{i}.1", "phase", "out", None, None, amps) for i in (1, 2, 3)), kind="foc_driver", volts=(10, 51))
+def driver(ident="drv", amps=20, **more):
+    """`more`: what each phase has besides, such as its `peak_a`."""
+    return board(ident, *({**pin(f"X{i}.1", "phase", "out", None, None, amps), **more} for i in (1, 2, 3)), kind="foc_driver", volts=(10, 51))
 
 
-def motor(ident="mot", amps=30):
-    return part(ident, "motor", [pin(f"PH.{i}", "phase", "passive", max_a=amps, needed=True) for i in (1, 2, 3)], amps=amps)
+def motor(ident="mot", amps=30, **more):
+    return part(ident, "motor", [{**pin(f"PH.{i}", "phase", "passive", max_a=amps, needed=True), **more} for i in (1, 2, 3)], amps=amps)
 
 
 class Kit:

@@ -14,8 +14,11 @@ export type Function =
 export type Origin = 'source' | 'measured' | 'assumed' | 'not_published' | 'not_read'
 /** A document. `kind`: of the maker of the part, or of anybody else, such as a shop. */
 export interface Source { id: string; title: string; url: string; read: string; revision?: string; kind?: 'maker' | 'other' }
-/** A figure and its origin. `value` is null if it is not known; `source` is the id of one of the `sources` of its part, and `at`, where in it. */
-export interface Figure { value: number | null; origin: Origin; source?: string; at?: string; note?: string }
+/**
+ * A figure and its origin. `value` is null if it is not known; `source` is the id of one of the `sources` of its part, and `at`, where in it.
+ * `condition`: what has to be so for it to hold, or what it leaves out. It is always shown beside it.
+ */
+export interface Figure { value: number | null; origin: Origin; source?: string; at?: string; note?: string; condition?: Text }
 
 /** How a pin behaves, for the electrical rules. */
 export type PinType = 'in' | 'out' | 'bidir' | 'open_drain' | 'passive' | 'power_in' | 'power_out' | 'not_connected'
@@ -33,16 +36,24 @@ export interface Pin {
   level_v: number | null
   /** The most it takes without harm. */
   max_v: number | null
-  /** The most current it gives or takes. */
+  /** The most current it gives or takes without stopping. */
   max_a: number | null
+  /** The most it gives or takes for a moment: no rule takes it for a current that goes on. */
+  peak_a?: number | null
   /** The part of a bus it is: `tx`, `rx`, `sda`, `scl`, `sck`, `mosi`, `miso`, `cs`, `canh`, `canl`, `dp`, `dm`, `data`. */
   role: string | null
   /** The board does not work without it. */
   needed: boolean
+  /** Where the pin comes from: its name, its line, and each figure that is not in `figures_from`. */
   origin: Origin
   source?: string
   at?: string
+  /** What has to be known to use it, and is not one of its figures. */
+  condition?: Text
+  figures_from?: Partial<Record<PinFigure, Omit<Figure, 'value'>>>
 }
+/** What of a pin may have a document of its own. */
+export type PinFigure = 'level_v' | 'max_v' | 'max_a' | 'peak_a' | 'alternates'
 
 /** A chip or a part soldered on a board: what is drawn on it, and where the heat comes out. */
 export interface Placed {
@@ -89,6 +100,8 @@ export interface Part {
   summary: Text
   /** Where what it says comes from. */
   summary_from?: { source: string; at?: string }[]
+  /** What has to be known to use it, and is not of one of its figures or pins. */
+  conditions?: { text: Text; source?: string; at?: string }[]
   /** Who drew it and from what: no model of a manufacturer goes in without permission. */
   drawn: { by: string; from: string | null; licence: string | null; note: Text | null }
   /**

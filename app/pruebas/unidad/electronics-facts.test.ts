@@ -1,7 +1,7 @@
 // What the card and the band say of a part and of what it is set to: where each figure comes from, and what nobody uses or has looked at.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { assumedIn, assumedText, citationOf, figuresOf, settingsOf, type Stated } from '../../src/electronics/facts.ts'
+import { assumedIn, assumedText, citationOf, figuresOf, figuresOfPin, settingsOf, type Stated } from '../../src/electronics/facts.ts'
 import { readOpened } from '../../src/electronics/read.ts'
 import type { Component, Part } from '../../src/electronics/types.ts'
 import { openedOf, partOf } from '../electronics-design.mjs'
@@ -86,18 +86,36 @@ test('the band counts what nobody has read, what is not of the maker and the pin
   assert.deepEqual(said([{ ...one!, origin: 'not_published' }, ...certain.pins.slice(1)]), [])
 })
 
+test('each figure of a pin says where it comes from, if it is not where the pin does; a peak is called a peak', () => {
+  const pin: Part['pins'][number] = { ...board().pins[0]!, level_v: null, max_v: 51, max_a: null }
+  const from = { max_a: { origin: 'not_published' as const, note: 'Only the peak' }, peak_a: { origin: 'source' as const, source: 'sheet', at: 'p. 3' } }
+  assert.deepEqual(figuresOfPin(pin), [{ key: 'max_v', name: 'Aguanta hasta', value: '51 V', from: null }])
+  assert.deepEqual(figuresOfPin({ ...pin, peak_a: 20, figures_from: from }), [
+    { key: 'max_v', name: 'Aguanta hasta', value: '51 V', from: null }, { key: 'max_a', name: 'Corriente máxima', value: null, from: from.max_a },
+    { key: 'peak_a', name: 'Corriente de pico, un momento', value: '20 A', from: from.peak_a },
+  ])
+})
+
+test('the band counts the figures of the pins that are assumed, though the pin itself is of the maker', () => {
+  const sure = { value: 1, origin: 'source' as const, source: 'sheet' }
+  const p = board({ pins: board().pins.slice(0, 2).map((q, i) => ({ ...q, origin: 'source' as const, source: 'sheet', figures_from: { max_v: { origin: i ? 'assumed' as const : 'source' as const, source: 'sheet', note: 'By eye' } } })), devices: [] },
+    { supply_min_v: sure, supply_max_v: sure, supply_abs_max_v: sure, typical_a: sure, max_a: sure, can_termination_from: { origin: 'source', source: 'sheet' } })
+  assert.deepEqual(assumedIn([component({})], { 'moteus-c1': p }).map((a) => [a.pinFigures, a.pins]), [[1, false]])
+  assert.ok(assumedText(assumedIn([component({})], { 'moteus-c1': p })[0]!).endsWith('(1 cifra de sus pines)'))
+})
+
 test('what the contract says of a source is read; without it, nothing changes', () => {
   const o = openedOf() as unknown as { parts: Record<string, Part> }
   const p = o.parts['moteus-c1']!
   const at = 'p. 4, table 2'
   o.parts['moteus-c1'] = {
-    ...p, sources: SOURCES, pins: p.pins.map((q) => ({ ...q, source: 'sheet', at })), links: p.links.map((l) => ({ ...l, one_way: true })), own_switches: [{ id: 'SW1', pins: ['J1.1', 'J1.2'] }],
+    ...p, sources: SOURCES, pins: p.pins.map((q) => ({ ...q, source: 'sheet', at, peak_a: 20, condition: { en: 'Only so', es: 'Solo así' }, figures_from: { peak_a: { origin: 'source' as const, source: 'sheet', at, condition: { en: 'Only so', es: 'Solo así' } } } })), links: p.links.map((l) => ({ ...l, one_way: true })), own_switches: [{ id: 'SW1', pins: ['J1.1', 'J1.2'] }],
     shared_limits: [{ id: 'usb', name: { en: 'USB', es: 'USB' }, pins: ['J1.1'], max_a: { value: 1, origin: 'source', source: 'sheet', at } }],
-    electrical: { ...p.electrical, max_a: { value: 14, origin: 'source', source: 'sheet', at }, linear: false, efficiency: { value: 0.9, origin: 'assumed' }, can_termination_from: { origin: 'source', source: 'sheet', at } },
-    summary_from: [{ source: 'sheet', at }, { source: 'shop' }],
+    electrical: { ...p.electrical, max_a: { value: 14, origin: 'source', source: 'sheet', at, condition: { en: 'At 20 °C', es: 'A 20 °C' } }, linear: false, efficiency: { value: 0.9, origin: 'assumed' }, can_termination_from: { origin: 'source', source: 'sheet', at } },
+    summary_from: [{ source: 'sheet', at }, { source: 'shop' }], conditions: [{ text: { en: 'Only so', es: 'Solo así' }, source: 'sheet', at }, { text: { en: 'And so', es: 'Y así' } }],
   }
   const read = readOpened(o).parts['moteus-c1']!
   const want = o.parts['moteus-c1']
-  assert.deepEqual([read.sources, read.pins, read.links, read.own_switches, read.shared_limits, read.electrical, read.summary_from], [want.sources, want.pins, want.links, want.own_switches, want.shared_limits, want.electrical, want.summary_from])
+  assert.deepEqual([read.sources, read.pins, read.links, read.own_switches, read.shared_limits, read.electrical, read.summary_from, read.conditions], [want.sources, want.pins, want.links, want.own_switches, want.shared_limits, want.electrical, want.summary_from, want.conditions])
   assert.equal('own_switches' in readOpened(openedOf()).parts['moteus-c1']!, false)
 })

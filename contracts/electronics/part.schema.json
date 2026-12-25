@@ -91,6 +91,40 @@
         }
       }
     },
+    "conditions": {
+      "description": "What has to be known to use the part and is not of one of its figures or pins. The page shows it always.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
+        "dependentRequired": {
+          "at": [
+            "source"
+          ]
+        },
+        "properties": {
+          "text": {
+            "$ref": "#/$defs/text"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "at": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Where in its source it is: page, table or figure."
+          }
+        }
+      }
+    },
     "drawn": {
       "description": "Who drew it and from what: no model of a manufacturer goes in without permission.",
       "type": "object",
@@ -580,77 +614,7 @@
         },
         "can_termination_from": {
           "description": "Where its `can_termination` comes from, as in a figure. The rules take one that is not of the maker as assumed.",
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "origin"
-          ],
-          "dependentRequired": {
-            "at": [
-              "source"
-            ]
-          },
-          "properties": {
-            "origin": {
-              "enum": [
-                "source",
-                "measured",
-                "assumed",
-                "not_published",
-                "not_read"
-              ]
-            },
-            "source": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100
-            },
-            "at": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200,
-              "description": "Where in its source it is: page, table or figure."
-            },
-            "note": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 2000
-            }
-          },
-          "allOf": [
-            {
-              "if": {
-                "properties": {
-                  "origin": {
-                    "const": "source"
-                  }
-                }
-              },
-              "then": {
-                "required": [
-                  "source"
-                ]
-              }
-            },
-            {
-              "if": {
-                "properties": {
-                  "origin": {
-                    "enum": [
-                      "assumed",
-                      "not_published",
-                      "not_read"
-                    ]
-                  }
-                }
-              },
-              "then": {
-                "required": [
-                  "note"
-                ]
-              }
-            }
-          ]
+          "$ref": "#/$defs/said"
         },
         "i2c": {
           "anyOf": [
@@ -895,6 +859,10 @@
           "minLength": 1,
           "maxLength": 200,
           "description": "Where in its source it is: page, table or figure."
+        },
+        "condition": {
+          "description": "What has to be so for it to hold, or what it leaves out: the page shows it beside the figure.",
+          "$ref": "#/$defs/text"
         }
       },
       "allOf": [
@@ -924,6 +892,83 @@
             }
           }
         },
+        {
+          "if": {
+            "properties": {
+              "origin": {
+                "const": "source"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "origin": {
+                "enum": [
+                  "assumed",
+                  "not_published",
+                  "not_read"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "note"
+            ]
+          }
+        }
+      ]
+    },
+    "said": {
+      "description": "Where something comes from, in the words of a figure and without its value.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin"
+      ],
+      "dependentRequired": {
+        "at": [
+          "source"
+        ]
+      },
+      "properties": {
+        "origin": {
+          "enum": [
+            "source",
+            "measured",
+            "assumed",
+            "not_published",
+            "not_read"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Where in its source it is: page, table or figure."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "condition": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "allOf": [
         {
           "if": {
             "properties": {
@@ -1033,7 +1078,16 @@
           "maximum": 1000
         },
         "max_a": {
-          "description": "The most it gives or takes.",
+          "description": "The most it gives or takes without stopping. What its document gives for a moment is its `peak_a`.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "peak_a": {
+          "description": "The most it gives or takes for a moment. No rule takes it for a current that goes on.",
           "type": [
             "number",
             "null"
@@ -1083,6 +1137,33 @@
           "minLength": 1,
           "maxLength": 200,
           "description": "Where in its source it is: page, table or figure."
+        },
+        "condition": {
+          "description": "What has to be known to use it, and is not one of its figures.",
+          "$ref": "#/$defs/text"
+        },
+        "figures_from": {
+          "description": "Where each of its figures comes from, when it is not where the pin does: its `origin`, `source` and `at` are those of its name, its line and what is not here.",
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "level_v": {
+              "$ref": "#/$defs/said"
+            },
+            "max_v": {
+              "$ref": "#/$defs/said"
+            },
+            "max_a": {
+              "$ref": "#/$defs/said"
+            },
+            "peak_a": {
+              "$ref": "#/$defs/said"
+            },
+            "alternates": {
+              "$ref": "#/$defs/said"
+            }
+          }
         }
       }
     },

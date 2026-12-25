@@ -20,9 +20,12 @@ from .reading import Text
 AMPACITY = {8: 73, 10: 55, 12: 41, 14: 32, 16: 22, 18: 16, 20: 11, 22: 7, 24: 3.5, 26: 2.2, 28: 1.4, 30: 0.86}
 # CAUTIOUS, alone, and BUNDLED, in a cable with others. NASA EEE-INST-002 (NASA/TP-2003-212242) with its addendum 1, of April 2008: section W1,
 # page 30 of 32, table 4A, «Single Wire» and «Bundled Wire or Multi-conductor Cable». Of 200 °C wire in vacuum, with up to 70 °C around it; of
-# 150 °C wire, 80 % of it (note 2a). Alone, from 26 AWG on it gives more than the other table: those rows are left out.
+# 150 °C wire, 80 % of it (note 2a). Its notes give a factor for 135, 150 and 260 °C, and none under 135. Alone, from 26 AWG on it gives more than the other table: those rows are left out.
 CAUTIOUS = {8: 44, 10: 33, 12: 25, 14: 19, 16: 13, 18: 9.2, 20: 6.5, 22: 4.5, 24: 3.3}
 BUNDLED = {8: 23, 10: 16.5, 12: 11.5, 14: 8.5, 16: 6.5, 18: 5, 20: 3.7, 22: 2.5, 24: 2, 26: 1.4, 28: 1, 30: 0.7}
+# What that table leaves out goes with it wherever it is said (its notes 1 and 2, on the same page).
+OF_THE_TABLE = ("That table is of 200 °C wire in vacuum, with up to 70 °C around it: a 150 °C wire takes 80 % of it, and the common PVC one is not in it.",
+                "Esa tabla es de hilo de 200 °C en vacío, con hasta 70 °C alrededor: uno de 150 °C aguanta el 80 %, y el corriente, de PVC, no está en ella.")
 # Up to here a CAN bus works with one end terminated, and it needs 120 ohms at both: documentation of moteus, docs/reference/pinouts.md, «CAN
 # Termination», commit 5d9c6693123a68a71894b2b1acdaa12868313307.
 SHORT_BUS_MM = 500
@@ -103,11 +106,17 @@ def doubt_of(c: Circuit, component: str, key: str) -> tuple[str, str]:
     return doubt(c, component, key, c.part[component]["electrical"][key])
 
 
+def doubt_pin(c: Circuit, pin: str, key: str) -> tuple[str, str]:
+    """That of a figure of a pin, which may have a document of its own and not that of the pin."""
+    x = c.pin[pin]
+    return doubt(c, owner(pin), pin.split(":")[1], x.get("figures_from", {}).get(key, x))
+
+
 def doubt_volts(c: Circuit, net: str) -> tuple[str, str]:
     """That of the voltage a line has, which is as good as that of what gives it."""
     for p in c.given(net)[1]:
         x = owner(p)
-        for said in (doubt_of(c, x, "supply_min_v"), doubt_of(c, x, "supply_max_v")) if c.kind(p) == "battery" else (doubt(c, x, p.split(":")[1], c.pin[p]),):
+        for said in (doubt_of(c, x, "supply_min_v"), doubt_of(c, x, "supply_max_v")) if c.kind(p) == "battery" else (doubt_pin(c, p, "level_v"),):
             if said != ("", ""):
                 return said
     return "", ""
@@ -701,7 +710,7 @@ def level_too_high(c: Circuit):
                     unsure.append((*max(reach), p))
                 continue
             c.lack("level_v", *(q for q in dark if owner(q) != owner(p)))
-            (en2, es2), most, (sure, sure_es) = both([c.name(owner(p))]), x["max_v"], doubt(c, owner(p), p.split(":")[1], x)
+            (en2, es2), most, (sure, sure_es) = both([c.name(owner(p))]), x["max_v"], doubt_pin(c, p, "max_v")
             cure = ("Put a divider, or a level shifter, in between.", "Pon un divisor o un adaptador de niveles.") if x["function"] == "analog" else \
                 ("Put a level shifter in between.", "Pon un adaptador de niveles.")
             above = [(v, q) for v, q in reach if over(v, most)]
@@ -744,7 +753,7 @@ def supply_out_of_range(c: Circuit):
             low, high = c.figure(z, "supply_min_v"), c.figure(z, "supply_max_v")
             sure = doubt_of(c, z, "supply_max_v")
             if (part["kind"] in PASSES or x["max_v"] is not None) and x["max_v"] is not None and (high is None or x["max_v"] < high):
-                high, sure = x["max_v"], doubt(c, z, p.split(":")[1], x)
+                high, sure = x["max_v"], doubt_pin(c, p, "max_v")
             (gets, gets_es), (as_said, as_said_es), (en, es) = spread(volts), doubt_volts(c, n["id"]), both([c.name(z)])
             if high is not None and over(volts[1], high):
                 then, then_es = {"fuse": ("when it blows, the arc may not go out", "al fundirse, el arco puede no apagarse"),
@@ -855,10 +864,10 @@ def _gives_too_much(c: Circuit):
                 for n, pins in nets.items():
                     own = [c.pin[p]["max_a"] for p in pins]
                     if None not in own:
-                        limits.append(([n], sum(own), doubt(c, x, pins[0].split(":")[1], c.pin[pins[0]]), pins, ("", "")))
+                        limits.append(([n], sum(own), doubt_pin(c, pins[0], "max_a"), pins, ("", "")))
             if most:
                 a, p = max(most)
-                limits.append((list(nets), a, doubt(c, x, p.split(":")[1], c.pin[p]), [], ("", "")))
+                limits.append((list(nets), a, doubt_pin(c, p, "max_a"), [], ("", "")))
         for g in groups:
             pins = {f"{x}:{p}" for p in g["pins"]}
             nets = [n for n, by in lines.items() if pins & set(by)]
@@ -903,46 +912,61 @@ def _takes_too_much(c: Circuit):
     for (x, n), pins in into.items():
         most = [c.pin[p]["max_a"] for p in pins]
         if None not in most and over(amps := c.asks(x, n), sum(most)):
-            (en, es), (names, names_es), sure = both([c.name(x)]), c.called([n]), doubt(c, x, pins[0].split(":")[1], c.pin[pins[0]])
+            (en, es), (names, names_es), sure = both([c.name(x)]), c.called([n]), doubt_pin(c, pins[0], "max_a")
             yield found(f"By {few(pins, 4)} of {en} may get in {amps:.1f} A from {names}, with what goes on through it, and it takes {sum(most):g} A{sure[0]}. Share it out, or feed what goes after "
                         "it by another way.",
                         f"Por {few(pins, 4)} de {es} pueden entrar {amps:.1f} A de {names_es}, con lo que sigue por él, y aguanta {sum(most):g} A{sure[1]}. Repártelo, o alimenta lo que va "
                         "detrás por otro lado.", ("component", x), *(("pin", p) for p in pins), ("net", n))
 
 
+def _limit(c: Circuit, pin: str) -> tuple[float | None, bool, tuple[str, str]]:
+    """(the most this pin gives or takes, whether that is only for a moment, what goes beside the figure)."""
+    x = c.pin[pin]
+    brief = x["max_a"] is None and x.get("peak_a") is not None
+    most = x["peak_a"] if brief else x["max_a"]
+    return most, brief, ("", "") if most is None else doubt_pin(c, pin, "peak_a" if brief else "max_a")
+
+
 def _phases(c: Circuit) -> tuple[list, dict]:
-    """(what there is to say of the current of the phases, line → (amperes it may carry, whether it is what its driver has been told))."""
+    """(what there is to say of the current of the phases, line → (amperes it may carry, whether it is what its driver has been told)). What is
+    only for a moment is looked at against what takes it, and not against the wires, whose tables are of a current that does not stop."""
     said, carried = [], {}
     for n in c.nets.values():
         outs = [p for p in n["pins"] if c.pin[p]["type"] == "out"] if n["function"] == "phase" else []
         if len({c.rail[p] for p in outs}) != 1:
             continue
-        p, x, takes = outs[0], owner(outs[0]), [q for q in n["pins"] if c.kind(q) == "motor" and c.pin[q]["max_a"] is not None]
-        told, most = c.components[x]["settings"].get("max_phase_a"), c.pin[p]["max_a"]
+        p, x = outs[0], owner(outs[0])
+        told, (most, brief, sure) = c.components[x]["settings"].get("max_phase_a"), _limit(c, p)
         if told is None and most is None:
             c.lack("phase", x)
             continue
-        carried[n["id"]] = told or most, told is not None
+        if told is None and brief:
+            c.lack("phase_peak", x)
+        else:
+            carried[n["id"]] = told or most, told is not None
         if told is not None and most is not None and over(told, most):
-            said.append(("driver", x, None, told, most, doubt(c, x, p.split(":")[1], c.pin[p]), [p]))
-        for q in takes:
-            if over(told or most, c.pin[q]["max_a"]):
-                said.append(("told" if told is not None else "peak", owner(q), x, told or most, c.pin[q]["max_a"], doubt(c, owner(q), q.split(":")[1], c.pin[q]), [q]))
+            said.append(("driver", x, None, told, most, brief, sure, [p]))
+        for q in n["pins"]:
+            takes, for_a_moment, unsure = _limit(c, q) if c.kind(q) == "motor" else (None, False, ("", ""))
+            if takes is not None and over(told or most, takes):
+                said.append(("told" if told is not None else "brief" if brief else "peak", owner(q), x, told or most, takes, for_a_moment, unsure, [q]))
     out = []
-    for (what, x, by, amps, most, sure), same in _alike(said, lambda a: a[:6]).items():
-        (en, es), pins = both([c.name(x)]), [p for a in same for p in a[6]]
+    for (what, x, by, amps, most, brief, sure), same in _alike(said, lambda a: a[:7]).items():
+        (en, es), pins = both([c.name(x)]), [p for a in same for p in a[7]]
+        of, of_es = ("peaks of ", "picos de ") if brief else ("", "")
         light = (("component", x), *(("pin", p) for p in pins))
         if what == "driver":
-            out.append(found(f"{en} has been told to give {amps:g} A by each phase (`max_phase_a`), and it gives {most:g} A{sure[0]}. Lower it.",
-                             f"A {es} se le ha dicho que dé {amps:g} A por fase (`max_phase_a`), y da {most:g} A{sure[1]}. Bájalo.", *light))
+            out.append(found(f"{en} has been told to give {amps:g} A by each phase (`max_phase_a`), and it gives {of}{most:g} A{sure[0]}. Lower it.",
+                             f"A {es} se le ha dicho que dé {amps:g} A por fase (`max_phase_a`), y da {of_es}{most:g} A{sure[1]}. Bájalo.", *light))
             continue
         who, who_es = both([c.name(by)])
         if what == "told":
-            out.append(found(f"{who} may give {amps:g} A by each phase to {en}, which takes {most:g} A{sure[0]}. Lower its `max_phase_a`.",
-                             f"{who_es} puede dar {amps:g} A por fase a {es}, que aguanta {most:g} A{sure[1]}. Baja su `max_phase_a`.", *light, ("component", by)))
+            out.append(found(f"{who} may give {amps:g} A by each phase to {en}, which takes {of}{most:g} A{sure[0]}. Lower its `max_phase_a`.",
+                             f"{who_es} puede dar {amps:g} A por fase a {es}, que aguanta {of_es}{most:g} A{sure[1]}. Baja su `max_phase_a`.", *light, ("component", by)))
         else:
-            out.append(found(f"{who} gives up to {amps:g} A by each phase and {en} takes {most:g} A{sure[0]}: tell the driver how much, in its firmware and here (`max_phase_a`).",
-                             f"{who_es} da hasta {amps:g} A por fase y {es} aguanta {most:g} A{sure[1]}: dile al driver cuánto, en su firmware y aquí (`max_phase_a`).",
+            up, up_es = ("peaks of up to", "picos de hasta") if what == "brief" else ("up to", "hasta")
+            out.append(found(f"{who} gives {up} {amps:g} A by each phase and {en} takes {of}{most:g} A{sure[0]}: tell the driver how much, in its firmware and here (`max_phase_a`).",
+                             f"{who_es} da {up_es} {amps:g} A por fase y {es} aguanta {of_es}{most:g} A{sure[1]}: dile al driver cuánto, en su firmware y aquí (`max_phase_a`).",
                              *light, ("component", by), level="warning"))
     return out, carried
 
@@ -973,7 +997,7 @@ def too_much_current(c: Circuit):
             ("peak", "warning", ("of a motor are thin for the most that its driver gives", "de motor son finos para lo máximo que da su driver"),
              ("Use a thicker one, or tell the driver how much, in its firmware and here (`max_phase_a`).", "Pon uno más grueso, o dile al driver cuánto, en su firmware y aquí (`max_phase_a`).")),
             ("warm", "warning", ("may get hot: they may carry more than what a cautious table gives", "pueden calentarse: pueden llevar más de lo que da una tabla prudente"),
-             ("Use a thicker one, or measure how hot it gets.", "Pon uno más grueso, o mide cuánto se calienta."))):
+             (f"Use a thicker one, or measure how hot it gets. {OF_THE_TABLE[0]}", f"Pon uno más grueso, o mide cuánto se calienta. {OF_THE_TABLE[1]}"))):
         wires = sorted(lots[lot], key=lambda a: (-round(a[0], 6), place[a[1]["id"]]))
         lines = []
         for (amps, awg, used, most, nasa, beside), same in _alike(wires, lambda a: (f"{a[2]:.1f}", a[1]["awg"], a[4], a[3], a[5], live[a[1]["cable"]] > 1)).items():
@@ -1234,6 +1258,10 @@ LACKS = {
               "No se sabe la corriente máxima de {who}: no se ha comprobado si la alimentación da para tanto. Dilo en los ajustes (`max_power_w` o `max_a`)."),
     "phase": ("The most current by each phase of {who} is not known: neither the wires of the motor nor the motor have been looked at. Say it in the settings (`max_phase_a`).",
               "No se sabe la corriente máxima por fase de {who}: no se han mirado ni los hilos del motor ni el motor. Dilo en los ajustes (`max_phase_a`)."),
+    "phase_peak": ("What {who} gives by each phase is known only for a moment, and the tables of the wires are of a current that does not stop: the wires of the motor have "
+                   "not been looked at. Say what it is told to give in the settings (`max_phase_a`).",
+                   "Lo que da {who} por fase se sabe solo para un momento, y las tablas de los hilos son de una corriente que no para: no se han mirado los hilos "
+                   "del motor. Di en los ajustes cuánta se le manda dar (`max_phase_a`)."),
     "pullup": ("The voltage of {who} is that of its pull-ups, and it is not known: whether it is too much for what is on it has not been checked. Look at what supply they go to.",
                "El voltaje de {who} es el de sus resistencias de pull-up, y no se sabe: no se ha comprobado si es demasiado para lo que hay en ella. Mira a qué alimentación van."),
     "i2c_address": ("The address of {who} on the I2C bus is not known: whether two have the same one has not been checked.",
@@ -1341,8 +1369,8 @@ NOT_CHECKED = [
     Text("Whether each connector takes the current that goes through it.", "Si cada conector aguanta la corriente que pasa por él."),
     Text("That the emergency stop is a safe one: no standard has been checked, nor what happens if the board it turns off fails.",
          "Que la parada de emergencia sea segura: no se ha comprobado ninguna norma, ni qué pasa si falla la placa que apaga."),
-    Text("How hot the wires, the connectors and the boards get. What the cautious table gives is for a wire of 200 °C with up to 70 °C around it: one of 150 °C takes 80 % of it.",
-         "Cuánto se calientan los hilos, los conectores y las placas. Lo que da la tabla prudente es para un hilo de 200 °C con hasta 70 °C alrededor: uno de 150 °C aguanta el 80 %."),
+    Text(f"How hot the wires, the connectors and the boards get, nor what heat the insulation of each wire takes: the design does not say it. A cautious table is used. {OF_THE_TABLE[0]}",
+         f"Cuánto se calientan los hilos, los conectores y las placas, ni cuánto calor aguanta la funda de cada hilo: el diseño no lo dice. Se usa una tabla prudente. {OF_THE_TABLE[1]}"),
     Text("Whether each fuse blows before the wires after it are damaged, and how much current there is in a short circuit.",
          "Si cada fusible salta antes de que se estropeen los hilos que tiene detrás, y cuánta corriente hay en un cortocircuito."),
     Text("Electrical noise, and whether the signals get there clean at their speed.", "El ruido eléctrico, y si las señales llegan limpias a su velocidad."),

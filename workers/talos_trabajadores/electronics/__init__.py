@@ -1,3 +1,3 @@
 """The electronics of a robot: its boards, its lines and its wires, checked (contracts/electronics)."""
 VERSION = "0.1.0"
-RULES = 6                                                           # goes up when what is found changes
+RULES = 7                                                           # goes up when what is found changes

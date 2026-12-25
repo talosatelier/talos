@@ -115,6 +115,7 @@ class SameAsTheTypes(unittest.TestCase):
         self.assertEqual(set(p["figure"]["properties"]["origin"]["enum"]), words(t["Origin"]))
         self.assertEqual(set(p["pin"]["properties"]["origin"]["enum"]), words(t["Origin"]))
         self.assertEqual(set(p["pin"]["properties"]["type"]["enum"]), words(t["PinType"]))
+        self.assertEqual(set(p["pin"]["properties"]["figures_from"]["properties"]), words(t["PinFigure"]))
         self.assertEqual(set(self.part["properties"]["kind"]["enum"]), words(t["Part"]["kind"][1]))
         self.assertEqual(set(p["placed"]["properties"]["side"]["enum"]), words(t["Placed"]["side"][1]))
         self.assertEqual(set(self.part["properties"]["sources"]["items"]["properties"]["kind"]["enum"]), words(t["Source"]["kind"][1]))
@@ -132,9 +133,11 @@ class SameAsTheTypes(unittest.TestCase):
                 flat = re.sub(r"\{[^{}]*\}", "·", flat, count=1)
             return set(re.findall(r"(\w+)\??:", flat)), set(re.findall(r"(\w+)\?:", flat))
         t, part = self.types, self.part["properties"]
+        said, figure = self.part["$defs"]["said"], self.part["$defs"]["figure"]
+        self.assertEqual(set(said["properties"]), set(figure["properties"]) - {"value"})        # `Omit<Figure, 'value'>`
         shared, limits = part["shared_limits"]["items"], t["Part"]["shared_limits"]
         for place, kind in ((part["drawn"], t["Part"]["drawn"]), (body(part["board"]), t["Part"]["board"]), (part["banks"]["items"], t["Part"]["banks"]),
-                            (part["electrical"], t["Part"]["electrical"]), (part["own_switches"]["items"], t["Part"]["own_switches"]),
+                            (part["electrical"], t["Part"]["electrical"]), (part["conditions"]["items"], t["Part"]["conditions"]), (part["own_switches"]["items"], t["Part"]["own_switches"]),
                             (shared, limits), (shared["properties"]["raised"], ("", "{" + limits[1].split("{", 2)[2])),
                             (self.design["properties"]["cables"]["items"], t["Design"]["cables"]), (self.opened["properties"]["mechanics"]["items"], t["Opened"]["mechanics"])):
             with self.subTest(kind[1][:60]):

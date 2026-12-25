@@ -2,13 +2,13 @@ import type { ReactElement, ReactNode } from 'react'
 import { IconoCerrar, IconoCubo, IconoRotulo, IconSchematic } from '../componentes/iconos.tsx'
 import { lista, numero, t } from '../idioma/idioma.ts'
 import { terminated, voltsLabel, batteryNets } from './lines.ts'
-import { citationOf, figuresOf, settingsOf, uncited, type Stated } from './facts.ts'
+import { citationOf, figuresOf, figuresOfPin, settingsOf, uncited, type Stated } from './facts.ts'
 import { alternatesOf, componentName, functionName, pinName, say, voltageName } from './names.ts'
 import { splitPin } from './read.ts'
 import { linkAt, partOf, pinAt, type Indexed } from './related.ts'
 import type { Electronics, ElectronicsState } from './store.ts'
 import { FUNCTION_COLOURS } from './three/colours.ts'
-import type { Figure, Function, Net, Origin, Part, Selection } from './types.ts'
+import type { Figure, Function, Net, Origin, Part, Selection, Text } from './types.ts'
 
 export const Swatch = ({ fn }: { fn: Function }): ReactElement => <span className="electronics-swatch" data-fn={fn} style={{ background: FUNCTION_COLOURS[fn] }} aria-hidden="true" />
 
@@ -65,11 +65,14 @@ function Go({ store, to, fn, children, meta }: { store: Electronics; to: Selecti
     </button>
   )
 }
+/** What has to be so for a figure to hold: it is not a detail, and it is not left out. */
+const Condition = ({ text }: { text: Text | undefined }): ReactElement | null => (text ? <span className="electronics-note estado--mirar" data-condition>{say(text)}</span> : null)
 /** Its value, where it comes from and, if it says why, why. The notes of the library are only in English (contracts/electronics). */
 function FigureRow({ part, stated: { name, value, figure } }: { part: Part; stated: Stated }): ReactElement {
   return (
     <Of name={name}>
       {value !== null && <span className="electronics-figure">{value}</span>} <OriginMark origin={figure.origin} /> <Cited part={part} of={figure} />
+      <Condition text={figure.condition} />
       {figure.note && <span className="electronics-note" lang="en">{figure.note}</span>}
     </Of>
   )
@@ -93,13 +96,18 @@ function OfComponent({ x, store, id }: Shared & { id: string }): ReactElement {
       <p className="parrafo electronics-card__what">{say(p.summary)}</p>
       {p.summary_from?.map((f, i) => <p key={i} className="parrafo texto-mini"><Cited part={p} of={{ origin: 'source', ...f }} /></p>)}
       {uncited(p) && <p className="parrafo texto-mini estado--mirar" data-uncited>{t('electronics.cite.summary')}</p>}
+      {p.conditions && (
+        <ul className="lista-puntos" data-conditions aria-label={t('electronics.card.conditions')}>
+          {p.conditions.map((c, i) => <li key={i}>{say(c.text)} {c.source === undefined ? <OriginMark origin="assumed" /> : <Cited part={p} of={{ ...c, origin: 'source' }} />}</li>)}
+        </ul>
+      )}
       <Rows>
         <Of name={t('electronics.card.part')}>{p.name}<span className="electronics-note">{t(`electronics.part.${p.kind}`)} · {p.maker}</span></Of>
         {settingsOf(p, c).map((s) => <Of key={s.key} name={s.name}>{s.value}{s.unused && <span className="electronics-note estado--mirar" data-unused={s.key}>{t('electronics.card.setting.unused')}</span>}</Of>)}
         {(e.can_termination !== null || from || on !== false) && (
           <Of name={t('electronics.card.termination')}>
             {e.can_termination === null ? !from && t('electronics.card.termination.noPart') : t(e.can_termination === 'none' ? 'electronics.card.termination.none' : e.can_termination === 'fixed' ? 'electronics.card.termination.fixed' : on === null ? 'electronics.card.termination.unsaid' : on ? 'electronics.card.termination.on' : 'electronics.card.termination.off')}
-            {from ? <> <OriginMark origin={from.origin} /> <Cited part={p} of={from} />{from.note && <span className="electronics-note" lang="en">{from.note}</span>}</> : e.can_termination !== null && <span className="electronics-note estado--mirar" data-cited="none">{t('electronics.cite.none')}</span>}
+            {from ? <> <OriginMark origin={from.origin} /> <Cited part={p} of={from} /><Condition text={from.condition} />{from.note && <span className="electronics-note" lang="en">{from.note}</span>}</> : e.can_termination !== null && <span className="electronics-note estado--mirar" data-cited="none">{t('electronics.cite.none')}</span>}
           </Of>
         )}
         {figuresOf(p).map((f) => <FigureRow key={f.key} part={p} stated={f} />)}
@@ -120,6 +128,8 @@ function OfPin({ x, store, id }: Shared & { id: string }): ReactElement {
   const nets = x.netsOfPin.get(id) ?? []
   const link = linkAt(x, id)
   const also = alternatesOf(p)
+  const part = partOf(x, component)
+  const others = p.figures_from?.alternates
   // A figure of a pin that does not come from a source is not left alone: its mark goes beside it, and not only in the row of the pin.
   const doubt = p.origin === 'source' || p.origin === 'measured' ? null : <> <OriginMark origin={p.origin} /></>
   return (
@@ -130,12 +140,15 @@ function OfPin({ x, store, id }: Shared & { id: string }): ReactElement {
         <Of name={t('electronics.card.function')}><Swatch fn={p.function} /> {functionName(p.function)}</Of>
         <Of name={t('electronics.card.type')}>{t(`electronics.pinType.${p.type}`)}</Of>
         {p.role !== null && <Of name={t('electronics.card.role')}><span className="mono">{p.role.toUpperCase()}</span></Of>}
-        {p.level_v !== null && <Of name={t('electronics.card.level')}>{t('electronics.unit.v', { n: numero(p.level_v) })}{doubt}</Of>}
-        {p.max_v !== null && <Of name={t('electronics.card.maxVolts')}>{t('electronics.unit.v', { n: numero(p.max_v) })}{doubt}</Of>}
-        {p.max_a !== null && <Of name={t('electronics.card.maxAmps')}>{t('electronics.unit.a', { n: numero(p.max_a, 3) })}{doubt}</Of>}
+        {figuresOfPin(p).map(({ key, name, value, from }) => (
+          <Of key={key} name={name}>
+            {value}{from ? <> <OriginMark origin={from.origin} /> <Cited part={part} of={from} /><Condition text={from.condition} />{from.note && <span className="electronics-note" lang="en">{from.note}</span>}</> : doubt}
+          </Of>
+        ))}
+        {p.condition && <Of name={t('electronics.card.condition')}><Condition text={p.condition} /></Of>}
         {link && link.pins.length > 1 && <Of name={t('electronics.card.inside')}><span className="mono">{link.id}</span></Of>}
-        <Of name={t('electronics.card.origin')}><OriginMark origin={p.origin} /> <Cited part={partOf(x, component)} of={p} /></Of>
-        {also.length > 0 && <Of name={t('electronics.card.alternates')}><span className="electronics-alternates">{also.map((a) => <span key={a.text} className="mono"><Swatch fn={a.fn} /> {a.text}</span>)}</span></Of>}
+        <Of name={t('electronics.card.origin')}><OriginMark origin={p.origin} /> <Cited part={part} of={p} /></Of>
+        {also.length > 0 && <Of name={t('electronics.card.alternates')}><span className="electronics-alternates">{also.map((a) => <span key={a.text} className="mono"><Swatch fn={a.fn} /> {a.text}</span>)}</span>{others && <> <OriginMark origin={others.origin} /> <Cited part={part} of={others} /><Condition text={others.condition} /></>}</Of>}
         {nets.length === 0 && <Of name={t('electronics.card.onLine')}>{t('electronics.card.onNothing')}</Of>}
       </Rows>
       <div className="lista electronics-list">

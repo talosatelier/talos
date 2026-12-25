@@ -532,6 +532,62 @@ class Phases(Quiet):
         kit = self.robot(12, amps=None)
         self.assertTrue([f for f in kit.of("not_checkable") if "phase" in f["text"]["en"] and "d1" in str(f["at"])])
 
+    def peaks(self, awg=28, told=None, drives=20, takes=None, takes_peak=30):
+        """A driver and a motor of which only what they give and take for a moment is known."""
+        kit = Kit(b=battery(), d=driver("drv", None, peak_a=drives), m=motor("mot", takes, **({} if takes_peak is None else {"peak_a": takes_peak})))
+        if told:
+            kit.set("d", max_phase_a=told)
+        kit.net("v", "power", "b:X.1", "d:J.1").net("g", "ground", "b:X.2", "d:J.2")
+        for i in (1, 2, 3):
+            kit.net(f"p{i}", "phase", f"d:X{i}.1", f"m:PH.{i}")
+        return kit.wired(8, only=("v", "g")).wired(awg, only=("p1", "p2", "p3"))
+
+    def test_a_peak_is_not_taken_for_a_current_that_goes_on(self):
+        """The tables of the wires are of a current that does not stop: with only the peak, they are not used, and it is said."""
+        kit = self.peaks()
+        self.assertEqual(kit.of("too_much_current"), [])
+        self.assertIn("known only for a moment", kit.said("not_checkable"))
+        self.assertIn("solo para un momento", kit.said("not_checkable", tongue="es"))
+        self.assertIn("max_phase_a", kit.said("not_checkable"))
+        self.assertIn("d", kit.lit("not_checkable"))
+
+    def test_told_how_much_the_wires_are_looked_at(self):
+        self.assertEqual(self.peaks(told=9).codes("error"), {"too_much_current"})       # 28 AWG
+        self.assertEqual(self.peaks(16, told=9).of("too_much_current"), [])
+        self.assertNotIn("known only for a moment", self.peaks(16, told=9).said("not_checkable"))
+
+    def test_more_than_the_peak_is_never_right(self):
+        self.assertIn("peaks of 20 A", self.peaks(8, told=25).said("too_much_current", "error"))
+        self.assertIn("picos de 20 A", self.peaks(8, told=25).said("too_much_current", "error", "es"))
+        self.assertIn("m", self.peaks(12, told=15, takes_peak=10).lit("too_much_current", "error"))
+
+    def test_the_peak_of_a_driver_against_its_motor(self):
+        for more in ({"takes": 10, "takes_peak": None}, {"takes_peak": 10}):
+            with self.subTest(more):
+                kit = self.peaks(12, **more)
+                self.assertEqual({f["level"] for f in kit.of("too_much_current")}, {"warning"})
+                self.assertIn("peaks of up to 20 A", kit.said("too_much_current"))
+        self.assertEqual(self.peaks(12, takes_peak=30).of("too_much_current"), [])
+
+    def test_a_figure_of_a_pin_has_a_document_of_its_own(self):
+        """That of the pin is of its name and its line: what the rules use is as good as where the figure comes from."""
+        for of, word in (({"origin": "assumed", "note": "By eye"}, "(assumed)"), ({"origin": "source", "source": "shop"}, "(not of its maker)"), ({"origin": "source", "source": "sheet"}, "")):
+            with self.subTest(of):
+                r = regulator(amps=1)
+                r["pins"][2]["figures_from"] = {"max_a": of}
+                r["electrical"]["max_a"] = figure(None)
+                kit = Kit(b=battery(), r=r, l=board(volts=(4, 6), amps=2)).net("v", "power", "b:X.1", "r:I.1").net("five", "power", "r:O.1", "l:J.1").net("g", "ground", "b:X.2", "r:I.2", "l:J.2")
+                said = kit.said("too_much_current", "error")
+                self.assertIn(f"gives 1 A {word}".strip(), said)
+                self.assertEqual("(" in said, bool(word))
+
+    def test_the_cautious_table_says_what_wire_it_is_of(self):
+        kit = self.peaks(18, told=10)
+        for word in ("200 °C", "150 °C", "80 %", "PVC"):
+            self.assertIn(word, kit.said("too_much_current", "warning"))
+            self.assertIn(word, kit.said("too_much_current", "warning", "es"))
+            self.assertTrue(any(word in t["es"] and "table" in t["en"] for t in kit.check()["not_checked"]))
+
 
 class Currents(Quiet):
     def lossy(self, fuse=1, awg=16, **more):

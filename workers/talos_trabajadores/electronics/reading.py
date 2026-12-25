@@ -178,7 +178,7 @@ def _placed(f: dict, at: str) -> dict:
     return f
 
 
-FROM = {"source": words(100), "at": PLACE, "note": words(2000)}
+FROM = {"source": words(100), "at": PLACE, "note": words(2000), "condition": TEXT}
 
 
 def _why(f: dict, at: str) -> dict:
@@ -247,7 +247,26 @@ SHAPES = {"box": shaped(kind=one_of("box", "cylinder"), at=SPOT, size_mm=SIZE, r
           "cylinder": shaped(kind=one_of("cylinder"), at=SPOT, axis=direction, d_mm=number(0, 1000, above=True), length_mm=number(0, 1000, above=True), **LOOKS)}
 VOLTS, AMPS = maybe(number(-1000, 1000)), maybe(number(0, 1e4))
 PIN_ID = words(60, re.compile(r"[^\s:\ufeff]+"))
-_PIN = shaped({"source": words(100), "at": PLACE}, id=PIN_ID, name=words(100), function=one_of(*FUNCTIONS), type=one_of(*PIN_TYPES), alternates=many(words(100), 0, 100),
+OF_A_PIN = ("level_v", "max_v", "max_a", "peak_a", "alternates")    # what of a pin may have a document of its own
+
+
+def _figures_from(x, at):
+    if x == {}:
+        raise wrong(at, "it says nothing: leave it out", "no dice nada: quítalo")
+    return {k: _why(v, f"{at}.{k}") for k, v in shaped({k: shaped(FROM, origin=one_of(*ORIGINS)) for k in OF_A_PIN})(x, at).items()}
+
+
+def _holds(p: dict, at: str):
+    """A pin whose figures say of each other what they can."""
+    for k, said in p.get("figures_from", {}).items():
+        if (said["origin"] in UNKNOWN) != (p.get(k) in (None, [])):
+            raise wrong(f"{at}.figures_from.{k}.origin", *((f"«{k}» is empty: it has to be not_published or not_read", f"«{k}» está vacío: tiene que ser not_published o not_read")
+                        if p.get(k) in (None, []) else (f"with the origin «{said['origin']}» «{k}» has to be empty", f"con el origen «{said['origin']}» «{k}» tiene que estar vacío")))
+    if None not in (p["max_a"], p.get("peak_a")) and p["peak_a"] < p["max_a"]:
+        raise wrong(f"{at}.peak_a", "for a moment it takes less than without stopping", "un momento aguanta menos que de continuo")
+
+
+_PIN = shaped({"source": words(100), "at": PLACE, "peak_a": AMPS, "condition": TEXT, "figures_from": _figures_from}, id=PIN_ID, name=words(100), function=one_of(*FUNCTIONS), type=one_of(*PIN_TYPES), alternates=many(words(100), 0, 100),
                    level_v=VOLTS, max_v=VOLTS, max_a=AMPS, role=maybe(one_of(*ROLES)), needed=yes_no, origin=one_of(*ORIGINS))
 PINS = many(lambda x, at: _placed(_PIN(x, at), at), 0, 2000, key=lambda p: p["id"])
 _ELECTRICAL = shaped(
@@ -257,6 +276,7 @@ _ELECTRICAL = shaped(
     i2c=maybe(shaped(default_address=number(0, 119, whole=True), addresses=many(number(3, 119, whole=True), 0, 117, key=int), pullup_ohm=maybe(number(0, 1e9, above=True)))))
 PART = shaped(
     {"summary_from": many(shaped({"at": PLACE}, source=words(100)), 1, 50, key=lambda s: " ".join(s.values())),
+     "conditions": many(lambda x, at: _placed(shaped({"source": words(100), "at": PLACE}, text=TEXT)(x, at), at), 1, 50),
      "own_switches": many(shaped(id=words(40, ID), pins=many(PIN_ID, 2, 2, key=str)), 0, 20, key=lambda s: s["id"]),
      "shared_limits": many(shaped({"raised": shaped(setting=words(64, ID), max_a=figure(0, 1e4))}, id=words(40, ID), name=TEXT, pins=many(PIN_ID, 1, 2000, key=str),
                                   max_a=figure(0, 1e4)), 0, 50, key=lambda s: s["id"])},
@@ -288,10 +308,14 @@ def part(x: object, ident: str) -> dict:
     cited += [(f"pins[{i}]", q) for i, q in enumerate(p["pins"])]
     cited += [(f"devices[{i}].pins[{j}]", q) for i, d in enumerate(p["devices"]) for j, q in enumerate(d["pins"])]
     cited += [(f"shared_limits[{i}]{at}.max_a", q["max_a"]) for i, s in enumerate(p.get("shared_limits", ())) for at, q in (("", s), (".raised", s.get("raised"))) if q]
-    cited += [(f"summary_from[{i}]", s) for i, s in enumerate(p.get("summary_from", ()))]
+    cited += [(f"{at}.figures_from.{k}", v) for at, q in cited for k, v in q.get("figures_from", {}).items()]
+    cited += [(f"{name}[{i}]", s) for name in ("summary_from", "conditions") for i, s in enumerate(p.get(name, ()))]
     for at, q in cited:
         if "source" in q and q["source"] not in sources:
             raise wrong(f"{file}{at}.source", f"there is no source «{q['source']}»", f"no hay ninguna fuente «{q['source']}»")
+
+    for at, q in [(f"pins[{i}]", q) for i, q in enumerate(p["pins"])] + [(f"devices[{i}].pins[{j}]", q) for i, d in enumerate(p["devices"]) for j, q in enumerate(d["pins"])]:
+        _holds(q, f"{file}{at}")
 
     ways = set()
     for i, c in enumerate(p["connectors"]):

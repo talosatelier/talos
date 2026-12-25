@@ -64,10 +64,15 @@ const FILES: readonly (readonly [RegExp, number])[] = [[/^design\.json$/, 64 << 
 export const sizeLimit = (file: unknown): number | null => (typeof file === 'string' ? FILES.find(([re]) => re.test(file))?.[1] ?? null : null)
 
 // ------------------------------------------------------------------------------------------------ a part
-const figure: Read<Figure> = obj<Figure>({ value: maybe(num()), origin: oneOf(ORIGINS), source: missing(name), at: missing(name), note: missing(str()) } as Fields<Figure>)
+const from = { origin: oneOf(ORIGINS), source: missing(name), at: missing(name), note: missing(str()), condition: missing(text) }
+const figure: Read<Figure> = obj<Figure>({ value: maybe(num()), ...from } as Fields<Figure>)
+/** Where something comes from, without its value. */
+const stated: Read<Omit<Figure, 'value'>> = obj<Omit<Figure, 'value'>>(from as Fields<Omit<Figure, 'value'>>)
+const ofPin = missing(stated)
 const pin: Read<Pin> = obj<Pin>({
   id: matching(PIN), name, function: fn, type: oneOf(['in', 'out', 'bidir', 'open_drain', 'passive', 'power_in', 'power_out', 'not_connected']), alternates: list(name, 200),
-  level_v: maybe(num()), max_v: maybe(num()), max_a: maybe(num()), role: maybe(str(40)), needed: bool, origin: oneOf(ORIGINS), source: missing(name), at: missing(name),
+  level_v: maybe(num()), max_v: maybe(num()), max_a: maybe(num()), role: maybe(str(40)), peak_a: missing(maybe(num())), needed: bool, origin: oneOf(ORIGINS), source: missing(name), at: missing(name), condition: missing(text),
+  figures_from: missing(obj<NonNullable<Pin['figures_from']>>({ level_v: ofPin, max_v: ofPin, max_a: ofPin, peak_a: ofPin, alternates: ofPin } as Fields<NonNullable<Pin['figures_from']>>)),
 } as Fields<Pin>)
 const shape: Read<PartShape> = (x, at) => {
   const looks = { colour: matching(COLOUR), metal: bool }
@@ -77,7 +82,8 @@ const shape: Read<PartShape> = (x, at) => {
 const part: Read<Part> = obj<Part>({
   format: oneOf(['talos-electronic-part/1']), id: fileId, name, maker: name,
   kind: oneOf(['foc_driver', 'mcu_board', 'sbc', 'imu', 'encoder', 'servo_bus', 'motor', 'regulator', 'battery', 'connector', 'distribution', 'fuse', 'switch', 'estop', 'can_transceiver']),
-  summary: text, summary_from: missing(list(obj<{ source: string; at?: string }>({ source: name, at: missing(name) } as Fields<{ source: string; at?: string }>))), drawn: obj<Part['drawn']>({ by: name, from: maybe(str()), licence: maybe(name), note: maybe(text) }), model: maybe(name),
+  summary: text, summary_from: missing(list(obj<{ source: string; at?: string }>({ source: name, at: missing(name) } as Fields<{ source: string; at?: string }>))),
+  conditions: missing(list(obj<NonNullable<Part['conditions']>[number]>({ text, source: missing(name), at: missing(name) } as Fields<NonNullable<Part['conditions']>[number]>))), drawn: obj<Part['drawn']>({ by: name, from: maybe(str()), licence: maybe(name), note: maybe(text) }), model: maybe(name),
   board: maybe(obj<NonNullable<Part['board']>>({
     outline: list(vec2), thickness_mm: above0, colour: matching(COLOUR), holes: list(obj<{ at: Vec2; d_mm: number }>({ at: vec2, d_mm: above0 })),
     placed: list(obj<Placed>({ ref: name, package: name, value: name, at: vec2, rotation: num(), side: oneOf(['top', 'bottom']), size_mm: vec3 })),
@@ -90,7 +96,7 @@ const part: Read<Part> = obj<Part>({
   shared_limits: missing(list(obj<NonNullable<Part['shared_limits']>[number]>({ id: name, name: text, pins: list(name), max_a: figure, raised: missing(obj<{ setting: string; max_a: Figure }>({ setting: name, max_a: figure })) } as Fields<NonNullable<Part['shared_limits']>[number]>))),
   electrical: obj<Part['electrical']>({
     supply_min_v: figure, supply_max_v: figure, supply_abs_max_v: figure, typical_a: figure, max_a: figure, efficiency: missing(figure), linear: missing(bool), can_termination: maybe(oneOf(['fixed', 'selectable', 'none'])),
-    can_termination_from: missing(obj<Omit<Figure, 'value'>>({ origin: oneOf(ORIGINS), source: missing(name), at: missing(name), note: missing(str()) } as Fields<Omit<Figure, 'value'>>)),
+    can_termination_from: ofPin,
     i2c: maybe(obj<NonNullable<Part['electrical']['i2c']>>({ default_address: int(0, 127), addresses: list(int(0, 127)), pullup_ohm: maybe(above0) })),
   } as Fields<Part['electrical']>),
   sources: list(obj<Source>({ id: name, title: str(), url: str(), read: name, revision: missing(name), kind: missing(oneOf(['maker', 'other'])) } as Fields<Source>)),

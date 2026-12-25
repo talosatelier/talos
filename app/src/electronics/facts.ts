@@ -2,7 +2,7 @@
 
 import { numero, t } from '../idioma/idioma.ts'
 import { say } from './names.ts'
-import type { Component, Figure, Part, Source } from './types.ts'
+import type { Component, Figure, Part, Pin, PinFigure, Source } from './types.ts'
 
 // ------------------------------------------------------------------------------------------------ where it comes from
 /**
@@ -54,6 +54,16 @@ export function figuresOf(part: Part): Stated[] {
   return all
 }
 
+const OF_A_PIN = { level_v: ['electronics.card.level', 'v'], max_v: ['electronics.card.maxVolts', 'v'], max_a: ['electronics.card.maxAmps', 'a'], peak_a: ['electronics.card.peakAmps', 'a'] } as const satisfies Partial<Record<PinFigure, readonly [string, 'v' | 'a']>>
+export interface StatedOfPin { key: PinFigure; name: string; value: string | null; from: Omit<Figure, 'value'> | null }
+/** Those of a pin: the ones it has, and the ones of which it is said that nobody knows them. `from`: null, it comes from where the pin does. */
+export function figuresOfPin(pin: Pin): StatedOfPin[] {
+  return (Object.keys(OF_A_PIN) as (keyof typeof OF_A_PIN)[]).flatMap((key) => {
+    const [value, from, [name, unit]] = [pin[key] ?? null, pin.figures_from?.[key] ?? null, OF_A_PIN[key]]
+    return value === null && from === null ? [] : [{ key, name: t(name), value: value === null ? null : t(`electronics.unit.${unit}`, { n: numero(value, 3) }), from }]
+  })
+}
+
 /** The termination of its CAN bus the part has, if it says where that comes from: a thing of its document, and not of the design. */
 function terminationOf({ electrical: { can_termination: has, can_termination_from: from } }: Part): Stated[] {
   if (!from) return []
@@ -72,6 +82,8 @@ export interface Assumed {
   /** How many of its pins nobody has read, and how many are of a source that is not of the maker. */
   notRead: number
   notOfMaker: number
+  /** How many figures of its pins, with a document of their own, are assumed or not of the maker. */
+  pinFigures: number
 }
 const notOfMaker = (part: Part, f: Pick<Figure, 'origin' | 'source'>): boolean => f.origin === 'source' && sourceOf(part, f.source)?.kind === 'other'
 /** The parts of the design with something its author supposes, nobody has read or its maker does not say: it is said always in sight. */
@@ -79,7 +91,8 @@ export function assumedIn(components: readonly Component[], parts: Readonly<Reco
   return [...new Set(components.map((c) => c.part))].map((id) => parts[id]!).map((part) => ({ part, all: [...part.pins, ...part.devices.flatMap((d) => d.pins)] })).map(({ part, all }) => ({
     part, figures: [...figuresOf(part), ...terminationOf(part)].filter(({ figure: f }) => f.origin === 'assumed' || f.origin === 'not_read' || notOfMaker(part, f)),
     pins: all.some((p) => p.origin === 'assumed'), notRead: all.filter((p) => p.origin === 'not_read').length, notOfMaker: all.filter((p) => notOfMaker(part, p)).length,
-  })).filter((a) => a.figures.length > 0 || a.pins || a.notRead > 0 || a.notOfMaker > 0)
+    pinFigures: all.flatMap((p) => Object.values(p.figures_from ?? {})).filter((f) => f.origin === 'assumed' || notOfMaker(part, f)).length,
+  })).filter((a) => a.figures.length > 0 || a.pinFigures > 0 || a.pins || a.notRead > 0 || a.notOfMaker > 0)
 }
 function assumedFigure(part: Part, { short, value, figure }: Stated): string {
   if (figure.origin === 'not_read') return t('electronics.assumed.notRead', { figure: short })
@@ -88,14 +101,14 @@ function assumedFigure(part: Part, { short, value, figure }: Stated): string {
 }
 export function assumedText(a: Assumed): string {
   const what = [...a.figures.map((f) => assumedFigure(a.part, f)), 
-    ...(a.pins ? [t('electronics.assumed.pins')] : []), ...(a.notRead > 0 ? [t('electronics.assumed.pins.notRead', { n: a.notRead })] : []),
+    ...(a.pinFigures > 0 ? [t('electronics.assumed.pinFigures', { n: a.pinFigures })] : []), ...(a.pins ? [t('electronics.assumed.pins')] : []), ...(a.notRead > 0 ? [t('electronics.assumed.pins.notRead', { n: a.notRead })] : []),
     ...(a.notOfMaker > 0 ? [t('electronics.assumed.pins.notOfMaker', { n: a.notOfMaker })] : []),
   ]
   return t('electronics.assumed.part', { kind: t(`electronics.part.${a.part.kind}`), part: a.part.name, figures: what.join('; ') })
 }
 /** One after the other; those of which only the order of the pins is assumed, together. */
 export function assumedTexts(all: readonly Assumed[]): string[] {
-  const onlyOrder = (a: Assumed) => a.figures.length === 0 && a.notRead === 0 && a.notOfMaker === 0
+  const onlyOrder = (a: Assumed) => a.figures.length === 0 && a.pinFigures === 0 && a.notRead === 0 && a.notOfMaker === 0
   const pins = all.filter(onlyOrder)
   if (pins.length < 2) return all.map(assumedText)
   return [...all.filter((a) => !onlyOrder(a)).map(assumedText), t('electronics.assumed.onlyPins', { parts: pins.map((a) => t('electronics.quoted', { name: a.part.name })).join(', ') })]

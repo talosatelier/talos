@@ -34,6 +34,7 @@ def board(ident="my-board"):
     """A board of one's own that has one of everything."""
     return json.loads(json.dumps({                                  # so that no two fields are the same object
         "format": "talos-electronic-part/1", "id": ident, "name": "Mine", "maker": "Me", "kind": "mcu_board", "summary": TEXT, "summary_from": [{"source": "sheet", "at": "p. 1"}],
+        "conditions": [{"text": TEXT, "source": "sheet", "at": "p. 2"}, {"text": TEXT}],
         "drawn": {"by": "Me", "from": None, "licence": None, "note": TEXT}, "model": None,
         "board": {"outline": [[-10, -5], [10, -5], [10, 5], [-10, 5]], "thickness_mm": 1.6, "colour": "#1f5fa8", "holes": [{"at": [8, 3], "d_mm": 2}],
                   "placed": [{"ref": "U1", "package": "QFN-48", "value": "", "at": [0, 0], "rotation": 90, "side": "top", "size_mm": [7, 7, 0.9]}]},
@@ -41,15 +42,16 @@ def board(ident="my-board"):
                    {"kind": "cylinder", "at": [0, 0, 1], "axis": [0, 0, 1], "d_mm": 2, "length_mm": 3, "colour": "#ffffff", "metal": True}],
         "connectors": [{"id": "J1", "family": "JST-PH", "ways": 2, "rows": 1, "at": [-9, 0, 1], "out": [-1, 0, 0], "along": [0, 1, 0], "pitch_mm": 2},
                        {"id": "J2", "family": "header-2.54", "ways": 4, "rows": 2, "at": [5, 0, 8], "out": [0, 0, 1], "along": [0, 1, 0], "pitch_mm": 2.54}],
-        "pins": [pin("J1.1", kind="power_in", needed=True, max_v=6, source="sheet", at="p. 4, figure 1"), pin("J1.2", "ground"), pin("J2.1", "i2c", "bidir", role="sda", level_v=3.3),
+        "pins": [pin("J1.1", kind="power_in", needed=True, max_v=6, max_a=2, peak_a=4, source="sheet", at="p. 4, figure 1", condition=TEXT,
+                     figures_from={"max_v": {"origin": "assumed", "note": "By eye"}, "peak_a": {"origin": "source", "source": "sheet", "at": "p. 5", "condition": TEXT}}), pin("J1.2", "ground"), pin("J2.1", "i2c", "bidir", role="sda", level_v=3.3),
                  pin("J2.2", "i2c", "out", role="scl"), pin("J2.3", kind="power_out", level_v=3.3, max_a=0.5), pin("J2.4", "ground")],
         "banks": [{"name": TEXT, "left": ["J1.1", "J1.2"], "right": ["J2.1", "J2.2", "J2.3", "J2.4"], "verified": True}],
-        "devices": [{"id": "U1", "name": "Chip", "kind": "mcu", "pins": [pin("U1.PA0", "i2c", "bidir", alternates=["ADC1"]), pin("U1.PA1", "i2c", "out", source="sheet")]}],
+        "devices": [{"id": "U1", "name": "Chip", "kind": "mcu", "pins": [pin("U1.PA0", "i2c", "bidir", alternates=["ADC1"], figures_from={"alternates": {"origin": "source", "source": "sheet"}}), pin("U1.PA1", "i2c", "out", source="sheet")]}],
         "links": [{"id": "sda", "function": "i2c", "level_v": 3.3, "pins": ["J2.1", "U1.PA0"]}, {"id": "gnd", "function": "ground", "level_v": 0, "pins": ["J1.2", "J2.4"]},
                   {"id": "diode", "function": "power", "level_v": None, "pins": ["J1.1", "J2.3"], "one_way": True}],
         "own_switches": [{"id": "SW1", "pins": ["J1.1", "J2.3"]}],
         "shared_limits": [{"id": "outs", "name": TEXT, "pins": ["J2.3"], "max_a": VOLTS, "raised": {"setting": "more", "max_a": {"value": 8, "origin": "measured"}}}],
-        "electrical": {"supply_min_v": VOLTS, "supply_max_v": {"value": 6, "origin": "measured"}, "supply_abs_max_v": UNKNOWN, "typical_a": UNKNOWN,
+        "electrical": {"supply_min_v": {**VOLTS, "condition": TEXT}, "supply_max_v": {"value": 6, "origin": "measured"}, "supply_abs_max_v": UNKNOWN, "typical_a": UNKNOWN,
                        "max_a": {"value": 0.3, "origin": "assumed", "note": "By eye"}, "can_termination": "fixed",
                        "can_termination_from": {"origin": "source", "source": "sheet", "at": "p. 6"},
                        "i2c": {"default_address": 74, "addresses": [74, 75], "pullup_ohm": 4700}},
@@ -93,7 +95,11 @@ SHAPE = [
     (["electrical", "can_termination_from", "source"], KeyError, "electrical.can_termination_from.source"),
     (["electrical", "can_termination_from", "origin"], "not_published", "electrical.can_termination_from.origin"),
     (["electrical", "can_termination"], None, "electrical.can_termination_from.origin"), (["electrical", "can_termination_from", "origin"], "assumed", "electrical.can_termination_from.note"),
-    (["electrical", "can_termination_from"], {"origin": "measured", "at": "p. 3"}, "electrical.can_termination_from.at")]
+    (["electrical", "can_termination_from"], {"origin": "measured", "at": "p. 3"}, "electrical.can_termination_from.at"),
+    (["conditions"], [], "conditions"), (["conditions", 0, "text"], "a", "conditions[0].text"), (["conditions", 1, "at"], "p. 1", "conditions[1].at"), (["pins", 0, "peak_a"], "4", "pins[0].peak_a"),
+    (["pins", 0, "condition"], "a", "pins[0].condition"), (["pins", 0, "figures_from"], {}, "pins[0].figures_from"), (["pins", 0, "figures_from", "role"], {"origin": "measured"}, "pins[0].figures_from.role"),
+    (["pins", 0, "figures_from", "max_v", "note"], KeyError, "pins[0].figures_from.max_v.note"), (["pins", 0, "figures_from", "peak_a", "source"], KeyError, "pins[0].figures_from.peak_a.source"),
+    (["pins", 0, "figures_from", "max_v", "at"], "p. 1", "pins[0].figures_from.max_v.at"), (["electrical", "supply_min_v", "condition", "es"], KeyError, "electrical.supply_min_v.condition.es")]
 # What only the reader sees
 MEANING = [
     (["id"], "another", "id"), (["model"], "models/adafruit-4754-bno085.glb", "model"), (["\ud800"], 1, "\ufffd"), (["name"], "a" * 101, "name"), (["name"], "a\nb", "name"),
@@ -118,6 +124,9 @@ MEANING = [
     (["own_switches", None], board()["own_switches"][0], "own_switches[1]"), (["shared_limits", 0, "pins", 0], "U1.PA0", "shared_limits[0].pins[0]"),
     (["shared_limits", None], board()["shared_limits"][0], "shared_limits[1]"), (["shared_limits", 0, "raised", "max_a", "value"], 1, "shared_limits[0].raised.max_a.value"),
     (["shared_limits", 0, "max_a", "source"], "none", "shared_limits[0].max_a.source"),
+    (["conditions", 0, "source"], "none", "conditions[0].source"), (["pins", 0, "peak_a"], 1, "pins[0].peak_a"), (["pins", 0, "max_v"], None, "pins[0].figures_from.max_v.origin"),
+    (["pins", 0, "figures_from", "max_v", "origin"], "not_published", "pins[0].figures_from.max_v.origin"), (["pins", 0, "figures_from", "peak_a", "source"], "none", "pins[0].figures_from.peak_a.source"),
+    ([*U1, "pins", 0, "figures_from", "alternates", "source"], "none", "devices[0].pins[0].figures_from.alternates.source"), ([*U1, "pins", 0, "alternates"], [], "devices[0].pins[0].figures_from.alternates.origin"),
     (["electrical", "linear"], True, "electrical.linear"), (["electrical", "efficiency"], {"value": 0.9, "origin": "measured"}, "electrical.efficiency")]
 
 
@@ -138,8 +147,9 @@ class Parts(unittest.TestCase):
 
     def test_a_part_written_before_there_were_places_and_revisions_goes_on_being_good(self):
         x = board()
-        for field in ("own_switches", "shared_limits", "summary_from"):
+        for field in ("own_switches", "shared_limits", "summary_from", "conditions"):
             del x[field]
+        del x["pins"][0]["peak_a"], x["pins"][0]["condition"], x["pins"][0]["figures_from"], x["devices"][0]["pins"][0]["figures_from"], x["electrical"]["supply_min_v"]["condition"]
         del x["electrical"]["can_termination_from"]
         del x["sources"][0]["revision"], x["sources"][0]["kind"], x["electrical"]["supply_min_v"]["at"], x["pins"][0]["at"], x["links"][2]["one_way"]
         self.assertEqual([e.message for e in self.schema.iter_errors(x)], [])
@@ -217,7 +227,7 @@ class Parts(unittest.TestCase):
                 yield from every(e.context)
         for path, most in ((["pins"], 2000), (["pins", 0, "alternates"], 100), (["banks"], 100), (["banks", 0, "left"], 2000), (["banks", 0, "right"], 2000), (["devices"], 100),
                            (["devices", 0, "pins"], 2000), (["links"], 1000), (["links", 0, "pins"], 2000), (["own_switches"], 20), (["own_switches", 0, "pins"], 2),
-                           (["shared_limits"], 50), (["shared_limits", 0, "pins"], 2000), (["connectors"], 100), (["shapes"], 500), (["sources"], 200), (["summary_from"], 50),
+                           (["shared_limits"], 50), (["shared_limits", 0, "pins"], 2000), (["connectors"], 100), (["shapes"], 500), (["sources"], 200), (["summary_from"], 50), (["conditions"], 50),
                            (["board", "outline"], 400), (["board", "holes"], 500), (["board", "placed"], 300), (["electrical", "i2c", "addresses"], 117)):
             one = board()
             for step in path:

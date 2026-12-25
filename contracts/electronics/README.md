@@ -116,8 +116,9 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 - **`electrical.max_a`**: of a battery, a regulator, a fuse, a connector or a distribution board, what it gives or lets through; of a `switch` or an `estop`, what
   it **breaks**, in direct current; of the others, what it takes. `max_power_w` and `max_a` in the `settings` of a component go first: what it has been told to take.
   If only `typical_a` is known, it takes at least that.
-- **`max_a` of a pin**: what it gives, or what gets in by it. Of an output of a driver, the most by each phase, which is usually a peak: `max_phase_a`, in its `settings`,
-  is what it has been told to give, and goes first.
+- **`max_a` of a pin**: what it gives, or what gets in by it, **without stopping**. What its document gives for a moment is its `peak_a`, and no rule takes it for a current that goes
+  on: of a driver with only that, the wires of its motor are not looked at, and `not_checkable` says so, until `max_phase_a`, in its `settings`, says what it has been told to give. That goes
+  first, and it is an error over the peak. The peak is only looked at against what the motor takes (`warning`).
 - **`shared_limits`**: what several pins give between them all, such as the USB ports of a computer. With `raised`, the limit is another one when that setting is `true`.
 - **`efficiency`** or **`linear`** of a regulator: what gets in is worked out with it. A linear one takes as many amperes as it gives.
 - **`own_switches`**: those of the board itself, in parallel with two of its pins. In the `settings` of the component, by their `id`: `false`, open; `true`, closed.
@@ -173,7 +174,7 @@ Each one with its document, its revision and its place in it. **What has none of
 | Figure | Where it comes from |
 |---|---|
 | What a wire takes in the open, over which it is an error | **Assumed**: [PowerStream](https://www.powerstream.com/Wire_Size.htm), column «Maximum amps for chassis wiring», read on 2026-12-25. A web page, with neither revision nor standard |
-| What a cautious table gives it, over which it is a warning, alone or in a cable with others that carry current | NASA [EEE-INST-002](https://nepp.nasa.gov/docuploads/FFB52B88-36AE-4378-A05B2C084B5EE2CC/EEE-INST-002_add1.pdf) with its addendum 1 (April 2008), section W1, page 30 of 32, table 4A. Of 200 °C wire in vacuum with up to 70 °C around it; of 150 °C wire, 80 % |
+| What a cautious table gives it, over which it is a warning, alone or in a cable with others that carry current | NASA [EEE-INST-002](https://nepp.nasa.gov/docuploads/FFB52B88-36AE-4378-A05B2C084B5EE2CC/EEE-INST-002_add1.pdf) with its addendum 1 (April 2008), section W1, page 30 of 32, table 4A. Of 200 °C wire in vacuum with up to 70 °C around it; of 150 °C wire, 80 %; under 135 °C, such as the common one of PVC, it gives nothing. What is said to the person says it too, and so does `not_checked` |
 | A gauge between two of the table, such as 21 | That of the thinner one, and `not_checkable` says so |
 | The bend, 5 times the outside | [HELUKABEL SiFF](https://docs.rs-online.com/2dd7/A700000013423595.pdf), file of 17 March 2025, page 1, «Minimum bending radius»: a silicone wire that does not move. For one that moves it asks for 12.5, and which ones move is in `not_checked` |
 | How a bend is measured: `min_radius_mm` is that of the arc through a point of the path and those 2 outsides before and after it | **Assumed**, ours. It hardly depends on how many points the path is drawn with, and nothing reads tighter than one outside |
@@ -192,6 +193,13 @@ One JSON for each part in `workers/talos_trabajadores/electronics/library/`; whe
 as a shop. A figure, and a pin, say with `at` where in that document they are: page, table or figure. **A figure of a source that is not of the maker does not count as
 published**: it can be written, and the rules use it as one that is assumed and say so. If a source does not say its `kind`, `not_checkable` says of how many figures.
 In a part of a project the three may be missing; in those of the library, not.
+
+**A source for each figure of a pin.** The `origin`, `source` and `at` of a pin are those of its name and its line, and of each of its figures that is not in its `figures_from`: there,
+`level_v`, `max_v`, `max_a`, `peak_a` and `alternates` can say where each one comes from, in the words of a figure. The rules and the page take each figure as what it says there.
+
+**What has to be so for a figure to hold** goes in its `condition`, in the two languages: a temperature, a time, what it leaves out. Also in that of a pin, when it is not of a figure
+(«kept for the memory of a HAT»), and in the `conditions` of the part, when it is of neither. The page shows it always, beside the figure. No rule reads it. `note` is another thing: how the
+figure was arrived at, only in English.
 
 **What is not a figure** says it too, in two fields that may be missing: `can_termination_from`, beside `can_termination`, with `origin`, `source`, `at` and `note` as in a
 figure (`not_published` and `not_read` go with a null), and which the rules look at in the same way; and `summary_from`, the list of the `source` and `at` of what the
