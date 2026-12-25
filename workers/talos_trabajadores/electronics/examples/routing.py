@@ -73,11 +73,12 @@ def evenly(line: list, count: int) -> list:
 
 def nearest(line: list, p: list) -> tuple[int, float]:
     """Which stretch of the line is the closest to the point, and where in it: from 0 to 1."""
-    best = (math.inf, 0, 0.0)
-    for i, (a, b) in enumerate(zip(line, line[1:])):
-        ab = add(b, times(-1, a))
-        t = max(0.0, min(1.0, dot(add(p, times(-1, a)), ab) / (dot(ab, ab) or 1)))
-        best = min(best, (math.dist(p, add(a, times(t, ab))), i, t))
+    far = [math.dist(p, q) for q in line]
+    top, best = far.index(min(far)), (math.inf, 0, 0.0)
+    for i in range(max(0, top - 1), min(len(line) - 1, top + 1)):
+        ab = add(line[i + 1], times(-1, line[i]))
+        t = max(0.0, min(1.0, dot(add(p, times(-1, line[i])), ab) / (dot(ab, ab) or 1)))
+        best = min(best, (math.dist(p, add(line[i], times(t, ab))), i, t))
     return best[1:]
 
 

@@ -251,17 +251,17 @@ def supply_out_of_range(c: Circuit):
 
 @rule("error")
 def no_supply(c: Circuit):
-    said = set()
+    dead = {}
     for n in c.nets.values():
         for p in n["pins"]:
-            x = c.pin[p]
-            if c.type[p] != "power_in" or x["function"] == "ground" or c.rail[p] in said:
-                continue
-            if not any(c.fed(m) for q in c.with_rail[c.rail[p]] if c.type[q] == "power_in" for m in c.on.get(q, ())):
-                said.add(c.rail[p])
-                en, es = both([c.name(owner(p))])
-                yield found(f"{en} is joined to «{n['name']}», which nothing gives voltage to.", f"{es} va a «{n['name']}», a la que nada le da voltaje.",
-                            ("pin", p), ("net", n["id"]))
+            if c.type[p] == "power_in" and c.pin[p]["function"] != "ground" and c.rail[p] not in dead \
+                    and not any(c.fed(m) for q in c.with_rail[c.rail[p]] if c.type[q] == "power_in" for m in c.on.get(q, ())):
+                dead[c.rail[p]] = (p, n)
+    first = [(p, n) for p, n in dead.values() if not c.feeders(n["id"])]    # what hangs from these is off because of them
+    for p, n in first or dead.values():
+        en, es = both([c.name(owner(p))])
+        yield found(f"{en} is joined to «{n['name']}», which nothing gives voltage to.", f"{es} va a «{n['name']}», a la que nada le da voltaje.",
+                    ("pin", p), ("net", n["id"]))
 
 
 @rule("error")
