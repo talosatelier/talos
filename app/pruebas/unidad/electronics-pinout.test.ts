@@ -1,7 +1,8 @@
 // What a pinout draws and how things are called, with the parts of the made-up leg.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { assumedIn, assumedText, assumedTexts, functionOf } from '../../src/electronics/names.ts'
+import { assumedIn, assumedText, assumedTexts } from '../../src/electronics/facts.ts'
+import { functionOf } from '../../src/electronics/names.ts'
 import { banksOf } from '../../src/electronics/pinout.ts'
 import type { Part, Pin } from '../../src/electronics/types.ts'
 import { openedOf } from '../electronics-design.mjs'
@@ -40,7 +41,7 @@ test('what is assumed in a design is said part by part, with its figures, and on
   const motor = said.filter((a) => a.part.kind === 'motor')
   assert.equal(motor.length, 1)
   assert.match(assumedText(motor[0]!), /^motor «Brushless motor, 60 mm» \(corriente máxima, 20 A; el orden de sus pines\)$/)
-  for (const a of said) assert.ok(a.pins || a.figures.every((f) => a.part.electrical[f].origin === 'assumed'))
+  for (const a of said) assert.ok(a.pins || a.figures.every((f) => ['assumed', 'not_read'].includes(f.figure.origin)))
   const sure = Object.fromEntries(Object.entries(parts).map(([k, p]) => [k, { ...p, pins: p.pins.map((q) => ({ ...q, origin: 'datasheet' as const })), electrical: Object.fromEntries(Object.entries(p.electrical).map(([f, v]) => [f, v !== null && typeof v === 'object' ? { ...v, origin: 'datasheet' } : v])) } as unknown as Part]))
   assert.deepEqual(assumedIn(design.components, sure), [])
   const plug = (name: string) => ({ ...motor[0]!, part: { ...motor[0]!.part, name }, figures: [] })

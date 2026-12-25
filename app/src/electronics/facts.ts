@@ -1,0 +1,102 @@
+// What is said of a part and of what it is set to: each figure with where it comes from, and what is assumed or nobody has looked at.
+
+import { numero, t } from '../idioma/idioma.ts'
+import { say } from './names.ts'
+import type { Component, Figure, Part, Source } from './types.ts'
+
+// ------------------------------------------------------------------------------------------------ where it comes from
+/** The document it comes from, its revision and where in it. `whose`: null, the part does not say if it is of its maker. */
+export interface Citation { text: string; whose: Source['kind'] | null }
+const sourceOf = (part: Part, id: string | undefined): Source | undefined => (id === undefined ? undefined : part.sources.find((s) => s.id === id))
+/** Of a figure or a pin; null, it does not say which one. */
+export function citationOf(part: Part, x: Pick<Figure, 'origin' | 'source' | 'at'>): Citation | null {
+  const s = sourceOf(part, x.source)
+  return s ? { text: [s.title, s.revision, x.at].filter(Boolean).join(' · '), whose: s.kind ?? null } : null
+}
+
+// ------------------------------------------------------------------------------------------------ the figures
+const FIGURES = ['supply_min_v', 'supply_max_v', 'supply_abs_max_v', 'typical_a', 'max_a'] as const
+const ROWS = { supply_min_v: 'electronics.card.supplyMin', supply_max_v: 'electronics.card.supplyMax', supply_abs_max_v: 'electronics.card.absolute', typical_a: 'electronics.card.typical', max_a: 'electronics.card.max' } as const satisfies Record<(typeof FIGURES)[number], string>
+
+/** A figure of a part, with words. */
+export interface Stated {
+  key: string
+  /** What its row is called, and what it is called in a sentence. */
+  name: string
+  short: string
+  /** With its unit; null, it is not known. */
+  value: string | null
+  figure: Figure
+}
+function inUnit({ value }: Figure, unit: 'v' | 'a'): string | null {
+  if (value === null) return null
+  // What a board takes for itself may be a fraction of a milliampere: it is not «0 A».
+  return unit === 'a' && value !== 0 && Math.abs(value) < 0.01 ? t('electronics.unit.ma', { n: numero(value * 1000, 3) }) : t(`electronics.unit.${unit}`, { n: numero(value, 3) })
+}
+/** All those of a part: the five every one has, that of a regulator, and those that several pins share. */
+export function figuresOf(part: Part): Stated[] {
+  const e = part.electrical
+  const all: Stated[] = FIGURES.map((k) => ({ key: k, name: t(ROWS[k]), short: t(`electronics.figure.${k}`), value: inUnit(e[k], k.endsWith('_v') ? 'v' : 'a'), figure: e[k] }))
+  if (e.efficiency) all.push({ key: 'efficiency', name: t('electronics.card.efficiency'), short: t('electronics.figure.efficiency'), value: e.efficiency.value === null ? null : t('electronics.look.percent', { n: numero(e.efficiency.value * 100, 1) }), figure: e.efficiency })
+  for (const l of part.shared_limits ?? []) {
+    const shared = { name: say(l.name) }
+    all.push({ key: l.id, name: t('electronics.card.shared', shared), short: t('electronics.figure.shared', shared), value: inUnit(l.max_a, 'a'), figure: l.max_a })
+    if (l.raised) {
+      const raised = { ...shared, setting: l.raised.setting }
+      all.push({ key: `${l.id}:raised`, name: t('electronics.card.shared.raised', raised), short: t('electronics.figure.shared.raised', raised), value: inUnit(l.raised.max_a, 'a'), figure: l.raised.max_a })
+    }
+  }
+  return all
+}
+
+// ------------------------------------------------------------------------------------------------ what is assumed
+export interface Assumed { part: Part; figures: Stated[]; pins: boolean }
+const notOfMaker = (part: Part, f: Figure): boolean => f.origin === 'source' && sourceOf(part, f.source)?.kind === 'other'
+/** The parts of the design with something its author supposes, nobody has read or its maker does not say: it is said always in sight. */
+export function assumedIn(components: readonly Component[], parts: Readonly<Record<string, Part>>): Assumed[] {
+  return [...new Set(components.map((c) => c.part))].map((id) => parts[id]!).map((part) => ({
+    part, figures: figuresOf(part).filter(({ figure: f }) => f.origin === 'assumed' || f.origin === 'not_read' || notOfMaker(part, f)),
+    pins: [...part.pins, ...part.devices.flatMap((d) => d.pins)].some((p) => p.origin === 'assumed'),
+  })).filter((a) => a.figures.length > 0 || a.pins)
+}
+function assumedFigure(part: Part, { short, value, figure }: Stated): string {
+  if (figure.origin === 'not_read') return t('electronics.assumed.notRead', { figure: short })
+  const said = `${short}, ${value ?? t('electronics.card.notKnown')}`
+  return notOfMaker(part, figure) ? t('electronics.assumed.notOfMaker', { figure: said }) : said
+}
+export function assumedText(a: Assumed): string {
+  const what = [...a.figures.map((f) => assumedFigure(a.part, f)), ...(a.pins ? [t('electronics.assumed.pins')] : [])]
+  return t('electronics.assumed.part', { kind: t(`electronics.part.${a.part.kind}`), part: a.part.name, figures: what.join('; ') })
+}
+/** One after the other; those of which only the order of the pins is assumed, together. */
+export function assumedTexts(all: readonly Assumed[]): string[] {
+  const pins = all.filter((a) => a.figures.length === 0)
+  if (pins.length < 2) return all.map(assumedText)
+  return [...all.filter((a) => a.figures.length > 0).map(assumedText), t('electronics.assumed.onlyPins', { parts: pins.map((a) => t('electronics.quoted', { name: a.part.name })).join(', ') })]
+}
+
+// ------------------------------------------------------------------------------------------------ what it is set to
+const SETTINGS = ['can_id', 'servo_id', 'i2c_address', 'baud', 'max_power_w', 'max_a', 'max_phase_a'] as const
+export interface Setting {
+  key: string
+  name: string
+  value: string
+  /** TALOS does nothing with it: it may be a slip of whoever wrote it. */
+  unused: boolean
+}
+const settingText = (v: number | boolean | string): string => (typeof v === 'number' ? numero(v, 6) : typeof v === 'boolean' ? t(v ? 'electronics.card.setting.on' : 'electronics.card.setting.off') : v)
+/** What one of the design is set to. Its termination has a row of its own, if its part lets it be put on. */
+export function settingsOf(part: Part, { settings }: Component): Setting[] {
+  const has = (k: string) => Object.hasOwn(settings, k)
+  const known: Setting[] = SETTINGS.filter(has).map((key) => {
+    const v = settings[key]!
+    return { key, name: t(`electronics.card.setting.${key}`), value: key === 'i2c_address' && typeof v === 'number' ? `0x${v.toString(16)}` : settingText(v), unused: false }
+  })
+  const switches: Setting[] = (part.own_switches ?? []).map(({ id }) => {
+    const v = has(id) ? settings[id] : undefined
+    return { key: id, name: t('electronics.card.setting.ownSwitch', { id }), value: t(v === true ? 'electronics.card.setting.closed' : v === false ? 'electronics.card.setting.open' : 'electronics.card.termination.unsaid'), unused: false }
+  })
+  const raises = new Set((part.shared_limits ?? []).flatMap((l) => (l.raised ? [l.raised.setting] : [])))
+  const said = new Set<string>([...SETTINGS, ...switches.map((s) => s.key), ...(part.electrical.can_termination === 'selectable' ? ['can_termination'] : [])])
+  return [...known, ...switches, ...Object.keys(settings).filter((k) => !said.has(k)).map((key) => ({ key, name: key, value: settingText(settings[key]!), unused: !raises.has(key) }))]
+}

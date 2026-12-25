@@ -12,8 +12,10 @@ export type Function =
 
 /** Where a figure comes from, with the words of `contracts/datasheet.schema.json`. */
 export type Origin = 'source' | 'measured' | 'assumed' | 'not_published' | 'not_read'
-/** A figure and its origin. `value` is null if it is not known; `source` is the id of one of the `sources` of its part. */
-export interface Figure { value: number | null; origin: Origin; source?: string; note?: string }
+/** A document. `kind`: of the maker of the part, or of anybody else, such as a shop. */
+export interface Source { id: string; title: string; url: string; read: string; revision?: string; kind?: 'maker' | 'other' }
+/** A figure and its origin. `value` is null if it is not known; `source` is the id of one of the `sources` of its part, and `at`, where in it. */
+export interface Figure { value: number | null; origin: Origin; source?: string; at?: string; note?: string }
 
 /** How a pin behaves, for the electrical rules. */
 export type PinType = 'in' | 'out' | 'bidir' | 'open_drain' | 'passive' | 'power_in' | 'power_out' | 'not_connected'
@@ -39,6 +41,7 @@ export interface Pin {
   needed: boolean
   origin: Origin
   source?: string
+  at?: string
 }
 
 /** A chip or a part soldered on a board: what is drawn on it, and where the heat comes out. */
@@ -70,8 +73,8 @@ export interface Connector {
 
 /** A chip with its own pinout: what the schematic shows inside the board. */
 export interface Device { id: string; name: string; kind: string; pins: Pin[] }
-/** A line inside the board, between its chips and its connectors. */
-export interface Link { id: string; function: Function; level_v: number | null; pins: string[] }
+/** A line inside the board, between its chips and its connectors. `one_way`: a diode, from the first pin to the others. */
+export interface Link { id: string; function: Function; level_v: number | null; pins: string[]; one_way?: boolean }
 
 export type Shape =
   | { kind: 'box'; at: Vec3; size_mm: Vec3; radius_mm: number; colour: string; metal: boolean }
@@ -100,13 +103,20 @@ export interface Part {
   banks: { name: Text; left: string[]; right: string[]; verified: boolean }[]
   devices: Device[]
   links: Link[]
+  /** Switches of its own that join two of its pins: in the settings of a component, `false` is open. */
+  own_switches?: { id: string; pins: string[] }[]
+  /** What several pins give between them all; `raised`, with that setting. */
+  shared_limits?: { id: string; name: Text; pins: string[]; max_a: Figure; raised?: { setting: string; max_a: Figure } }[]
   electrical: {
     supply_min_v: Figure; supply_max_v: Figure; supply_abs_max_v: Figure
     typical_a: Figure; max_a: Figure
+    /** Of a regulator. */
+    efficiency?: Figure
+    linear?: boolean
     can_termination: 'fixed' | 'selectable' | 'none' | null
     i2c: { default_address: number; addresses: number[]; pullup_ohm: number | null } | null
   }
-  sources: { id: string; title: string; url: string; read: string }[]
+  sources: Source[]
 }
 
 export interface Component {
@@ -119,7 +129,7 @@ export interface Component {
   rotation: [Vec3, Vec3, Vec3]
   /** The part of the assembly it goes with when a joint moves, or null. */
   body: string | null
-  /** `can_id`, `servo_id`, `i2c_address`, `can_termination` (true if it is on), `baud`. */
+  /** `can_id`, `servo_id`, `i2c_address`, `can_termination` (true if it is on), `baud`… Any other one is shown as it is. */
   settings: Record<string, number | boolean | string>
 }
 

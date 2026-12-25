@@ -1,11 +1,11 @@
-// How what is in a design is called and written on the page: the functions, the figures with their origin, and what is assumed.
+// How what is in a design is called and written on the page. Its figures, with where they come from, are in facts.ts.
 
 import { idioma, numero, t } from '../idioma/idioma.ts'
 import { voltsLabel } from './lines.ts'
 import { splitPin } from './read.ts'
 import { pinAt, type Indexed } from './related.ts'
 import type { Words } from './scheme.ts'
-import type { Component, Figure, Function, Part, Pin, Selection, Text } from './types.ts'
+import type { Function, Pin, Selection, Text } from './types.ts'
 
 export const say = (x: Text): string => x[idioma()]
 export const functionName = (f: Function): string => t(`electronics.fn.${f}`)
@@ -27,28 +27,6 @@ export function selectionName(x: Indexed, s: Selection): string {
 export function voltageName(v: number | null, ofBattery: boolean): string {
   const label = voltsLabel(v, ofBattery)
   return label === null ? t('electronics.layers.unknown') : label === 'VBAT' ? `VBAT · ${t('electronics.unit.v', { n: numero(v!) })}` : label
-}
-
-export const FIGURES = ['supply_min_v', 'supply_max_v', 'supply_abs_max_v', 'typical_a', 'max_a'] as const
-export type FigureName = (typeof FIGURES)[number]
-export const written = (name: FigureName, f: Figure): string => (f.value === null ? t('electronics.card.notKnown') : t(name.endsWith('_v') ? 'electronics.unit.v' : 'electronics.unit.a', { n: numero(f.value, 3) }))
-
-export interface Assumed { part: Part; figures: FigureName[]; pins: boolean }
-/** The parts of the design with something its author supposes: it is said on the page, always in sight. */
-export function assumedIn(components: readonly Component[], parts: Readonly<Record<string, Part>>): Assumed[] {
-  return [...new Set(components.map((c) => c.part))].map((id) => parts[id]!).map((part) => ({
-    part, figures: FIGURES.filter((f) => part.electrical[f].origin === 'assumed'), pins: part.pins.some((p) => p.origin === 'assumed'),
-  })).filter((a) => a.figures.length > 0 || a.pins)
-}
-export function assumedText(a: Assumed): string {
-  const what = [...a.figures.map((f) => `${t(`electronics.figure.${f}`)}, ${written(f, a.part.electrical[f])}`), ...(a.pins ? [t('electronics.assumed.pins')] : [])]
-  return t('electronics.assumed.part', { kind: t(`electronics.part.${a.part.kind}`), part: a.part.name, figures: what.join('; ') })
-}
-/** One after the other; those of which only the order of the pins is assumed, together. */
-export function assumedTexts(all: readonly Assumed[]): string[] {
-  const pins = all.filter((a) => a.figures.length === 0)
-  if (pins.length < 2) return all.map(assumedText)
-  return [...all.filter((a) => a.figures.length > 0).map(assumedText), t('electronics.assumed.onlyPins', { parts: pins.map((a) => t('electronics.quoted', { name: a.part.name })).join(', ') })]
 }
 
 /** What an alternate of a pin is for, by how makers name them: `TIM1_CH1`, `ADC2_IN3`, `LPUART1_TX`. What is not known is a digital pin. */
