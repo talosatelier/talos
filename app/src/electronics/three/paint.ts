@@ -64,10 +64,10 @@ export function solidPaint(shared: Shared, lit: { value: number }, hot: { value:
       '#include <common>': '#include <common>\nvarying vec3 vFinish;\nuniform vec3 uBack;\nuniform float uLit;\nuniform float uHot;',
       '#include <roughnessmap_fragment>': 'float roughnessFactor = vFinish.x;',
       '#include <metalnessmap_fragment>': 'float metalnessFactor = vFinish.y;',
-      // A flat lid of metal gives the sun back as a mirror, and from behind the board it was burnt white. What a metal shows is the room; of the
-      // sun, a quarter of white at most.
+      // Something flat gives the sun back as a mirror, and from the other side it was burnt white: the lid of a can, the top of a black switch.
+      // What shines is the room; of the sun, a quarter of white at most.
       '#include <lights_fragment_end>': `#include <lights_fragment_end>
-        reflectedLight.directSpecular /= 1.0 + 4.0 * vFinish.y * max(reflectedLight.directSpecular.r, max(reflectedLight.directSpecular.g, reflectedLight.directSpecular.b));`,
+        reflectedLight.directSpecular /= 1.0 + 4.0 * max(reflectedLight.directSpecular.r, max(reflectedLight.directSpecular.g, reflectedLight.directSpecular.b));`,
       '#include <opaque_fragment>': `#include <opaque_fragment>\ngl_FragColor.rgb *= 1.0 + 0.5 * uHot;\n${FADE.replace('LIT', 'uLit')}`,
     })
   }
