@@ -55,7 +55,8 @@ Answers `{"done": {"id": "preview"}}`.
 
 Phases (`phase`): `reading`, `features`, `planning`, `toolpaths`, `simulating`, `second_opinion`, `writing`, `saving`.
 Codes of `failure`: `bad_request`, `part_unreadable`, `part_changed` (it is not the one that was looked at: `part.sha256`),
-`not_machinable`, `no_tool`, `too_big`, `no_permission`, `no_space`, `bad_folder`, `busy`, `internal`.
+`not_machinable`, `no_tool`, `too_big`, `no_memory` (the plan takes more than half the memory of the computer, or 4 GB), `no_permission`,
+`no_space`, `bad_folder`, `busy`, `internal`.
 Besides `text`, in English, a `failure` may carry `texts` (Text, both languages): the window shows that one in its language, and
 `text` if it is missing.
 

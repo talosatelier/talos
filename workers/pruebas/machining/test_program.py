@@ -15,7 +15,7 @@ from unittest import mock
 
 from talos_trabajadores.comun import demostracion as D
 from talos_trabajadores import machining
-from talos_trabajadores.machining import __main__ as P, freecad, model as M, post
+from talos_trabajadores.machining import __main__ as P, freecad, memory, model as M, post
 
 from .test_sheet import plan as whole_plan
 
@@ -27,6 +27,13 @@ ASK = {"do": "plan", "part": {"source": "library", "id": "servo_bracket", "param
                  {"id": "tap-m3", "number": 2, "kind": "tap", "d_mm": 3, "thread": "M3"}],
        "stock": {"auto": False, "size_mm": [50, 40, 20]}, "annotations": {"h1": {"thread": "M3"}, "h2": {"plain": True}},
        "overrides": {"s1-face-1": {"rpm": 12000}}, "cost": {"machine_eur_h": 30, "tool_eur": {"flat-6": 12.5}}}
+
+LITTLE = """
+import sys
+from talos_trabajadores.machining import __main__, memory
+memory.limit = lambda: memory.used() + (30 << 20)
+sys.exit(__main__.main())
+"""
 
 
 def but(path: str, value) -> dict:
@@ -178,6 +185,7 @@ class Answers(unittest.TestCase):
         own.text = M.Text("There is no mill.", "No hay fresa.")
         for e, name, en in ((own, "no_tool", "There is no mill."),
                             (D.Fallo("no_space", "There is no room left on the disk."), "no_space", "The disk is full."),
+                            (MemoryError(), "no_memory", "This part needs more memory than TALOS uses"),
                             (RuntimeError("x"), "internal", "TALOS has failed."), (OSError(5, "x"), "internal", "TALOS has failed.")):
             with self.subTest(name):
                 got, said = self.ask(ASK, pipeline=fails(e))
@@ -219,9 +227,9 @@ class Answers(unittest.TestCase):
 
 class Real(unittest.TestCase):
     """The program itself, in its process."""
-    def run_it(self, *args, python=()):
+    def run_it(self, *args, python=(), code=("-m", "talos_trabajadores.machining")):
         env = {x: v for x, v in os.environ.items() if not x.startswith("TALOS_")}
-        return subprocess.Popen([sys.executable, *python, "-m", "talos_trabajadores.machining", *map(str, args)], cwd=HERE, env=env,
+        return subprocess.Popen([sys.executable, *python, *code, *map(str, args)], cwd=HERE, env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
 
     def test_what_can_be_done_is_one_short_line_and_loads_no_cad(self):
@@ -268,6 +276,50 @@ class Real(unittest.TestCase):
             out, err = p.communicate(timeout=60)
             self.assertEqual(p.returncode, 128 + signal.SIGTERM, out + err)
             self.assertEqual(os.listdir(project), [])
+
+    @unittest.skipIf(memory.used() is None, "this system does not say how much memory a process has")
+    def test_a_part_that_needs_too_much_memory_stops_by_itself(self):
+        """With 30 MB more than it begins with, which a plan goes over at once: said in both languages, and nothing is left in the project."""
+        x = {"do": "plan", "part": {"source": "library", "id": "bearing_608"}, "material": "al6061", "machine": {"controller": "grbl"},
+             "tools": ASK["tools"]}
+        with tempfile.TemporaryDirectory() as project:
+            p = self.run_it("make", "--project", project, "--request", json.dumps(x), code=("-c", LITTLE))
+            out, err = p.communicate(timeout=120)
+            self.assertEqual(p.returncode, 1, out + err)
+            said = json.loads(out.splitlines()[-1])["failure"]
+            self.assertEqual(said["code"], "no_memory")
+            self.assertTrue(said["texts"]["en"] == said["text"] and said["texts"]["es"].startswith("Esta pieza pide más memoria"), said)
+            self.assertIn("pipeline.py", err, "where it was, for the log")
+            self.assertEqual(os.listdir(project), [])
+
+
+class Memory(unittest.TestCase):
+    def test_the_limit_is_half_of_what_the_computer_has_and_4_GB_at_most(self):
+        for gb, limit in ((4, 2), (8, 4), (32, 4)):
+            with mock.patch.object(os, "sysconf", lambda name, gb=gb: {"SC_PAGE_SIZE": 4096, "SC_PHYS_PAGES": gb << 18}[name]):
+                self.assertEqual(memory.limit(), limit << 30)
+        with mock.patch.object(os, "sysconf", side_effect=ValueError):
+            self.assertEqual(memory.limit(), 4 << 30)
+
+    @unittest.skipUnless(memory.children() or os.path.exists(f"/proc/self/task/{os.getpid()}/children"), "only Linux says its children")
+    def test_what_its_children_take_counts_too(self):
+        before = memory.used()
+        with subprocess.Popen([sys.executable, "-c", "x = bytearray(b'x' * (200 << 20)); print(flush=True); input()"], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE) as child:
+            child.stdout.readline()
+            during = memory.used()
+            child.communicate(b"\n")
+        self.assertGreater(during - before, 180 << 20)
+        self.assertLess(memory.used() - before, 100 << 20)
+
+    def test_it_is_said_once_and_only_while_it_is_watched(self):
+        said = []
+        with memory.watched(lambda *x: said.append(x), 1):
+            time.sleep(4 * memory.EVERY)
+        self.assertEqual([most for _, most in said], [1])
+        with memory.watched(lambda *x: said.append(x), 1 << 50):
+            time.sleep(2 * memory.EVERY)
+        self.assertEqual(len(said), 1)
 
 
 if __name__ == "__main__":
