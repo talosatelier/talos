@@ -252,7 +252,7 @@ Manufacturer CAD files never go into the repository.
 
 **Missing**
 - Testing the packages in a real desktop session and on more distributions: so far, only Ubuntu 22.04 and 24.04 in
-  virtual machines, with a pre-release build.
+  virtual machines, with the `v0.1.0-beta` packages.
 - A check of the licences of the Rust dependencies against an allowed list (D-016), and the open questions of
   [`docs/licencias-python.md`](docs/licencias-python.md).
 - Linux x86_64 only; packages are not signed and do not update themselves. Other platforms are not decided.
