@@ -16,6 +16,12 @@ TYPES = ROOT / "app" / "src" / "electronics" / "types.ts"
 LIBRARY = ROOT / "workers" / "talos_trabajadores" / "electronics" / "library"
 
 
+# Fields that a design or a part may bring and the page does not read yet: it leaves them out and draws the rest (`obj`, in read.ts). Only what
+# may be missing can be here. They go out of here when types.ts has them.
+NOT_IN_THE_PAGE = {"Figure": {"at"}, "Pin": {"at"}, "Link": {"one_way"}, "Part": {"own_switches", "shared_limits"}, "electrical": {"efficiency", "linear"},
+                   "sources": {"revision", "kind"}}
+
+
 def schema(name: str) -> dict:
     return json.loads((CONTRACTS / f"{name}.schema.json").read_text(encoding="utf-8"))
 
@@ -73,9 +79,15 @@ class SameAsTheTypes(unittest.TestCase):
     def test_the_same_fields_and_the_same_needed(self):
         for name, s in self.places().items():
             with self.subTest(name):
-                self.assertEqual(set(s["properties"]), set(self.types[name]))
+                self.assertEqual(set(s["properties"]) - (NOT_IN_THE_PAGE.get(name, set()) - set(self.types[name])), set(self.types[name]))
                 self.assertEqual(set(s["required"]), {f for f, (loose, _) in self.types[name].items() if not loose})
                 self.assertFalse(s["additionalProperties"])
+
+    def test_what_the_page_does_not_read_yet_may_be_missing(self):
+        part = self.part["properties"]
+        for name, s in {**self.places(), "electrical": part["electrical"], "sources": part["sources"]["items"]}.items():
+            with self.subTest(name):
+                self.assertLessEqual(NOT_IN_THE_PAGE.get(name, set()), set(s["properties"]) - set(s["required"]))
 
     def test_what_may_be_null_is_the_same(self):
         for name, s in self.places().items():
@@ -101,18 +113,20 @@ class SameAsTheTypes(unittest.TestCase):
 
     def test_the_inner_objects(self):
         def names(kind):
-            """The fields of the first object written in a type, without going into those inside it."""
+            """The fields of the first object written in a type, without going into those inside it: (all of them, those that may be missing)."""
             flat = kind[kind.index("{") + 1:]
             while re.search(r"\{[^{}]*\}", flat[:flat.rindex("}")] if "}" in flat else flat):
                 flat = re.sub(r"\{[^{}]*\}", "·", flat, count=1)
-            return set(re.findall(r"(\w+)\??:", flat))
+            return set(re.findall(r"(\w+)\??:", flat)), set(re.findall(r"(\w+)\?:", flat))
         t, part = self.types, self.part["properties"]
         for place, kind in ((part["drawn"], t["Part"]["drawn"]), (body(part["board"]), t["Part"]["board"]), (part["banks"]["items"], t["Part"]["banks"]),
                             (part["electrical"], t["Part"]["electrical"]), (part["sources"]["items"], t["Part"]["sources"]),
                             (self.design["properties"]["cables"]["items"], t["Design"]["cables"]), (self.opened["properties"]["mechanics"]["items"], t["Opened"]["mechanics"])):
             with self.subTest(kind[1][:60]):
-                self.assertEqual(set(place["properties"]), names(kind[1]))
-                self.assertEqual(set(place["required"]), names(kind[1]))
+                every, loose = names(kind[1])
+                waiting = NOT_IN_THE_PAGE["electrical"] | NOT_IN_THE_PAGE["sources"] if place in (part["electrical"], part["sources"]["items"]) else set()
+                self.assertEqual(set(place["properties"]) - (waiting - every), every)
+                self.assertEqual(set(place["required"]), every - loose)
 
     def test_shared_definitions_are_the_same(self):
         for name in ("text", "vec3", "function"):

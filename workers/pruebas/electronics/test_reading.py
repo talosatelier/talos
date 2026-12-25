@@ -53,6 +53,7 @@ SHAPE = [
     (["components", 0, "settings", "servo_id"], 254, "components[0].settings.servo_id"), (["components", 0, "settings", "servo_id"], "1", "components[0].settings.servo_id"),
     (["components", 0, "settings", "can_termination"], "yes", "components[0].settings.can_termination"),
     (["components", 0, "settings", "max_power_w"], 0, "components[0].settings.max_power_w"), (["components", 0, "settings", "other"], None, "components[0].settings.other"),
+    (["components", 0, "settings", "max_phase_a"], 0, "components[0].settings.max_phase_a"),
     (["components", 0, "settings", "other"], "a" * 201, "components[0].settings.other"), (["components", 0, "settings", "other"], [1], "components[0].settings.other"),
     (["nets", 0, "function"], "gnd", "nets[0].function"), (["nets", 0, "voltage_v"], "3.3", "nets[0].voltage_v"), (["nets", 0, "pins", 0], "JP1.1", "nets[0].pins[0]"),
     (["nets", 0, "pins", None], "a:JP1.1", "nets[0].pins[2]"), (["cables", 0, "twisted"], None, "cables[0].twisted"), (["wires", 0, "awg"], 26.5, "wires[0].awg"),
@@ -138,6 +139,33 @@ class Reading(unittest.TestCase):
         e = self.wrong(put(small(), ["components", 1, "part"], "moteus-x9"))
         self.assertEqual(e.codigo, "unknown_part")
         self.assertIn("components[1]", e.text["en"])
+
+    def test_the_switch_of_a_board_is_on_or_off(self):
+        """And what raises a limit of its pins, on or not: «off», in letters, would be taken for on."""
+        parts = {**library.parts()}
+        parts["adafruit-4754-bno085"] = {**parts["adafruit-4754-bno085"], "own_switches": [{"id": "SW1", "pins": ["JP1.1", "JP1.2"]}], "shared_limits": [
+            {"id": "all", "name": {"en": "a", "es": "a"}, "pins": ["JP1.2"], "max_a": {"value": 1, "origin": "measured"},
+             "raised": {"setting": "more", "max_a": {"value": 2, "origin": "measured"}}}]}
+        for key in ("SW1", "more"):
+            for value, right in ((True, True), (False, True), ("off", False), (0, False)):
+                x = put(small(), ["components", 0, "settings", key], value)
+                with self.subTest(key, value=value):
+                    if right:
+                        self.assertEqual(reading.design(x, parts.get, "mine"), x)
+                        continue
+                    with self.assertRaises(D.Fallo) as e:
+                        reading.design(x, parts.get, "mine")
+                    self.assertIn(f"«components[0].settings.{key}»", e.exception.text["en"])
+
+    def test_a_wire_of_kilometres_is_a_mistake_and_says_which(self):
+        """The page does not take one of 1700 km, and showed nothing of the design."""
+        x = put(small(), ["wires", 0, "path_mm"], [[-1e5, 0, 0], [1e5, 0, 0]] * 2)
+        self.read(x)                                                # 600 m: strange, and it can be
+        x["wires"][0]["path_mm"] *= 2500
+        self.assertIn("«wires[0].path_mm»", self.wrong(x).text["en"])
+
+    def test_the_mark_that_some_editors_leave_at_the_start_is_not_an_error(self):
+        self.assertEqual(reading.parsed(b"\xef\xbb\xbf" + json.dumps(small()).encode("utf-8")), small())
 
     def test_what_is_not_an_object(self):
         for x in (None, [], "a", 3):

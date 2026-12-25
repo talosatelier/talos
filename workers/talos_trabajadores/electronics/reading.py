@@ -15,6 +15,7 @@ COLOUR = re.compile(r"#[0-9a-fA-F]{6}")
 FUNCTIONS = ("power", "ground", "gpio", "analog", "pwm", "i2c", "spi", "uart", "usb", "can", "rs485", "servo", "phase", "control")
 ORIGINS = ("source", "measured", "assumed", "not_published", "not_read")
 UNKNOWN = ORIGINS[3:]                                               # those of a figure that has no value
+SOURCES = ("maker", "other")                                        # whose document it is. What is not of the maker is taken as assumed
 PIN_TYPES = ("in", "out", "bidir", "open_drain", "passive", "power_in", "power_out", "not_connected")
 ROLES = ("tx", "rx", "sda", "scl", "sck", "mosi", "miso", "cs", "canh", "canl", "dp", "dm", "data")
 KINDS = ("foc_driver", "mcu_board", "sbc", "imu", "encoder", "servo_bus", "motor", "regulator", "battery", "connector", "distribution", "fuse",
@@ -23,6 +24,7 @@ MOST_BYTES = 16 * 1024 * 1024                                       # of a desig
 MOST_PART_BYTES = 1024 * 1024                                       # the biggest one of the library has 56 KB
 MOST_PINS = 5000                                                    # of all the components of a design; and its lines name twice that, at most
 MOST_POINTS = 200_000                                               # of the paths of all the wires: a hundred for each one of the most there can be
+MOST_LONG = 1e6                                                     # mm of a wire. The page did not take one of 1700 km
 MOST_LEGS = 2000                                                    # of a package
 MOST_DRAWN = 20_000                                                 # of all the parts of a design: with 600,000 legs the page ran out of memory
 
@@ -123,7 +125,7 @@ def settings(x, at):
     if not isinstance(x, dict) or len(x) > 50:
         raise wrong(at, "an object is needed", "hace falta un objeto")
     known = {"can_id": number(0, 2**29 - 1, whole=True), "servo_id": number(0, 253, whole=True), "i2c_address": number(3, 119, whole=True), "can_termination": yes_no,
-             "baud": number(1, 1e8, whole=True), "max_power_w": number(0, 1e5, above=True), "max_a": number(0, 1e4, above=True)}
+             "baud": number(1, 1e8, whole=True), "max_power_w": number(0, 1e5, above=True), "max_a": number(0, 1e4, above=True), "max_phase_a": number(0, 1e4, above=True)}
 
     def any_other(v, where):
         return v if isinstance(v, bool) else words(200, empty=True)(v, where) if isinstance(v, str) else number(-1e9, 1e9)(v, where)
@@ -154,6 +156,9 @@ DESIGN = shaped(
 
 
 # ---------------------------------------------------------------------------------------------------------------- a part of the project
+PLACE = words(200)                                                  # page, table or figure of a document
+
+
 def null(x, at):
     if x is not None:
         raise wrong(at, "a part of the project brings no model: it has to be null", "una pieza del proyecto no trae modelo: tiene que ser null")
@@ -166,8 +171,15 @@ def direction(x, at):
     return v
 
 
-def figure(low, high):
-    shape = shaped({"source": words(100), "note": words(2000)}, value=maybe(number(low, high)), origin=one_of(*ORIGINS))
+def _placed(f: dict, at: str) -> dict:
+    """A page, a table or a figure is of a document: which one."""
+    if "at" in f and "source" not in f:
+        raise wrong(f"{at}.at", "it says where in a document, and not in which one: «source» is missing", "dice dónde de un documento, y no de cuál: falta «source»")
+    return f
+
+
+def figure(low, high, above=False):
+    shape = shaped({"source": words(100), "at": PLACE, "note": words(2000)}, value=maybe(number(low, high, above=above)), origin=one_of(*ORIGINS))
 
     def read(x, at):
         f = shape(x, at)
@@ -178,7 +190,7 @@ def figure(low, high):
         needs = "source" if origin == "source" else None if origin == "measured" else "note"
         if needs and needs not in f:
             raise wrong(f"{at}.{needs}", f"it is missing: its origin is «{origin}»", f"falta: su origen es «{origin}»")
-        return f
+        return _placed(f, at)
     return read
 
 
@@ -216,9 +228,13 @@ SHAPES = {"box": shaped(kind=one_of("box", "cylinder"), at=SPOT, size_mm=SIZE, r
           "cylinder": shaped(kind=one_of("cylinder"), at=SPOT, axis=direction, d_mm=number(0, 1000, above=True), length_mm=number(0, 1000, above=True), **LOOKS)}
 VOLTS, AMPS = maybe(number(-1000, 1000)), maybe(number(0, 1e4))
 PIN_ID = words(60, re.compile(r"[^\s:\ufeff]+"))
-PINS = many(shaped({"source": words(100)}, id=PIN_ID, name=words(100), function=one_of(*FUNCTIONS), type=one_of(*PIN_TYPES), alternates=many(words(100), 0, 100),
-                   level_v=VOLTS, max_v=VOLTS, max_a=AMPS, role=maybe(one_of(*ROLES)), needed=yes_no, origin=one_of(*ORIGINS)), 0, 2000, key=lambda p: p["id"])
+_PIN = shaped({"source": words(100), "at": PLACE}, id=PIN_ID, name=words(100), function=one_of(*FUNCTIONS), type=one_of(*PIN_TYPES), alternates=many(words(100), 0, 100),
+                   level_v=VOLTS, max_v=VOLTS, max_a=AMPS, role=maybe(one_of(*ROLES)), needed=yes_no, origin=one_of(*ORIGINS))
+PINS = many(lambda x, at: _placed(_PIN(x, at), at), 0, 2000, key=lambda p: p["id"])
 PART = shaped(
+    {"own_switches": many(shaped(id=words(40, ID), pins=many(PIN_ID, 2, 2, key=str)), 0, 20, key=lambda s: s["id"]),
+     "shared_limits": many(shaped({"raised": shaped(setting=words(64, ID), max_a=figure(0, 1e4))}, id=words(40, ID), name=TEXT, pins=many(PIN_ID, 1, 2000, key=str),
+                                  max_a=figure(0, 1e4)), 0, 50, key=lambda s: s["id"])},
     format=one_of("talos-electronic-part/1"), id=words(64, FILE_ID), name=words(100), maker=words(100), kind=one_of(*KINDS), summary=TEXT,
     drawn=shaped(by=words(100), **{"from": maybe(words(500))}, licence=maybe(words(100)), note=maybe(TEXT)), model=null,
     board=maybe(shaped(outline=outline, thickness_mm=number(0, 50, above=True), colour=words(7, COLOUR),
@@ -231,12 +247,12 @@ PART = shaped(
     pins=PINS,
     banks=many(shaped(name=TEXT, left=many(PIN_ID, 0, 2000), right=many(PIN_ID, 0, 2000), verified=yes_no), 0, 100),
     devices=many(shaped(id=words(40, ID), name=words(100), kind=words(100), pins=PINS), 0, 100, key=lambda d: d["id"]),
-    links=many(shaped(id=words(100), function=one_of(*FUNCTIONS), level_v=VOLTS, pins=many(PIN_ID, 2, 2000, key=str)), 0, 1000, key=lambda k: k["id"]),
-    electrical=shaped(**{k: figure(-1000, 1000) for k in ("supply_min_v", "supply_max_v", "supply_abs_max_v")}, typical_a=figure(0, 1e4), max_a=figure(0, 1e4),
+    links=many(shaped({"one_way": yes_no}, id=words(100), function=one_of(*FUNCTIONS), level_v=VOLTS, pins=many(PIN_ID, 2, 2000, key=str)), 0, 1000, key=lambda k: k["id"]),
+    electrical=shaped({"linear": yes_no, "efficiency": figure(0, 1, above=True)}, **{k: figure(-1000, 1000) for k in ("supply_min_v", "supply_max_v", "supply_abs_max_v")}, typical_a=figure(0, 1e4), max_a=figure(0, 1e4),
                       can_termination=maybe(one_of("fixed", "selectable", "none")),
                       i2c=maybe(shaped(default_address=number(0, 119, whole=True), addresses=many(number(3, 119, whole=True), 0, 117, key=int),
                                        pullup_ohm=maybe(number(0, 1e9, above=True))))),
-    sources=many(shaped(id=words(100), title=words(500), url=words(1000, re.compile(r"https?://\S+")), read=words(10, re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}"))),
+    sources=many(shaped({"revision": words(200), "kind": one_of(*SOURCES)}, id=words(100), title=words(500), url=words(1000, re.compile(r"https?://\S+")), read=words(10, re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}"))),
                  0, 200, key=lambda s: s["id"]))
 
 
@@ -249,6 +265,7 @@ def part(x: object, ident: str) -> dict:
     sources, cited = {s["id"] for s in p["sources"]}, [(f"electrical.{k}", v) for k, v in p["electrical"].items() if isinstance(v, dict) and "origin" in v]
     cited += [(f"pins[{i}]", q) for i, q in enumerate(p["pins"])]
     cited += [(f"devices[{i}].pins[{j}]", q) for i, d in enumerate(p["devices"]) for j, q in enumerate(d["pins"])]
+    cited += [(f"shared_limits[{i}]{at}.max_a", q["max_a"]) for i, s in enumerate(p.get("shared_limits", ())) for at, q in (("", s), (".raised", s.get("raised"))) if q]
     for at, q in cited:
         if "source" in q and q["source"] not in sources:
             raise wrong(f"{file}{at}.source", f"there is no source «{q['source']}»", f"no hay ninguna fuente «{q['source']}»")
@@ -287,6 +304,16 @@ def part(x: object, ident: str) -> dict:
             if q not in every:
                 raise wrong(f"{file}links[{i}].pins[{j}]", f"there is no pin «{q}»", f"no hay ninguna patilla «{q}»")
 
+    for name in ("own_switches", "shared_limits"):
+        for i, s in enumerate(p.get(name, ())):
+            for j, q in enumerate(s["pins"]):
+                if q not in own:
+                    raise wrong(f"{file}{name}[{i}].pins[{j}]", f"there is no pin «{q}»", f"no hay ninguna patilla «{q}»")
+    for i, s in enumerate(p.get("shared_limits", ())):
+        less, more = s["max_a"]["value"], s["raised"]["max_a"]["value"] if "raised" in s else None
+        if None not in (less, more) and more < less:
+            raise wrong(f"{file}shared_limits[{i}].raised.max_a.value", "it is under the limit that it raises", "es menos que el límite que sube")
+
     banked = set()
     for i, b in enumerate(p["banks"]):
         for side in ("left", "right"):
@@ -302,6 +329,12 @@ def part(x: object, ident: str) -> dict:
             raise wrong(f"{file}banks", f"the pin «{q['id']}» is in none: it would not be drawn", f"la patilla «{q['id']}» no está en ninguno: no se dibujaría")
 
     figures, i2c = p["electrical"], p["electrical"]["i2c"]
+    for k in ("linear", "efficiency"):
+        if k in figures and p["kind"] != "regulator":
+            raise wrong(f"{file}electrical.{k}", "only a regulator has it", "solo lo tiene un regulador")
+    if figures.get("linear") and "efficiency" in figures:
+        raise wrong(f"{file}electrical.efficiency", "a linear regulator has none of its own: it is what it gives over what it gets",
+                    "un regulador lineal no tiene uno suyo: es lo que da entre lo que le llega")
     known = [(k, figures[k]["value"]) for k in ("supply_min_v", "supply_max_v", "supply_abs_max_v") if figures[k]["value"] is not None]
     for (less, a), (more, b) in zip(known, known[1:]):
         if a > b:
@@ -337,7 +370,7 @@ def parsed(data: bytes, part: str | None = None) -> object:
     if len(data) > most:
         raise fail("too_big", f"{en} is over {most >> 20} MB.", f"{es} pasa de {most >> 20} MB.")
     try:
-        return json.loads(data.decode("utf-8"), object_pairs_hook=_once(at))
+        return json.loads(data.decode("utf-8-sig"), object_pairs_hook=_once(at))
     except (ValueError, RecursionError):
         raise fail("design_unreadable", f"{en} is not JSON.", f"{es} no es JSON.") from None
 
@@ -368,6 +401,9 @@ def design(x: object, find, ident: str) -> dict:
         if i2c and i2c["addresses"] and c["settings"].get("i2c_address", i2c["default_address"]) not in i2c["addresses"]:
             can = ", ".join(map(hex, i2c["addresses"]))
             raise wrong(f"components[{i}].settings.i2c_address", f"«{c['part']}» can only have {can}", f"«{c['part']}» solo puede tener {can}")
+        for k in (*(s["id"] for s in part.get("own_switches", ())), *(s["raised"]["setting"] for s in part.get("shared_limits", ()) if "raised" in s)):
+            if k in c["settings"]:                                  # of this part, they are not «any other one»
+                yes_no(c["settings"][k], f"components[{i}].settings.{k}")
 
     def there(pin, at):
         component, name = pin.split(":", 1)
@@ -388,6 +424,8 @@ def design(x: object, find, ident: str) -> dict:
     for i, w in enumerate(d["wires"]):
         there(w["from"], f"wires[{i}].from")
         there(w["to"], f"wires[{i}].to")
+        if sum(map(math.dist, w["path_mm"], w["path_mm"][1:])) > MOST_LONG:
+            raise wrong(f"wires[{i}].path_mm", "the wire is over a kilometre long", "el hilo mide más de un kilómetro")
         if w["net"] not in nets:
             raise wrong(f"wires[{i}].net", f"there is no line «{w['net']}»", f"no hay ninguna línea «{w['net']}»")
         if w["cable"] is not None and w["cable"] not in cables:

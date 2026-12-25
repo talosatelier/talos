@@ -16,7 +16,7 @@ from .test_reading import put
 
 CONTRACTS = Path(__file__).resolve().parents[3] / "contracts" / "electronics"
 TEXT = {"en": "a", "es": "b"}
-VOLTS = {"value": 5, "origin": "source", "source": "sheet"}
+VOLTS = {"value": 5, "origin": "source", "source": "sheet", "at": "p. 3, table 2"}
 UNKNOWN = {"value": None, "origin": "not_published", "note": "Nobody says it"}
 
 
@@ -40,15 +40,18 @@ def board(ident="my-board"):
                    {"kind": "cylinder", "at": [0, 0, 1], "axis": [0, 0, 1], "d_mm": 2, "length_mm": 3, "colour": "#ffffff", "metal": True}],
         "connectors": [{"id": "J1", "family": "JST-PH", "ways": 2, "rows": 1, "at": [-9, 0, 1], "out": [-1, 0, 0], "along": [0, 1, 0], "pitch_mm": 2},
                        {"id": "J2", "family": "header-2.54", "ways": 4, "rows": 2, "at": [5, 0, 8], "out": [0, 0, 1], "along": [0, 1, 0], "pitch_mm": 2.54}],
-        "pins": [pin("J1.1", kind="power_in", needed=True, max_v=6, source="sheet"), pin("J1.2", "ground"), pin("J2.1", "i2c", "bidir", role="sda", level_v=3.3),
+        "pins": [pin("J1.1", kind="power_in", needed=True, max_v=6, source="sheet", at="p. 4, figure 1"), pin("J1.2", "ground"), pin("J2.1", "i2c", "bidir", role="sda", level_v=3.3),
                  pin("J2.2", "i2c", "out", role="scl"), pin("J2.3", kind="power_out", level_v=3.3, max_a=0.5), pin("J2.4", "ground")],
         "banks": [{"name": TEXT, "left": ["J1.1", "J1.2"], "right": ["J2.1", "J2.2", "J2.3", "J2.4"], "verified": True}],
         "devices": [{"id": "U1", "name": "Chip", "kind": "mcu", "pins": [pin("U1.PA0", "i2c", "bidir", alternates=["ADC1"]), pin("U1.PA1", "i2c", "out", source="sheet")]}],
-        "links": [{"id": "sda", "function": "i2c", "level_v": 3.3, "pins": ["J2.1", "U1.PA0"]}, {"id": "gnd", "function": "ground", "level_v": 0, "pins": ["J1.2", "J2.4"]}],
+        "links": [{"id": "sda", "function": "i2c", "level_v": 3.3, "pins": ["J2.1", "U1.PA0"]}, {"id": "gnd", "function": "ground", "level_v": 0, "pins": ["J1.2", "J2.4"]},
+                  {"id": "diode", "function": "power", "level_v": None, "pins": ["J1.1", "J2.3"], "one_way": True}],
+        "own_switches": [{"id": "SW1", "pins": ["J1.1", "J2.3"]}],
+        "shared_limits": [{"id": "outs", "name": TEXT, "pins": ["J2.3"], "max_a": VOLTS, "raised": {"setting": "more", "max_a": {"value": 8, "origin": "measured"}}}],
         "electrical": {"supply_min_v": VOLTS, "supply_max_v": {"value": 6, "origin": "measured"}, "supply_abs_max_v": UNKNOWN, "typical_a": UNKNOWN,
                        "max_a": {"value": 0.3, "origin": "assumed", "note": "By eye"}, "can_termination": None,
                        "i2c": {"default_address": 74, "addresses": [74, 75], "pullup_ohm": 4700}},
-        "sources": [{"id": "sheet", "title": "Datasheet", "url": "https://example.com/a.pdf", "read": "2026-12-25"}]}))
+        "sources": [{"id": "sheet", "title": "Datasheet", "url": "https://example.com/a.pdf", "read": "2026-12-25", "revision": "Rev. 7", "kind": "maker"}]}))
 
 
 J1, U1 = ["connectors", 0], ["devices", 0]
@@ -77,7 +80,13 @@ SHAPE = [
     (["electrical", "supply_min_v", "by"], "me", "electrical.supply_min_v.by"), (["electrical", "can_termination"], "yes", "electrical.can_termination"),
     (["electrical", "i2c", "addresses", 0], 200, "electrical.i2c.addresses[0]"), (["electrical", "i2c", "default_address"], "0x4A", "electrical.i2c.default_address"),
     (["electrical", "i2c", "pullup_ohm"], 0, "electrical.i2c.pullup_ohm"), (["sources", 0, "url"], "javascript:alert(1)", "sources[0].url"),
-    (["sources", 0, "url"], "file:///etc/passwd", "sources[0].url"), (["sources", 0, "read"], "yesterday", "sources[0].read"), (["sources", 0, "id"], KeyError, "sources[0].id")]
+    (["sources", 0, "url"], "file:///etc/passwd", "sources[0].url"), (["sources", 0, "read"], "yesterday", "sources[0].read"), (["sources", 0, "id"], KeyError, "sources[0].id"),
+    (["sources", 0, "revision"], "", "sources[0].revision"), (["sources", 0, "kind"], "shop", "sources[0].kind"), (["electrical", "supply_min_v", "at"], "", "electrical.supply_min_v.at"),
+    (["electrical", "supply_max_v", "at"], "p. 3", "electrical.supply_max_v.at"), (["pins", 0, "at"], 3, "pins[0].at"), (["pins", 3, "at"], "p. 3", "pins[3].at"),
+    (["links", 2, "one_way"], "yes", "links[2].one_way"), (["own_switches", 0, "pins"], ["J1.1"], "own_switches[0].pins"), (["own_switches", 0, "id"], "a b", "own_switches[0].id"),
+    (["shared_limits", 0, "pins"], [], "shared_limits[0].pins"), (["shared_limits", 0, "max_a"], 0.6, "shared_limits[0].max_a"), (["shared_limits", 0, "name"], KeyError, "shared_limits[0].name"),
+    (["shared_limits", 0, "raised", "setting"], KeyError, "shared_limits[0].raised.setting"), (["electrical", "linear"], 1, "electrical.linear"),
+    (["electrical", "efficiency"], 0.9, "electrical.efficiency")]
 # What only the reader sees
 MEANING = [
     (["id"], "another", "id"), (["model"], "models/adafruit-4754-bno085.glb", "model"), (["\ud800"], 1, "\ufffd"), (["name"], "a" * 101, "name"), (["name"], "a\nb", "name"),
@@ -97,7 +106,11 @@ MEANING = [
     (["electrical", "supply_min_v", "source"], "none", "electrical.supply_min_v.source"), (["electrical", "supply_max_v", "value"], 4, "electrical.supply_max_v.value"),
     (["electrical", "max_a", "value"], -1, "electrical.max_a.value"), (["electrical", "i2c", "default_address"], 10, "electrical.i2c.default_address"),
     (["electrical", "i2c", "addresses", 1], 74, "electrical.i2c.addresses[1]"), (["sources", None], board()["sources"][0], "sources[1]"),
-    (["sources", 0, "url"], "https://a b", "sources[0].url")]
+    (["sources", 0, "url"], "https://a b", "sources[0].url"), (["own_switches", 0, "pins", 1], "J7.1", "own_switches[0].pins[1]"),
+    (["own_switches", None], board()["own_switches"][0], "own_switches[1]"), (["shared_limits", 0, "pins", 0], "U1.PA0", "shared_limits[0].pins[0]"),
+    (["shared_limits", None], board()["shared_limits"][0], "shared_limits[1]"), (["shared_limits", 0, "raised", "max_a", "value"], 1, "shared_limits[0].raised.max_a.value"),
+    (["shared_limits", 0, "max_a", "source"], "none", "shared_limits[0].max_a.source"),
+    (["electrical", "linear"], True, "electrical.linear"), (["electrical", "efficiency"], {"value": 0.9, "origin": "measured"}, "electrical.efficiency")]
 
 
 class Parts(unittest.TestCase):
@@ -114,6 +127,28 @@ class Parts(unittest.TestCase):
         self.assertEqual([e.message for e in self.schema.iter_errors(board())], [])
         self.assertEqual(json.dumps(reading.part(board(), "my-board"), sort_keys=True), json.dumps(board(), sort_keys=True))
         self.assertEqual(reading.part({**board(), "sources": [{**board()["sources"][0], "url": "http://example.com"}]}, "my-board")["sources"][0]["url"], "http://example.com")
+
+    def test_a_part_written_before_there_were_places_and_revisions_goes_on_being_good(self):
+        x = board()
+        for field in ("own_switches", "shared_limits"):
+            del x[field]
+        del x["sources"][0]["revision"], x["sources"][0]["kind"], x["electrical"]["supply_min_v"]["at"], x["pins"][0]["at"], x["links"][2]["one_way"]
+        self.assertEqual([e.message for e in self.schema.iter_errors(x)], [])
+        self.assertEqual(reading.part(copy.deepcopy(x), "my-board"), x)
+
+    def test_a_regulator_says_what_it_loses_in_one_way_or_the_other(self):
+        """Either it is linear, or it has an efficiency, that is over 0 and up to 1."""
+        x = {**board(), "kind": "regulator"}
+        for more in ({"linear": True}, {"linear": False}, {"efficiency": {"value": 0.93, "origin": "source", "source": "sheet", "at": "p. 2, efficiency graph"}},
+                     {"efficiency": UNKNOWN}, {"linear": False, "efficiency": {"value": 1, "origin": "measured"}}):
+            with self.subTest(more):
+                y = put(x, ["electrical"], {**x["electrical"], **more})
+                self.assertEqual([e.message for e in self.schema.iter_errors(y)], [])
+                self.assertEqual(reading.part(copy.deepcopy(y), "my-board"), y)
+        for more, where in (({"efficiency": {"value": 0, "origin": "measured"}}, "electrical.efficiency.value"), ({"efficiency": {"value": 93, "origin": "measured"}}, "electrical.efficiency.value"),
+                            ({"linear": True, "efficiency": {"value": 0.9, "origin": "measured"}}, "electrical.efficiency")):
+            with self.subTest(more):
+                self.assertIn(f"«parts/my-board.json: {where}»", self.wrong(put(x, ["electrical"], {**x["electrical"], **more}))["en"])
 
     def test_those_of_the_library_are_as_it_asks(self):
         for p in library.parts().values():

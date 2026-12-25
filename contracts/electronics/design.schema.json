@@ -260,6 +260,12 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 10000.0
+        },
+        "max_phase_a": {
+          "description": "Of a driver: the current of a phase that it is told to give at most.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10000.0
         }
       },
       "additionalProperties": {

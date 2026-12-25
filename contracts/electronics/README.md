@@ -49,7 +49,8 @@ A design is read whole before anything is used: every field has to be there, and
 
 - two things with the same `id` in one list; an `id` that is not that of its file; a field written twice;
 - a pin, a component, a line or a cable that is not there, and a part that is neither in the library nor in the project;
-- a `rotation` that is not a rotation, and an `i2c_address` that its part cannot have.
+- a `rotation` that is not a rotation, and an `i2c_address` that its part cannot have;
+- a wire over a kilometre long.
 
 A text is measured as the page does, in UTF-16 units: an emoji counts as two.
 
@@ -66,12 +67,16 @@ library is looked at here. Besides what the schema says, it stops:
 - two connectors, pins, chips, links, sources or `placed` with the same name; a chip called as a connector;
 - a pin that is not a way of a connector (`J2.1`), a way that has no pin, and a pin of a chip that does not begin with its name (`U1.PA15`);
 - a pin of `links` or of `banks` that is not there. Each pin is in one bank, and only in one: without it, it would not be drawn;
-- a `source` that is not in `sources`, and a `url` that is not `http://` or `https://`;
+- a `source` that is not in `sources`, an `at` without its `source`, and a `url` that is not `http://` or `https://`;
+- `efficiency` or `linear` in what is not a regulator, or both of them in one; a `raised` limit under the one it raises; a pin of `own_switches` or of `shared_limits`
+  that is not there. In a design, the setting that says how one of those switches is, or that raises one of those limits, is `true` or `false`, and nothing else;
 - `out`, `along` or `axis` that are not of length 1, or `along` that is not square to `out`; two `rows` with an odd number of `ways`; more than one way, and no pitch;
 - a size of 0 or less, and an `outline` that goes round nothing;
 - a least supply over the greatest one, or that one over what it takes without harm; a negative current; a `default_address` that is not one of its `addresses`;
 - what is out of measure: places and sizes over 1000 mm, or 200 mm in a board; over 1000 V or 10 000 A; 100 connectors, 200 ways in each one, 2000 pins, 100 chips, 1000 links,
   500 shapes, 300 `placed`, 500 holes, 400 points of an `outline`, or a package with more than 2000 legs in its name.
+
+What may be missing, in a part and in a design, is for those that were written before it was there: they go on being good.
 
 ## Frames and places
 
@@ -161,3 +166,8 @@ four. Of one rule and `level`, 200 findings at most, and one more with what the 
 
 One JSON for each part in `workers/talos_trabajadores/electronics/library/`; where each one comes from, and its licences, in its `README.md`. A figure has an
 `origin`: `source` (with which one), `measured`, `assumed` (with why), `not_published` or `not_read`. The last two have no value.
+
+**Where a figure is.** A source says its `revision` (or edition, or commit) and its `kind`: `maker`, a document of the maker of the part, or `other`, any other thing, such
+as a shop. A figure, and a pin, say with `at` where in that document they are: page, table or figure. **A figure of a source that is not of the maker does not count as
+published**: it can be written, and the rules use it as one that is assumed and say so. If a source does not say its `kind`, `not_checkable` says of how many figures.
+In a part of a project the three may be missing; in those of the library, not.
