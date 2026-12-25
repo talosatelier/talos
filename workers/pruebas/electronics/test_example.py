@@ -334,7 +334,7 @@ class Biped(unittest.TestCase):
                     near = points[np.linalg.norm(points - c["position_mm"], axis=1) < 60]
                     if len(near) and (room := outside((near - c["position_mm"]) @ np.array(c["rotation"]), bell).min()) < 1 - TOUCH:
                         tight.append((c["id"], ident, round(float(room), 2)))
-        self.assertEqual(tight, [], "motor, shell, mm")
+        self.assertEqual(tight, [], "of which motor, to which shell, and mm")
 
     def test_no_part_goes_through_another(self):
         each = [(c, s, p, p.min(0), p.max(0)) for c, made, over in self.placed() for s, p in zip(made, over)]
