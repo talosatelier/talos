@@ -142,6 +142,10 @@ def safety(plan: dict) -> list:
     if m["controller"] == "linuxcnc" and plan["gcode"]["mode"] == "m6":
         out.append(("tool_table", "Each tool is in the tool table with its number and its measured length.",
                     "Cada herramienta está en la tabla con su número y su longitud medida."))
+        out.append(("change_height", "At each change of tool my machine raises Z by itself (in LinuxCNC, TOOL_CHANGE_QUILL_UP = 1 or "
+                                     "TOOL_CHANGE_POSITION in its INI file). If it does not, I use one file per tool.",
+                    "En cada cambio de herramienta mi máquina sube la Z sola (en LinuxCNC, TOOL_CHANGE_QUILL_UP = 1 o "
+                    "TOOL_CHANGE_POSITION en su fichero INI). Si no la sube, uso un fichero por herramienta."))
     out += [("tool", "The tool is the one of the file, it is sharp, clean and tight, and it sticks out what this sheet says.",
              "La herramienta es la del fichero, está afilada, limpia y apretada, y sobresale lo que dice esta hoja."),
             ("dry_run", "Each file on its own: first in the air, with the Z zero raised, looking at where it goes; then I put the zero back "

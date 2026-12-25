@@ -340,6 +340,8 @@ class Lists(unittest.TestCase):
         self.assertIn("z_each_tool", ids())
         self.assertIn("tool_table", ids(controller="linuxcnc", mode="m6"))
         self.assertNotIn("z_each_tool", ids(controller="linuxcnc", mode="m6"))
+        self.assertIn("change_height", ids(controller="linuxcnc", mode="m6"))
+        self.assertNotIn("change_height", ids(controller="linuxcnc") | ids())
         self.assertNotIn("laser", ids(controller="linuxcnc"))
 
     def test_what_was_set_by_hand_over_what_is_published_is_ticked_with_its_steps(self):
