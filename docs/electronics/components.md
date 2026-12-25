@@ -6,10 +6,10 @@ Read on 25 December 2026. Marks: **[run]** computed or checked here · **[src]**
 
 ## 1. Seven things that can burn a board
 
-1. **NP-F550 straight into OpenRB-150 burns XL330 servos.** The DYNAMIXEL port of the OpenRB-150 gives the voltage of its input terminal, unregulated; the pack reaches 8.4 V and the XL330 accepts 3.7 to 6.0 V (5.0 recommended). It needs a 5 V converter in between. [doc] [OpenRB-150](https://docs.robotis.com/docs/parts/controller/openrb-150), [XL330](https://docs.robotis.com/docs/dxl/model_reference/x_series/xl_series/xl330-m288)
+1. **A battery of two lithium cells straight into OpenRB-150 burns XL330 servos.** The DYNAMIXEL port of the OpenRB-150 gives the voltage of its input terminal, unregulated; two cells reach 8.4 V and the XL330 accepts 3.7 to 6.0 V (5.0 recommended). It needs a 5 V converter in between. [doc] [OpenRB-150](https://docs.robotis.com/docs/parts/controller/openrb-150), [XL330](https://docs.robotis.com/docs/dxl/model_reference/x_series/xl_series/xl330-m288)
 2. **Raspberry Pi GPIOs do not take 5 V** (sentence e). A BNO085 board (Adafruit 4754) fed at 5 V holds SDA and SCL at 5 V through its own 10 k resistors: feed it at 3.3 V when it goes to a Pi. [doc] [src] [Pi](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html), [board file](https://github.com/adafruit/Adafruit-BNO085-PCB/blob/master/Adafruit_BNO08x.brd)
 3. **Not every pin of the STM32G474 takes 5 V**, and none does with the chip off (sentence d).
-4. **moteus-c1: 51 V is the absolute maximum, and its firmware trips later, at 54 V by default** (n1: 54 V and 56 V). Braking a motor sends energy back and raises this voltage. The board has two helps, flux braking in the firmware (by default it starts 3 V below the trip: at 51 V on the c1, that is, only when the limit has been reached; it can be set lower) and a 48 V surge suppressor at the input (SMBJ48D, in the schematic); whether they are enough depends on the battery and the motor: **unverified**. It has no reverse-polarity protection. [src] [doc] [firmware](https://github.com/mjbots/moteus/blob/5d9c6693123a68a71894b2b1acdaa12868313307/fw/moteus_hw.cc), [hardware](https://mjbots.github.io/moteus/reference/hardware/)
+4. **moteus-c1: 51 V is the absolute maximum, and its firmware trips later, at 54 V by default** (n1: 54 V and 56 V). Braking a motor sends energy back and raises this voltage. The board has two helps, flux braking in the firmware (by default it starts 3 V below the trip: at 51 V on the c1, that is, only when the limit has been reached; it can be set lower) and a 48 V surge suppressor at the input (SMBJ48D, in the schematic); whether they are enough depends on the battery and the motor: **unverified**. It has no reverse-polarity protection. [src] [doc] [firmware](https://github.com/mjbots/moteus/blob/5d9c6693123a68a71894b2b1acdaa12868313307/fw/bldc_servo_structs.h#L518-L526), [hardware](https://mjbots.github.io/moteus/reference/hardware/)
 5. **ATO/ATC and MINI blade fuses are 32 V parts.** Good for 6S (25.2 V full); not for 8S (33.6 V) or for the 44–51 V range of these FOC drivers. [doc] [ATC](https://assets.rs-online.com/v1698853776/Datasheets/43b945512fbe04bbdc1d7bb6cc2122ef.pdf)
 6. **An emergency-stop mushroom does not cut motor current.** The Schneider XB4BS8442 is rated 0.55 A at 125 V DC with an inductive load (DC-13). It has to open the coil of a contactor or a safety input. Its "10 A" is what it carries closed, not what it can break. [doc] [data sheet, p. 2](https://assets.cef.co.uk/downloads/pdg/schneider_xb4bs8442_datasheet/schneider_xb4bs8442_datasheet.pdf)
 7. **DRV8353RS is not a drop-in for DRV8323RS**: different pin order, and its DVDD is 5 V instead of 3.3 V. [doc] [DRV8323](https://www.ti.com/lit/ds/symlink/drv8323.pdf), [DRV8353](https://www.ti.com/lit/ds/symlink/drv8353.pdf)
@@ -18,7 +18,7 @@ Read on 25 December 2026. Marks: **[run]** computed or checked here · **[src]**
 
 "Complete" = supply, limits, connectors, every pin and (where it exists) heat were read. Mass, price or package drawings may still be missing; see the last column.
 
-### FOC robot
+### FOC drivers, their chips, a sensor and a computer
 
 | Record | Key figures | State and gaps |
 |---|---|---|
@@ -32,7 +32,7 @@ Read on 25 December 2026. Marks: **[run]** computed or checked here · **[src]**
 | `drv8353rs` | Bridge 9–75 V (80 absolute), high side to 100 V; buck 350 mA; RθJA 24.7 °C/W | Complete, as a comparison |
 | `tcan334g` | One 3.0–3.6 V supply; 5 Mbps; logic inputs 5 V absolute maximum | Complete |
 | `as5047p` | 3.0–3.6 V or 4.5–5.5 V; SPI, ABI, UVW, PWM | Complete. Thermal resistance not published |
-| `adafruit-4754-bno085` | 3–5 V board; I2C, UART, SPI; 10 k pull-ups; 29.50 USD | Complete |
+| `adafruit-4754-bno085` | 3–5 V board; I2C, UART, SPI; 10 k pull-ups | Complete |
 | `icm-42688-p` | 1.71–3.6 V (4 V absolute): no 5 V anywhere | Complete |
 | `raspberry-pi-5` | 40-pin header with all alternates; no CAN | Mass, maximum input voltage and Tj not published |
 
@@ -42,19 +42,17 @@ Read on 25 December 2026. Marks: **[run]** computed or checked here · **[src]**
 
 **Pi 5 to CAN:** pi3hat is out; use an mjbots USB adapter, or a SocketCAN one set to 1 Mbps / 5 Mbps with sample point 0.666. `slcan`-type adapters do not work with moteus. [doc] [SocketCAN](https://mjbots.github.io/moteus/platforms/socketcan/). No page was found that says it was tried on a Pi 5.
 
-### Small robot with bus servos
+### Boards and servos on a bus
 
 | Record | Key figures | State and gaps |
 |---|---|---|
-| `raspberry-pi-zero-2-w` | 65 × 30 mm; 19.05 USD, out of stock at Adafruit | Maker gives no mass (Adafruit: 10 g), no hole diameter, no voltage limits |
-| `robotis-openrb-150` | 3.7–12.6 V; I/O 3.3 V maximum; 13 g; 24.90 USD | Complete. **No I2C pull-ups fitted** (R17, R18 empty) |
-| `robotis-xl330-m288-t` | 3.7–6.0 V; stall 1.47 A at 5 V; 20 × 34 × 26 mm; 18 g; 23.90 USD | Complete. No thermal resistance |
-| `adafruit-4754-bno085` | The balance sensor is the same board as above | — |
-| `pololu-d24v50f5` | 6–38 V to 5 V, 5 A; 3 g; 32.95 USD | Complete |
-| `pololu-d36v50f5` (also the 6S → 5 V buck) | 5.5–50 V to 5 V, about 7.3 A at 24 V in; 7 g; 44.95 USD | Complete |
-| `np-f550-smallrig-4331` | 5.0–8.4 V; 112 g; 49.90 EUR | **Size and contact order not published.** NP-F550 is a format sold by many brands: measure the one bought |
+| `raspberry-pi-zero-2-w` | 65 × 30 mm | Maker gives no mass, no hole diameter, no voltage limits |
+| `robotis-openrb-150` | 3.7–12.6 V; I/O 3.3 V maximum; 13 g | Complete. **No I2C pull-ups fitted** (R17, R18 empty) |
+| `robotis-xl330-m288-t` | 3.7–6.0 V; stall 1.47 A at 5 V; 20 × 34 × 26 mm; 18 g | Complete. No thermal resistance |
+| `pololu-d24v50f5` | 6–38 V to 5 V, 5 A; 3 g | Complete |
+| `pololu-d36v50f5` (also the 6S → 5 V buck) | 5.5–50 V to 5 V, about 7.3 A at 24 V in; 7 g | Complete |
 
-D24V50F5 with an NP-F550: it may need up to 6.5 V at its input, so it loses the 5 V before the pack is empty. [doc] [Pololu](https://www.pololu.com/product/2851)
+D24V50F5 with a battery of two lithium cells: it may need up to 6.5 V at its input, so it loses the 5 V before the pack is empty. [doc] [Pololu](https://www.pololu.com/product/2851)
 
 ### Power
 
@@ -119,7 +117,7 @@ D24V50F5 with an NP-F550: it may need up to 6.5 V at its input, so it loses the 
 - pi3hat has it fixed on every port: it must be at an end of the bus.
 - Check with everything off: 60 Ω between CANH and CANL. 120 Ω means one is missing; 40 Ω, one too many [run].
 
-**(b) "I2C: pull-ups are mandatory." TRUE**, with one shade: the standard accepts a resistor or a current source. [doc] [NXP UM10204 Rev. 7.0](https://www.nxp.com/docs/en/user-guide/UM10204.pdf) §3.1.1 (p. 8), Tables 10–11 (p. 43–44), §7.1 (p. 50).
+**(b) "I2C: pull-ups are mandatory." TRUE**, with one shade: the standard accepts a resistor or a current source. [doc] NXP UM10204 Rev. 7.0 §3.1.1 (p. 8), Tables 10–11 (p. 43–44), §7.1 (p. 50): NXP's link to it no longer opens (404 on 25 December 2026).
 - Minimum = (VDD − 0.4 V) / 3 mA: **967 Ω at 3.3 V**, 1.53 kΩ at 5 V [run].
 - Maximum = rise time / (0.8473 × bus capacitance) [run]:
 
@@ -161,7 +159,6 @@ D24V50F5 with an NP-F550: it may need up to 6.5 V at its input, so it loses the 
 | BNO085 board size | shop: 25.6 × 22.7 mm | board file: 25.4 × 22.86 mm | the board file |
 | Pololu D36V50F5 minimum input | page text (family): 4.5 V | this model: 5.5 V | 5.5 V |
 | AMASS connectors | old sheets: 15 / 30 A, 500 V, 1000 cycles | new: 20 / 35 A, 80 V, 100 cycles | both; the lower of each |
-| SmallRig NP-F550 | "over-discharge protection 12–18 A" (probably over-current) | — | noted as unclear |
 
 The ams page of the AS5047P now leads to a press release: the part has belonged to Infineon since 1 July 2026, and the data sheet used is Infineon's.
 
@@ -169,18 +166,17 @@ The ams page of the AS5047P now leads to a press release: the part has belonged 
 
 - **Can be redistributed with attribution:** moteus c1 and n1 (STEP, Apache-2.0), fdcanusb (board files, Apache-2.0), Adafruit 4754 (STEP, MIT, folder `4754 BNO085 STEMMA QT`).
 - **Published, but licence not found or not read → treat as NO:** Raspberry Pi 5, OpenRB-150, XL330, both Pololu, ODrive S1.
-- [Adafruit_CAD_Parts](https://github.com/adafruit/Adafruit_CAD_Parts) (MIT), commit `0be074c`: its 483 folders were listed [run]. None is named after XT, JST, fuse, emergency stop, AS5047P, ICM-42688-P, NP-F, DYNAMIXEL or any Raspberry Pi. File names inside the folders were not searched.
+- [Adafruit_CAD_Parts](https://github.com/adafruit/Adafruit_CAD_Parts) (MIT), commit `0be074c`: its 483 folders were listed [run]. None is named after XT, JST, fuse, emergency stop, AS5047P, ICM-42688-P, DYNAMIXEL or any Raspberry Pi. File names inside the folders were not searched.
 
 ## What we did not check
 
 - **Nothing was measured or powered.** No board, connector, fuse or wire was in hand.
-- **Prices:** none for moteus, ODrive, chips, connectors, fuse, e-stop or wire. Stores of mjbots and ODrive answered 403/429.
+- **Prices:** left out. None was found for moteus, ODrive, chips, connectors, fuse, e-stop or wire. Stores of mjbots and ODrive answered 403/429.
 - **Sites that refused us:** Littelfuse, Eaton, Toshiba, Sony. For fuse and MOSFETs we read copies of the maker's sheet at distributors; the fuse sheets are from the Cooper period (2008 or so) and may have a newer revision. The XT90-S sheet is a scan, read as an image.
-- **ATC tolerance:** only the average curve. The minimum and maximum table found belongs to another series (ATM-LP, low-profile MINI). A fuse above 32 V for the FOC robot was not looked for.
+- **ATC tolerance:** only the average curve. The minimum and maximum table found belongs to another series (ATM-LP, low-profile MINI). A fuse above 32 V for the FOC drivers was not looked for.
 - **XT30 and XT60 outlines, MOSFET packages and JST widths:** they are in drawings not transcribed (`not_read`). XT90-S "60 / 85 °C" columns are taken as temperature rise; the sheet does not say it.
 - **Contactor** for the emergency stop: not chosen. How much of the mushroom stays behind the panel: not read.
 - **Current of silicone wire in air:** no maker's table found; the NASA figures are for vacuum. Diameter for AWG 22, 26, 28 and 30: not found.
 - **Moteus or an mjbots USB adapter on a Raspberry Pi 5:** nobody was found saying it was tried.
 - **moteus r4.11:** no record of its own. The `fw/emulator` folder of moteus exists and was not opened.
-- **Links of the list for the small robot:** 39 checked; 38 open (one of them only through a second tool). `robotis.us/products/dynamixel-xl330-m288-t` answered 403 and 429: blocked to us, not proven broken.
 - **RθJA of complete boards:** no maker publishes it. Any temperature drawn from these records is an estimate.
