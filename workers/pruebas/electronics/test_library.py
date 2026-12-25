@@ -46,6 +46,15 @@ class Library(unittest.TestCase):
                 for a, b in zip(ways[pin], at):
                     self.assertAlmostEqual(a, b, delta=0.01)
 
+    def test_the_two_supplies_of_the_openrb(self):
+        """The green terminal it comes with, whose two ways can be joined, and the place for an XT60 of right angle, that looks at the same edge."""
+        part = library.parts()["openrb-150"]
+        at = {c["id"]: c for c in part["connectors"]}
+        self.assertEqual((at["J4"]["pitch_mm"], at["J4"]["ways"], at["J4"]["out"], at["J5"]["out"]), (3.5, 2, [-1, 0, 0], [-1, 0, 0]))
+        pins = {p["id"]: (p["name"], p["function"], p["type"]) for p in part["pins"]}
+        self.assertEqual({pins[f"{j}.1"] for j in ("J4", "J5")} | {pins[f"{j}.2"] for j in ("J4", "J5")}, {pins["J4.1"], pins["J4.2"]})
+        self.assertNotIn("not_connected", {pins[i][2] for i in ("J4.1", "J4.2")})
+
     def test_every_figure_has_its_source(self):
         def figures(x):
             if isinstance(x, dict):
@@ -58,30 +67,83 @@ class Library(unittest.TestCase):
                     yield from figures(v)
         for p in library.parts().values():
             with self.subTest(p["id"]):
-                known = {s["id"] for s in p["sources"]}
+                makers = {s["id"]: s for s in p["sources"] if s.get("kind") == "maker" and s.get("revision", "").strip()}
                 for f in figures(p):
-                    if f["origin"] == "source":
-                        self.assertIn(f.get("source"), known, f)
+                    if f["origin"] == "source":                     # a document of the maker, which one of its revisions, and where in it
+                        self.assertIn(f.get("source"), makers, f)
+                        self.assertTrue(f.get("at", "").strip(), f)
+                for f in [*p.get("summary_from", ()), *(c for c in p.get("conditions", ()) if "source" in c)]:
+                    self.assertIn(f["source"], makers, f)
+                    self.assertTrue(f.get("at", "").strip(), f)
+
+    def test_every_document_says_whose_it_is_and_its_revision(self):
+        for p in library.parts().values():
+            for s in p["sources"]:
+                with self.subTest(p["id"], source=s["id"]):
+                    self.assertIn(s.get("kind"), ("maker", "other"))
+                    self.assertTrue(s.get("revision", "").strip())
+
+    def test_what_is_assumed_says_why(self):
+        for p in library.parts().values():
+            for k, f in p["electrical"].items():
+                if isinstance(f, dict) and f.get("origin") in ("assumed", "not_published", "not_read"):
+                    with self.subTest(p["id"], figure=k):
+                        self.assertTrue(f.get("note", "").strip())
+            if any(q["origin"] == "assumed" for q in p["pins"]):
+                with self.subTest(p["id"], figure="its pins"):
+                    said = " ".join([p["drawn"]["note"]["en"], p["summary"]["en"], *(c["text"]["en"] for c in p.get("conditions", ()))])
+                    self.assertIn("assumed", said)
 
     def test_the_figures_of_a_board_are_those_that_were_written(self):
         """A quiescent current of 0.2 mA is not 0: only the drawing is rounded. The JSON has what `boards.py` says, letter by letter."""
         for ident, say in BOARDS.items():
             part = library.parts()[ident]
             with self.subTest(ident):
-                for field in ("name", "maker", "kind", "summary", "drawn", "banks", "electrical", "sources"):
-                    self.assertEqual(part[field], json.loads(json.dumps(say[field])), field)
+                for field in ("name", "maker", "kind", "summary", "summary_from", "conditions", "drawn", "banks", "electrical", "sources", "own_switches"):
+                    self.assertEqual(part.get(field), json.loads(json.dumps(say.get(field))), field)
 
     def test_the_figures_of_the_pins_of_a_board_are_those_that_were_written(self):
         for ident, say in BOARDS.items():
             part, seen = library.parts()[ident], 0
-            line = {p: k for k in say["lines"].values() if "id" in k for x in part["links"] if x["id"] == k["id"] for p in x["pins"]}
+            line = {p: k for k in say["lines"].values() if "id" in k and "pin" in k for x in part["links"] if x["id"] == k["id"] for p in x["pins"]}
             for p in part["pins"]:
                 wanted = {**line.get(p["id"], {}).get("pin", {}), **say["pins"].get(p["id"], {})}
-                for field in {"max_a", "max_v", "level_v", "type", "needed", "source"} & set(wanted):
+                for field in {"max_a", "peak_a", "max_v", "level_v", "type", "needed", "source", "alternates"} & set(wanted):
                     with self.subTest(ident, pin=p["id"], field=field):
                         self.assertEqual(p[field], wanted[field])
                         seen += 1
             self.assertGreater(seen, 5, ident)
+                                                                    # and each figure, from the document that is written for it
+            for p in part["pins"]:
+                wanted = {**line.get(p["id"], {}).get("pin", {}).get("figures_from", {}), **say["pins"].get(p["id"], {}).get("figures_from", {})}
+                for field, f in p.get("figures_from", {}).items():
+                    with self.subTest(ident, pin=p["id"], figure=field):
+                        self.assertEqual(f, wanted[field])
+                for field in set(wanted) - set(p.get("figures_from", {})):
+                    with self.subTest(ident, pin=p["id"], lost=field):
+                        self.assertIn(p.get(field), (None, []))
+
+    def test_what_a_pin_of_a_chip_takes_is_of_the_sheet_of_the_chip(self):
+        """And what else it can be, of the file of ST: the board does not say either."""
+        for ident, chip in (("moteus-c1", "U3"), ("mjcanfd-usb-1x", "U1")):
+            pins = next(d["pins"] for d in library.parts()[ident]["devices"] if d["id"] == chip)
+            ports = [p for p in pins if re.fullmatch(r"P[A-G]\d+", p["name"])]
+            self.assertEqual(len(ports), 42)
+            for p in ports:
+                with self.subTest(ident, pin=p["id"]):
+                    f = p["figures_from"]
+                    self.assertEqual((p["source"], f["max_v"]["source"], f["alternates"]["source"]), ("pcb", "mcu", "mcu_pins"))
+                    self.assertRegex(f["max_v"]["at"], r"^p\. \d+, table 12; p\. 84, table 17$")
+                    self.assertEqual("condition" in f["max_v"], p["max_v"] == 5)
+
+    def test_what_is_only_for_a_moment_is_not_what_it_gives_without_stopping(self):
+        parts = library.parts()
+        for ident, pins, amps in (("moteus-c1", ("X1.1", "X2.1", "X3.1"), 20), ("bldc-60", ("PH.1", "PH.2", "PH.3"), 20)):
+            for p in parts[ident]["pins"]:
+                if p["id"] in pins:
+                    self.assertEqual((p["max_a"], p["peak_a"]), (None, amps), p["id"])
+        plug = next(p for p in parts["tattu-funfly-6s-1300"]["pins"] if p["id"] == "XT60.1")
+        self.assertEqual((plug["max_a"], plug["peak_a"]), (30, 60))     # of its plug: the 130 A are of its cells
 
     def test_no_figure_is_taken_from_a_shop(self):
         """Nor from anything else that is not the maker's: those are `assumed`, and say why."""

@@ -21,9 +21,14 @@ SIDE = 80.0                                                         # from the m
 PITCH_X, ROLL_X, YAW_Z = 19.0, -51.5, 74.0                          # hip pitch axis, back of the roll motor, back of the yaw motor
 OUTER = 95.0                                                        # back of the motors of hip pitch, knee and ankle
 BOARD = 6.6                                                         # from the back of a motor to the top face of its driver
-WATTS, PHASE = 50, 9                                                # the limits set on each driver, and the amperes of one of its phases
-OUTSIDE = {12: 4.4, 18: 2.6, 20: 2.2, 24: 1.8, 26: 1.3, 28: 1.0}    # mm of a silicone wire of each gauge, of the HELUKABEL SiFF sheet
-#                                                                     (docs/electronics/components.md); 26 and 28 are not in it, and are assumed
+WATTS, PHASE = 40, 9                                                # the limits set on each driver, and the amperes of one of its phases. With the
+#                                                                     battery at its lowest, ten of 40 W ask for 22.2 A: the maker of the 30 A fuse
+#                                                                     lets it carry 27 with 20 °C around it, and 23 with 65
+# mm of a wire of each gauge. From 12 to 20, silicone, of the HELUKABEL SiFF sheet of 17-03-2025. The thin ones, of the sheets of Alpha Wire 6712, 6711 and
+# 2842/7, read on 25-12-2026, since their contacts do not take a thicker insulation: up to 1.5 mm that of a JST PH, and up to 0.8 that of the SH of the
+# sensor. That of 24 has 7 strands of 32 AWG, 0.224 mm²: the terminals of the emergency stop take no less than 0.22.
+OUTSIDE = {12: 4.4, 18: 2.6, 20: 2.2, 24: 1.09, 26: 0.97, 28: 0.69}
+BEND = {28: 10}                                                     # times its diameter, the tightest its sheet lets it: the others, `TIGHTEST`
 
 RED, BLACK, YELLOW, GREEN, WHITE, BLUE = "#e5383b", "#24272c", "#ffc83d", "#21b573", "#e9edf2", "#3a86ff"
 ORANGE, VIOLET, TEAL = "#ff7f2a", "#9b5de5", "#16b8c4"
@@ -71,8 +76,9 @@ class Harness:
                     self.nets[net]["pins"].append(pin)
             tips.append([ends(self.components[c], self.parts[self.components[c]["part"]], p) for c, p in (t.split(":") for t in (start, finish))])
         thick = max(OUTSIDE[w[3]] for w in wires)
+        bend = max(BEND.get(w[3], TIGHTEST) * OUTSIDE[w[3]] for w in wires)
         try:
-            paths = bundle([t[0] for t in tips], [t[1] for t in tips], [list(p) for p in via], thick, TIGHTEST * thick, pitch, gap, keep)
+            paths = bundle([t[0] for t in tips], [t[1] for t in tips], [list(p) for p in via], thick, bend, pitch, gap, keep)
         except TooTight as e:
             raise TooTight(f"{ident}: {e}") from None
         for i, ((net, start, finish, awg, colour), path) in enumerate(zip(wires, paths), 1):
@@ -116,22 +122,22 @@ def torso(h: Harness):
             [at(9, 67, 222), at(-4, 54, 243), at(-26, 26, 250), at(-38.5, 15, 244)])
     h.cable("logic_plus", "Battery + of the computer", "Batería + del ordenador", "power", [("bat", "battery:XT60.1", "logic_fuse:IN.1", 20, RED)],
             [at(20, 63, 139), at(29, 68, 150)])
-    h.cable("logic_run", "To the main switch", "Al interruptor general", "power", [("bat_logic", "logic_fuse:OUT.1", "switch:T2.1", 20, RED)],
+    h.cable("logic_run", "To the main switch", "Al interruptor general", "power", [("bat_logic", "logic_fuse:OUT.1", "switch:T5.1", 20, RED)],
             [at(30, 50, 218), at(28, 10, 232), at(22, -24, 235)])
-    h.cable("logic_on", "From the switch to the regulator", "Del interruptor al regulador", "power", [("logic_on", "switch:T3.1", "regulator:J1.4", 20, ORANGE)],
+    h.cable("logic_on", "From the switch to the regulator", "Del interruptor al regulador", "power", [("logic_on", "switch:T6.1", "regulator:J1.4", 20, ORANGE)],
             [at(20, -34, 239), at(26, -38, 215), at(20, -52, 192)])
     h.cable("logic_minus", "Ground of the computer", "Masa del ordenador", "ground", [("gnd", "battery:XT60.2", "regulator:J1.3", 20, BLACK)],
             [at(4, 62, 152), at(20, 46, 165), at(25, 10, 172), at(21, -30, 180), at(14, -54, 187)])
     h.cable("five_volts", "5 V of the computer", "5 V del ordenador", "power",
             [("5v", "regulator:J1.1", "computer:USBC.1", 20, RED), ("gnd", "regulator:J1.2", "computer:USBC.4", 20, BLACK)],
             [at(8, -59.6, 182.7), at(18, -48, 160), at(33.5, -39.3, 139.5)])
-    h.cable("stop_a", None, None, "control", [("stop_a", "power:J2.4", "switch:T5.1", 24, TEAL)], [at(-22, -20, 214), at(-6, -28, 230)])
-    h.cable("stop_b", None, None, "control", [("stop_b", "switch:T6.1", "estop:T11.1", 24, TEAL)], [at(-2, -36, 248), at(-10, -32, 257)])
+    h.cable("stop_a", None, None, "control", [("stop_a", "power:J2.4", "switch:T2.1", 24, TEAL)], [at(-22, -20, 214), at(-6, -28, 230)])
+    h.cable("stop_b", None, None, "control", [("stop_b", "switch:T3.1", "estop:T11.1", 24, TEAL)], [at(-2, -36, 248), at(-10, -32, 257)])
     h.cable("stop_c", None, None, "control", [("stop_c", "estop:T12.1", "power:J2.3", 24, TEAL)], [at(0, -30, 254), at(-10, -26, 236), at(-26.5, -17.3, 212)])
     h.cable("imu", "Inertial sensor", "Sensor inercial", "i2c",
             [("gnd", "computer:J8.9", "imu:CONN3.1", 28, BLACK), ("3v3", "computer:J8.1", "imu:CONN3.2", 28, RED),
              ("sda", "computer:J8.3", "imu:CONN3.3", 28, BLUE), ("scl", "computer:J8.5", "imu:CONN3.4", 28, YELLOW)],
-            [at(60, -29, 213), at(57, -29, 222), at(48, -29, 226), at(38, -29, 221), at(32, -29, 206), at(24, -28, 176), at(15, -22, 163)], gap=1.8)
+            [at(62.3, -29, 211.5), at(47.7, -32.2, 231.6), at(41.3, -25.3, 221), at(33.2, -32.7, 201.4), at(29.3, -27.8, 179.4), at(13.9, -21.2, 167.7)], gap=2.6)
     for leg, port, via in (("l", "USB1", [at(50, 60, 180), at(51, 66, 160)]), ("r", "USB2", [at(52, 62, 197), at(60, 68, 170), at(60, 50, 145), at(60, 0, 141), at(58, -46, 143)])):
         h.net(f"usb_v_{leg}", "VBUS", "power", 5)
         h.net(f"usb_m_{leg}", "D-", "usb")

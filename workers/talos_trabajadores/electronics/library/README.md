@@ -24,5 +24,7 @@ KiCad libraries. The names belong to their owners, who have nothing to do with T
 
 1. An open board: its entry in `boards.py` (what the files do not say, each figure with its source) and `python build_board.py ID FOLDER`.
 2. Anything else: its JSON by hand. A figure that has not been read is `not_read`; one that seems reasonable, `assumed`, and why.
+   A published one has the document of its maker (`kind`), its revision, and where in it (`at`): without the three, the tests do not let it in. What
+   only holds under a condition says it in `condition`, or in the `conditions` of the part, and it is shown beside it.
 3. A solid of somebody else: only with its licence read, in this table, and its text in `licences/`.
 4. `python -m unittest discover -s workers/pruebas/electronics -t workers/pruebas`.

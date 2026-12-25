@@ -119,6 +119,8 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 - **`max_a` of a pin**: what it gives, or what gets in by it, **without stopping**. What its document gives for a moment is its `peak_a`, and no rule takes it for a current that goes
   on: of a driver with only that, the wires of its motor are not looked at, and `not_checkable` says so, until `max_phase_a`, in its `settings`, says what it has been told to give. That goes
   first, and it is an error over the peak. The peak is only looked at against what the motor takes (`warning`).
+  Several pins that are one line inside the part have one limit between them, the greatest: that of what gives them the current. Of a fuse, a connector or a
+  distribution board with its own `electrical.max_a`, each pin has its own, that of its plug, and the whole part, that of the part.
 - **`shared_limits`**: what several pins give between them all, such as the USB ports of a computer. With `raised`, the limit is another one when that setting is `true`.
 - **`efficiency`** or **`linear`** of a regulator: what gets in is worked out with it. A linear one takes as many amperes as it gives.
 - **`own_switches`**: those of the board itself, in parallel with two of its pins. In the `settings` of the component, by their `id`: `false`, open; `true`, closed.

@@ -104,8 +104,17 @@ D24V50F5 with a battery of two lithium cells: it may need up to 6.5 V at its inp
 | 28 | 0.0804 | 214 | not in the sheet | 1.8 | 1.0 |
 | 30 | 0.0507 | 340 | not in the sheet | 1.3 | 0.7 |
 
-- **Section and resistance:** [NBS Handbook 100](https://nvlpubs.nist.gov/nistpubs/Legacy/hb/nbshandbook100.pdf), Table 10. Solid annealed copper; stranded wire has 2 to 5 % more. Checked: section × resistance gives the resistivity of copper within 1.2 % in every row [run]. Resistance rises 0.393 % per °C (p. 3).
+- **Section and resistance:** [NBS Handbook 100](https://nvlpubs.nist.gov/nistpubs/Legacy/hb/nbshandbook100.pdf), Table 10. Solid annealed copper; stranded wire has 2 % more, in every gauge used here (Table 17, p. 13; 3 to 5 % only over 2,000,000 circular mils). Checked: section × resistance gives the resistivity of copper within 1.2 % in every row [run]. Resistance rises 0.393 % per °C (p. 3).
 - **Diameter and bend radius:** [HELUKABEL SiFF](https://docs.rs-online.com/2dd7/A700000013423595.pdf). Minimum radius **12.5 × Ø when it moves, 5 × Ø when fixed**. It is a metric wire: the AWG is the maker's "approx.", and its "AWG 12" is 4 mm², not 3.31. Hobby silicone wire has other diameters.
+- **Thin wires for small connectors:** silicone of 24 AWG (Ø 1.8) does not go into a JST PH contact (Ø 0.5 to 1.5, AWG 32–24), nor one of Ø 1.0 into a JST SH (Ø 0.4 to 0.8, AWG 32–28). These do, by their sheets, read on 25 December 2026; the example uses them. Nothing was crimped here: **unverified** on a real contact.
+
+| AWG | Alpha Wire | Strands and section, mm² | Ø, mm | Radius of the bend |
+|---|---|---|---|---|
+| 24 | [6712](https://www.alphawire.com/disteAPI/SpecPDF/DownloadProductSpecPdf?productPartNumber=6712) | 7/32, 0.224 | 1.09 ± 0.05 | 5 × Ø |
+| 26 | [6711](https://www.alphawire.com/disteAPI/SpecPDF/DownloadProductSpecPdf?productPartNumber=6711) | 7/34, 0.141 | 0.97 ± 0.05 | 5 × Ø |
+| 28 | [2842/7](https://www.alphawire.com/disteAPI/SpecPDF/DownloadProductSpecPdf?productPartNumber=2842%2F7) | 7/36, 0.089 | 0.69 ± 0.05 | 10 × Ø |
+
+  The section is computed [run]: seven strands of that gauge. The terminals of the Schneider mushroom ask for 0.22 mm² or more without an end sleeve: solid 24 AWG (0.205) does not reach it, and that of 7/32 does.
 - **Current:** [NASA EEE-INST-002](https://nepp.nasa.gov/docuploads/FFB52B88-36AE-4378-A05B2C084B5EE2CC/EEE-INST-002_add1.pdf), Table 4A. 200 °C wire in vacuum, up to 70 °C around it; for 150 °C wire, 80 % of it. It is a cautious figure for air, not the limit of the wire. The connector is often the real limit.
 
 ## 4. The five sentences

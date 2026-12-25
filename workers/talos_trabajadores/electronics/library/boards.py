@@ -7,20 +7,39 @@ with a small resistor, a filter or a closed switch in between. `also`: pins that
 MOTEUS = "https://github.com/mjbots/moteus/blob/5d9c6693123a68a71894b2b1acdaa12868313307"
 FDCANUSB = "https://github.com/mjbots/fdcanusb/blob/eb2c3697f1ebfebf2bb77201de753830bfd7f941"
 POWER_DIST = "https://github.com/mjbots/power_dist/blob/5936cba4d5ece42328b94f7169f05d28672f154c"
+XT30UPB = "https://datasheet.lcsc.com/datasheet/pdf/1062cb8d320432b7b9c1544228df14c9.pdf"
 READ = "2026-12-25"
-HEIGHTS = {"en": "Where each part goes, its value and the lines come from the files of the board. How high each part is, from its package.",
-           "es": "Dónde va cada componente, su valor y las líneas salen de los ficheros de la placa. La altura de cada uno, de su encapsulado."}
+HEIGHTS = {"en": "Where each part goes, its value and the lines come from the files of the board. How high each part is, is assumed, from what its package usually "
+                 "measures. The mouths of the connectors, from the sheets of their makers, and what these do not give, measured on their drawings.",
+           "es": "Dónde va cada componente, su valor y las líneas salen de los ficheros de la placa. La altura de cada uno es supuesta, la que suele tener su "
+                 "encapsulado. Las bocas de los conectores, de las hojas de sus fabricantes, y lo que no dan, medido en sus planos."}
 
 
 MCU = [
     {"id": "mcu_pins", "title": "STM32_open_pin_data, STM32G474C(B-C-E)Ux (BSD-3-Clause)",
-     "url": "https://github.com/STMicroelectronics/STM32_open_pin_data/blob/45c04599e2e0a788c5ed9b6218dc5a28a36041f7/mcu/STM32G474C(B-C-E)Ux.xml", "read": READ},
-    {"id": "mcu", "title": "STM32G474xB/xC/xE datasheet, DS12288 Rev 6, tables 12 and 17: which pins take 5 V",
-     "url": "https://www.st.com/resource/en/datasheet/stm32g474re.pdf", "read": READ}]
+     "url": "https://github.com/STMicroelectronics/STM32_open_pin_data/blob/45c04599e2e0a788c5ed9b6218dc5a28a36041f7/mcu/STM32G474C(B-C-E)Ux.xml", "read": READ,
+     "revision": "commit 45c0459, DB V3.0", "kind": "maker"},
+    {"id": "mcu", "title": "STM32G474xB/xC/xE datasheet, which pins take 5 V",
+     "url": "https://www.st.com/resource/en/datasheet/stm32g474re.pdf", "read": READ, "revision": "DS12288 Rev 6", "kind": "maker"}]
 
 
-def said(value, source, note=None):
-    return {"value": value, "origin": "source", "source": source, **({"note": note} if note else {})}
+def of(source, at, note=None, condition=None, origin="source"):
+    """Where a figure of a pin comes from: `condition`, what has to be so for it to hold, in both languages."""
+    return {"origin": origin, **({"source": source, "at": at} if source else {}), **({"note": note} if note else {}),
+            **({"condition": dict(zip(("en", "es"), condition))} if condition else {})}
+
+
+def said(value, source, at, note=None, condition=None):
+    return {"value": value, **of(source, at, note, condition)}
+
+
+def such(en, es, source=None, at=None):
+    """Something of the whole part that has to be known to use it."""
+    return {"text": {"en": en, "es": es}, **({"source": source, "at": at} if source else {})}
+
+
+def file(ident, title, url, revision):
+    return {"id": ident, "title": title, "url": url, "read": READ, "revision": revision, "kind": "maker"}
 
 
 def no_figure(note, origin="not_published"):
@@ -38,12 +57,25 @@ def ways(ref, *numbers):
 GROUND = {"function": "ground", "level_v": 0, "name": "GND"}
 SUPPLY = {"type": "power_in", "needed": True}
 SPI, OUT, IN = {"function": "spi", "level_v": 3.3}, {"mcu": "out"}, {"mcu": "in"}
-FIVE_V_TOLERANT = {"type": "bidir", "max_v": 5, "source": "encoders"}
+C1_PINS, AUX_POWER = "c1/r5 Pins; c1/r5/n1/x1 Pins (AUX2)", "Auxiliary Port, supplies of each board"
+AWAKE = ("With the board on and the resistors inside the chip off. With the board off, 3.6 V.", "Con la placa encendida y sin las resistencias internas del chip. Apagada, 3,6 V.")
+WAITS = ("It is for a moment: its maker does not say how long, nor how much it gives without stopping.", "Es de un momento: su fabricante no dice cuánto, ni cuánto da sin parar.")
+PHASE = {"type": "out", "peak_a": 20, "figures_from": {
+    "max_a": of(None, None, "Only the peak is published", origin="not_published"), "peak_a": of("hardware", "Electrical Limits, Peak Output", condition=WAITS)}}
+
+
+def aux(*others):
+    return {"type": "bidir", "max_v": 5, "alternates": list(others),
+            "figures_from": {"max_v": of("encoders", C1_PINS + ", column 5VT", condition=AWAKE), "alternates": of("encoders", C1_PINS)}}
+
 
 _C1_LINES = {
-    "V+": {"id": "VBAT", "function": "power", "name": "V+", "pin": {"type": "power_in", "max_v": 51, "source": "hardware"}},
-    "+5V": {"id": "5V", "function": "power", "level_v": 5, "name": "5V", "pin": {"type": "power_out", "max_a": 0.1, "source": "encoders"}},
-    "+3V": {"id": "3V3", "function": "power", "level_v": 3.3, "name": "3V3", "pin": {"type": "power_out", "max_a": 0.05, "source": "encoders"}},
+    "V+": {"id": "VBAT", "function": "power", "name": "V+", "pin": {"type": "power_in", "max_v": 51,
+           "figures_from": {"max_v": of("hardware", "Electrical Limits, Abs Max Voltage")}}},
+    "+5V": {"id": "5V", "function": "power", "level_v": 5, "name": "5V", "pin": {"type": "power_out", "max_a": 0.1,
+            "figures_from": {"max_a": of("encoders", AUX_POWER)}}},
+    "+3V": {"id": "3V3", "function": "power", "level_v": 3.3, "name": "3V3", "pin": {"type": "power_out", "max_a": 0.05, "figures_from": {"max_a": of(
+        "encoders", AUX_POWER, condition=("They are of the whole board: AUX1, AUX2 and TEMP1 share them.", "Son de la placa entera: se los reparten AUX1, AUX2 y TEMP1."))}}},
     "GND": {"id": "GND", **GROUND},
     "/Gate Driver/DRV8323_CS": {"id": "DRV_CS", **SPI, **OUT, "role": "cs"},
     "/Gate Driver/DRV8323_SCLK": {"id": "DRV_SCK", **SPI, **OUT, "role": "sck"},
@@ -67,21 +99,15 @@ _C1_LINES = {
     "/aux1/AUX1_A": {"id": "ENC_SCK", **SPI, **OUT, "role": "sck"},
     "/aux1/AUX1_C": {"id": "ENC_MOSI", **SPI, **OUT, "role": "mosi"},
     "/aux1/AUX1_B": {"id": "ENC_MISO", **SPI, **IN, "role": "miso"},
-    "/H Bridge A/OUTX": {"id": "PHASE_A", "function": "phase", "name": "A", "pin": {"type": "out", "max_a": 20, "source": "hardware"}},
-    "/H Bridge B/OUTX": {"id": "PHASE_B", "function": "phase", "name": "B", "pin": {"type": "out", "max_a": 20, "source": "hardware"}},
-    "/H Bridge C/OUTX": {"id": "PHASE_C", "function": "phase", "name": "C", "pin": {"type": "out", "max_a": 20, "source": "hardware"}},
-    "/aux1/AUX1P_D": {"id": "AUX1_D", "function": "gpio", "level_v": 3.3, "name": "D",
-                      "pin": {**FIVE_V_TOLERANT, "alternates": ["I2C SCL", "UART RX", "QUAD/PWM 2.1"]}},
-    "/aux1/AUX1P_E": {"id": "AUX1_E", "function": "gpio", "level_v": 3.3, "name": "E",
-                      "pin": {**FIVE_V_TOLERANT, "alternates": ["I2C SDA", "UART TX", "QUAD/PWM 2.2"]}},
-    "/aux2/AUX2P_A": {"id": "AUX2_A", "function": "gpio", "level_v": 3.3, "name": "A",
-                      "pin": {**FIVE_V_TOLERANT, "alternates": ["SPI CLK", "ADC"]}},
-    "/aux2/AUX2P_B": {"id": "AUX2_B", "function": "gpio", "level_v": 3.3, "name": "B",
-                      "pin": {**FIVE_V_TOLERANT, "alternates": ["SPI MISO", "ADC", "I2C SDA", "UART RX"]}},
-    "/aux2/AUX2P_C": {"id": "AUX2_C", "function": "gpio", "level_v": 3.3, "name": "C",
-                      "pin": {**FIVE_V_TOLERANT, "alternates": ["SPI MOSI", "ADC", "I2C SCL", "QUAD/PWM 4.1", "UART TX"]}},
-    "/aux2/AUX2P_D": {"id": "AUX2_D", "function": "gpio", "level_v": 3.3, "name": "D",
-                      "pin": {**FIVE_V_TOLERANT, "alternates": ["QUAD/PWM 4.2", "UART RX"]}},
+    "/H Bridge A/OUTX": {"id": "PHASE_A", "function": "phase", "name": "A", "pin": PHASE},
+    "/H Bridge B/OUTX": {"id": "PHASE_B", "function": "phase", "name": "B", "pin": PHASE},
+    "/H Bridge C/OUTX": {"id": "PHASE_C", "function": "phase", "name": "C", "pin": PHASE},
+    "/aux1/AUX1P_D": {"id": "AUX1_D", "function": "gpio", "level_v": 3.3, "name": "D", "pin": aux("I2C SCL", "UART RX", "QUAD/PWM 2.1")},
+    "/aux1/AUX1P_E": {"id": "AUX1_E", "function": "gpio", "level_v": 3.3, "name": "E", "pin": aux("I2C SDA", "UART TX", "QUAD/PWM 2.2")},
+    "/aux2/AUX2P_A": {"id": "AUX2_A", "function": "gpio", "level_v": 3.3, "name": "A", "pin": aux("SPI CLK", "ADC")},
+    "/aux2/AUX2P_B": {"id": "AUX2_B", "function": "gpio", "level_v": 3.3, "name": "B", "pin": aux("SPI MISO", "ADC", "I2C SDA", "UART RX")},
+    "/aux2/AUX2P_C": {"id": "AUX2_C", "function": "gpio", "level_v": 3.3, "name": "C", "pin": aux("SPI MOSI", "ADC", "I2C SCL", "QUAD/PWM 4.1", "UART TX")},
+    "/aux2/AUX2P_D": {"id": "AUX2_D", "function": "gpio", "level_v": 3.3, "name": "D", "pin": aux("QUAD/PWM 4.2", "UART RX")},
     "/VT Sense/VTEMP_MOT": {"id": "TEMP_MOTOR", "function": "analog", "level_v": 3.3, "name": "TEMP", **IN, "pin": {"type": "in"}},
     "/VT Sense/VTEMP_FET": {"function": "analog", "level_v": 3.3, **IN},
     "/stm32g4/SWDIO": {"id": "SWDIO", "function": "control", "level_v": 3.3, "name": "SWDIO", "pin": {"type": "bidir"}},
@@ -97,8 +123,15 @@ _CAN_TRANSCEIVER = "TCAN1057AEV-Q1"
 BOARDS = {
     "moteus-c1": {
         "name": "moteus-c1 r1.2", "maker": "mjbots", "kind": "foc_driver", "colour": "#17181b",
-        "summary": {"en": "Drives one brushless motor (FOC), with its encoder on the back and CAN-FD. Up to 250 W and 20 A peak per phase.",
-                    "es": "Mueve un motor sin escobillas (FOC), con su encoder detrás y CAN-FD. Hasta 250 W y 20 A de pico por fase."},
+        "summary": {"en": "Drives one brushless motor (FOC), with its encoder on the back and CAN-FD. Up to 250 W, with no more than 28 V in, and 20 A by each phase: both, for a moment.",
+                    "es": "Mueve un motor sin escobillas (FOC), con su encoder detrás y CAN-FD. Hasta 250 W, con 28 V de entrada como mucho, y 20 A por fase: las dos, solo un momento."},
+        "summary_from": [{"source": "hardware", "at": "Electrical Limits, Peak Output; Power Limits"}],
+        "conditions": [
+            such("Which contact of its power plug is the plus is only said by the files of the board, and no sheet of the plug marks it: check it with a multimeter before joining the battery. "
+                 "Backwards, nothing protects it.",
+                 "Cuál de los contactos de su enchufe de potencia es el positivo solo lo dicen los ficheros de la placa, y ninguna hoja del enchufe lo marca: compruébalo con un polímetro "
+                 "antes de unir la batería. Al revés, nada la protege.", "pcb", "J1"),
+            such("Over 28 V it gives less, down to 150 W from 41 V, with its PWM at 30 kHz.", "Por encima de 28 V da menos, hasta 150 W desde 41 V, con su PWM a 30 kHz.", "hardware", "Power Limits")],
         "drawn": {"by": "TALOS", "from": f"{MOTEUS}/hw/c1/r1.2/moteus_c1.kicad_pcb", "licence": "Apache-2.0", "note": HEIGHTS},
         "connectors": {"J1": ["P", "N"], "CAN1": ["1", "2", "3"], "CAN_DBG1": ["1", "2", "3"], "AUX1": ["1", "2", "3", "4"],
                        "AUX2": ["1", "2", "3", "4", "5", "6", "7"], "SWD1": ["1", "2", "3", "4", "5", "6"], "TEMP1": ["1", "2"],
@@ -110,8 +143,9 @@ BOARDS = {
         "also": {"/VT Sense/VBAT_SENSE": ["J1.1"]},
         "lines": _C1_LINES,
         "pins": {"J1.1": SUPPLY, "J1.2": {**SUPPLY, "max_v": None}, "SWD1.6": {"type": "passive", "max_a": None},
-                 "U4.SDO": {"type": "open_drain"}, "U4.PAD": {"function": "ground"}},
-        "names": {"U4.VDS_SCLK": "SCLK", "U4.GAIN_SCS_N": "nSCS", "U4.MODE_SDO": "SDO", "U4.IDRIVE_SDI": "SDI", "U4.FAULT_N": "nFAULT"},
+                 "U4.SDO": {"type": "open_drain"}, "U4.PAD": {"function": "ground"}, "U4.DVDD": {"type": "power_out"}, "U4.VCP": {"type": "power_out"},
+                 "U1.VCC": {"type": "power_out"}},
+        "names": {"U5.STB": "S", "U4.VDS_SCLK": "SCLK", "U4.GAIN_SCS_N": "nSCS", "U4.MODE_SDO": "SDO", "U4.IDRIVE_SDI": "SDI", "U4.FAULT_N": "nFAULT"},
         "devices": {"U3": ("STM32G474CEU6", "mcu"), "U4": ("DRV8323SRTAR", "gate_driver"), "U5": (_CAN_TRANSCEIVER, "can_transceiver"),
                     "U6": ("AS5047P-ATSM", "encoder"), "U1": ("MAX15062BATA+T", "regulator"), "U2": ("TLV70233PDBVR", "regulator")},
         "firmware": {
@@ -126,24 +160,29 @@ BOARDS = {
                   bank("AUX2 · second encoder", "AUX2 · segundo encoder", ways("AUX2", 1, 2, 3, 4), ways("AUX2", 5, 6, 7)),
                   bank("AUX1 · debug", "AUX1 · depuración", ways("AUX1", 1, 2, 3, 4), ways("SWD1", 1, 2, 3, 4, 5, 6))],
         "electrical": {
-            "supply_min_v": said(10, "hardware"), "supply_max_v": said(51, "hardware", "One figure is published, the absolute maximum, and it is used for both"),
-            "supply_abs_max_v": said(51, "hardware", "Its firmware, as it comes, only stops at 54 V, which is over it: lower `servo.max_voltage`"),
+            "supply_min_v": said(10, "hardware", "Electrical Limits, Min Voltage"),
+            "supply_max_v": said(51, "hardware", "Electrical Limits, Abs Max Voltage", "One figure is published, the absolute maximum, and it is used for both"),
+            "supply_abs_max_v": said(51, "hardware", "Electrical Limits, Abs Max Voltage",
+                                     "Its firmware, as it comes, only stops at 54 V, which is over it (`fw/bldc_servo_structs.h`, lines 518 to 526): lower `servo.max_voltage`"),
             "typical_a": no_figure("The input current is not published"),
             "max_a": no_figure("The input current is not published: 250 W up to 28 V, 150 W from 41 V. `servo.max_power_W` lowers it"),
-            "can_termination": "none", "i2c": None},
+            "can_termination": "none", "can_termination_from": of("termination", "CAN Termination"), "i2c": None},
         "sources": [
-            {"id": "pcb", "title": "moteus-c1 r1.2, KiCad board and schematic", "url": f"{MOTEUS}/hw/c1/r1.2/moteus_c1.kicad_pcb", "read": READ},
-            {"id": "firmware", "title": "moteus firmware, pins of each board", "url": f"{MOTEUS}/fw/moteus_hw.cc", "read": READ},
-            {"id": "hardware", "title": "moteus, Hardware Specifications", "url": f"{MOTEUS}/docs/reference/hardware.md", "read": READ},
-            {"id": "encoders", "title": "moteus, I/O pin capabilities and auxiliary supplies", "url": f"{MOTEUS}/docs/reference/encoders.md", "read": READ},
-            {"id": "termination", "title": "moteus, Pinouts: CAN termination", "url": f"{MOTEUS}/docs/reference/pinouts.md", "read": READ},
+            file("pcb", "moteus-c1 r1.2, KiCad board and schematic", f"{MOTEUS}/hw/c1/r1.2/moteus_c1.kicad_pcb", "commit 5d9c669"),
+            file("firmware", "moteus firmware, pins of each board", f"{MOTEUS}/fw/moteus_hw.cc", "commit 5d9c669"),
+            file("hardware", "moteus, Hardware Specifications", f"{MOTEUS}/docs/reference/hardware.md", "commit 5d9c669"),
+            file("encoders", "moteus, I/O pin capabilities and auxiliary supplies", f"{MOTEUS}/docs/reference/encoders.md", "commit 5d9c669"),
+            file("termination", "moteus, Pinouts: CAN termination", f"{MOTEUS}/docs/reference/pinouts.md", "commit 5d9c669"),
             *MCU,
-            {"id": "licence", "title": "Apache License 2.0 of mjbots/moteus", "url": f"{MOTEUS}/LICENSE", "read": READ}]},
+            file("licence", "Apache License 2.0 of mjbots/moteus", f"{MOTEUS}/LICENSE", "commit 5d9c669")]},
 
     "mjcanfd-usb-1x": {
         "name": "mjcanfd-usb-1x r4.2", "maker": "mjbots", "kind": "can_transceiver", "colour": "#17181b",
         "summary": {"en": "USB to CAN-FD. Its 120 ohm termination is put on and off by software, and comes on.",
                     "es": "De USB a CAN-FD. Su terminación de 120 ohmios se pone y se quita por software, y viene puesta."},
+        "summary_from": [{"source": "termination", "at": "CAN Termination"}, {"source": "readme", "at": "Configurable Values"}],
+        "conditions": [such("Its termination is a resistor of 110 ohm and a relay: from 117 to 122 ohm between the two.", "Su terminación es una resistencia de 110 ohmios y un relé: entre los dos, de 117 a 122.",
+                            "pcb", "R2 and U3")],
         "drawn": {"by": "TALOS", "from": f"{FDCANUSB}/hw/fdcanusb.kicad_pcb", "licence": "Apache-2.0", "note": HEIGHTS},
         "connectors": {"J2": ["A4-B9", "A7", "A6", "A1-B12"], "J1": ["1", "2", "3"], "SWD1": ["1", "2", "3", "4", "5", "6"]},
         "merged": {"/Power Input/USB_F_P": "/Power Input/USB_P", "/Power Input/USB_F_N": "/Power Input/USB_N"},
@@ -156,15 +195,15 @@ BOARDS = {
             "/Power Input/USB_N": {"id": "USB_DM", "function": "usb", "level_v": 3.3, "name": "D-", "role": "dm", "pin": {"type": "bidir", "needed": True}},
             "/CAN/CAN_TX": {"id": "CAN_TX", "function": "can", "level_v": 3.3, **OUT, "role": "tx"},
             "/CAN/CAN_RX": {"id": "CAN_RX", "function": "can", "level_v": 3.3, **IN, "role": "rx"},
-            "/CAN/CAN_STB": {"id": "CAN_STB", "function": "control", "level_v": 3.3, **OUT},
+            "/CAN/CAN_STB": {"id": "CAN_SILENT", "function": "control", "level_v": 3.3, **OUT},
             "/CAN/CAN_P": {"id": "CAN_H", "function": "can", "name": "CAN_H", "role": "canh", "pin": {"type": "bidir"}},
             "/CAN/CAN_N": {"id": "CAN_L", "function": "can", "name": "CAN_L", "role": "canl", "pin": {"type": "bidir"}},
             "/CAN/CAN_TERM": {"function": "control", "level_v": 3.3, **OUT},
             "/stm32g4/SWDIO": {"id": "SWDIO", "function": "control", "level_v": 3.3, "name": "SWDIO", "pin": {"type": "bidir"}},
             "/stm32g4/SWCLK": {"id": "SWCLK", "function": "control", "level_v": 3.3, "name": "SWCLK", **IN, "pin": {"type": "in"}},
             "/stm32g4/NRST": {"id": "NRST", "function": "control", "level_v": 3.3, "name": "NRST", **IN, "pin": {"type": "in"}}},
-        "pins": {"J2.4": SUPPLY},
-        "names": {},
+        "pins": {"J2.4": SUPPLY, "U5.OUT": {"type": "power_out"}},
+        "names": {"U2.STB": "S"},
         "devices": {"U1": ("STM32G474CEU6", "mcu"), "U2": (_CAN_TRANSCEIVER, "can_transceiver"), "U5": ("TLV70233DSER", "regulator")},
         "firmware": {},
         "banks": [bank("USB", "USB", ways("J2", 1, 2, 3, 4)), bank("CAN-FD", "CAN-FD", ways("J1", 1, 2, 3)),
@@ -172,13 +211,13 @@ BOARDS = {
         "electrical": {
             "supply_min_v": no_figure("It is fed from USB"), "supply_max_v": no_figure("It is fed from USB"),
             "supply_abs_max_v": no_figure("It is fed from USB"), "typical_a": no_figure("Not published"), "max_a": no_figure("Not published"),
-            "can_termination": "selectable", "i2c": None},
+            "can_termination": "selectable", "can_termination_from": of("termination", "CAN Termination"), "i2c": None},
         "sources": [
-            {"id": "pcb", "title": "mjcanfd-usb-1x r4.2, KiCad board and schematic", "url": f"{FDCANUSB}/hw/fdcanusb.kicad_pcb", "read": READ},
-            {"id": "readme", "title": "mjcanfd-usb-1x / fdcanusb, README", "url": f"{FDCANUSB}/README.md", "read": READ},
-            {"id": "termination", "title": "moteus, Pinouts: CAN termination", "url": f"{MOTEUS}/docs/reference/pinouts.md", "read": READ},
+            file("pcb", "mjcanfd-usb-1x r4.2, KiCad board and schematic", f"{FDCANUSB}/hw/fdcanusb.kicad_pcb", "commit eb2c369"),
+            file("readme", "mjcanfd-usb-1x / fdcanusb, README", f"{FDCANUSB}/README.md", "commit eb2c369"),
+            file("termination", "moteus, Pinouts: CAN termination", f"{MOTEUS}/docs/reference/pinouts.md", "commit 5d9c669"),
             *MCU,
-            {"id": "licence", "title": "Apache License 2.0 of mjbots/fdcanusb", "url": f"{FDCANUSB}/LICENSE", "read": READ}]},
+            file("licence", "Apache License 2.0 of mjbots/fdcanusb", f"{FDCANUSB}/LICENSE", "commit eb2c369")]},
 
     "mjpower-ss": {
         "name": "mjpower-ss r2", "maker": "mjbots", "kind": "distribution", "colour": "#17181b",
@@ -186,18 +225,28 @@ BOARDS = {
                           "but only while the small switch of the board itself is off.",
                     "es": "Reparte la batería a seis XT30, carga despacio los drivers al encender, y una seta de emergencia en su entrada de interruptor corta los seis, "
                           "pero solo si el interruptor pequeño de la propia placa está apagado."},
+        "summary_from": [{"source": "readme", "at": "introduction; Specifications"}, {"source": "reference", "at": "C, Onboard Switch"}],
+        "conditions": [such("The capacitors of what is joined to its six outputs may add up to 4000 µF, and no more.",
+                            "Los condensadores de lo que se une a sus seis salidas pueden sumar 4000 µF, y no más.",
+                            "readme", "Specifications, Max load capacitance")],
         "drawn": {"by": "TALOS", "from": f"{POWER_DIST}/hw/mjpower-ss/r2/mjpower_ss.kicad_pcb", "licence": "Apache-2.0", "note": HEIGHTS},
         "connectors": {"P7": ["P", "N"], **{f"P{i}": ["2", "1"] for i in range(1, 7)}, "J2": ["1", "2", "3", "4"]},
         "merged": {"/VSWITCHED": "/VIN", "/VCC": "/VIN", "/SENSE": "/VIN"},
         "also": {},
         "lines": {
-            "/VIN": {"id": "VBAT", "function": "power", "name": "V+", "pin": {"type": "power_out", "max_v": 54, "source": "readme"}},
+            "/VIN": {"id": "VBAT", "function": "power", "name": "V+", "pin": {"type": "power_out", "max_v": 54, "max_a": 15, "peak_a": 30, "figures_from": {
+                "max_v": of("readme", "Specifications, Voltage Input"),
+                "max_a": of("xt30", "p. 2, table 5", condition=("Of its plug: how much each output of the board gives is not published.", "De su enchufe: cuánto da cada salida de la placa no está publicado.")),
+                "peak_a": of("xt30", "p. 2, table 5", condition=("One minute.", "Un minuto."))}}},
             "GND": {"id": "GND", **GROUND},
             "/GATE_DRIVE": {"function": "control"},
             "/SWITCH_LOW": {"id": "SWITCH_G", "function": "control", "name": "SWG", "pin": {"type": "in"}},
             "/SWITCH_HIGH": {"id": "SWITCH_P", "function": "control", "name": "SWP", "pin": {"type": "out"}},
             "Net-(J2-Pin_1)": {"function": "control", "name": "LED+", "pin": {"type": "out"}}},
-        "pins": {"P7.1": {**SUPPLY, "max_a": 45}, "P7.2": SUPPLY, "J2.2": {"name": "LED-"}},
+        "pins": {"P7.1": {**SUPPLY, "max_a": 45, "peak_a": 90, "figures_from": {
+                     "max_a": of("readme", "Specifications, Current"), "peak_a": of("readme", "Specifications, Current", condition=(
+                         "For a moment: its maker does not say how long.", "Un momento: su fabricante no dice cuánto."))}},
+                 "P7.2": SUPPLY, "J2.2": {"name": "LED-"}},
         "names": {},
         "devices": {"U1": ("TPS2490DGSR", "hot_swap")},
         "own_switches": [{"id": "SW1", "pins": ["J2.3", "J2.4"]}],  # in parallel with what is joined to them (`reference`, «Onboard Switch»)
@@ -206,12 +255,15 @@ BOARDS = {
                   bank("Outputs · XT30", "Salidas · XT30", [f"P{i}.{w}" for i in (1, 3, 5) for w in (1, 2)], [f"P{i}.{w}" for i in (2, 4, 6) for w in (1, 2)]),
                   bank("External switch", "Interruptor de fuera", ways("J2", 1, 2), ways("J2", 3, 4))],
         "electrical": {
-            "supply_min_v": said(10, "readme"), "supply_max_v": said(54, "readme"), "supply_abs_max_v": no_figure("Only the range is published"),
-            "typical_a": said(0.0002, "readme", "What it takes for itself"), "max_a": said(45, "readme", "What goes through it without stopping; 90 A for a moment"),
+            "supply_min_v": said(10, "readme", "Specifications, Voltage Input"), "supply_max_v": said(54, "readme", "Specifications, Voltage Input"),
+            "supply_abs_max_v": no_figure("Only the range is published"),
+            "typical_a": said(0.0002, "readme", "Specifications, Quiescent current", "What it takes for itself"), 
+            "max_a": said(45, "readme", "Specifications, Current", "What goes through it without stopping; 90 A for a moment"),
             "can_termination": None, "i2c": None},
         "sources": [
-            {"id": "pcb", "title": "mjpower-ss r2, KiCad board and schematic", "url": f"{POWER_DIST}/hw/mjpower-ss/r2/mjpower_ss.kicad_pcb", "read": READ},
-            {"id": "readme", "title": "power_dist and mjpower-ss, Specifications", "url": f"{POWER_DIST}/README.md", "read": READ},
-            {"id": "reference", "title": "power_dist and mjpower-ss, pinout and external switch", "url": f"{POWER_DIST}/docs/reference.md", "read": READ},
-            {"id": "licence", "title": "Apache License 2.0 of mjbots/power_dist", "url": f"{POWER_DIST}/LICENSE", "read": READ}]},
+            file("pcb", "mjpower-ss r2, KiCad board and schematic", f"{POWER_DIST}/hw/mjpower-ss/r2/mjpower_ss.kicad_pcb", "commit 5936cba"),
+            file("readme", "power_dist and mjpower-ss, Specifications", f"{POWER_DIST}/README.md", "commit 5936cba"),
+            file("reference", "power_dist and mjpower-ss, pinout and external switch", f"{POWER_DIST}/docs/reference.md", "commit 5936cba"),
+            file("xt30", "Amass, XT30UPB30-F", XT30UPB, "No revision number"),
+            file("licence", "Apache License 2.0 of mjbots/power_dist", f"{POWER_DIST}/LICENSE", "commit 5936cba")]},
 }

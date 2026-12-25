@@ -858,14 +858,15 @@ def _gives_too_much(c: Circuit):
         lines, limits, together, groups = c.given_by(x), [], defaultdict(dict), part.get("shared_limits", ())
         for n, pins in lines.items():
             together[c.rail[pins[0]]][n] = pins                     # what is one line inside the part has one limit, though it goes out by several
+        each = part["kind"] in PASSES and c.figure(x, "max_a") is not None      # that of a pin is of its plug, and the whole has its own, below
         for nets in together.values():
             most = [(c.pin[p]["max_a"], p) for pins in nets.values() for p in pins if c.pin[p]["max_a"] is not None]
-            if len({a for a, _ in most}) > 1:                       # a small one is not saved by a big one beside it
+            if each or len({a for a, _ in most}) > 1:               # a small one is not saved by a big one beside it
                 for n, pins in nets.items():
                     own = [c.pin[p]["max_a"] for p in pins]
                     if None not in own:
                         limits.append(([n], sum(own), doubt_pin(c, pins[0], "max_a"), pins, ("", "")))
-            if most:
+            if most and not each:
                 a, p = max(most)
                 limits.append((list(nets), a, doubt_pin(c, p, "max_a"), [], ("", "")))
         for g in groups:
@@ -1360,12 +1361,14 @@ NOT_CHECKED = [
     Text("Whether the wires go through the parts, or through each other: nobody has looked at it.",
          "Si los hilos atraviesan las piezas, o se atraviesan entre ellos: no lo ha mirado nadie."),
     Text("With the joints moved, a knee or a hip, nothing is checked: neither whether the wires have enough length, nor whether they rub, nor whether "
-         "they bend too much, and a wire that moves needs a wider bend. All of this is looked at in the posture that is drawn.",
+         "they bend too much, and a wire that moves needs a wider bend: 12.5 times its thickness, and not 5, says the sheet of a silicone one. All of this is looked at in the posture that is drawn.",
          "Con las articulaciones movidas, una rodilla o una cadera, no se comprueba nada: ni si a los hilos les llega el largo, ni si rozan, ni si se "
-         "doblan de más, y un hilo que se mueve pide una curva más ancha. Todo esto se mira en la postura dibujada."),
+         "doblan de más, y un hilo que se mueve pide una curva más ancha: 12,5 veces su grueso, y no 5, dice la hoja de uno de silicona. Todo esto se mira en la postura dibujada."),
     Text("Whether the parts fit in their shells, and whether they run into each other: nobody has looked at it.",
          "Si las piezas caben en sus carcasas, y si chocan entre sí: no lo ha mirado nadie."),
     Text("Whether each connector can be plugged in with the fingers, and in what order.", "Si cada conector se puede enchufar con los dedos, y en qué orden."),
+    Text("Whether each wire goes into the contact or the terminal it ends in: each one takes some gauges, and an insulation of some thickness.",
+         "Si cada hilo entra en el contacto o en el borne en que acaba: cada uno coge unos calibres, y una funda de cierto grueso."),
     Text("Whether each connector takes the current that goes through it.", "Si cada conector aguanta la corriente que pasa por él."),
     Text("That the emergency stop is a safe one: no standard has been checked, nor what happens if the board it turns off fails.",
          "Que la parada de emergencia sea segura: no se ha comprobado ninguna norma, ni qué pasa si falla la placa que apaga."),

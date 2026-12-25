@@ -626,6 +626,18 @@ class Currents(Quiet):
         self.assertIn("p:P.1", kit.lit("too_much_current"))
         self.assertEqual(self.two_ports(0.5, 9.9).codes("error"), {"too_much_current"})     # each one is right, and the two together are not
 
+    def test_each_output_of_a_power_board_has_the_limit_of_its_plug_and_the_board_its_own(self):
+        """`mjpower-ss`: 15 A by each of its six plugs, and 45 A by them all."""
+        def shared(*amps):
+            kit = Kit(b=battery(volts=(24, 24), amps=200), p="mjpower-ss", **{f"l{i}": board(f"l{i}", amps=a) for i, a in enumerate(amps, 1)})
+            kit.net("v", "power", "b:X.1", "p:P7.1").net("g", "ground", "b:X.2", "p:P7.2", *(f"l{i + 1}:J.2" for i in range(len(amps))))
+            for i in range(1, len(amps) + 1):
+                kit.net(f"o{i}", "power", f"p:P{i}.1", f"l{i}:J.1")
+            return kit.wired(4).lit("too_much_current", "error")
+        self.assertEqual(shared(14, 14, 14), set())
+        self.assertEqual(shared(16, 1), {"p", "p:P1.1", "o1"})
+        self.assertEqual(shared(14, 14, 14, 14), {"p", "o1", "o2", "o3", "o4"})
+
     def test_what_gets_in_by_a_pin(self):
         for amps, right in ((8, False), (2, True)):
             taker = board("l", amps=amps)

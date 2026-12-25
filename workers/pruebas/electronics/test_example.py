@@ -160,13 +160,36 @@ class Biped(unittest.TestCase):
         self.assertGreaterEqual(kinds["fuse"], 1)
 
     def test_no_error_and_the_warnings_that_are_true(self):
-        """Over what a cautious table gives: the two thick wires, alone, and in the cables those of the phases, of the hips and of the 5 V."""
+        """Over what a cautious table gives, in a cable with others: those of the phases and that of the 5 V."""
         found = self.bench.check()["findings"]
         self.assertEqual([f["text"]["en"] for f in found if f["level"] == "error"], [])
         self.assertEqual({f["code"] for f in found if f["level"] == "warning"}, {"too_much_current"})
         self.assertEqual({a["id"] for f in found if f["level"] == "warning" for a in f["at"]},
-                         {"battery_plus", "motors_plus", "five_volts_1", *(f"power_{x}_{s}_1" for x in ("yaw", "pitch") for s in "lr"),
-                          *(w["id"] for w in self.design["wires"] if "_phases_" in w["id"])})
+                         {"five_volts_1", *(w["id"] for w in self.design["wires"] if "_phases_" in w["id"])})
+
+    def test_the_wires_fit_in_the_contacts_they_go_to(self):
+        """What each family takes, from the sheets of JST (PH, SH, GH and ZH), and the terminals of the emergency stop, from that of Schneider."""
+        takes = {"JST-PH": (24, 32, 0.5, 1.5), "JST-SH": (28, 32, 0.4, 0.8)}
+        seen = collections.Counter()
+        for w in self.design["wires"]:
+            for pin in (w["from"], w["to"]):
+                who, contact = pin.split(":")
+                part = self.parts[next(c["part"] for c in self.design["components"] if c["id"] == who)]
+                family = next(k["family"] for k in part["connectors"] if k["id"] == contact.rsplit(".", 1)[0])
+                if family in takes:
+                    thick, thin, low, high = takes[family]
+                    self.assertTrue(thick <= w["awg"] <= thin and low <= w["d_mm"] <= high, f"{w['id']} in {pin}")
+                    seen[family] += 1
+                if part["kind"] == "estop":
+                    self.assertLessEqual(w["awg"], 24)
+                    seen["estop"] += 1
+        self.assertEqual(set(seen), {*takes, "estop"})
+
+    def test_the_fuse_carries_what_the_motors_ask_for_also_when_it_is_hot(self):
+        """Littelfuse 287 of 30 A, page 3: 27 A with 20 degrees around it, and 23 with 65. The battery, at its lowest."""
+        watts = sum(c["settings"].get("max_power_w", 0) for c in self.design["components"])
+        lowest = self.parts["tattu-funfly-6s-1300"]["electrical"]["supply_min_v"]["value"]
+        self.assertLessEqual(watts / lowest, 23)
 
     def test_the_ground_goes_by_a_single_path(self):
         """As the maker of the drivers asks: with two, the current of the motors goes back also by the thin wires of a signal."""
@@ -184,8 +207,8 @@ class Biped(unittest.TestCase):
         self.assertEqual(len({root(x) for x in up}), 1)
 
     def test_it_says_what_whoever_copies_it_has_to_know(self):
-        for lang, words in (("en", ("30 A fuse does not protect", "18 AWG", "single path", "26 and 28 AWG", "small switch")),
-                            ("es", ("fusible de 30 A no protege", "AWG 18", "un solo camino", "AWG 26 y 28", "interruptor pequeño"))):
+        for lang, words in (("en", ("30 A fuse does not protect", "18 AWG", "single path", "small connectors do not take that of silicone", "small switch")),
+                            ("es", ("fusible de 30 A no protege", "AWG 18", "un solo camino", "no cabe la de silicona", "interruptor pequeño"))):
             for w in words:
                 self.assertIn(w, " ".join(self.design["description"][lang].split()))
 

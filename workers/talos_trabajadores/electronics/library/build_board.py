@@ -5,7 +5,7 @@
 `FOLDER` has the `.kicad_pcb` and its `.kicad_sch`, which do not go into the repository; what comes out, `ID.json`, does, with the notice of
 its licence. `--firmware`: the `moteus_hw.cc` of the same commit: every pin it names is looked up on the board, and one that does not match
 stops this. `--mcu`: `STM32G474C(B-C-E)Ux.xml` of ST (STM32_open_pin_data), with what else each pin can be; each pin has to be where the
-board has it. `--limits`: a JSON with the pins that take 5 V, read in the datasheet (DS12288, tables 12 and 17); without it, null.
+board has it. `--limits`: a JSON with the pins that take 5 V, read in the datasheet (DS12288, tables 12 and 17), with the page of each one; without it, null.
 
 Out of the files: outline, holes, where each part is, its value and its package, the pins of the connectors and the lines between the chips.
 By hand, below: what the files do not say (what each line is for, and the figures of the maker, each with its source)."""
@@ -41,12 +41,14 @@ NO_PART = ("NetTie", "TestPoint", "MOUNT", "PinHeader", "POWER_", "JST_", "AMASS
 TYPES = {"input": "in", "output": "out", "bidirectional": "bidir", "tri_state": "bidir", "passive": "passive", "free": "passive",
          "unspecified": "passive", "power_in": "power_in", "power_out": "power_out", "open_collector": "open_drain",
          "open_emitter": "open_drain", "no_connect": "not_connected"}
-# family → how far its mouth is from the middle of its pads, along its own Y, and how high the contacts are over the board (measured on the
-# solids that come with the boards). `up`: the plug goes in from above, and what is high is the mouth.
+# family → how far its mouth is from the origin of its footprint, along its own Y, and how high the contacts are over the board. `up`: the plug goes in
+# from above, what is high is the mouth, and the last figure, how far the contacts are from the middle of the pads. From the sheets of JST (PH, ZH and GH),
+# Amass (XT90PW-M 2026V0E and XT30UPB30-F) and GCT (USB4110 rev. B4); what they do not give (how high the contacts are in those that lie down, but for
+# the USB, and where they are in the two of JST that stand up), measured on their drawings.
 MOUTHS = {
-    "S3B-PH-SM4": ("JST-PH", -6.6, 2.75), "S6B-ZR-SM4A": ("JST-ZH", 5.55, 1.85), "SM07B-GHS": ("JST-GH", 2.45, 2.2),
-    "XT30PW-M": ("XT30", -2.95, 2.55), "XT90PW-M": ("XT90", 15.0, 3.55), "USB4110": ("usb-c", 3.99, 1.6),
-    "XT30UPB-F": ("XT30", "up", 9.6), "B4B-PH-SM4": ("JST-PH", "up", 6.75), "B6B-ZR-SM4": ("JST-ZH", "up", 5.0),
+    "S3B-PH-SM4": ("JST-PH", -7.25, 3.2), "S6B-ZR-SM4A": ("JST-ZH", 5.55, 2.45), "SM07B-GHS": ("JST-GH", 2.45, 1.3),
+    "XT30PW-M": ("XT30", -2.95, 2.55), "XT90PW-M": ("XT90", 15.0, 5.2), "USB4110": ("usb-c", 3.99, 1.6),
+    "XT30UPB-F": ("XT30", "up", 9.4), "B4B-PH-SM4": ("JST-PH", "up", 6.75, -2.85), "B6B-ZR-SM4": ("JST-ZH", "up", 5.0, -2.4),
     "PinHeader": ("pads", "up", 0.0), "POWER_M2.5": ("pads", "up", 0.0)}
 
 
@@ -176,9 +178,9 @@ def placed(board: Board) -> list:
 
 def connector(board: Board, ref: str, ways: list) -> dict:
     name = board.parts[ref][0][1]
-    family, mouth, high = next(v for k, v in MOUTHS.items() if k in name)
+    family, mouth, high, *more = next(v for k, v in MOUTHS.items() if k in name)
     pads = board.pads(ref)
-    ends = [board.turned(ref, pads[w]["at"]) for w in (ways[0], ways[-1])]
+    ends = [board.turned(ref, (pads[w]["at"][0], pads[w]["at"][1] + sum(more))) for w in (ways[0], ways[-1])]
     middle = [(a + b) / 2 for a, b in zip(*ends)]
     long = math.dist(*ends)
     along = [(b - a) / long for a, b in zip(*ends)] if long else [1.0, 0.0]
@@ -204,14 +206,14 @@ def alternates(file: Path) -> dict:
 
 
 def build(ident: str, folder: Path, firmware: Path | None, mcu: Path | None, limits: Path | None) -> dict:
-    from boards import BOARDS
+    from boards import AWAKE, BOARDS, of
     say = BOARDS[ident]
     board, lines, merged = Board(folder), say["lines"], say["merged"]
     can_be = alternates(mcu) if mcu else {}
     takes = {}
     for p in json.loads(limits.read_text(encoding="utf-8"))["pins"] if limits else ():
         if p["tolerant_5v"]["status"] == "source":
-            takes[p["name"].split("-")[0]] = 5 if p["tolerant_5v"]["value"] else 3.6
+            takes[p["name"].split("-")[0]] = 5 if p["tolerant_5v"]["value"] else 3.6, p["page"], p.get("note")
 
     def line(net: str) -> dict:
         net = merged.get(net, net)
@@ -226,7 +228,12 @@ def build(ident: str, folder: Path, firmware: Path | None, mcu: Path | None, lim
             pins.append({"id": f"{ref}.{i}", "name": ln.get("name") or ln["net"] or "NC", "function": ln.get("function", "gpio"),
                          "type": "not_connected" if not ln["net"] else "passive", "alternates": [], "level_v": ln.get("level_v"),
                          "max_v": None, "max_a": None, "role": ln.get("role"), "needed": False, "origin": "source", "source": "pcb",
-                         **ln.get("pin", {}), **say["pins"].get(f"{ref}.{i}", {})})
+                         "at": f"{ref}, pad {way}", **ln.get("pin", {}), **say["pins"].get(f"{ref}.{i}", {})})
+            pin = pins[-1]
+            came = {**ln.get("pin", {}).get("figures_from", {}), **say["pins"].get(pin["id"], {}).get("figures_from", {})}
+            pin.pop("figures_from", None)
+            if came := {k: v for k, v in came.items() if v["origin"] == "not_published" or pin[k] not in (None, [])}:
+                pin["figures_from"] = came
 
     devices, by_name = [], {}
     for ref, (name, kind) in say["devices"].items():
@@ -243,14 +250,21 @@ def build(ident: str, folder: Path, firmware: Path | None, mcu: Path | None, lim
                 kindly = "power_in"
             pin = {"id": ident_, "name": plain, "function": ln.get("function", "gpio"), "type": kindly, "alternates": [],
                    "level_v": ln.get("level_v"), "max_v": None, "max_a": None, "role": ln.get("role"), "needed": False, "origin": "source",
-                   "source": "pcb"}
+                   "source": "pcb", "at": f"{ref}, pad {number}"}
             if kind == "mcu" and re.fullmatch(r"P[A-G]\d+", plain):
                 pin["type"] = ln.get("mcu", "bidir") if p["net"] else "not_connected"
-                pin["max_v"] = takes.get(plain)
+                pin["max_v"], page, note = takes.get(plain, (None, None, None))
+                came = {}
+                if page:
+                    came["max_v"] = of("mcu", f"p. {page}, table 12; p. 84, table 17", note, AWAKE if pin["max_v"] == 5 else None, "assumed" if note else "source")
                 if can_be:
                     where, pin["alternates"] = can_be[plain]
                     if where != number:
                         raise SystemExit(f"{ident_}: pin {where} for ST and pad {number} on the board")
+                    if pin["alternates"]:
+                        came["alternates"] = of("mcu_pins", f"pin {number}")
+                if came:
+                    pin["figures_from"] = came
             pin.update(say["pins"].get(ident_, {}))
             chip.append(pin)
         devices.append({"id": ref, "name": name, "kind": kind, "pins": chip})
@@ -275,7 +289,7 @@ def build(ident: str, folder: Path, firmware: Path | None, mcu: Path | None, lim
     holes += [{"at": board.place(r)[:2], "d_mm": board.pads(r)["1"]["drill"]} for r in say["connectors"] if "POWER_M2.5" in board.parts[r][0][1]]
     return {
         "format": "talos-electronic-part/1", "id": ident, "name": say["name"], "maker": say["maker"], "kind": say["kind"],
-        "summary": say["summary"], "drawn": say["drawn"], "model": None,
+        "summary": say["summary"], **{k: say[k] for k in ("summary_from", "conditions") if k in say}, "drawn": say["drawn"], "model": None,
         "board": rounded({"outline": board.outline, "thickness_mm": float(first(first(board.pcb, "general"), "thickness")[1]), "colour": say["colour"],
                   "holes": holes, "placed": placed(board)}),
         "shapes": [], "connectors": rounded(connectors), "pins": pins, "banks": say["banks"], "devices": devices, "links": links,

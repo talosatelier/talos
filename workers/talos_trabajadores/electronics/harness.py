@@ -6,8 +6,8 @@ import math
 
 from .library import way_at
 
-# Copper at 20 °C, 1.7241 microhm·cm: NBS Handbook 100, «Copper Wire Tables», issued on 21 February 1966, page 3. A stranded wire has 2 to 5 %
-# more. The section of a gauge, of its definition in the same document, section 2.2, page 6: No. 0000 is 0.4600 inch, and No. 36, 0.0050.
+# Copper at 20 °C, 1.7241 microhm·cm: NBS Handbook 100, «Copper Wire Tables», issued on 21 February 1966, page 3. A stranded wire has 2 %
+# more, in every gauge used here (table 17, page 13). The section of a gauge, of its definition in the same document, section 2.2, page 6: No. 0000 is 0.4600 inch, and No. 36, 0.0050.
 COPPER_OHM_M = 1.7241e-8
 # Times the outside of the wire. Of a silicone wire of one core, laid to stay still: HELUKABEL, sheet of the SiFF, file of 17 March 2025, page 1,
 # «Minimum bending radius: fixed 5x Outer-Ø» (https://docs.rs-online.com/2dd7/A700000013423595.pdf). Of any other wire, assumed.
