@@ -140,7 +140,9 @@
 .electronics-list .fila__meta { max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .electronics-panel .rotulo-gris { padding-left: 0; }
 .electronics-panel .parrafo { margin-left: 0; margin-right: 0; overflow-wrap: anywhere; }
-.electronics-panel .propiedades { padding: 0; margin-left: 0; margin-right: 0; }
+/* The name of a figure can be long (that of what several pins share): it takes up to two fifths, and then it is broken. */
+.electronics-panel .propiedades { grid-template-columns: fit-content(40%) minmax(0, 1fr); padding: 0; margin-left: 0; margin-right: 0; }
+.electronics-panel .propiedades dt { overflow-wrap: anywhere; }
 .electronics-sources { margin: 0; padding: 0; list-style: none; font-size: var(--letra-peq); }
 .electronics-sources li { padding: var(--esp-1) 0; }
 .electronics-alternates { display: flex; flex-wrap: wrap; gap: var(--esp-05) var(--esp-2); font-size: var(--letra-mini); }
