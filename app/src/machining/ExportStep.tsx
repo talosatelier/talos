@@ -1,9 +1,9 @@
-import { useEffect, useId, useState, type ReactElement, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useState, type ReactElement, type ReactNode } from 'react'
 import { IconoAviso, IconoDerecha } from '../componentes/iconos.tsx'
-import { numeroFijo, t } from '../idioma/idioma.ts'
+import { numero, numeroFijo, t } from '../idioma/idioma.ts'
 import { LevelMark, Notices, TouchOff } from './OperationDetail.tsx'
 import { duration, toolName } from './plan-names.ts'
-import { beforeCutting, beforeFile, dangers, dryRunLift, inRuns, runOrder, saidApart, toolChanges, toolsIn, touchOff, whyNoFiles, type Look, type Place } from './plan-rules.ts'
+import { beforeCutting, beforeFile, dangers, dryRunLift, inRuns, runOrder, saidApart, sheetOf, tabsWayOut, toolChanges, toolsIn, touchOff, whyNoFiles, type Look, type Place } from './plan-rules.ts'
 import { filesHeld, outdated, pending, requestOf, say, type Machining, type MachiningState } from './store.ts'
 import type { GcodeFile, Operation, Plan, Tool } from './types.ts'
 
@@ -20,11 +20,13 @@ export function ExportStep({ store, state, plan }: { store: Machining; state: Ma
   const stuck = filesHeld(state)
   const held = why === null ? stuck : null
   const said = state.said
+  const sheet = sheetOf(plan)
   const cannot = why !== null ? t(`machining.plan.exp.no.${why}`) : held !== null ? t(`machining.plan.exp.held.${held}`) : missing > 0 ? t('machining.plan.exp.missing', { n: missing }) : null
   return (
     <div className="plan-export">
       <section className="plan-export__do" aria-label={t('machining.plan.exp.title')}>
         <p className="plan-text aviso-tenido" data-plan-no-machine>{t('machining.plan.exp.noMachine')}</p>
+        <NotCut plan={plan} />
         {state.aside !== null && <p className="plan-text estado--mirar" data-plan-set-aside><IconoAviso className="icono--peq" /> {t('machining.plan.exp.aside')}</p>}
         {held !== null && (
           <div className="plan-export__no" role="alert" data-plan-held={held}>
@@ -43,7 +45,7 @@ export function ExportStep({ store, state, plan }: { store: Machining; state: Ma
             {why === 'simulation' && <button type="button" className="boton boton--contorno" onClick={() => store.go('simulate')} data-hace="plan-ver-fallos">{t('machining.plan.exp.seeFaults')}</button>}
           </div>
         )}
-        <Dangers store={store} plan={plan} />
+        <Dangers store={store} state={state} plan={plan} />
         <LookFirst store={store} plan={plan} />
 
         <fieldset className="plan-safety" disabled={why !== null || held !== null} data-plan-safety={missing}>
@@ -76,6 +78,7 @@ export function ExportStep({ store, state, plan }: { store: Machining; state: Ma
         <h3 className="rotulo-gris">{t('machining.plan.exp.files')}<span className="rotulo-gris__cuenta">{run.length}</span></h3>
         {run.length === 0 ? <p className="plan-text texto-3">{t('machining.plan.exp.files.none')}</p> : (
           <>
+            {sheet !== null && <p className="plan-text" data-plan-sheet>{t('machining.plan.exp.sheetSize', { a: numero(sheet[0]), b: numero(sheet[1]), c: numero(sheet[2]) })}</p>}
             <p className="plan-text texto-3" data-plan-changes-by={toolChanges(plan)}>{t(`machining.plan.exp.mode.${toolChanges(plan)}`)}</p>
             <Files rows={runOrder(plan)} plan={plan} numbered />
             {alone.length > 0 && (
@@ -111,11 +114,22 @@ export function ExportStep({ store, state, plan }: { store: Machining; state: Ma
   )
 }
 
+/** What nobody has tried yet. Clamps leave tabs too: it is the steps that say it. */
+const NotCut = ({ plan }: { plan: Plan }): ReactElement => (
+  <p className="plan-text estado--mirar" data-plan-not-cut>
+    <IconoAviso className="icono--peq" /> {t('machining.plan.exp.notCut')}{plan.operations.some((o) => o.tabs !== null) && ` ${t('machining.plan.exp.notCut.tabs')}`}
+  </p>
+)
+
 const CostLine = ({ what, eur }: { what: string; eur: number }): ReactElement => <><dt>{what}</dt><dd>{numeroFijo(eur, 2)} €</dd></>
 
 /** What is dangerous in the plan, each with the way to its step: beside the button, it cannot be missed. */
-function Dangers({ store, plan }: { store: Machining; plan: Plan }): ReactElement | null {
+function Dangers({ store, state, plan }: { store: Machining; state: MachiningState; plan: Plan }): ReactElement | null {
+  const id = useId()
   const all = dangers(plan)
+  // If something else has been put since, the bar over the plan already offers to generate it again.
+  const wayOut = !outdated(state) && state.running === null && requestOf(state.draft, {}) !== null ? tabsWayOut(plan) : null
+  const drops = Object.keys(state.overrides).length > 0
   if (all.length === 0) return null
   return (
     <section className="plan-export__no" data-plan-dangers={all.length}>
@@ -124,10 +138,20 @@ function Dangers({ store, plan }: { store: Machining; plan: Plan }): ReactElemen
         const inside = (
           <>
             <LevelMark level="error" />
-            <span className="hallazgo__texto">{say(notice.text)}{op && <span className="plan-check__where">{t('machining.plan.sim.inOp', { n: op.n, title: say(op.title) })}</span>}</span>
+            <span id={notice === wayOut ? `${id}-why` : undefined} className="hallazgo__texto">{say(notice.text)}{op && <span className="plan-check__where">{t('machining.plan.sim.inOp', { n: op.n, title: say(op.title) })}</span>}</span>
           </>
         )
-        return op === null ? <div key={i} className="hallazgo" data-plan-danger={notice.code}>{inside}</div> : (
+        return op === null ? (
+          <Fragment key={i}>
+            <div className="hallazgo" data-plan-danger={notice.code}>{inside}</div>
+            {notice === wayOut && (
+              <>
+                {drops && <p id={`${id}-drops`} className="plan-text texto-3" data-plan-drops>{t('machining.generate.dropsChanges')}</p>}
+                <button type="button" className="boton boton--contorno" aria-describedby={drops ? `${id}-why ${id}-drops` : `${id}-why`} onClick={() => void store.cutFromSheet()} data-hace="plan-cut-from-sheet">{t('machining.plan.exp.fromSheet')}</button>
+              </>
+            )}
+          </Fragment>
+        ) : (
           <button
             key={i} type="button" className="hallazgo plan-check" data-plan-danger={notice.code} data-hace="plan-ir-al-paso"
             onClick={() => {
@@ -247,7 +271,7 @@ function BeforeFile({ change: { tool, setup }, plan, file, columns }: { change: 
       <td colSpan={columns}>
         <ol>
           <li>{t('machining.plan.exp.stopped')}</li>
-          {setup && <li>{t(first ? 'machining.plan.exp.holdFirst' : 'machining.plan.exp.hold', { n: setup.n })}</li>}
+          {setup && <li>{t(first ? (sheetOf(plan) === null ? 'machining.plan.exp.holdFirst' : 'machining.plan.exp.holdSheetFirst') : 'machining.plan.exp.hold', { n: setup.n })}</li>}
           {tool && <li>{t(first ? 'machining.plan.exp.fitFirst' : 'machining.plan.exp.fit', { n: tool.number })}</li>}
           {setup && <li>{t(touch === null ? 'machining.plan.exp.zeroAll' : 'machining.plan.exp.zeroXY', { wcs: setup.wcs })}</li>}
           {/* Loaded before touching off: the next thing is to run it in the air. */}

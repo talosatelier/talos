@@ -5,13 +5,14 @@ import { Group, NumberBox, Radios, Select } from '../fields.tsx'
 import { toolName } from '../plan-names.ts'
 import type { Machining, MachiningState } from '../store.ts'
 import { COATINGS, HOLDINGS, TOOL_CHANGES, TOOL_KINDS, TOOL_MATERIALS, type Tool } from '../types.ts'
-import { cornered, newTool, pointed, takesM6, withKind } from '../wizard.ts'
+import { cornered, newTool, pointed, supposedOfTool, takesM6, withKind } from '../wizard.ts'
 
 export function Tools({ store, state }: { store: Machining; state: MachiningState }): ReactElement {
   const { holding, machine, tool_change, tools } = state.draft
   const [open, setOpen] = useState<string | null>(null)
   const sorted = tools.toSorted((a, b) => a.number - b.number)
   const repeated = [...new Set(sorted.filter((x, i) => sorted[i + 1]?.number === x.number).map((x) => x.number))]
+  const typical = state.can !== null && tools.some((x) => Object.keys(supposedOfTool(x, state.can!)).length > 0)
   const add = () => {
     const x = newTool(tools)
     store.set({ tools: [...tools, x] })
@@ -37,6 +38,7 @@ export function Tools({ store, state }: { store: Machining; state: MachiningStat
         </Group>
       </div>
       <Group title={t('machining.tools')} help={t('machining.tools.help')}>
+        {typical && <p className="machining-text texto-3" data-tools-typical>{t('machining.tools.typical')}</p>}
         {tools.length === 0 ? <p className="machining-text texto-3" role="status">{t('machining.tools.none')}</p> : (
           <ul className="machining-list machining-tools">
             {sorted.map((x) => (
@@ -69,9 +71,10 @@ export function Tools({ store, state }: { store: Machining; state: MachiningStat
 function Editor({ x, store, state }: { x: Tool; store: Machining; state: MachiningState }): ReactElement {
   const { tools, cost } = state.draft
   const threads = state.can?.threads ?? []
+  const supposed = state.can ? supposedOfTool(x, state.can) : {}
   const put = (y: Partial<Tool>) => store.set({ tools: tools.map((z) => (z.id === x.id ? { ...z, ...y } : z)) })
   const number = (name: 'd_mm' | 'flute_length_mm' | 'stickout_mm' | 'shank_d_mm' | 'corner_radius_mm', label: string, min: number, max: number) => (
-    <NumberBox label={label} value={x[name]} min={min} max={max} decimals={3} unit="mm" onChange={(v) => { if (v !== null) put({ [name]: v }) }} hace="machining-tool-number" />
+    <NumberBox label={label} value={x[name]} min={min} max={max} decimals={3} unit="mm" onChange={(v) => { if (v !== null) put({ [name]: v }) }} hace="machining-tool-number" supposed={supposed[name]} />
   )
   const price = cost.tool_eur?.[x.id]
   const putPrice = (v: number | null) => {
@@ -90,10 +93,10 @@ function Editor({ x, store, state }: { x: Tool; store: Machining; state: Machini
       <NumberBox label={t('machining.tool.flutes')} value={x.flutes} min={1} max={12} onChange={(v) => { if (v !== null) put({ flutes: v }) }} hace="machining-tool-number" />
       {number('flute_length_mm', t('machining.tool.cut'), 0.1, 500)}
       {number('stickout_mm', t('machining.tool.stickout'), 0.1, 500)}
-      <NumberBox optional label={t('machining.tool.holder')} help={t('machining.tool.holder.help')} value={x.holder_d_mm === 0 ? null : x.holder_d_mm} min={1} max={200} decimals={3} unit="mm" onChange={(v) => put({ holder_d_mm: v ?? 0 })} hace="machining-tool-number" />
+      <NumberBox optional label={t('machining.tool.holder')} help={t('machining.tool.holder.help')} value={x.holder_d_mm === 0 ? null : x.holder_d_mm} min={1} max={200} decimals={3} unit="mm" onChange={(v) => put({ holder_d_mm: v ?? 0 })} hace="machining-tool-number" supposed={supposed.holder_d_mm} />
       {number('shank_d_mm', t('machining.tool.shank'), 0.1, 200)}
       {cornered(x.kind) && number('corner_radius_mm', t('machining.tool.radius'), 0, x.d_mm / 2)}
-      {pointed(x.kind) && <NumberBox optional label={t('machining.tool.angle')} value={x.tip_angle_deg} min={1} max={180} decimals={1} unit="°" onChange={(v) => put({ tip_angle_deg: v })} hace="machining-tool-number" />}
+      {pointed(x.kind) && <NumberBox optional label={t('machining.tool.angle')} value={x.tip_angle_deg} min={1} max={180} decimals={1} unit="°" onChange={(v) => put({ tip_angle_deg: v })} hace="machining-tool-number" supposed={supposed.tip_angle_deg} />}
       <Select label={t('machining.tool.material')} value={x.material} options={TOOL_MATERIALS.map((m) => [m, t(`machining.tool.material.${m}`)] as const)} onChange={(material) => put({ material })} hace="machining-tool-pick" />
       <Select label={t('machining.tool.coating')} value={x.coating} options={COATINGS.map((c) => [c, c === 'none' ? t('machining.tool.coating.none') : c.toUpperCase()] as const)} onChange={(coating) => put({ coating })} hace="machining-tool-pick" />
       <NumberBox optional label={t('machining.tool.price')} value={price ?? null} min={0} max={100000} decimals={2} unit="€" onChange={putPrice} hace="machining-tool-number" />

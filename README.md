@@ -91,7 +91,10 @@ Around those checks:
 
 On `main`, and not in the `v0.1.0-beta` packages:
 
-- **Machining** and **Export**, both described above.
+- **Machining** and **Export**, both described above. *Machining* says that nothing it writes has been cut on a real machine
+  yet, and marks what is supposed of each reference machine and tool. It drills blind holes drawn with a flat bottom,
+  finishes round floors, such as a bowl's, and offers to cut from a sheet, with tabs, a round part that a vise cannot hold.
+  Its LinuxCNC files raise the tool after each change, and a plan that would take too much memory stops and says so.
 - **Bigger robots.** `simulate` goes through a robot with 15 motors, and the receipt of `holds` for one stays within its
   size limit. That `holds` calculation still takes longer than a job is given: check it by parts, one assembly per leg.
 - **Stricter checks.** `fits` now looks at the head of each screw against the bought components it holds and the printed
@@ -132,7 +135,9 @@ TALOS is a **beta**. Before you try it:
 - **Simulations are demos.** Stress fields are shown to help you look, never as proof. The proof is the receipt.
 - **Machining plans have only been simulated.** The simulation sees the material, the tool and what holds the part, not
   forces: bending, vibration or a part that slips are not in it. Start slowly, over the block first, with a hand on the
-  emergency stop. TALOS sends nothing to the machine. 3 axes only.
+  emergency stop. TALOS sends nothing to the machine. 3 axes only. Speeds and feeds are the starting values that
+  makers publish, some of them read in the copy of a distributor. The power of the Sienci machines and the lengths of
+  the starter tools come from no data sheet: they are supposed, and marked so in the app.
 - **Strength is calculated, not confirmed by breaking parts.** With the material figures TALOS brings, `holds` says
   *to check* at best, not *pass*.
 

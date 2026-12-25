@@ -37,7 +37,7 @@ from . import cutting, setups as holding
 from .cutting import fail, notice, text
 from .model import Features, Hole, Machine, Operation, Request, Setup, Text, Tool
 from .toolpath.ground import FIXTURE_GAP
-from .toolpath.holes import SPOT
+from .toolpath.holes import POINT_DEG, SPOT
 
 MILLS = ("flat", "o_flute")
 EXACT = 0.05                # mm a drill may differ from its hole
@@ -89,6 +89,11 @@ def deep(tool: Tool) -> float:
     if tool.stickout_mm and tool.shank_d_mm and tool.shank_d_mm <= tool.d_mm + 1e-6:
         return max(reach(tool), tool.stickout_mm - 1)
     return reach(tool)
+
+
+def point(tool: Tool) -> float:
+    """How high the point of a drill is: over it, its full diameter begins."""
+    return tool.d_mm / 2 / math.tan(math.radians((tool.tip_angle_deg or POINT_DEG) / 2))
 
 
 def low_for(tool: Tool) -> float:
@@ -347,6 +352,20 @@ def gaps(outline, d: float, within=None) -> float:
                default=0.0)
 
 
+def name_mills(operations: list) -> None:
+    """If all that stops the plan are drills that the spindle cannot drive, and for each there is a mill that opens its holes, the error names
+    it, with its measures: it is what is read first. Not if something else stops the plan: with that mill there would be no files either. The
+    dimples of those holes do not count: a mill needs none."""
+    opened = {q["id"] for o in operations if getattr(o, "way", None) for q in o.holes}
+    stuck = [(o, [n for n in o.notices if n.level == "error"]) for o in operations
+             if o.kind != "spot" or not {q["id"] for q in o.holes} <= opened]
+    stuck = [(getattr(o, "way", None), bad) for o, bad in stuck if bad]
+    if all(way and all(n.code == "over_power" for n in bad) for way, bad in stuck):
+        for way, bad in stuck:
+            for n in bad:
+                n.text = Text(n.text.en.replace(cutting.ANY_MILL.en, way.en), n.text.es.replace(cutting.ANY_MILL.es, way.es))
+
+
 def tab_width(outline, d: float) -> float:
     """How wide a tab has to be to hold `TAB_HOLD` of the part wherever it falls, once the gaps of the outline are empty (between two teeth
     there is nothing to hold, only their tips); or as wide as they fit, if that is less."""
@@ -364,6 +383,18 @@ def tab_width(outline, d: float) -> float:
         if (total[n:n + len(held)] - total[:len(held)]).min() >= TAB_HOLD:
             return float(wide)
     return float(max(own, most))
+
+
+def _down(mm: float) -> float:
+    """Of a depth, no more than there is: two decimals."""
+    return math.floor(100 * mm + 1e-6) / 100
+
+
+def _prism(region, low: float, high: float):
+    """What there is under a region between two heights."""
+    from manifold3d import CrossSection, FillRule, Manifold
+    rings = [np.asarray(r.coords)[:-1] for p in shapely.get_parts(region) if p.geom_type == "Polygon" for r in (p.exterior, *p.interiors)]
+    return Manifold.extrude(CrossSection(rings, FillRule.EvenOdd), high - low).translate((0, 0, low))
 
 
 def _cylinder(x: float, y: float, r0: float, r1: float, low: float, high: float):
@@ -553,14 +584,24 @@ class Planner:
 
     def drill_for(self, h, depth: float, place: Place | None = None, q: dict | None = None) -> Tool | None:
         """The drill of its diameter that reaches, and that fits in that place. None if there is none, or nobody publishes figures to drill
-        this material."""
-        if h.bottom == "flat":
-            return None
-        able = [t for t in self.tools if t.kind == "drill" and -0.05 <= h.d_mm - t.d_mm <= EXACT and reach(t) >= depth + 0.3 * t.d_mm]
+        this material. To a flat bottom goes its point, and nothing of it lower: `over_bottom`."""
+        flat = h.bottom == "flat"
+        able = [t for t in self.tools if t.kind == "drill" and -0.05 <= h.d_mm - t.d_mm <= EXACT and
+                (reach(t) >= depth > point(t) + 0.05 if flat else reach(t) >= depth + 0.3 * t.d_mm)]
         able = [t for t in able if cutting.parameters("drill", t, self.material, self.machine) is not None]
-        able = [t for t in able if place is None or place.fits(t, q, q["z_bottom"] - 0.3 * t.d_mm -
+        able = [t for t in able if place is None or place.fits(t, q, q["z_bottom"] - (0.0 if flat else 0.3 * t.d_mm) -
                                                                       (place.through + 0.1) * (h.bottom == "open"))]
         return min(able, key=lambda t: (abs(h.d_mm - t.d_mm), t.material != "carbide", t.number), default=None)
+
+    @staticmethod
+    def over_bottom(h, q: dict, drill: Tool) -> dict:
+        """The hole as its drill makes it: `z_bottom` is where the full diameter gets to, and the point goes under it. In a flat bottom that
+        is higher, so that the point stops at what is drawn: lower, it might come out at the other side."""
+        return {**q, "z_bottom": math.ceil(1e4 * (q["z_bottom"] + point(drill)) - 1e-6) / 1e4} if h.bottom == "flat" else q
+
+    def tapped(self, h) -> bool:
+        """Whether a thread is cut in it."""
+        return bool(h.thread and _thread(h.thread) and self.data["tapping"]["cutting"])
 
     def helix_for(self, d: float, place: Place, q: dict) -> Tool | None:
         """The end mill that opens a hole going round."""
@@ -586,16 +627,20 @@ class Planner:
 
     def maker(self, h, place: Place, q: dict) -> Tool | None:
         """What a hole is made with in that place: its drill; or, if there is none or the spindle cannot drive it, an end mill going
-        round."""
+        round. A flat bottom without a thread, the other way about: the mill leaves it flat, and the drill does not."""
         depth = q["z_top"] - q["z_bottom"]
         drill = None if h.fit else self.drill_for(h, depth, place, q)
-        if drill is None:
-            return self.helix_for(h.d_mm, place, q)
+        if drill is None or h.bottom == "flat" and not self.tapped(h):
+            mill = self.helix_for(h.d_mm, place, q)
+            if mill or drill is None:
+                return mill
         if self.stalls("drill", drill, depth_mm=depth):
             mill = self.helix_for(h.d_mm, place, q)
             if mill and not self.stalls("bore", mill, d_mm=h.d_mm, depth_mm=depth):
                 self.weak.add(h.id)
                 return mill
+            if h.bottom == "flat":                      # it is left out, and said: a step that cannot be done stops the whole plan
+                return None
         return drill
 
     def spot_for(self, h, place: Place, q: dict) -> tuple | None:
@@ -606,6 +651,8 @@ class Planner:
             slope = math.tan(math.radians((t.tip_angle_deg or 90) / 2))
             for wide in dict.fromkeys((bevel, 0.0)):
                 tip = q["z_top"] - (h.d_mm / 2 + wide) / slope
+                if wide and h.bottom == "flat" and tip < q["z_bottom"]:
+                    continue
                 if (wide <= 0 or h.d_mm + 2 * wide <= t.d_mm) and place.fits(t, q, tip):
                     return t, wide, tip
         return None
@@ -1093,7 +1140,10 @@ class Planner:
     def not_from_the_side(self) -> None:
         """What goes down from a side and is not made: why, and what it would take."""
         for place in self.unmade:
-            low, name = min(p.low for p in place.pockets), holding._axis(place.setup.up)
+            pockets = self.still(place)
+            if not pockets:
+                continue
+            low, name = min(p.low for p in pockets), holding._axis(place.setup.up)
             depth, sides = place.top - low, {"a": name, "l": round(place.top - low, 2)}
             if place.raw or low < place.limit - 0.01:
                 self.notices.append(notice(
@@ -1106,7 +1156,7 @@ class Planner:
             lo, hi = 0.0, 50.0
             for _ in range(12):
                 d = (lo + hi) / 2
-                fits = max(left_in(p.region, d) for p in place.pockets) <= SHARP * d + 0.02
+                fits = max(left_in(p.region, d) for p in pockets) <= SHARP * d + 0.02
                 lo, hi = (d, hi) if fits else (lo, d)
             self.notices.append(notice(
                 "side_not_milled", "warning",
@@ -1114,6 +1164,25 @@ class Planner:
                 "or less with {c} mm of cutting length.",
                 "Sin hacer: lo que baja {l} mm desde la cara {a}. Ninguna herramienta de tu almacén puede: hace falta una fresa plana de "
                 "{d} mm o menos con {c} mm de corte útil.", d=math.floor(lo * 10) / 10, c=math.ceil(2 * (depth + NEAR)) / 2, **sides))
+
+    def still(self, place: Place) -> list:
+        """Of the pockets of a side that are not made from it, those that the steps of the other setups do not open either: through a hole
+        a side sees into what is opened from another one."""
+        there = []
+        for p in self.places:
+            steps = [o for o in self.operations if o.setup == p.setup.id]
+            open_ = [_prism(x.region.buffer(CORNER), x.low, x.top) for x in p.pockets] if any(o.kind == "rough" for o in steps) else []
+            open_ += [_cylinder(q["x"], q["y"], *(2 * [q["d_mm"] / 2 + CORNER]), q["z_bottom"], q["z_top"])
+                      for o in steps if o.kind in ("drill", "bore") for q in o.holes]
+            there += [x.transform((place.m @ np.linalg.inv(p.m))[:3]) for x in open_]
+
+        def left(pocket: Pocket) -> bool:
+            whole = _prism(pocket.region, pocket.low, pocket.top)
+            much = whole.volume()
+            for x in there:
+                whole -= x
+            return whole.volume() > 0.02 * much
+        return [p for p in place.pockets if left(p)]
 
     def widest(self) -> float:
         return max((t.d_mm for t in self.tools if t.kind in MILLS), default=0.0)
@@ -1254,7 +1323,7 @@ class Planner:
             if tool is None:
                 self.missing.append((place, h, q))
             elif tool.kind == "drill":
-                drilled.setdefault(tool.id, []).append((h, q))
+                drilled.setdefault(tool.id, []).append((h, self.over_bottom(h, q, tool)))
             else:
                 right = q["through"] and not place.raw
                 up = self.short(place, tool, h.d_mm, q, place.through if right else 0.0)
@@ -1268,8 +1337,9 @@ class Planner:
                     out.append(self.drill(place, tool, some, spotted, before, slow))
         for (d, fit, ident), group in sorted(bored.items(), key=lambda g: (g[0][0], str(g[0][1]), number[g[0][2]])):
             out += self.bored(place, next(t for t in self.tools if t.id == ident), d, fit, group, before, heavy)
-        made = {q["id"] for o in out if o for q in o.holes}
-        self.threads(place, [(h, place.hole(h, True)) for h in own if h.thread and h.id in made], [o for o in out if o])
+        made = {q["id"]: q["z_bottom"] if o.kind == "drill" else None for o in out if o for q in o.holes}
+        self.threads(place, [(h, {**q, "z_bottom": q["z_bottom"] if made[h.id] is None else made[h.id]})
+                             for h in own if h.thread and h.id in made for q in [place.hole(h, True)]], [o for o in out if o])
         for o in self.operations:                             # a bevel over a hole, with the hole open: its tool has no edges in the middle
             if o.setup == place.setup.id and o.kind == "chamfer":
                 o.after = [*o.after, *(x for x in out if x and any(q["id"] in place.mouths for q in x.holes))]
@@ -1278,10 +1348,11 @@ class Planner:
         """The holes nothing gets to: what it would take, or by hand."""
         by, drilled = {}, any(row and row["f_mm_rev"] for row in self.data["drilling"].values())
         for place, h, q in self.missing:
-            milled, long = h.bottom == "flat" or bool(h.fit) or not drilled, q["z_top"] - q["z_bottom"]
-            point = 0.0 if milled else 0.3 * h.d_mm + 0.4 * (h.bottom == "open")
-            out = long + point + place.above(q, HOLDER / 2 + AIR) + 1
-            by.setdefault((h.d_mm, milled, math.ceil(2 * (long + point)) / 2, math.ceil(out)), []).append(h)
+            long, flat = q["z_top"] - q["z_bottom"], h.bottom == "flat"
+            milled = bool(h.fit) or not drilled or flat and (long <= 0.5 * h.d_mm or self.drill_for(h, long) is not None)
+            under = 0.0 if milled or flat else 0.3 * h.d_mm + 0.4 * (h.bottom == "open")
+            out = long + under + place.above(q, HOLDER / 2 + AIR) + 1
+            by.setdefault((h.d_mm, milled, math.ceil(2 * (long + under)) / 2, math.ceil(out)), []).append(h)
         for (d, milled, long, out), some in by.items():
             t = math.floor(d / TURNS * 10) / 10
             self.notices.append(notice(
@@ -1345,13 +1416,14 @@ class Planner:
 
     def drill(self, place: Place, tool: Tool, group: list, spotted: dict, before: list, alone: bool = False) -> Operation | None:
         depth = max(q["z_top"] - q["z_bottom"] for _, q in group)
+        deep = round(depth, 2)
         threads = sorted({h.thread for h, _ in group if h.thread})
         right = all(h.bottom == "open" for h, _ in group)
-        goal = text("Drills them right through, {l} mm.", "Los taladra de lado a lado, {l} mm.", l=depth) if right else \
-            text("Drills them {l} mm deep.", "Los taladra a {l} mm de fondo.", l=depth)
+        goal = text("Drills them right through, {l} mm.", "Los taladra de lado a lado, {l} mm.", l=deep) if right else \
+            text("Drills them {l} mm deep.", "Los taladra a {l} mm de fondo.", l=deep)
         if place.raw:
             goal = text("In through the raw face, {l} mm deep: what is left around them is cut afterwards.",
-                        "Entra por la cara en bruto, a {l} mm de fondo: lo que queda alrededor se corta después.", l=depth)
+                        "Entra por la cara en bruto, a {l} mm de fondo: lo que queda alrededor se corta después.", l=deep)
         if threads:
             goal = Text(goal.en + f" It is the drill of the {', '.join(threads)} thread.",
                         goal.es + f" Es la broca de la rosca {', '.join(threads)}.")
@@ -1362,6 +1434,7 @@ class Planner:
                                "published, so that it does not wander: watch the first millimetre, and stop if it bends.",
                                "Sin puntear antes: la broca de puntear no cabe junto a la pared. Entra con el avance más bajo que se "
                                "publica, para que no se vaya de sitio: mira el primer milímetro y para si se dobla."))
+        said += self.pointed(place, tool, group)
         if self.material == "pom":
             said.append(notice("plastic_closes", "info",
                                "In plastic the hole closes a little when it cools: try the screw before taking the part out.",
@@ -1383,34 +1456,60 @@ class Planner:
                                                 "el mango de una broca de esa medida, o su tornillo"))]
                          if self.final else [])
         if done and any(n.code == "over_power" and n.level == "error" for n in done.notices):                # with what the person changed
-            done.notices += self.instead(place, group)
+            self.instead(place, group, done)
         return done
 
-    def instead(self, place: Place, group: list) -> list:
-        """What would open the holes that the spindle cannot drill: a longer end mill, or one of those there are if they were wider."""
+    def pointed(self, place: Place, drill: Tool, group: list) -> list:
+        """What the point leaves in the bottoms that are drawn flat: under a thread, a note; if not, a warning."""
+        flat = [h for h, _ in group if h.bottom == "flat"]
+        if not flat:
+            return []
+        much, plain = round(point(drill), 2), [h for h in flat if not self.tapped(h)]
+        if not plain:
+            return [notice("pointed_bottom", "info",
+                           "The point of the drill stops at the drawn bottom, which comes out as a cone: {s} mm are left at its edge.",
+                           "La punta de la broca para en el fondo dibujado, que sale en cono: en su borde quedan {s} mm.", s=much)]
+        return [notice("pointed_bottom", "warning",
+                       "The bottom of {names} comes out pointed and not flat: at its edge {s} mm are left. No mill in your magazine gets "
+                       "there. If it has to be flat, it takes an end mill of {t} mm or less with {l} mm of cutting length.",
+                       "El fondo de {names} sale en punta y no plano: en su borde quedan {s} mm. Ninguna fresa de tu almacén llega ahí. Si "
+                       "tiene que ser plano, hace falta una fresa plana de {t} mm o menos con {l} mm de corte útil.",
+                       names=", ".join(h.id for h in plain), s=much, t=math.floor(plain[0].d_mm / TURNS * 10) / 10,
+                       l=math.ceil(2 * max(h.depth_mm for h in plain)) / 2)]
+
+    def with_mill(self, mill: Tool, place: Place, group: list) -> bool:
+        """Whether, with that one in the magazine, all those holes are opened with it."""
+        tools, weak = self.tools, set(self.weak)
+        self.tools = [*tools, mill]
+        try:
+            return all(self.maker(h, place, q) is mill for h, q in group)
+        finally:
+            self.tools, self.weak = tools, weak
+
+    def instead(self, place: Place, group: list, done: Operation) -> None:
+        """What would open the holes that the spindle cannot drill, if something does: a longer end mill, worked out as if it were in the
+        magazine; and one of those there are, if the holes were wider."""
         h, q = max(group, key=lambda x: x[1]["z_top"] - x[1]["z_bottom"])
         long = math.ceil(2 * (q["z_top"] - q["z_bottom"] + (place.through if q["through"] else 0.0) + NEAR)) / 2
-        out = math.ceil(long + place.above(q, HOLDER / 2 + AIR) + 1)
-
-        def opens(t: Tool, d: float) -> bool:
-            how = {"d_mm": d, "depth_mm": q["z_top"] - q["z_bottom"]}
-            return cutting.parameters("bore", t, self.material, self.machine, self.r.mode, how) is not None and \
-                not self.stalls("bore", t, **how)
-        flat = [t for t in self.tools if t.kind in MILLS]
-        longer = [t.d_mm for t in flat if t.d_mm <= h.d_mm / TURNS and t.shank_d_mm <= h.d_mm and opens(
-            replace(t, flute_length_mm=long, stickout_mm=out), h.d_mm)]
+        out = math.ceil(long + max(place.above(q, HOLDER / 2 + AIR) for _, q in group) + 1)
+        flat, number = [t for t in self.tools if t.kind in MILLS], 1 + max(t.number for t in self.tools)
+        longer = next((t.d_mm for t in sorted(flat, key=lambda t: -t.d_mm) if self.with_mill(
+            replace(t, id="longer", number=number, flute_length_mm=long, stickout_mm=out), place, group)), None)
+        if longer:
+            way = text("Add to your magazine a flat end mill of {t} mm with {l} mm of cutting length that can stick out {o} mm, and it will be "
+                       "opened going round; or lower the feed.",
+                       "Añade a tu almacén una fresa plana de {t} mm con {l} mm de corte útil que pueda salir {o} mm de la pinza, y se abrirá "
+                       "dando vueltas; o baja el avance.", t=longer, l=long, o=out)
+            done.way = way                                # `name_mills` says it, if with that the plan comes out
         wider = {t.d_mm: math.ceil(10 * TURNS * t.d_mm) / 10 for t in flat if reach(t) >= out}
         wider = [d for t, d in sorted(wider.items()) if d > h.d_mm and self.helix_for(d, place, {**q, "d_mm": d})]
-        ways = [text("with an end mill of {t} mm with {l} mm of cutting length that can stick out {o} mm, it is opened going round",
-                     "con una fresa plana de {t} mm con {l} mm de corte útil que pueda salir {o} mm de la pinza, se abre dando vueltas",
-                     t=max(longer), l=long, o=out)] if longer else []
-        ways += [text("with the hole {d} mm wide or more in the design, a mill that you have opens it",
-                      "con el agujero de {d} mm o más en el diseño, lo abre una fresa que ya tienes", d=wider[0])] if wider else []
-        if not ways:
-            return []
-        return [notice("mill_instead", "warning", "Your spindle does not have the power for this drill. There is a way out: {how}.",
-                       "Tu husillo no tiene fuerza para esta broca. Hay salida: {how}.",
-                       how=Text("; or ".join(w.en for w in ways), "; o ".join(w.es for w in ways)))]
+        if wider:
+            done.notices.append(notice(
+                "mill_instead", "warning",
+                "Your spindle does not have the power for this drill. With the hole {d} mm wide or more in the design, a mill that you have "
+                "opens it.",
+                "Tu husillo no tiene fuerza para esta broca. Con el agujero de {d} mm o más en el diseño, lo abre una fresa que ya tienes.",
+                d=wider[0]))
 
     def bored(self, place: Place, tool: Tool, d: float, fit: str | None, group: list, before: list, heavy: list) -> list:
         """Opened in a helix. With a fit, first with something left, and at size at the end: with a reamer, or with the same tool."""
@@ -1597,7 +1696,19 @@ class Planner:
         """What is said if the tap does not get to the end of a hole."""
         short = [(got, full, q) for (_, got, full), (_, q) in zip(cut, some) if got < full - 0.01]
         if not short:
-            return []
+            drawn = [(got, q["z_top"] - place.ends(h)[1][2]) for (_, got, _), (h, q) in zip(cut, some)]
+            got, full = min(((got, full) for got, full in drawn if got < full - 0.01), default=(0.0, 0.0))
+            if not full:
+                return []
+            least, few = ENOUGH * t["nominal_mm"], got < ENOUGH * t["nominal_mm"] - 1e-6
+            more = text(" An {name} asks for {c} at least: draw the hole {d} mm deeper, if there is room.",
+                        " Un {name} pide al menos {c}: dibuja el agujero {d} mm más hondo, si cabe.", name=name, c=least,
+                        d=math.ceil(10 * (least - got)) / 10) if few else Text("", "")
+            return [notice("thread_short", "warning" if few else "info",
+                           "The thread gets to {a} of the {b} mm that are drawn: under it is the cone of the drill, and the tap does not go "
+                           "in there.{more}",
+                           "La rosca llega a {a} de los {b} mm dibujados: debajo está el cono de la broca, y ahí el macho no entra.{more}",
+                           a=_down(got), b=full, more=more)]
         got, full, q = min(short, key=lambda x: x[0])
         if got >= ENOUGH * t["nominal_mm"] - 1e-6:
             return [notice("thread_short", "info",
@@ -1678,7 +1789,7 @@ class Planner:
                           "Sácalo girando al revés, limpia y prueba con un tornillo."))
         o = Operation(f"{place.setup.id}-tap-{k}", 0, place.setup.id, "tap", text("Tap {what} by hand", "Roscar {what} a mano", what=what),
                       text("Cuts the {name} thread, {l} mm deep.", "Talla la rosca {name}, de {l} mm de fondo.", name=name,
-                           l=max(q["z_top"] - q["z_bottom"] for q in holes)),
+                           l=_down(max(q["z_top"] - q["z_bottom"] for q in holes))),
                       Text(why_not.en + " With the part still held, the tap goes in square more easily.",
                            why_not.es + " Con la pieza aún sujeta es más fácil que el macho entre a escuadra."),
                       tap.id, round(top, 4), round(low, 4), holes=holes, strategy="none", change_steps=steps, quality=try_,

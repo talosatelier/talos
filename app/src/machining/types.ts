@@ -345,8 +345,11 @@ export interface WhatCan {
   rules: number | null
   materials: MaterialInfo[]
   controllers: ControllerInfo[]
-  machines: { id: string; name: string; machine: Machine; source: string }[]
+  /** `supposed`: which of its figures do not come from its maker, and why. */
+  machines: { id: string; name: string; machine: Machine; source: string; supposed: Record<string, Text> }[]
   tools: Tool[]
+  /** The same, of the reference tools: they are common ones, with no data sheet. */
+  tools_supposed: Record<string, Text>
   threads: string[]
   library: LibraryPart[]
   programs: { camotics: ProgramInfo; freecad: ProgramInfo }

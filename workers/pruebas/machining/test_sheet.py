@@ -223,6 +223,39 @@ class Page(unittest.TestCase):
         self.assertIn("Se mete en la pieza. (paso 2, X1.0 Y2.0 Z-3.5)", r.text)
         self.assertNotIn(".nc", r.text)
 
+    def test_the_first_box_says_that_nothing_has_been_cut_yet(self):
+        """The tabs, only when the plan leaves them; the same with any controller."""
+        said = {"en": ("Nothing TALOS writes has been cut on a real machine yet. The simulation does not see forces: bending, vibration, or a "
+                       "part that slips.", "How much force the tabs hold is not worked out."),
+                "es": ("Nada de lo que escribe TALOS se ha cortado todavía en una máquina real. La simulación no ve las fuerzas: ni la "
+                       "flexión, ni la vibración, ni si la pieza resbala.", "No está calculado cuánta fuerza aguantan los puentes.")}
+        for controller in ("grbl", "linuxcnc"):
+            for tabs in (None, {"count": 4, "width_mm": 5.0, "height_mm": 1.5}):
+                p = plan(controller)
+                p["operations"][0]["tabs"] = tabs
+                for lang, r in self.both(p).items():
+                    with self.subTest(lang, controller=controller, tabs=bool(tabs)):
+                        box = r.text[:r.text.index({"en": "Part", "es": "Pieza"}[lang])]
+                        self.assertEqual([x in box for x in said[lang]], [True, tabs is not None])
+                        self.assertNotIn({"en": "LinuxCNC's own program", "es": "programa de LinuxCNC"}[lang], r.text)
+
+    def test_what_it_is_cut_from_is_a_sheet_only_when_tabs_hold_it(self):
+        """At the top and in each setup: one held from the side in the vise, once cut out, is no longer a sheet."""
+        size = "46 × 36 × 12 mm"
+        names = {"en": ("Sheet of material", "Block"), "es": ("Plancha", "Bloque")}
+        for holding, sheet in (("tabs", True), ("vise", False), ("clamps", False)):
+            p = plan()
+            p["request"]["holding"] = p["setups"][0]["holding"] = holding
+            for lang, (a, b) in names.items():
+                with self.subTest(holding, lang=lang):
+                    page = S.html(p, lang)
+                    yes, no = (a, b) if sheet else (b, a)
+                    self.assertIn(f"<dt>{yes}</dt><dd>{size}</dd>", page)
+                    self.assertIn(f"<b>{yes}:</b> {size}.", page)
+                    self.assertNotIn(f"{no}</dt>", page)
+                    self.assertNotIn(f"<b>{no}:</b> {size}.", page)
+                    self.assertIn(f"<b>{b}:</b> 46 × 36 × 11 mm.", page)
+
     def test_numbers_in_spanish_have_a_comma_and_tolerances_their_sign(self):
         page = {lang: r.text for lang, r in self.both(plan()).items()}
         self.assertIn("22 +0,021 / 0 mm", page["es"])
@@ -324,6 +357,8 @@ class Lists(unittest.TestCase):
         self.assertIn("z_each_tool", ids())
         self.assertIn("tool_table", ids(controller="linuxcnc", mode="m6"))
         self.assertNotIn("z_each_tool", ids(controller="linuxcnc", mode="m6"))
+        self.assertIn("change_height", ids(controller="linuxcnc", mode="m6"))
+        self.assertNotIn("change_height", ids(controller="linuxcnc") | ids())
         self.assertNotIn("laser", ids(controller="linuxcnc"))
 
     def test_what_was_set_by_hand_over_what_is_published_is_ticked_with_its_steps(self):

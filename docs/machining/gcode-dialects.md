@@ -273,6 +273,32 @@ M30
 - After `G43` the first motion is X and Y at the retracted height, and then Z.
 - With `%` on the first line, the last line must be `%` too.
 
+The block above is how it can be written with a machine zero that is known. Our files do not count on it, and have no G53.
+
+### After M6, up if it is lower
+
+M6 moves Z only if the INI file of the machine says so: `TOOL_CHANGE_QUILL_UP = 1` (to machine zero), `TOOL_CHANGE_POSITION`
+or `TOOL_CHANGE_AT_G30` ([ini-config.adoc 1376-1389](https://github.com/LinuxCNC/linuxcnc/blob/v2.9.10/docs/src/config/ini-config.adoc#L1376-L1389)). If it does not, the new tool
+begins as high as the last one ended, and a longer one is inside the part [run: tools 20 mm longer each, a rapid in X and Y at Z −15].
+And if the changer has left it high, going down there may hit the changer. So, after each `T M6` and `G43 H`:
+
+```gcode
+o1 if [#5422 LT 5.000]
+G0 Z5.000
+o1 endif
+```
+
+- `#5422` is where Z is now, with the work zero and the length of the tool in it ([overview.adoc 361-363](https://github.com/LinuxCNC/linuxcnc/blob/v2.9.10/docs/src/gcode/overview.adoc#L361-L363)).
+  It is right after an M6: the interpreter reads nothing more until the change is over, and then asks where the machine is
+  ([interp_convert.cc 5651-5652](https://github.com/LinuxCNC/linuxcnc/blob/v2.9.10/src/emc/rs274ngc/interp_convert.cc#L5651-L5652), [emctaskmain.cc 556-563](https://github.com/LinuxCNC/linuxcnc/blob/v2.9.10/src/emc/task/emctaskmain.cc#L556-L563)) [src].
+- Each `if` of a file has its own number ([o-code.adoc](https://github.com/LinuxCNC/linuxcnc/blob/v2.9.10/docs/src/gcode/o-code.adoc)).
+- `rs274` 2.9.10 and CAMotics 1.2.0 take it, and also `#<_z>`, and one line with the higher of the two [run]. We write this one because it is read
+  at a glance, and because the manual of PathPilot has `#5420-5428` and `if`/`endif` (pages 220 and 222 of
+  [UM10540, 1100M](https://tormach.com/media/asset/u/m/um10540_1100m_1223a_web.pdf)) but does not name `#<_z>` [doc].
+- It is the only place where the linter lets an O word, a parameter or an expression through, and only in these three lines.
+
+It does not make room for the change itself: for that the machine has to raise Z. The file and the process sheet say so.
+
 ## Peck drilling, expanded
 
 We write the cycle out for every dialect, because grbl and FluidNC reject G83 and CAMotics 1.2 skips it.
@@ -406,7 +432,7 @@ puts machine zero away from the part. A program that cuts nothing then removes n
 3. G21, 3 decimals, no exponent, no `-0.000`.
 4. One M per block. One motion word per block. F in the first G1 after the preamble.
 5. Every cycle expanded. Arcs with X, Y, I and J.
-6. First motion: Z alone, up. Never G28, G30 or G92.
+6. First motion: Z alone, up. Never G28, G30 or G92. After an M6, up only if it is lower: see [After M6](#after-m6-up-if-it-is-lower).
 7. M5 and M9 before every M30 and every M6.
 8. Any word outside the allowed list of the dialect stops the export.
 
@@ -414,6 +440,7 @@ puts machine zero away from the part. A program that cuts nothing then removes n
 
 - Nothing was run on a real machine: no steppers, spindle, coolant, probe contact or homing.
 - The senders were read, not executed. Read: gSender `cba05a91`, CNCjs `b2a1b800`, UGS `abb28a0a`, OpenBuilds CONTROL `1adcc121`. Other versions may differ.
+- PathPilot (Tormach) was not run, and what its M6 does with Z was not found in its manual. The one read is that of the 1100M.
 - LinuxCNC: `rs274` runs without HAL. The window of `hal_manualtoolchange`, `at-speed`, homing and soft limits come from documentation.
 - grblHAL drivers and plugins change the accepted list. We read the core with its default options. `$341=3` was read, not run.
 - grblHAL's G83 motion was read; the cycle was run, but its moves were not recorded.

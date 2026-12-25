@@ -117,7 +117,7 @@ div.plan-touch { padding: var(--esp-2) var(--esp-3); border: 1px solid var(--ace
 .plan-export .hallazgo { padding-left: 0; }
 .plan-files__change > td { padding-block: var(--esp-1); background: var(--fondo-suave); font-size: var(--letra-mini); color: var(--tinta-2); }
 .plan-files__change ol { display: flex; flex-wrap: wrap; gap: 0 var(--esp-4); margin: 0; padding: 0; list-style: none; counter-reset: step; }
-.plan-files__touch { flex: 1 0 100%; display: flex; gap: var(--esp-1); }
+.plan-files__touch { flex: 1 0 100%; display: flex; align-items: baseline; gap: var(--esp-1); }
 .plan-files__change li { counter-increment: step; overflow-wrap: anywhere; }
 .plan-files__change li::before { flex: none; content: counter(step) ". "; color: var(--acento-texto); }
 .plan-files__steps { display: block; font-size: var(--letra-mini); color: var(--tinta-3); }

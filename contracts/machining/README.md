@@ -18,8 +18,9 @@ One line, under 200 000 characters, without loading CadQuery (< 1 s):
   "rules": 1,
   "materials":   [{"id": "al6061", "name": {"en": "", "es": ""}, "coolant": {"preferred": [], "allowed": [], "forbidden": []}, "hazards": [{"en": "", "es": ""}]}],
   "controllers": [{"id": "grbl", "name": "grbl 1.1", "atc": false, "canned_cycles": false}],
-  "machines":    [{"id": "", "name": "", "machine": {}, "source": "https://…"}],
+  "machines":    [{"id": "", "name": "", "machine": {}, "source": "https://…", "supposed": {"spindle_w": {"en": "", "es": ""}}}],
   "tools":       [],
+  "tools_supposed": {"stickout_mm": {"en": "", "es": ""}},
   "threads":     ["M2", "M2.5", "M3"],
   "library":     [{"id": "servo_bracket", "name": {"en": "", "es": ""}, "subsystem": "servo_mounts", "description": {"en": "", "es": ""},
                    "params": [{"id": "thickness", "name": {"en": "", "es": ""}, "unit": "mm", "default": 4, "min": 3, "max": 12, "step": 0.5}],
@@ -32,6 +33,8 @@ One line, under 200 000 characters, without loading CadQuery (< 1 s):
 
 - `rules`: a whole number from 1, that goes up each time what stops a plan or how it is cut changes; each plan carries the one it was
   made with (`plan.rules`). `version` is only to be read by a person.
+- `supposed`: which fields of that `machine` do not come from its maker, each with the reason in one line; `tools_supposed`, the same of all the
+  reference `tools`, which are common ones with no data sheet. `source`: empty if there is no data sheet.
 - `machine`, `tools`: as `Machine` and `Tool`. `subsystem`: `structure`, `servo_mounts`, `motor_mounts`, `bearing_housings`,
   `plates`, `gears`, `pulleys`, `covers`. `unit` of a parameter: `"mm"`, or null if it is a count (teeth).
   `difficulty`: 1 to 3. `needs`: `router3`, `mill3` or `axis4`. `minutes`: with the reference machine and tools, or null. `holding`: how the part
@@ -55,7 +58,8 @@ Answers `{"done": {"id": "preview"}}`.
 
 Phases (`phase`): `reading`, `features`, `planning`, `toolpaths`, `simulating`, `second_opinion`, `writing`, `saving`.
 Codes of `failure`: `bad_request`, `part_unreadable`, `part_changed` (it is not the one that was looked at: `part.sha256`),
-`not_machinable`, `no_tool`, `too_big`, `no_permission`, `no_space`, `bad_folder`, `busy`, `internal`.
+`not_machinable`, `no_tool`, `too_big`, `no_memory` (the plan takes more than half the memory of the computer, or 4 GB), `no_permission`,
+`no_space`, `bad_folder`, `busy`, `internal`.
 Besides `text`, in English, a `failure` may carry `texts` (Text, both languages): the window shows that one in its language, and
 `text` if it is missing.
 
@@ -92,7 +96,9 @@ Codes of the `notices` of a step: `over_power` (a `warning` if it asks for more 
 `error` if for more than it gives for a moment), `spindle_unknown` (no power was given: nobody has checked it), `slow_for_its_feed` (the
 machine cannot feed as fast as the published speed asks for, and so it turns slower), `small_dimple` (a narrower spot than usual, for lack of power), `tap_runs_on` (the tap goes on past its Z until the
 spindle turns back), `dangerous_value` (a value set by hand, outside what is published; an `error` if it would break the tool), `leave_not_used` (a value set by
-hand that no later step could take off), `mill_instead` (what would open a hole that the spindle cannot drill).
+hand that no later step could take off), `mill_instead` (how much wider a hole that the spindle cannot drill has to be for a mill there is to open
+it; the mill that would open it as it is, if with it there are files, is in the text of `over_power`), `pointed_bottom` (a bottom drawn flat that a
+drill leaves as a cone, not lower than drawn: `info` under a thread, a `warning` if not), `thread_short` (how far the thread gets).
 
 The second opinion runs the `camsim` of CAMotics: that of the variable `TALOS_CAMSIM` or, without it, the one in the `PATH`.
 

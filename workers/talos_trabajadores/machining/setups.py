@@ -1404,15 +1404,15 @@ def _badly_held(f: Features, s: Held, solid, limits: tuple, empty: float) -> lis
     elif _hardly(s):
         say("round_outline", "error",
             "In setup {n} the jaws hardly touch flat sides of the part ({a} mm²): it would turn between them or be torn out while it is cut. "
-            "Do not hold it like that: cut it from a sheet with tabs, which never lets go of it.",
+            "Do not hold it like that. Cut it from a sheet with tabs: it stays joined to the sheet until you cut them.",
             "En el montaje {n} las mordazas casi no tocan caras planas de la pieza ({a} mm²): giraría entre ellas o saldría despedida al "
-            "cortarla. No la sujetes así: sácala de una plancha con puentes, que no la sueltan en ningún momento.", a=round(g.touched, 1))
+            "cortarla. No la sujetes así. Sácala de una plancha con puentes: sigue unida a ella hasta que los cortas.", a=round(g.touched, 1))
     elif g.turns and not drills:
         say("short_grip", "error",
             "In setup {n} the jaws only touch {l} mm of the length of the part one in front of the other, and it is cut up to {a} mm away: "
-            "it would turn between them. Do not hold it like that: cut it from a sheet with tabs, which never lets go of it.",
+            "it would turn between them. Do not hold it like that. Cut it from a sheet with tabs: it stays joined to the sheet until you cut them.",
             "En el montaje {n} las mordazas solo tocan, una frente a la otra, {l} mm del largo de la pieza, y se corta hasta a {a} mm: "
-            "giraría entre ellas. No la sujetes así: sácala de una plancha con puentes, que no la sueltan en ningún momento.",
+            "giraría entre ellas. No la sujetes así. Sácala de una plancha con puentes: sigue unida a ella hasta que los cortas.",
             l=round(g.length, 1), a=round(g.turn))
     elif g.short:
         say("short_grip", "warning",

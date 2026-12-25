@@ -4,7 +4,11 @@ import copy
 import dataclasses
 import math
 import random
+import subprocess
+import sys
+import tracemalloc
 import unittest
+from pathlib import Path
 
 import numpy as np
 import shapely
@@ -50,6 +54,20 @@ def drops(path, degrees=3.1) -> list:
     down = a[:, 2] - b[:, 2] > math.tan(math.radians(degrees)) * np.hypot(*(b - a)[:, :2].T) + 1e-3
     been = [np.hypot(*(b[:k, :2] - b[k, :2]).T) < 0.01 for k in range(len(b))]
     return [(*b[k, :2], a[k, 2], b[k, 2]) for k in np.flatnonzero(down & ~rapid) if not (b[:k, 2][been[k]] < b[k, 2] + 1e-6).any()]
+
+
+# MB that a finishing pass over a cone drawn with many triangles gets to, over what there was; in a process of its own, where nothing is free
+FINE = """
+import re
+from pathlib import Path
+from pruebas.machining.test_toolpath import B6, Manifold, box, generate, operation, setup
+part = box(0, 0, -8, 16, 16, -4) + Manifold.cylinder(4.5, 6, 3, 1500).translate((8, 8, -4.5))
+mb = lambda name: int(re.search(name + r":\\s+(\\d+)", Path("/proc/self/status").read_text())[1]) >> 10
+before = mb("VmRSS")
+Path("/proc/self/clear_refs").write_text("5")
+path = generate(operation("surface_finish", B6, 0, -4, ae_mm=0.6), setup((16, 16, 8)), B6, part)
+print(len(path.moves), mb("VmHWM") - before)
+"""
 
 
 class Job:
@@ -341,6 +359,16 @@ class Surfaces(Case):
         self.nothing_left(job)
         self.assertAlmostEqual(job.over(), 0, delta=40 * 9.4 * 0.012)                  # scallops of ae²/8r, and the 0.004 it stays over
 
+    @unittest.skipUnless(Path("/proc/self/clear_refs").exists(), "only Linux says how much memory it got to")
+    def test_a_finely_drawn_face_does_not_take_the_memory(self):
+        """A cone of 1500 slivers, as OCCT draws a loft from a rectangle to a circle: the loose bits of where the ball rests on it, grown
+        all at once, took 579 MB; those of a real loft, more than 4 GB."""
+        said = subprocess.run([sys.executable, "-c", FINE], capture_output=True, text=True, cwd=Path(__file__).parents[2], timeout=300)
+        self.assertEqual(said.returncode, 0, said.stderr)
+        moves, grown = map(int, said.stdout.split())
+        self.assertGreater(moves, 500)
+        self.assertLess(grown, 200)
+
     def test_it_goes_straight_down_no_more_than_it_may(self):
         """Beside a bevel, where between two points of its own grid there is more material than at them."""
         for bevel, step, d in ((1.0, 0.3, 4.0), (1.0, 0.3, 6.0), (1.5, 0.3, 6.0)):
@@ -366,6 +394,104 @@ class Surfaces(Case):
         self.clean(job)
         self.nothing_left(job)
         self.assertAlmostEqual(job.over(), 0, delta=2 * (50 + 30) * 6.3 * 0.02)
+
+    def bowl(self, *also, wall=0.0, r=8.0, up=5.0, finest=B6):
+        """A block with a bowl, a ball of radius `r` with its centre `up` mm over the end of its straight wall, and what leaves it finished."""
+        ball = Manifold.sphere(r, 256).translate((25, 20, up - wall))
+        gone = ball + cylinder(25, 20, -wall, 1, 2 * math.sqrt(r * r - up * up), 256) if wall else ball
+        part, deep = box(0, 0, -12, 50, 40, 0) - gone, r - up + wall
+        return Job(part, (50, 40, 12), cell=0.15).run(
+            (F6, operation("rough", F6, 0, -deep, ap_mm=0.65, ae_mm=2.52, leave_side_mm=0.1, leave_floor_mm=0.1)),
+            (F6, operation("contour_finish", F6, 0, -deep, ap_mm=0.72, ae_mm=0.1)), *also,
+            (finest, operation("surface_finish", finest, 0, -deep, ap_mm=0.6, ae_mm=0.3)))
+
+    @staticmethod
+    def inside(path) -> list:
+        """The moves that cut in the bowl, and not around the block."""
+        return [m for m in path.moves if m.kind != "rapid" and abs(m.x - 25) < 24 and abs(m.y - 20) < 19]
+
+    def test_the_pass_along_the_walls_does_not_open_a_round_floor(self):
+        """Down there the roughing did not fit, for what it leaves at the sides, and that pass did: it went in at its full width."""
+        job = self.bowl()
+        self.clean(job)
+        self.nothing_left(job)
+
+    def test_the_straight_wall_over_a_round_floor_is_finished_to_where_it_ends(self):
+        job = self.bowl(wall=3.0)
+        self.assertLess(min(m.z for m in self.inside(job.paths[1])), -2.98)
+        self.clean(job)
+        self.nothing_left(job)
+
+    @staticmethod
+    def pocket(degrees, skin=0.0):
+        """A block with a pocket whose walls lean, with sharp corners; or with `skin` mm still on its walls."""
+        out = 8 * math.tan(math.radians(degrees))
+        return box(0, 0, -12, 50, 40, 0) - Manifold.hull_points(np.array(
+            [(25 + i * (10 + o - skin), 20 + j * (8 + o - skin), z) for z, o in ((-8, 0), (0, out)) for i in (-1, 1) for j in (-1, 1)]))
+
+    def leaning(self, degrees, *before):
+        """The pass along the walls of that pocket, and what goes before it. (Its path, how far a corner is in)."""
+        job = Job(self.pocket(degrees), (50, 40, 12)).run(*before, (F6, operation("contour_finish", F6, 0, -8, ap_mm=2, ae_mm=0.1)))
+        return self.inside(job.paths[-1])
+
+    def test_beside_a_wall_that_leans_it_goes_where_the_roughing_left_little(self):
+        """The roughing goes down to levels of its own: over each one it leaves a step, as wide as the wall leans up to the next."""
+        rough, every = (F6, operation("rough", F6, 0, -8, ap_mm=0.65, ae_mm=2.4, leave_side_mm=0.1)), {-8, -6, -4, -2}
+        for degrees, before, goes, stays in ((0, [], every, set()), (3, [], every, set()), (20, [], set(), every), (20, [rough], every, set()),
+                                             (55, [rough], {-8}, {-2})):
+            with self.subTest(degrees, before=len(before)):
+                path = self.leaning(degrees, *before)
+                middle = {round(m.z, 2) for a, m in zip(path, path[1:]) if a.z == m.z and (a.x - 25) * (m.x - 25) < 0}      # of a wall
+                self.assertLessEqual(goes, middle)
+                self.assertFalse(stays & middle)
+
+    def test_a_sharp_corner_between_walls_that_lean_is_not_too_much(self):
+        """What the roughing leaves there is far from both walls, and thin."""
+        path = self.leaning(10, (F6, operation("rough", F6, 0, -8, ap_mm=0.5, ae_mm=2.4, leave_side_mm=0.1)))
+        for i in (-1, 1):
+            for j in (-1, 1):
+                self.assertLess(min(math.hypot(m.x - 25 - 7 * i, m.y - 20 - 5 * j) for m in path if m.z < -7.9), 0.2)
+
+    def test_the_corners_between_walls_that_lean_are_said(self):
+        """The tool does not get into them, whatever comes after. What it has not gone by is not its own to say: there the ball may fit, as
+        it does in the bottom of a bowl."""
+        bowl = box(0, 0, -12, 50, 40, 0) - Manifold.sphere(8, 128).translate((25, 20, 5))
+        for name, part, stock, low, corners in (("roughed", self.pocket(10), self.pocket(10, skin=0.1), -8, 4),
+                                                ("not roughed", self.pocket(10), None, -8, 0), ("a bowl", bowl, None, -2.7, 0)):
+            with self.subTest(name):
+                path = generate(operation("contour_finish", F6, 0, low, ap_mm=2, ae_mm=0.1), setup((50, 40, 12)), F6, part, stock)
+                said = [n for n in path.notices if n.code == "not_reached" and n.at]
+                self.assertEqual(len({(n.at[0] > 25, n.at[1] > 20) for n in said}), corners)
+                for n in said:
+                    self.assertLess(math.hypot(abs(n.at[0] - 25) - 10.7, abs(n.at[1] - 20) - 8.7), 2.5)
+
+    def test_the_round_foot_of_a_wall_as_wide_as_the_ball(self):
+        """The ball touches all of it from a single line: each row is less than 1 mm long, too short to go down along it."""
+        def foot(r, turn, wide=(12, 5), around=5.0, deep=8.0):
+            some = [(i * wide[0] + (around - r + r * math.cos(a)) * math.cos(b), j * wide[1] + (around - r + r * math.cos(a)) * math.sin(b),
+                     r - r * math.sin(a) - deep) for i in (-1, 1) for j in (-1, 1) for a in np.linspace(0, math.pi / 2, 25)
+                    for b in np.linspace(0, 2 * math.pi, 64, endpoint=False)]
+            top = [(i * wide[0] + around * math.cos(b), j * wide[1] + around * math.sin(b), 1.0) for i in (-1, 1) for j in (-1, 1)
+                   for b in np.linspace(0, 2 * math.pi, 64, endpoint=False)]
+            return Manifold.hull_points(np.array(some + top)).rotate((0, 0, turn)).translate((25, 20, 0))
+        for r, turn in ((3.0, 0), (3.0, 25), (4.0, 0)):
+            with self.subTest(r=r, turn=turn):
+                job = Job(box(0, 0, -12, 50, 40, 0) - foot(r, turn), (50, 40, 12), cell=0.15).run(
+                    (F6, operation("rough", F6, 0, -8, ap_mm=0.65, ae_mm=2.52, leave_side_mm=0.1, leave_floor_mm=0.1)),
+                    (F6, operation("floor_finish", F6, 0, -8, ae_mm=2.52, leave_side_mm=0.1)),
+                    (F6, operation("contour_finish", F6, 0, -8, ap_mm=0.72, ae_mm=0.1)),
+                    (B6, operation("surface_finish", B6, 0, -8, ap_mm=0.58, ae_mm=0.4)))
+                self.clean(job)
+                self.nothing_left(job)
+                self.assertEqual(codes(job.paths[-1].notices), [])
+
+    def test_the_outline_of_a_part_round_below_is_cut_all_the_way_down(self):
+        """Its widest is half way up: from there down the tool goes straight, along a line where no wall stands."""
+        part = Manifold.cylinder(40, 6, 6, 24).rotate((0, 90, 0)).translate((5, 14, -6))
+        path = generate(operation("contour_finish", F6, 0, -12, ap_mm=2, ae_mm=0.1), setup((50, 28, 12)), F6, part)
+        self.assertAlmostEqual(min(m.z for m in path.moves), -12.0, delta=0.02)
+        low = [m for m in path.moves if m.kind != "rapid" and m.z < -11.9]
+        self.assertGreater(max(m.x for m in low) - min(m.x for m in low), 40)
 
     def test_it_never_cuts_deeper_than_its_depth_of_cut(self):
         """Over the steps of a coarse roughing, and with none at all: what is over the face goes off in layers, and it ends as finished."""
@@ -439,6 +565,20 @@ class Surfaces(Case):
         t = np.array([[[0, 0, 0], [10, 0, 5], [0, 10, 0]]], dtype=float)
         xy = np.array([[2.0, 2.0], [3.0, 1.0]])
         np.testing.assert_array_equal(Dropper(t, 1.5, True)(xy, -11), Dropper(t, 1.5, True)(xy, -11.0))
+
+    def test_many_points_over_many_edges_do_not_take_the_memory(self):
+        """Hundreds of edges under each point: a few points at a time, and the same heights as one by one."""
+        mesh = Manifold.cylinder(4, 5, 2, 1500).to_mesh64()
+        drop = Dropper(np.asarray(mesh.vert_properties)[:, :3][np.asarray(mesh.tri_verts, dtype=np.int64)], 3.0, True)
+        xy = np.random.default_rng(3).uniform(-6, 6, (4000, 2))
+        tracemalloc.start()
+        try:
+            got = drop(xy, -20.0)
+            most = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        self.assertLess(most, 200e6)
+        np.testing.assert_array_equal(got[::40], np.concatenate([drop(p[None], -20.0) for p in xy[::40]]))
 
     def test_the_drop_against_going_through_every_point(self):
         """The height of the tool, by brute force over a fine cloud of points of the part: never under it, and over it by no more than
@@ -770,6 +910,60 @@ class CuttingOut(Case):
                             (F6, operation("contour_finish", F6, 0, -10, ap_mm=1.8 * ap, ae_mm=0.1)))
                     self.clean(job)
                     self.assertGreater(min(m.x for p in job.paths for m in p.moves if m.kind == "feed"), 20 - 2 * 6)
+
+    def wedge(self, x, foot, y0, y1, degrees):
+        """What a step 5 mm deep leaves standing, with the wall at `foot` leaning back."""
+        top = foot - 5 * math.tan(math.radians(degrees))
+        return Manifold.hull_points(np.array([(a, y, z) for y in (y0, y1) for a, z in ((x, -5.0), (foot, -5.0), (x, 0.0), (top, 0.0))]))
+
+    def end_to_end(self, path, foot, y0, y1):
+        """The pass along the wall at `foot` gets to both ends of it at every height."""
+        goes = [m for m in path.moves if m.kind == "feed" and m.x > foot - 1]
+        self.assertEqual(len({round(m.z, 2) for m in goes}), math.ceil(5 / 0.72))
+        for z in {round(m.z, 2) for m in goes}:
+            ends = [m.y for m in goes if abs(m.z - z) < 0.01]
+            self.assertLess(min(ends), y0 + 0.1)
+            self.assertGreater(max(ends), y1 - 0.1)
+
+    def test_a_wall_that_leans_and_gets_to_the_outline(self):
+        """The sheet beside the rest of the outline, that nobody has roughed, is not what its finishing pass finds, nor what is under a
+        clamp: over the wall there is no more left than the steps from one height to the next."""
+        plate, one, short = box(8, 8, -8, 44, 34, -5), self.wedge(8, 24, 8, 34, 10), self.wedge(20, 25, 16, 26, 10)
+        bowl = box(8, 8, -10, 70, 34, -5) + self.wedge(8, 46, 8, 34, 10) - Manifold.sphere(8, 96).translate((22, 21, 5))
+        for name, part, foot, y0, y1, degrees, clamps in (
+                ("10°", plate + one, 24, 8, 34, 10, []), ("30°", plate + self.wedge(8, 24, 8, 34, 30), 24, 8, 34, 30, []),
+                ("beside a straight one", plate + box(8, 8, -5, 24, 34, 0) + short, 25, 17, 25, 10, []),
+                ("beside a bowl, that the pass does not open", bowl, 46, 8, 34, 10, []),
+                ("held by clamps", plate + one, 24, 8, 34, 10, [[0, 0, 0, 3, 10, 6]]),
+                ("under a clamp", plate + one, 24, 16, 34, 10, [[18, 0, 0, 36, 12, 6]])):
+            with self.subTest(name):
+                x0, _, z0, x1, _, _ = part.bounding_box()
+                job = Job(part, (x1 + 8, 42, -z0), holding="clamps" if clamps else "tabs", keepout=clamps).run(
+                    (F6, operation("rough", F6, 0, -5, ap_mm=0.65, ae_mm=2.5, leave_side_mm=0.1, leave_floor_mm=0.1)),
+                    (F6, operation("floor_finish", F6, 0, -5, ae_mm=2.5)), (F6, operation("contour_finish", F6, 0, -5, ap_mm=0.72, ae_mm=0.1)),
+                    inside=True)
+                self.clean(job)
+                over = box(foot - 5, y0, -4.9, foot + 1, y1, 0)
+                left = (job.sim.state(job.setup) ^ over).volume() - (part ^ over).volume()
+                self.assertLess(left, 1.2 * (y1 - y0) * 5 * 0.72 * math.tan(math.radians(degrees)) / 2)
+                self.end_to_end(job.paths[-1], foot, y0, y1)
+
+    def test_what_is_past_the_end_of_a_wall_is_not_beside_it(self):
+        """Out there the roughing leaves its skin over the floor, that is not of the part. Beside the wall, a strip like that is too much:
+        the pass goes only between two of them, and neither comes in nor goes out through them."""
+        part = box(8, 8, -8, 44, 34, -5) + self.wedge(8, 24, 8, 34, 10)
+        op = operation("contour_finish", F6, 0, -5, ap_mm=0.72, ae_mm=0.1)
+        for y0, y1, goes in ((6, 36, True), (15, 27, False)):
+            with self.subTest(goes=goes):
+                stock = box(0, 0, -8, 52, 42, -4.9) - box(20, y0, -5, 53, y1, 0) + self.wedge(8, 24.1, 8, 34, 10)
+                path = generate(op, setup((52, 42, 8), holding="tabs"), F6, part, stock)
+                if goes:
+                    self.end_to_end(path, 24, 8, 34)
+                else:
+                    low = [m.y for m in path.moves if m.kind != "rapid" and m.z < -4.99]
+                    self.assertGreater(max(low, default=0) - min(low, default=0), 5.8)
+                    self.assertGreater(min(low), y0 + 3 - 0.1)
+                    self.assertLess(max(low), y1 - 3 + 0.1)
 
     def test_a_curve_that_gets_to_the_outline(self):
         """Half a cylinder across the sheet: at each height the wall ends further out."""

@@ -1,6 +1,7 @@
 {
  "format": "talos-machining-tools/1",
  "assumed": ["flute_length_mm", "stickout_mm", "shank_d_mm", "holder_d_mm", "tip_angle_deg"],
+ "why": {"en": "A common tool, without brand or data sheet: a typical value. Write that of yours.", "es": "Herramienta corriente, sin marca ni ficha: es un valor típico. Escribe el de la tuya."},
  "note": {"en": "A starter magazine of common tools, without brand. The lengths, the shank, the holder and the angle of the points are typical values, supposed: write those of yours.", "es": "Un almacén de partida con herramientas corrientes, sin marca. Las longitudes, el mango, el portaherramientas y el ángulo de las puntas son valores típicos, supuestos: escribe los de las tuyas."},
  "tools": [
   {"id": "flat-6-3f", "number": 1, "kind": "flat", "d_mm": 6.0, "flutes": 3, "flute_length_mm": 22, "stickout_mm": 24, "shank_d_mm": 6, "holder_d_mm": 34.0, "material": "carbide", "coating": "none", "tip_angle_deg": null, "corner_radius_mm": 0.0, "thread": null, "name": {"en": "Flat end mill 6 mm, 3 flutes", "es": "Fresa plana de 6 mm, 3 labios"}},

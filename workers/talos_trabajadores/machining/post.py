@@ -5,7 +5,9 @@ What each controller takes is in data/dialects.json, read in its code and run (d
 
 - Never G53, G28, G30, G92, G10 or M0. M6 only in LinuxCNC: the rest get one file per tool.
 - Drilling cycles are always written out: grbl has none, and the simulators do not read them the same.
-- Before the first M6 of LinuxCNC nothing moves: without the length of the tool in the spindle, a height means nothing."""
+- Before the first M6 of LinuxCNC nothing moves: without the length of the tool in the spindle, a height means nothing.
+- After each M6 it goes up to the safe height if it is lower, and never down: only the machine knows where a change of tool leaves Z. It is
+  the one place with an O word and a parameter, #5422: where Z is, with the zero and the length of the tool in it."""
 
 from __future__ import annotations
 
@@ -24,7 +26,7 @@ from .model import Check, Machine, Move, Notice, Setup, Text
 # The number of the rules a plan is made by. The app does not give the files of a plan of any other number: it asks to make it again.
 # One more each time that a change of this engine, or of its data, would block a plan that went through, or would cut another way what was
 # dangerous or spoiled the part. Not for words, for what is seen or for speed: each time, everybody has to make all their plans again.
-RULES = 2
+RULES = 3
 
 DATA = Path(__file__).with_name("data")
 SAME = 0.002                       # mm between what was asked for and what is read
@@ -225,6 +227,10 @@ class _Writer:
                 self.both(Text("Turn the coolant on by hand: this controller has no word for it.",
                                "Abre tu el refrigerante a mano: este control no tiene palabra para el."))
 
+    def up(self, n: int, safe: float):
+        """Up to `safe` if it is lower, and nowhere if it is not. `n`: another one for each time in the file."""
+        self.put(f"o{n} if [#5422 LT {_n(safe)}]", f"G0 Z{_n(safe)}", f"o{n} endif")
+
     def stop(self, safe: float):
         self.rapid(z=safe)
         self.put("M5", "M9")
@@ -312,6 +318,10 @@ def _program(setup, ops: list, toolpaths: dict, tools: dict, machine, how: str, 
     if how == "m6":
         w.both(Text("These tools have to be in the tool table with their length.",
                     "Estas herramientas tienen que estar en la tabla, con su longitud."))
+        w.both(Text("The machine has to raise Z by itself at each change: in LinuxCNC, with TOOL_CHANGE_QUILL_UP = 1 or "
+                    "TOOL_CHANGE_POSITION in its INI file. If it does not, make the plan with one file per tool.",
+                    "La maquina tiene que subir la Z sola en cada cambio: en LinuxCNC, con TOOL_CHANGE_QUILL_UP = 1 o "
+                    "TOOL_CHANGE_POSITION en su fichero INI. Si no, haz el plan con un fichero por herramienta."))
     else:
         for n, step in enumerate(steps, 1):
             w.both(step, f"{n}. ", f"{n}. ")
@@ -327,7 +337,7 @@ def _program(setup, ops: list, toolpaths: dict, tools: dict, machine, how: str, 
             w.put(f"T{tools[mine[0]].number}")
         w.put("M5")
         w.rapid(z=safe)
-    held = None
+    held, changes = None, 0
     for o in ops:
         t = tools[o.tool]
         if how == "m6" and o.tool != held:
@@ -335,8 +345,8 @@ def _program(setup, ops: list, toolpaths: dict, tools: dict, machine, how: str, 
                 w.stop(safe)
             w.put(f"T{t.number} M6", f"G43 H{t.number}")
             w.lost()
-            if not machine.atc:                                     # a changer leaves it high and far: down only once over the part
-                w.rapid(z=safe)
+            changes += 1
+            w.up(changes, safe)
             held = o.tool
         w.cut(o, toolpaths[o.id], safe, t)
     w.stop(safe)
@@ -425,6 +435,7 @@ OURS_LINUXCNC = {"G33.1", "G43", "G64", "G80", "G91.1", "G97", "M6"}
 NEEDS = {"I": {"G2", "G3"}, "J": {"G2", "G3"}, "P": {"G4", "G64"}, "K": {"G33.1"}, "H": {"G43"},
          **dict.fromkeys("XYZ", {"G0", "G1", "G2", "G3", "G33.1"}), "F": {"G1", "G2", "G3"}}
 WORD = re.compile(r"([A-Z])(-?\d+(?:\.\d+)?)")
+UP = re.compile(r"o([1-9]\d{0,3}) if \[#5422 LT (\d{1,4}\.\d{3})\]")          # the only line with an O word, and only after a change of tool
 ZEROS = {f"G{n}" for n in range(54, 60)}
 STATE = (("G21", {"G21"}), ("G90", {"G90"}), ("G17", {"G17"}), ("G94", {"G94"}), ("G54", ZEROS), ("G40", {"G40"}), ("G49", {"G49", "G43"}),
          ("M5", {"M5"}))
@@ -455,6 +466,8 @@ class _Lint:
         self.cut_since = {"M5": True, "M9": True}                   # has it cut, or been switched on, since that word?
         self.low = False                                            # the last thing it did was to cut
         self.tool = None
+        self.up = False                                             # since the last change of tool, has it gone up if it was low?
+        self.ups, self.due = set(), []                              # the numbers of those; and the lines that have to come now
 
     def no(self, code: str, line: int, en: str, es: str):
         first = self.said.setdefault(code, [line, en, es, 0])
@@ -480,6 +493,18 @@ class _Lint:
             self.no("line_too_long", k, f"{len(line)} characters.", f"{len(line)} caracteres.")
         if "(" in line or ")" in line or ";" in line:
             self.comment(k, line)
+            return
+        if self.due:
+            if line == self.due[0]:
+                self.due.pop(0)
+                self.up = not self.due
+                return
+            self.due = []                                           # and `up` stays as it was: the first move says so
+        up = UP.fullmatch(line)
+        fresh = "M6" in self.known and self.length and not (self.up or self.moves)
+        if up and self.dialect == "linuxcnc" and fresh and up[1] not in self.ups:
+            self.ups.add(up[1])
+            self.due = [f"G0 Z{up[2]}", f"o{up[1]} endif"]
             return
         words = []
         for w in line.split(" "):
@@ -567,7 +592,7 @@ class _Lint:
             self.no("no_retract", k, "the tool is still down.", "la herramienta sigue abajo.")
         if "M6" in codes:
             self.length, self.at = False, dict.fromkeys("XYZ")
-            self.moves, self.low = 0, False
+            self.moves, self.low, self.up = 0, False, False
         if "G43" in codes:
             self.length = v.get("H") == self.tool
         elif "G49" in codes:
@@ -589,12 +614,12 @@ class _Lint:
         for name, any_of in STATE + (STATE_LINUXCNC if self.dialect == "linuxcnc" else ()):
             if not any_of & self.known:
                 self.no("state_not_set", k, f"it moves before {name}.", f"se mueve antes de {name}.")
-        changer = "M6" in self.known and self.machine is not None and self.machine.atc
-        begin = ({"X", "Y"}, {"Z"}) if changer else ({"Z"},)
-        if self.moves < len(begin) and (g != "G0" or set(axes) != begin[self.moves]):
-            if changer:
-                self.no("first_move", k, "coming from the changer, first X and Y and then Z, in rapid.",
-                        "al venir del cambiador, primero X e Y y luego Z, en rápido.")
+        changed = "M6" in self.known
+        begin = ({"X", "Y"}, {"Z"}) if changed else ({"Z"},)
+        if self.moves < len(begin) and (g != "G0" or set(axes) != begin[self.moves] or changed and not self.up):
+            if changed:
+                self.no("first_move", k, "after a change of tool, first up if it is low, then X and Y, and then Z, in rapid.",
+                        "tras cambiar de herramienta, primero subir si está baja, luego X e Y, y luego Z, en rápido.")
             else:
                 self.no("first_move", k, "the first move has to be to go up, only in Z.",
                         "el primer movimiento tiene que ser subir, solo en Z.")
@@ -655,6 +680,7 @@ class Read(Move):
     wcs: str | None = None
     waited: float = 0.0            # seconds, since the spindle was last told to turn or how fast
     coolant: frozenset = frozenset()
+    up: bool = False               # only if it was lower: from here on, Z is this or higher
 
 
 STILL = {"G17", "G21", "G40", "G49", "G64", "G80", "G90", "G91.1", "G94", "G97"}
@@ -666,6 +692,7 @@ def read(text: str, dialect: str) -> list:
     x = y = z = math.nan
     speed = f = waited = 0.0
     turning, tool, called, wcs, wet, ended = False, None, None, None, frozenset(), False
+    due = []                                                        # what is left to read of an «up if it is low»
 
     def go(kind, nx, ny, nz, i=0.0, j=0.0, feed=None):
         pace = 0.0 if kind == "rapid" else f if feed is None else feed
@@ -674,6 +701,17 @@ def read(text: str, dialect: str) -> list:
     for line, raw in enumerate(text.splitlines(), 1):
         code = re.sub(r"\([^()]*\)", "", raw).replace(" ", "")
         if not code:
+            continue
+        low = re.fullmatch(r"o(\d+)if\[#5422LT(\d+\.\d+)\]", code) if dialect == "linuxcnc" and not due else None
+        if low:
+            due = [f"G0Z{low[2]}", f"o{low[1]}endif"]
+            continue
+        if due:
+            if code != due.pop(0):
+                raise Unreadable(f"line {line}: {raw[:40]}")
+            if due:
+                go("rapid", x, y, float(code[3:]))
+                out[-1].up, z = True, math.nan
             continue
         found = re.findall(r"([A-Za-z])([-+]?(?:\d+\.?\d*|\.\d+))", code)
         if ended or "".join(a + b for a, b in found) != code:
@@ -775,7 +813,12 @@ def compare(file: GcodeFile, dialect: str, operations: list, toolpaths: dict) ->
             if m.wcs != made.setup.wcs:
                 raise _Differs(f"Line {m.line} moves with the zero {m.wcs} and not {made.setup.wcs}.",
                                f"La línea {m.line} se mueve con el cero {m.wcs} y no {made.setup.wcs}.", m)
-        k, was, top = 0, None, _highest(made.setup, operations, toolpaths) + SAME
+        safe = _highest(made.setup, operations, toolpaths)
+        k, was, top = 0, None, safe + SAME
+        for before, m in zip([None, *got], got):
+            if m.up and abs(m.z - safe) > SAME or math.isnan(m.z) and not (before and before.up):
+                raise _Differs(f"Line {m.line} does not make sure of going over the part and what holds it.",
+                               f"La línea {m.line} no se asegura de ir por encima de la pieza y de lo que la sujeta.", m)
         for ident in file.operations:
             k, was = _follow(got, k, was, by_id[ident], toolpaths[ident].moves, made, top)
         for m in got[k:]:

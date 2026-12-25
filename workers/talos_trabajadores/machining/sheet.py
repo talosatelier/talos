@@ -22,8 +22,13 @@ W = {k: Text(*v) for k, v in {
     "sheet": ("Process sheet", "Hoja de proceso"),
     "indicative": ("Starting values, to be adjusted on your machine. Nothing here has been tried on it.",
                    "Valores de partida orientativos, para ajustar en tu máquina. Nada de esto se ha probado en ella."),
+    "notcut": ("Nothing TALOS writes has been cut on a real machine yet. The simulation does not see forces: bending, vibration, or a part "
+               "that slips.", "Nada de lo que escribe TALOS se ha cortado todavía en una máquina real. La simulación no ve las fuerzas: ni la "
+               "flexión, ni la vibración, ni si la pieza resbala."),
+    "tabforce": ("How much force the tabs hold is not worked out.", "No está calculado cuánta fuerza aguantan los puentes."),
     "blocked": ("There is no G-code", "No hay G-code"),
     "material": ("Material", "Material"), "machine": ("Machine", "Máquina"), "block": ("Block", "Bloque"), "part": ("Part", "Pieza"),
+    "plate": ("Sheet of material", "Plancha"),                      # «Sheet» alone is this paper: «what this sheet says»
     "time": ("Time", "Tiempo"), "cost": ("Cost", "Coste"), "made": ("Made", "Hecha"), "changes": ("Tool changes", "Cambios de herramienta"),
     "safety": ("Before pressing start", "Antes de darle a empezar"), "hazards": ("With this material", "Con este material"),
     "setup": ("Setup {} of {}", "Montaje {} de {}"), "above": ("Seen from above", "Desde arriba"),
@@ -138,6 +143,10 @@ def safety(plan: dict) -> list:
     if m["controller"] == "linuxcnc" and plan["gcode"]["mode"] == "m6":
         out.append(("tool_table", "Each tool is in the tool table with its number and its measured length.",
                     "Cada herramienta está en la tabla con su número y su longitud medida."))
+        out.append(("change_height", "At each change of tool my machine raises Z by itself (in LinuxCNC, TOOL_CHANGE_QUILL_UP = 1 or "
+                                     "TOOL_CHANGE_POSITION in its INI file). If it does not, I use one file per tool.",
+                    "En cada cambio de herramienta mi máquina sube la Z sola (en LinuxCNC, TOOL_CHANGE_QUILL_UP = 1 o "
+                    "TOOL_CHANGE_POSITION en su fichero INI). Si no la sube, uso un fichero por herramienta."))
     out += [("tool", "The tool is the one of the file, it is sharp, clean and tight, and it sticks out what this sheet says.",
              "La herramienta es la del fichero, está afilada, limpia y apretada, y sobresale lo que dice esta hoja."),
             ("dry_run", "Each file on its own: first in the air, with the Z zero raised, looking at where it goes; then I put the zero back "
@@ -268,13 +277,13 @@ class _Page:
     # ------------------------------------------------------------------------------------------------ the parts of the sheet
     def head(self) -> str:
         p, m = self.plan, self.plan["request"]["machine"]
-        first = p["setups"][0]["stock_mm"] if p["setups"] else None
+        first = p["setups"][0] if p["setups"] else None
         times = p["times"]
         turns = f"{self.n(m['rpm_min'], 0)}–{self.n(m['rpm_max'], 0)} rpm"
         machine = " · ".join(x for x in (m["name"], CONTROLLERS[m["controller"]], turns) if x)
         grams = f" · {self.n(p['part']['mass_g'], 1)} g" if p["part"]["mass_g"] else ""
         facts = [(self.w("part"), self.size(p["part"]["box_mm"]) + grams),
-                 (self.w("material"), self.t(p["material"]["name"])), (self.w("block"), self.size(first) if first else "–"),
+                 (self.w("material"), self.t(p["material"]["name"])), (self.cut_from(first), self.size(first["stock_mm"]) if first else "–"),
                  (self.w("machine"), self.t(machine)),
                  (self.w("time"), f"{duration(times['total'])} ({self.w('cut').lower()} {duration(times['cut'])})")]
         if p.get("cost"):
@@ -285,7 +294,15 @@ class _Page:
                f"<p class=id>{self.t(p.get('id', ''))}</p></header>")
         if p["gcode"]["blocked"]:
             out += f"<div class='notice error'><b>{self.w('blocked')}.</b> {' '.join(self.t(x) for x in p['gcode']['blocked'])}</div>"
-        return out + f"<p class=starting>{self.w('indicative')}</p><dl class=facts>{facts}</dl>"
+        return out + f"<p class=starting>{self.w('indicative')}<span>{self.not_cut()}</span></p><dl class=facts>{facts}</dl>"
+
+    def cut_from(self, s: dict | None) -> str:
+        return self.w("plate" if s and s["holding"] == "tabs" else "block")
+
+    def not_cut(self) -> str:
+        """Clamps leave tabs too, not only a sheet held by them: it is the steps that say it."""
+        tabs = any(o.get("tabs") for o in self.plan["operations"])
+        return self.w("notcut") + (f" {self.w('tabforce')}" if tabs else "")
 
     def safety(self) -> str:
         items = "".join(f"<li><span class=box></span><span>{self.t(x['text'])}</span></li>" for x in self.plan["safety"])
@@ -331,7 +348,7 @@ class _Page:
     def setup(self, s: dict) -> str:
         steps = [o for o in self.plan["operations"] if o["setup"] == s["id"]]
         hold = f"{self.t(HOLDINGS[s['holding']])}" + (f", {self.w('grip').format(self.n(s['grip_mm'], 2))}" if s["grip_mm"] else "")
-        about = [f"<p><b>{self.w('block')}:</b> {self.size(s['stock_mm'])}. <b>{self.w('holding')}:</b> {hold}.</p>"]
+        about = [f"<p><b>{self.cut_from(s)}:</b> {self.size(s['stock_mm'])}. <b>{self.w('holding')}:</b> {hold}.</p>"]
         if s.get("reference"):
             about.append(f"<p><b>{self.w('reference')}:</b> {self.t(s['reference'])}</p>")
         n = self.w("setup").format(s["n"], len(self.plan["setups"]))
@@ -620,12 +637,14 @@ ol, ul { margin: 0 0 2mm; padding-left: 5mm } li { margin: 0 0 0.8mm; break-insi
 small, .small { font-size: 8pt; color: #5b616c } h3 small { font-weight: 400 }
 code { font-family: "JetBrains Mono", "Liberation Mono", Consolas, monospace; font-size: 8.8pt }
 a { color: inherit }
-header { margin-bottom: 3mm } .kind { font-weight: 600; margin: 0 0 0.5mm } .id { color: #5b616c; margin: 1mm 0 0 }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; margin-bottom: 3mm } h1 { order: 1; flex: 0 0 100% }
+.kind { font-weight: 600; margin: 0 0 0.5mm } .id { color: #5b616c; margin: 0 }
 .starting { padding: 2mm 3mm; background: #fdf1d6; font-weight: 600 }
+.starting span { display: block; font-size: 8.5pt; line-height: 1.3; font-weight: 400 }
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8mm; margin: 3mm 0 0 }
 .facts div { display: flex; gap: 3mm; padding: 1.1mm 0; border-bottom: 0.2mm solid #d6d9df } dt { flex: 0 0 20mm; color: #5b616c }
 dd { margin: 0 }
-.checks { list-style: none; padding: 0 } .checks li { display: flex; gap: 2.5mm; margin-bottom: 1.2mm }
+.checks { list-style: none; padding: 0 } .checks li { display: flex; gap: 2.5mm; margin-bottom: 0.7mm }
 .box { flex: 0 0 3.6mm; height: 3.6mm; margin-top: 0.5mm; border: 0.35mm solid #16181d }
 table { width: 100%; border-collapse: collapse; margin: 0 0 2mm } thead { display: table-header-group } tr { break-inside: avoid }
 th { text-align: left; font-size: 8pt; font-weight: 600; color: #5b616c; vertical-align: bottom }
