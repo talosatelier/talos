@@ -7,8 +7,8 @@ import { VerticalBlurShader } from 'three/addons/shaders/VerticalBlurShader.js'
 import { ORDER } from './ghost.ts'
 
 interface Look { sky: [string, string, string]; faded: string; walls: number; floor: number; window: number; sun: number; lamp: number; fill: number; ambient: number; env: number; shade: number; grid: string; lines: number }
-const DARK: Look = { sky: ['#22262f', '#343945', '#262c35'], faded: '#2f343f', walls: 0.13, floor: 0.09, window: 4.6, sun: 1.15, lamp: 1.1, fill: 1.9, ambient: 1.1, env: 0.95, shade: 0.8, grid: '#74879b', lines: 0.3 }
-const LIGHT: Look = { sky: ['#e9ecf1', '#f7f8fa', '#dfe3ea'], faded: '#eceef2', walls: 0.6, floor: 0.6, window: 3.6, sun: 1.15, lamp: 0.75, fill: 0.6, ambient: 0.8, env: 0.8, shade: 0.5, grid: '#8d99ab', lines: 0.4 }
+const DARK: Look = { sky: ['#22262f', '#343945', '#262c35'], faded: '#2f343f', walls: 0.13, floor: 0.09, window: 4.6, sun: 0.8, lamp: 0.62, fill: 1.25, ambient: 0.75, env: 0.9, shade: 0.8, grid: '#74879b', lines: 0.3 }
+const LIGHT: Look = { sky: ['#e9ecf1', '#f7f8fa', '#dfe3ea'], faded: '#eceef2', walls: 0.6, floor: 0.6, window: 3.6, sun: 1.15, lamp: 0.75, fill: 0.6, ambient: 0.8, env: 0.8, shade: 0.4, grid: '#8d99ab', lines: 0.4 }
 
 /** Where the sun is: above, in front (-Y) and to the left, as in the pictures: what looks at us is lit, and the shadows go away from us. */
 const SUN = new THREE.Vector3(-0.38, -0.55, 1).normalize()
