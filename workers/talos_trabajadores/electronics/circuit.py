@@ -34,12 +34,6 @@ class Circuit:
         for n in design["nets"]:
             for p in n["pins"]:
                 self.on[p].append(n["id"])
-        self.type = {p: x["type"] for p, x in self.pin.items()}
-        for n in design["nets"]:                                    # a supply pin that goes both ways gives, unless something else does
-            either = [p for p in n["pins"] if self.pin[p]["type"] == "bidir" and self.pin[p]["function"] == "power"]
-            given = any(self.pin[p]["type"] == "power_out" for p in n["pins"])
-            for i, p in enumerate(either):
-                self.type[p] = "power_in" if given or i else "power_out"
         inside, self.bus_of = Joined(), Joined()
         for c, part in self.part.items():
             ours = {p["id"] for p in part["pins"]}
@@ -49,6 +43,14 @@ class Circuit:
         self.with_rail = defaultdict(list)
         for p, r in self.rail.items():
             self.with_rail[r].append(p)
+        self.type = {p: x["type"] for p, x in self.pin.items()}
+        self._through()
+        for n in design["nets"]:                                    # a supply pin that goes both ways gives, unless something else does
+            either = [p for p in n["pins"] if self.pin[p]["type"] == "bidir" and self.pin[p]["function"] == "power"]
+            given = any(self.type[p] == "power_out" for p in n["pins"])
+            for i, p in enumerate(either):
+                self.type[p] = "power_in" if given or i else "power_out"
+        self._through()
         for pins in self.with_rail.values():                        # lines that a part joins, such as a bus that goes in and out of it
             nets = [n for p in pins for n in self.on.get(p, ()) if self.nets[n]["function"] not in ("power", "ground")]
             if nets:
@@ -56,6 +58,20 @@ class Circuit:
         self.buses = defaultdict(list)
         for n in self.nets:
             self.buses[self.bus_of.of(n)].append(n)
+
+    def _through(self):
+        """A fuse or the contact of a switch works both ways: the current gets into it from the side where there is voltage."""
+        loose = [p for p in self.pin if self.type[p] == "passive" and self.kind(p) in PASSES
+                 and any(self.nets[n]["function"] == "power" for n in self.on.get(p, ()))]
+        while True:
+            given = {n for p, t in self.type.items() if t == "power_out" for n in self.on.get(p, ())}
+            way_in = next((p for p in loose if self.type[p] == "passive" and given.intersection(self.on[p])), None)
+            if way_in is None:
+                return
+            for p in self.with_rail[self.rail[way_in]]:
+                if p in loose:
+                    self.type[p] = "power_out"
+            self.type[way_in] = "power_in"
 
     def name(self, component: str) -> dict:
         return self.components[component]["label"]

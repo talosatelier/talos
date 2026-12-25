@@ -127,7 +127,7 @@ BOARDS = {
                   bank("AUX1 · debug", "AUX1 · depuración", ways("AUX1", 1, 2, 3, 4), ways("SWD1", 1, 2, 3, 4, 5, 6))],
         "electrical": {
             "supply_min_v": said(10, "hardware"), "supply_max_v": said(51, "hardware", "One figure is published, the absolute maximum, and it is used for both"),
-            "supply_abs_max_v": said(51, "hardware"),
+            "supply_abs_max_v": said(51, "hardware", "Its firmware, as it comes, only stops at 54 V, which is over it: lower `servo.max_voltage`"),
             "typical_a": no_figure("The input current is not published"),
             "max_a": no_figure("The input current is not published: 250 W up to 28 V, 150 W from 41 V. `servo.max_power_W` lowers it"),
             "can_termination": "none", "i2c": None},

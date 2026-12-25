@@ -3,6 +3,7 @@ lacks a figure says so (`not_checkable`): it never takes it for good."""
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 
 from . import RULES
@@ -10,9 +11,12 @@ from .circuit import PASSES, Circuit
 from .harness import TIGHTEST, measure
 from .reading import Text
 
-# What a wire takes in the open, by its gauge (contracts/electronics/README.md says from where).
+# What a wire takes by its gauge, in amperes (contracts/electronics/README.md says from where): alone and in the open, and what a cautious
+# table gives it.
 AMPACITY = {8: 73, 10: 55, 12: 41, 14: 32, 16: 22, 18: 16, 20: 11, 22: 7, 24: 3.5, 26: 2.2, 28: 1.4, 30: 0.86}
+CAUTIOUS = {8: 44, 10: 33, 12: 25, 14: 19, 16: 13, 18: 9.2, 20: 6.5, 22: 4.5, 24: 3.3}
 SHORT_BUS_MM = 500                                                  # up to here a CAN bus works with one end terminated (docs of moteus)
+CONTACTS = ("switch", "estop")                                      # their `max_a` is what they break
 SOURCES = ("battery", "regulator", *PASSES)                          # their `max_a` is what they give or let through, not what they take
 ALL = []
 
@@ -25,6 +29,8 @@ def rule(level: str):
 
 
 def found(en: str, es: str, *at: tuple, level: str | None = None) -> dict:
+    said = re.split("(«[^»]*»)", es)                                # what is between « » is a name: its points stay
+    es = "".join(t if t.startswith("«") else re.sub(r"(?<![\w.])(\d+)\.(\d)", r"\1,\2", t) for t in said)
     return {"level": level, "text": Text(en, es), "at": [{"kind": k, "id": i} for k, i in at]}
 
 
@@ -233,7 +239,10 @@ def supply_out_of_range(c: Circuit):
             gets_es = gets.replace(" to ", " a ")
             (en, es) = both([c.name(owner(p))])
             if high is not None and volts[1] > high + 0.05:
-                yield found(f"{en} gets {gets} and takes up to {high:g} V: it would burn.", f"A {es} le llegan {gets_es} y aguanta hasta {high:g} V: se quemaría.",
+                then, then_es = {"fuse": ("when it blows, the arc may not go out", "al fundirse, el arco puede no apagarse"),
+                                 "switch": ("when it opens, the arc may not go out", "al abrirse, el arco puede no apagarse")}.get(
+                                     "switch" if part["kind"] in CONTACTS else part["kind"], ("it would burn", "se quemaría"))
+                yield found(f"{en} gets {gets} and takes up to {high:g} V: {then}.", f"A {es} le llegan {gets_es} y aguanta hasta {high:g} V: {then_es}.",
                             ("pin", p), ("net", n["id"]))
             elif low is not None and volts[0] < low - 0.05:
                 yield found(f"{en} gets {gets} and needs at least {low:g} V: it would go off or not start.",
@@ -278,6 +287,8 @@ def supplies_in_parallel(c: Circuit):
 @rule("error")
 def too_much_current(c: Circuit):
     for x in c.components:
+        if c.part[x]["kind"] in CONTACTS:
+            continue                                                # `breaks_too_much` looks at them
         lines, limits = c.given_by(x), []
         for n, pins in lines.items():
             most = [c.pin[p]["max_a"] for p in pins if c.pin[p]["max_a"] is not None]
@@ -299,11 +310,31 @@ def too_much_current(c: Circuit):
             continue
         carried = c.carried(n["id"])
         for w in c.wires_of([n["id"]]):
-            most = AMPACITY.get(w["awg"])
-            if most is not None and carried.get(w["id"], 0) > most:
+            most, careful, amps = AMPACITY.get(w["awg"]), CAUTIOUS.get(w["awg"]), carried.get(w["id"], 0)
+            if careful is not None and careful < amps <= most:
+                yield found(f"The wire «{w['id']}» may carry {amps:.1f} A, and a cautious table gives {careful:g} A to {w['awg']} AWG: it may get hot. Use a thicker one, or measure it.",
+                            f"El hilo «{w['id']}» puede llevar {amps:.1f} A, y una tabla prudente le da {careful:g} A al AWG {w['awg']}: puede calentarse. Pon uno más grueso, o mídelo.",
+                            ("wire", w["id"]), level="warning")
+            if most is not None and amps > most:
                 yield found(f"The wire «{w['id']}» may carry {carried[w['id']]:.1f} A and, with {w['awg']} AWG, about {most:g} A is what it takes in the open. Use a thicker one.",
                             f"El hilo «{w['id']}» puede llevar {carried[w['id']]:.1f} A y, con AWG {w['awg']}, al aire aguanta unos {most:g} A. Pon uno más grueso.",
                             ("wire", w["id"]))
+
+
+@rule("error")
+def breaks_too_much(c: Circuit):
+    for x, part in c.part.items():
+        most = part["electrical"]["max_a"]["value"]
+        if part["kind"] not in CONTACTS or most is None:
+            continue
+        for n in sorted({n for p in part["pins"] if c.type[f"{x}:{p['id']}"] == "power_in" for n in c.on.get(f"{x}:{p['id']}", ())}):
+            amps = c.asks(x, n)[0]
+            if amps > most * 1.001:
+                en, es = both([c.name(x)])
+                yield found(f"{en} opens a line that may carry {amps:.1f} A, and its contact breaks up to {most:g} A of direct current: it may weld and not cut. "
+                            "Make it open the coil of a contactor, or the input that turns the power board off.",
+                            f"{es} abre una línea que puede llevar {amps:.1f} A, y su contacto corta hasta {most:g} A en continua: se puede soldar y no cortar. "
+                            "Haz que abra la bobina de un contactor, o la entrada que apaga la placa de potencia.", ("component", x), ("net", n))
 
 
 @rule("error")
@@ -391,6 +422,11 @@ def not_checkable(c: Circuit):
             (en, es), names = both([c.name(x)]), ", ".join(f"«{c.nets[n]['name']}»" for n in nets)
             yield found(f"How much current {en} gives on {names} is not published: whether it is enough has not been checked.",
                         f"No está publicado cuánta corriente da {es} en {names}: no se ha comprobado si basta.", ("component", x), *(("net", n) for n in nets))
+    for x, part in c.part.items():
+        if part["kind"] in CONTACTS and part["electrical"]["max_a"]["value"] is None and any(c.on.get(f"{x}:{p['id']}") for p in part["pins"]):
+            en, es = both([c.name(x)])
+            yield found(f"How much current {en} breaks is not known: whether it can cut its line has not been checked.",
+                        f"No se sabe cuánta corriente corta {es}: no se ha comprobado si puede cortar su línea.", ("component", x))
     if unfed:
         yield found("The voltage of " + ", ".join(f"«{n['name']}»" for n in unfed) + " is not known: it has not been checked against what each one takes.",
                     "No se sabe el voltaje de " + ", ".join(f"«{n['name']}»" for n in unfed) + ": no se ha comprobado con lo que aguanta cada uno.",
@@ -413,8 +449,12 @@ def not_checkable(c: Circuit):
 NOT_CHECKED = [
     Text("Whether the wires go through the parts, or through each other: nobody has looked at it.",
          "Si los hilos atraviesan las piezas, o se atraviesan entre ellos: no lo ha mirado nadie."),
-    Text("Whether the wires have enough length when the joints move.", "Si a los hilos les llega el largo cuando se mueven las articulaciones."),
+    Text("Whether the wires have enough length when the joints move, and whether they bend too much then: a wire that moves needs a wider bend.",
+         "Si a los hilos les llega el largo cuando se mueven las articulaciones, y si entonces se doblan de más: un hilo que se mueve pide una curva más ancha."),
     Text("Whether each connector can be plugged in with the fingers, and in what order.", "Si cada conector se puede enchufar con los dedos, y en qué orden."),
+    Text("Whether each connector takes the current that goes through it.", "Si cada conector aguanta la corriente que pasa por él."),
+    Text("That the emergency stop is a safe one: no standard has been checked, nor what happens if the board it turns off fails.",
+         "Que la parada de emergencia sea segura: no se ha comprobado ninguna norma, ni qué pasa si falla la placa que apaga."),
     Text("How hot the wires, the connectors and the boards get.", "Cuánto se calientan los hilos, los conectores y las placas."),
     Text("Whether each fuse blows before the wires after it are damaged, and how much current there is in a short circuit.",
          "Si cada fusible salta antes de que se estropeen los hilos que tiene detrás, y cuánta corriente hay en un cortocircuito."),
