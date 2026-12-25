@@ -7,11 +7,13 @@ import { VerticalBlurShader } from 'three/addons/shaders/VerticalBlurShader.js'
 import { ORDER } from './ghost.ts'
 
 interface Look { sky: [string, string, string]; faded: string; walls: number; floor: number; window: number; sun: number; lamp: number; fill: number; ambient: number; env: number; shade: number; grid: string; lines: number }
-const DARK: Look = { sky: ['#1b1e27', '#2f333e', '#1f252d'], faded: '#2a2e38', walls: 0.085, floor: 0.07, window: 4.6, sun: 1.25, lamp: 1.25, fill: 0.7, ambient: 1.05, env: 0.95, shade: 0.95, grid: '#6f8296', lines: 0.34 }
+const DARK: Look = { sky: ['#22262f', '#343945', '#262c35'], faded: '#2f343f', walls: 0.13, floor: 0.09, window: 4.6, sun: 1.25, lamp: 1.2, fill: 1.35, ambient: 1.1, env: 0.95, shade: 0.8, grid: '#74879b', lines: 0.3 }
 const LIGHT: Look = { sky: ['#e9ecf1', '#f7f8fa', '#dfe3ea'], faded: '#eceef2', walls: 0.6, floor: 0.6, window: 3.6, sun: 1.15, lamp: 0.75, fill: 0.6, ambient: 0.8, env: 0.8, shade: 0.5, grid: '#8d99ab', lines: 0.4 }
 
 /** Where the sun is: above, in front (-Y) and to the left, as in the pictures: what looks at us is lit, and the shadows go away from us. */
 const SUN = new THREE.Vector3(-0.38, -0.55, 1).normalize()
+
+const SHADE = 1024
 
 export class Studio {
   readonly group = new THREE.Group()
@@ -26,7 +28,8 @@ export class Studio {
   /** The lines of the bench, that fade away from what stands on it. */
   private readonly bench: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
   private readonly under = new THREE.OrthographicCamera()
-  private readonly shade: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]
+  /** The shadow on the floor, close and around, and where each is blurred. */
+  private readonly shade: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget, THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]
   private readonly dark = new THREE.ShaderMaterial({
     vertexShader: 'varying float vZ; void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vZ = gl_Position.z * 0.5 + 0.5; }',
     fragmentShader: 'varying float vZ; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, pow(clamp(1.0 - vZ, 0.0, 1.0), 1.6)); }',
@@ -53,11 +56,11 @@ export class Studio {
     }))
     this.sky.frustumCulled = false
     this.sky.renderOrder = -100
-    this.shade = [0, 1].map(() => new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false })) as [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]
+    this.shade = [SHADE, SHADE, SHADE / 4, SHADE / 4].map((n) => new THREE.WebGLRenderTarget(n, n, { depthBuffer: false })) as typeof this.shade
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
-      uniforms: { uShade: { value: this.shade[0].texture }, uStrength: { value: 0.7 } },
+      uniforms: { uShade: { value: this.shade[0].texture }, uAround: { value: this.shade[2].texture }, uStrength: { value: 0.7 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform sampler2D uShade; uniform float uStrength; varying vec2 vUv; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, min(0.9, texture2D(uShade, vec2(1.0 - vUv.x, vUv.y)).a * uStrength)); }',
+      fragmentShader: 'uniform sampler2D uShade; uniform sampler2D uAround; uniform float uStrength; varying vec2 vUv; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, min(0.9, (0.62 * texture2D(uShade, vec2(1.0 - vUv.x, vUv.y)).a + 0.62 * texture2D(uAround, vec2(1.0 - vUv.x, vUv.y)).a) * uStrength)); }',
       transparent: true, depthWrite: false,
     }))
     this.floor.renderOrder = ORDER.floor
@@ -126,6 +129,7 @@ export class Studio {
     pane(1.6, 9, [-8.5, -2, 3.5], 0.55) // a tall one at each side: the lines of light on the cans and on the cables
     pane(1.2, 8, [8.8, -4, 2.5], 0.6, 1)
     pane(6, 1, [0, -9, 4.5], 0.35)
+    pane(6, 7, [-4, -8.5, 0.5], 0.13) // a big and dim one in front, to the left: the sides of the metals go from grey to dark
     const maker = new THREE.PMREMGenerator(this.renderer)
     this.scene.environment?.dispose()
     this.scene.environment = maker.fromScene(room, 0.02).texture
@@ -201,16 +205,17 @@ export class Studio {
     things.forEach((o, i) => parents[i]?.add(o))
     const plane = new THREE.PlaneGeometry(2, 2)
     const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
-    for (const amount of [5, 2.2]) {
-      for (const [i, shader, name] of [[0, HorizontalBlurShader, 'h'], [1, VerticalBlurShader, 'v']] as const) {
-        const m = new THREE.ShaderMaterial({ ...shader, uniforms: THREE.UniformsUtils.clone(shader.uniforms), depthTest: false })
-        m.uniforms.tDiffuse!.value = this.shade[i]!.texture
-        m.uniforms[name]!.value = amount / 512
-        this.renderer.setRenderTarget(this.shade[1 - i]!)
-        this.renderer.clear()
-        this.renderer.render(new THREE.Mesh(plane, m), flat)
-        m.dispose()
-      }
+    // Close to what stands on it, sharp; and then, from that one, a wide and weak one around.
+    const near = Math.min(0.008, 1.6 / wide)
+    const steps: [number, number, typeof HorizontalBlurShader | typeof VerticalBlurShader, string, number][] = [[0, 1, HorizontalBlurShader, 'h', near], [1, 0, VerticalBlurShader, 'v', near], [0, 1, HorizontalBlurShader, 'h', near * 0.45], [1, 0, VerticalBlurShader, 'v', near * 0.45]]
+    const spread = Math.min(0.03, (0.05 * Math.min(size.x, size.y) + 1.5) / wide)
+    for (const [n, k] of [0.35, 0.8, 1].entries()) steps.push([n === 0 ? 0 : 2, 3, HorizontalBlurShader, 'h', spread * k], [3, 2, VerticalBlurShader, 'v', spread * k])
+    for (const [i, to, shader, name, amount] of steps) {
+      const m = new THREE.ShaderMaterial({ vertexShader: shader.vertexShader, fragmentShader: shader.fragmentShader, uniforms: { tDiffuse: { value: this.shade[i]!.texture }, [name]: { value: amount } }, depthTest: false })
+      this.renderer.setRenderTarget(this.shade[to]!)
+      this.renderer.clear()
+      this.renderer.render(new THREE.Mesh(plane, m), flat)
+      m.dispose()
     }
     plane.dispose()
     this.renderer.setRenderTarget(null)

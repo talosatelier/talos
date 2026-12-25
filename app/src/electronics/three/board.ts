@@ -33,7 +33,7 @@ export interface Face {
 export interface BoardDrawn { solid: Solid; faces: Face[]; thickness: number; colour: string }
 
 const FIBRE = ink('#ded3a6', 0.66)
-const FIBRE_DARK = ink('#d6ca9b', 0.7)
+const FIBRE_DARK = ink('#dacea1', 0.67)
 const PLATED = ink('#e3bd62', 0.35, 1)
 
 /** Takes the frame of a side to that of the board: the upper one is the board's own. */
@@ -113,7 +113,7 @@ function drawSide(solid: Solid, part: Part, board: Board, side: 'top' | 'bottom'
   }
   face.patch = side === 'top' ? placePatch(part.name, face.outline, (r) => inside(r) && !taken.some((t) => meet(t, r))) : null
   // A mark that a pad or a letter is on is not printed.
-  const printed = [...face.labels, ...(face.patch ? [face.patch] : [])].map((l) => wider(l.rect, 0.12))
+  const printed = [...face.labels, ...(face.patch ? [face.patch] : [])].map((l) => wider(l.rect, 0.32))
   face.marks = face.marks.filter((m) => m.line.every((p) => within(face.outline, p, 0.2)) && !printed.some((r) => crosses(m.line, r)) && !face.pads.some((p) => m.line.some((q) => meet(around(p.x, p.y, p.w + 0.1, p.h + 0.1, p.turn ?? 0), [q[0], q[1], q[0], q[1]]))))
   return face
 }

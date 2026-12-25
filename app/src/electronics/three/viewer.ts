@@ -609,7 +609,7 @@ export class WiringViewer {
         for (let way = 1; way <= k.ways; way++) {
           const g = gripOf(k, way)
           ids.push(`${d.c.id}:${k.id}.${way}`)
-          at.push({ m: mouth.clone().multiply(new THREE.Matrix4().makeTranslation(...g.at)).scale(new THREE.Vector3(...g.size)), wide: g.size[0], apart: d.apart })
+          at.push({ m: mouth.clone().multiply(new THREE.Matrix4().makeTranslation(...g.at)).scale(new THREE.Vector3(...g.size)), wide: k.pitch_mm || g.size[0], apart: d.apart })
         }
       }
     }
@@ -943,6 +943,7 @@ export class WiringViewer {
     if (all && this.studio.aim(whole ? all.center : this.controls.target, Math.min(seen * 1.15, all.radius * 1.25))) this.stale.shadow = true
     if (this.stale.floor) {
       this.stale.floor = false
+      this.scene.updateMatrixWorld() // what has just come in does not know yet where it is
       const box = new THREE.Box3()
       for (const o of [this.things, ...(this.shown.mechanics ? [this.ghosts.group] : [])]) box.union(new THREE.Box3().setFromObject(o))
       this.studio.stand(box, [this.things, ...(this.shown.mechanics ? [this.ghosts.group] : [])])

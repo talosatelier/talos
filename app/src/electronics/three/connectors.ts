@@ -351,6 +351,7 @@ export function padsOf(feet: readonly Foot[], m: THREE.Matrix4, lying: boolean):
 /** Where a way is taken hold of, to point at it: a box around its contact, in the frame of the connector. */
 export function gripOf(k: Connector, way: number): { at: Vec3; size: Vec3 } {
   const [x, y] = wayAt(k, way)
+  if (kind(k) === 'header') return { at: [x, y, -2.1], size: [k.pitch_mm * 0.42, k.pitch_mm * 0.42, 5.2] } // the pin itself: the one behind it is seen between two
   const wide = k.pitch_mm > 0 ? k.pitch_mm * 0.94 : 4
   const thick = kind(k) === 'xt' ? XT[family(k)]!.high : k.rows === 2 ? wide : Math.max(2.4, Math.min(wide * 1.6, 5))
   return { at: [x, y, 0.2], size: [wide, thick, kind(k) === 'pads' ? 1.4 : 5] }

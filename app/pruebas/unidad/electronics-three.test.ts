@@ -358,3 +358,17 @@ test('corners turned into arcs stay inside the outline they come from', () => {
   assert.equal(soft.length, 16)
   assert.ok(soft.every(([x, y]) => Math.abs(x) <= 2 && Math.abs(y) <= 1 && !(Math.abs(x) > 1.999 && Math.abs(y) > 0.999)))
 })
+
+test('a sculpted mesh shows its long edges, without the crumbs of its triangles, and softer; a printed part shows all of its own', () => {
+  const flat = (g: THREE.BufferGeometry): number[] => Array.from(g.toNonIndexed().getAttribute('position').array)
+  const [box, hole] = [flat(new THREE.BoxGeometry(100, 60, 40)), flat(new THREE.CylinderGeometry(1.5, 1.5, 5, 16).translate(0, 30, 0))]
+  const part = creased(Float32Array.from([...box, ...hole]))
+  assert.equal(part.clear, 1)
+  assert.equal(part.edges.length / 6, 12 + 32, 'a hole for a screw is not noise')
+  const crumbs = Array.from({ length: 2500 }, (_, i) => flat(new THREE.TetrahedronGeometry(0.4).translate((i % 50) * 2 - 50, Math.floor(i / 50) - 25, 20))).flat()
+  const rough = creased(Float32Array.from([...box, ...crumbs]))
+  assert.equal(rough.edges.length / 6, 12)
+  assert.equal(rough.clear, 1, 'without its crumbs it is as clean as the other')
+  const comb = Array.from({ length: 60 }, (_, i) => flat(new THREE.BoxGeometry(100, 60, 0.2).translate(0, 0, i))).flat()
+  assert.ok(creased(Float32Array.from(comb)).clear < 0.2, 'sixty sheets one on another would be a fog of lines')
+})

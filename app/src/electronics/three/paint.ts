@@ -65,9 +65,13 @@ export function solidPaint(shared: Shared, lit: { value: number }, hot: { value:
   return m
 }
 
+/** What a solder mask gives back of the light that goes into it: a black one is never as black as the chips on it. */
+const VEIL = new THREE.Color().setRGB(0.021, 0.023, 0.028)
+
 /** For the faces of a board: its texture says what is ink, what is metal and how much light gets there; the edges are sharp from near. */
 export function facePaint(shared: Shared, lit: { value: number }, hot: { value: number }, print: THREE.Texture, area: { x: number; y: number; w: number; h: number }, mask: string): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: mask })
+  m.color.add(VEIL)
   m.onBeforeCompile = (s: Shader) => {
     Object.assign(s.uniforms, { uBack: shared.back, uLit: lit, uHot: hot, uPrint: { value: print }, uArea: { value: new THREE.Vector4(area.x, area.y, area.w, area.h) } })
     s.vertexShader = swap(s.vertexShader, {

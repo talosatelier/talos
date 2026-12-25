@@ -7,7 +7,14 @@ export interface Creased {
   index: Uint32Array
   /** The two ends of each edge, one after the other. */
   edges: Float32Array
+  /** How much of its edges is to be seen, from 0 to 1: a sculpted or scanned mesh has so many that together they would be a fog. */
+  clear: number
 }
+
+/** The edges of a body, end to end, are so many times its diagonal: a box, 7; a printed part with its holes, 10 to 32; a sculpted head, 97. */
+const MANY = 36
+/** Of a body with too many, a run of edges shorter than this part of its diagonal is noise of its mesh. */
+const SHORT = 0.06
 
 const GRID = 1 / 2e-3 // mm: closer than this they are the same point
 
@@ -84,21 +91,18 @@ export function creased(positions: Float32Array, soft = 38, sharp = 30): Creased
     }
     index[c] = v
   }
-  return { position: position.slice(0, made * 3), normal: normal.slice(0, made * 3), index, edges: edgesOf(positions, id, look, Math.cos((sharp * Math.PI) / 180)) }
+  return { position: position.slice(0, made * 3), normal: normal.slice(0, made * 3), index, ...edgesOf(positions, id, points, look, Math.cos((sharp * Math.PI) / 180)) }
 }
 
 /** The sides that only one face has, and those between two faces that turn more than that. */
-function edgesOf(positions: Float32Array, id: Uint32Array, look: Float32Array, bend: number): Float32Array {
+function edgesOf(positions: Float32Array, id: Uint32Array, points: number, look: Float32Array, bend: number): { edges: Float32Array; clear: number } {
   const corners = id.length
   let size = 1024
   while (size < corners * 1.5) size *= 2
   const slot = new Int32Array(size).fill(-1) // the corner a side was first seen from
   const done = new Uint8Array(corners)
-  const out: number[] = []
-  const put = (c: number): void => {
-    const d = c % 3 === 2 ? c - 2 : c + 1
-    for (const k of [c * 3, d * 3]) out.push(positions[k]!, positions[k + 1]!, positions[k + 2]!)
-  }
+  const kept: number[] = [] // the corner each edge starts from
+  const put = (c: number): void => { kept.push(c) }
   for (let c = 0; c < corners; c++) {
     const [p, q] = [id[c]!, id[c % 3 === 2 ? c - 2 : c + 1]!]
     if (p === q) continue
@@ -123,5 +127,35 @@ function edgesOf(positions: Float32Array, id: Uint32Array, look: Float32Array, b
     }
   }
   for (let h = 0; h < size; h++) if (slot[h]! >= 0 && !done[slot[h]!]) put(slot[h]!)
-  return Float32Array.from(out)
+
+  // The runs of edges that touch, and how long each is.
+  const end = (c: number): number => (c % 3 === 2 ? c - 2 : c + 1)
+  const long = (c: number): number => Math.hypot(...[0, 1, 2].map((k) => positions[end(c) * 3 + k]! - positions[c * 3 + k]!))
+  const up = Int32Array.from({ length: points }, (_, i) => i)
+  const root = (p: number): number => {
+    while (up[p] !== p) p = up[p] = up[up[p]!]!
+    return p
+  }
+  const [low, high] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]]
+  for (let i = 0; i < positions.length; i++) {
+    const [k, v] = [i % 3, positions[i]!]
+    if (v < low[k]!) low[k] = v
+    if (v > high[k]!) high[k] = v
+  }
+  const diagonal = Math.hypot(...low.map((v, k) => high[k]! - v)) || 1
+  let all = 0
+  for (const c of kept) {
+    all += long(c)
+    up[root(id[c]!)] = root(id[end(c)]!)
+  }
+  let shown = kept
+  if (all / diagonal > MANY) {
+    const run = new Float32Array(points)
+    for (const c of kept) run[root(id[c]!)]! += long(c)
+    shown = kept.filter((c) => run[root(id[c]!)]! >= diagonal * SHORT)
+    all = shown.reduce((sum, c) => sum + long(c), 0)
+  }
+  const edges = new Float32Array(shown.length * 6)
+  shown.forEach((c, i) => [c, end(c)].forEach((e, j) => edges.set(positions.subarray(e * 3, e * 3 + 3), i * 6 + j * 3)))
+  return { edges, clear: Math.min(1, (MANY * diagonal) / Math.max(all, 1e-9)) }
 }

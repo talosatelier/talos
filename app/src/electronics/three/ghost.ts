@@ -51,8 +51,8 @@ void main() {
 }`,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   })
-  private readonly edges = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false })
-  private readonly behind = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false })
+  private readonly edges = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false, vertexColors: true })
+  private readonly behind = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false, vertexColors: true })
   private dark = true
 
   constructor() {
@@ -67,6 +67,9 @@ void main() {
     g.setAttribute('normal', new THREE.BufferAttribute(c.normal, 3))
     g.setIndex(new THREE.BufferAttribute(c.index, 1))
     const lines = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(c.edges, 3))
+    const tone = new Uint8Array((c.edges.length / 3) * 4).fill(255)
+    for (let i = 3; i < tone.length; i += 4) tone[i] = Math.round(255 * c.clear ** 0.8)
+    lines.setAttribute('color', new THREE.BufferAttribute(tone, 4, true))
     const body = new THREE.Group()
     body.name = id
     const inside = new THREE.Group()
