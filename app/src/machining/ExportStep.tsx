@@ -25,6 +25,7 @@ export function ExportStep({ store, state, plan }: { store: Machining; state: Ma
     <div className="plan-export">
       <section className="plan-export__do" aria-label={t('machining.plan.exp.title')}>
         <p className="plan-text aviso-tenido" data-plan-no-machine>{t('machining.plan.exp.noMachine')}</p>
+        <NotCut plan={plan} />
         {state.aside !== null && <p className="plan-text estado--mirar" data-plan-set-aside><IconoAviso className="icono--peq" /> {t('machining.plan.exp.aside')}</p>}
         {held !== null && (
           <div className="plan-export__no" role="alert" data-plan-held={held}>
@@ -110,6 +111,13 @@ export function ExportStep({ store, state, plan }: { store: Machining; state: Ma
     </div>
   )
 }
+
+/** What nobody has tried yet. Clamps leave tabs too: it is the steps that say it. */
+const NotCut = ({ plan }: { plan: Plan }): ReactElement => (
+  <p className="plan-text estado--mirar" data-plan-not-cut>
+    <IconoAviso className="icono--peq" /> {t('machining.plan.exp.notCut')}{plan.operations.some((o) => o.tabs !== null) && ` ${t('machining.plan.exp.notCut.tabs')}`}
+  </p>
+)
 
 const CostLine = ({ what, eur }: { what: string; eur: number }): ReactElement => <><dt>{what}</dt><dd>{numeroFijo(eur, 2)} €</dd></>
 

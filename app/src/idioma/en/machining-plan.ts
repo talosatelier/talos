@@ -168,6 +168,8 @@ export const MACHINING_PLAN: Traduccion<typeof ES> = {
 
   'machining.plan.exp.title': 'Before cutting',
   'machining.plan.exp.noMachine': 'TALOS sends nothing to the machine: it gives you the files and you load them.',
+  'machining.plan.exp.notCut': 'Nothing TALOS writes has been cut on a real machine yet. The simulation does not see forces: bending, vibration, or a part that slips.',
+  'machining.plan.exp.notCut.tabs': 'How much force the tabs hold is not worked out.',
   'machining.plan.exp.held.other_part': 'This plan is of another part, or of other measures, than what you have put: it gives no files.',
   'machining.plan.exp.held.rules': 'This plan was made by another version of TALOS, with other rules: generate again before cutting.',
   'machining.plan.exp.held.touched': 'These files are not as TALOS left them: the simulation does not count for them. Generate again; what you have changed in them is kept aside.',

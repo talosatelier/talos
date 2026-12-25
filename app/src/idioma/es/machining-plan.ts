@@ -172,6 +172,8 @@ export const MACHINING_PLAN = {
   // «Exportar»
   'machining.plan.exp.title': 'Antes de cortar',
   'machining.plan.exp.noMachine': 'TALOS no manda nada a la máquina: te da los ficheros y los cargas tú.',
+  'machining.plan.exp.notCut': 'Nada de lo que escribe TALOS se ha cortado todavía en una máquina real. La simulación no ve las fuerzas: ni la flexión, ni la vibración, ni si la pieza resbala.',
+  'machining.plan.exp.notCut.tabs': 'No está calculado cuánta fuerza aguantan los puentes.',
   'machining.plan.exp.held.other_part': 'Este plan es de otra pieza, o de otras medidas, que lo que has puesto: no da ficheros.',
   'machining.plan.exp.held.rules': 'Este plan lo hizo otra versión de TALOS, con otras reglas: genera otra vez antes de cortar.',
   'machining.plan.exp.held.touched': 'Estos ficheros no son como los dejó TALOS: la simulación no vale para ellos. Genera otra vez; lo que hayas cambiado en ellos se guarda aparte.',

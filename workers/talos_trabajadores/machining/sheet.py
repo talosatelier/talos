@@ -22,6 +22,10 @@ W = {k: Text(*v) for k, v in {
     "sheet": ("Process sheet", "Hoja de proceso"),
     "indicative": ("Starting values, to be adjusted on your machine. Nothing here has been tried on it.",
                    "Valores de partida orientativos, para ajustar en tu máquina. Nada de esto se ha probado en ella."),
+    "notcut": ("Nothing TALOS writes has been cut on a real machine yet. The simulation does not see forces: bending, vibration, or a part "
+               "that slips.", "Nada de lo que escribe TALOS se ha cortado todavía en una máquina real. La simulación no ve las fuerzas: ni la "
+               "flexión, ni la vibración, ni si la pieza resbala."),
+    "tabforce": ("How much force the tabs hold is not worked out.", "No está calculado cuánta fuerza aguantan los puentes."),
     "blocked": ("There is no G-code", "No hay G-code"),
     "material": ("Material", "Material"), "machine": ("Machine", "Máquina"), "block": ("Block", "Bloque"), "part": ("Part", "Pieza"),
     "time": ("Time", "Tiempo"), "cost": ("Cost", "Coste"), "made": ("Made", "Hecha"), "changes": ("Tool changes", "Cambios de herramienta"),
@@ -285,7 +289,12 @@ class _Page:
                f"<p class=id>{self.t(p.get('id', ''))}</p></header>")
         if p["gcode"]["blocked"]:
             out += f"<div class='notice error'><b>{self.w('blocked')}.</b> {' '.join(self.t(x) for x in p['gcode']['blocked'])}</div>"
-        return out + f"<p class=starting>{self.w('indicative')}</p><dl class=facts>{facts}</dl>"
+        return out + f"<p class=starting>{self.w('indicative')}<span>{self.not_cut()}</span></p><dl class=facts>{facts}</dl>"
+
+    def not_cut(self) -> str:
+        """Clamps leave tabs too, not only a sheet held by them: it is the steps that say it."""
+        tabs = any(o.get("tabs") for o in self.plan["operations"])
+        return self.w("notcut") + (f" {self.w('tabforce')}" if tabs else "")
 
     def safety(self) -> str:
         items = "".join(f"<li><span class=box></span><span>{self.t(x['text'])}</span></li>" for x in self.plan["safety"])
@@ -620,12 +629,14 @@ ol, ul { margin: 0 0 2mm; padding-left: 5mm } li { margin: 0 0 0.8mm; break-insi
 small, .small { font-size: 8pt; color: #5b616c } h3 small { font-weight: 400 }
 code { font-family: "JetBrains Mono", "Liberation Mono", Consolas, monospace; font-size: 8.8pt }
 a { color: inherit }
-header { margin-bottom: 3mm } .kind { font-weight: 600; margin: 0 0 0.5mm } .id { color: #5b616c; margin: 1mm 0 0 }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; margin-bottom: 3mm } h1 { order: 1; flex: 0 0 100% }
+.kind { font-weight: 600; margin: 0 0 0.5mm } .id { color: #5b616c; margin: 0 }
 .starting { padding: 2mm 3mm; background: #fdf1d6; font-weight: 600 }
+.starting span { display: block; font-size: 8.5pt; line-height: 1.3; font-weight: 400 }
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8mm; margin: 3mm 0 0 }
 .facts div { display: flex; gap: 3mm; padding: 1.1mm 0; border-bottom: 0.2mm solid #d6d9df } dt { flex: 0 0 20mm; color: #5b616c }
 dd { margin: 0 }
-.checks { list-style: none; padding: 0 } .checks li { display: flex; gap: 2.5mm; margin-bottom: 1.2mm }
+.checks { list-style: none; padding: 0 } .checks li { display: flex; gap: 2.5mm; margin-bottom: 0.7mm }
 .box { flex: 0 0 3.6mm; height: 3.6mm; margin-top: 0.5mm; border: 0.35mm solid #16181d }
 table { width: 100%; border-collapse: collapse; margin: 0 0 2mm } thead { display: table-header-group } tr { break-inside: avoid }
 th { text-align: left; font-size: 8pt; font-weight: 600; color: #5b616c; vertical-align: bottom }

@@ -424,6 +424,29 @@ test('one file with its changes inside, in a mill without a changer: it is the p
   })
 })
 
+const NOT_CUT = 'Nada de lo que escribe TALOS se ha cortado todavía en una máquina real. La simulación no ve las fuerzas: ni la flexión, ni la vibración, ni si la pieza resbala.'
+for (const [controller, tabs, more] of [
+  ['grbl', null, ''],
+  ['grbl', { count: 4, width_mm: 5, height_mm: 1.5 }, ' No está calculado cuánta fuerza aguantan los puentes.'],
+  ['linuxcnc', null, ''],
+] as const) {
+  test(`that nothing has been cut on a real machine is said before the files, and stops nothing: ${controller}${tabs ? ', with tabs' : ''}`, async ({ page, vigilancia }) => {
+    void vigilancia
+    await withPlan(page, 'clean', async () => {
+      await step(page, 'export').click()
+      const said = page.locator('[data-plan-not-cut]')
+      await expect(said).toHaveText(NOT_CUT + more)
+      await expect(said).toBeInViewport({ ratio: 1 })
+      expect((await said.boundingBox())!.y).toBeLessThan((await page.locator('[data-plan-safety]').boundingBox())!.y)
+      for (const x of await page.locator('[data-plan-safe]').all()) await x.check()
+      await expect(hace(page, 'plan-ensenar-ficheros')).toBeEnabled()
+    }, (plan) => {
+      plan.request.machine.controller = controller
+      plan.operations[2].tabs = tabs
+    })
+  })
+}
+
 test('running in the air is told file by file, with the Z of each, and never all of them first', async ({ page, vigilancia }) => {
   void vigilancia
   await withPlan(page, 'clean', async () => {
