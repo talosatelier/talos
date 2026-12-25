@@ -10,6 +10,7 @@ import { buscarTrabajadores } from '../../electron/programa-aparte.ts'
 import { buscarProgramas } from '../../electron/programas.ts'
 import { Exportador, type EstadoExportador } from '../../electron/exportador.ts'
 import { Generador, type EstadoGenerador } from '../../electron/simulador.ts'
+import { foreignLibraries } from '../foreign-libraries.ts'
 import { crearProyecto } from '../proyecto-sintetico.mjs'
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/, '')
@@ -26,7 +27,9 @@ const finished = async (busy: () => boolean) => {
   for (let i = 0; i < 2400 && busy(); i++) await new Promise((r) => setTimeout(r, 50))
   assert.equal(busy(), false, 'it did not finish')
 }
-const common = { env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' }, plazoPreguntar: 60_000 }
+// With other people's libraries in front of its own, which are not to be seen (D-389).
+const foreign = 'motivo' in where ? {} : foreignLibraries(where.programa, base, { inPath: 'numpy', atHome: 'numpy' })
+const common = { env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', ...foreign }, plazoPreguntar: 60_000 }
 
 test('the real exporter: which formats it can do, and a project it cannot export, with its phase, its code and its reason', { skip, timeout: 180_000 }, async () => {
   const proyecto = project('export')
