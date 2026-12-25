@@ -4,11 +4,11 @@
 
 import * as THREE from 'three'
 import type { Connector, Part, Placed, Vec2 } from '../types.ts'
-import { drawSocket, padsOf } from './connectors.ts'
-import { drawPackage, footprint, type Pad } from './packages.ts'
+import { drawSocket, groundOf, padsOf } from './connectors.ts'
+import { drawPackage, footprint, pinOneBelow, type Pad } from './packages.ts'
 import { mouthOf } from './places.ts'
 import { circle, ink, Solid, wound } from './solid.ts'
-import { textLength, textStrokes } from './strokes.ts'
+import { canWrite, textLength, textStrokes } from './strokes.ts'
 
 type Rect = [number, number, number, number]
 type Board = NonNullable<Part['board']>
@@ -106,7 +106,7 @@ function drawSide(solid: Solid, part: Part, board: Board, side: 'top' | 'bottom'
     const drawn = up === side ? solid : new Solid()
     const from = solid.vertices
     let feet: Parameters<typeof padsOf>[0] = []
-    drawn.placed(frame.clone().multiply(m), () => { feet = drawSocket(drawn, k, high, lying, turned) })
+    drawn.placed(frame.clone().multiply(m), () => { feet = drawSocket(drawn, k, high, lying, turned, groundOf(part, k)) })
     const drill = k.ways === 1 ? 0 : /^pads/.test(k.family) && k.pitch_mm >= 2.5 ? 1 : 0
     const pads = padsOf(feet, m, lying).map((p) => (drill ? { ...p, hole: drill } : p))
     face.pads.push(...pads)
@@ -119,18 +119,20 @@ function drawSide(solid: Solid, part: Part, board: Board, side: 'top' | 'bottom'
   }
   const inside = (r: Rect): boolean => corners(r).every((p) => within(face.outline, p, 0.35))
   // First the sockets and what is soldered to, then the name of the board, and then its parts, the big ones first: that is how they are looked for.
-  const free = (r: Rect, gap: number): boolean => inside(r) && !taken.some((t) => hides(t, r)) && !face.labels.some((l) => meet(l.rect, wider(r, gap)))
+  const busy = new Places(face.outline)
+  for (const t of taken) busy.add(t)
+  const free = (r: Rect, gap: number): boolean => !busy.hides(r) && inside(r) && !face.labels.some((l) => meet(l.rect, wider(r, gap)))
   const write = (some: typeof wanted): void => {
     for (const w of some.sort((a, b) => b.size - a.size)) {
       const label = placeLabel(w.text, w.near, w.size >= 10 ? [1.05, 0.9, 0.8] : w.size > 2.4 ? [1.05, 0.9] : [0.8, 0.7], w.gaps ?? [0.34, 1], (r) => free(r, 0.6))
       if (!label) continue
-      taken.push(flat(label.rect))
+      busy.add(flat(label.rect))
       face.labels.push(label)
     }
   }
   write(wanted.filter((w) => w.gaps))
   face.patch = side === 'top' ? placePatch(part.name, face.outline, (r) => free(r, 0)) : null
-  if (face.patch) taken.push(flat(wider(face.patch.rect, 0.3)))
+  if (face.patch) busy.add(flat(wider(face.patch.rect, 0.3)))
   write(wanted.filter((w) => !w.gaps))
   // A mark that a pad or a letter is on is not printed.
   const printed = [...face.labels, ...(face.patch ? [face.patch] : [])].map((l) => wider(l.rect, 0.32))
@@ -149,12 +151,51 @@ export function hides({ rect: [x0, y0, x1, y1], high }: Taken, name: Rect): bool
   const behind = Math.max(0, high) / SEEN_FROM
   const side = behind * ASIDE
   if (!meet([x0 - side, y0, x1 + side, y1 + behind], name)) return false
-  const steps = Math.ceil(behind / 0.25)
-  for (let i = 0; i <= steps; i++) {
-    const far = steps ? (behind * i) / steps : 0
-    for (const a of [-far * ASIDE, 0, far * ASIDE]) if (meet([x0 + a, y0 + far, x1 + a, y1 + far], name)) return true
+  // Every quarter of a millimetre behind it, straight or aside: the first of those places where they meet, if there is one.
+  const steps = Math.max(1, Math.ceil(behind / 0.25))
+  for (const aside of [-ASIDE, 0, ASIDE]) {
+    let [from, to] = [name[1] - y1, name[3] - y0]
+    if (aside === 0 && !(x0 < name[2] && name[0] < x1)) continue
+    if (aside !== 0) {
+      const [p, q] = [(name[0] - x1) / aside, (name[2] - x0) / aside]
+      from = Math.max(from, Math.min(p, q))
+      to = Math.min(to, Math.max(p, q))
+    }
+    const i = from < 0 || behind === 0 ? 0 : Math.floor((from * steps) / behind) + 1
+    const far = (behind * i) / steps
+    if (i <= steps && far > from && far < to) return true
   }
   return false
+}
+
+/** The places that are taken on a side, by squares: to know if a name fits, only those near it are looked at. */
+class Places {
+  private readonly squares = new Map<number, Taken[]>()
+  private readonly box: Rect
+  private readonly size: number
+  constructor(outline: readonly Vec2[]) {
+    this.box = boundsOf(outline)
+    this.size = Math.max(4, (this.box[2] - this.box[0]) / 64, (this.box[3] - this.box[1]) / 64)
+  }
+  /** The squares a rectangle is on: what is out of the board counts as at its edge. */
+  private under(r: Rect): number[] {
+    const at = (v: number, from: number): number => Math.max(0, Math.min(64, Math.floor((v - from) / this.size)))
+    const out: number[] = []
+    for (let i = at(r[0], this.box[0]); i <= at(r[2], this.box[0]); i++) for (let j = at(r[1], this.box[1]); j <= at(r[3], this.box[1]); j++) out.push(i * 65 + j)
+    return out
+  }
+  add(t: Taken): void {
+    const behind = Math.max(0, t.high) / SEEN_FROM
+    const [x0, y0, x1, y1] = t.rect
+    for (const q of this.under([x0 - behind * ASIDE, y0, x1 + behind * ASIDE, y1 + behind])) {
+      const there = this.squares.get(q)
+      if (there) there.push(t)
+      else this.squares.set(q, [t])
+    }
+  }
+  hides(name: Rect): boolean {
+    return this.under(name).some((q) => this.squares.get(q)?.some((t) => hides(t, name)))
+  }
 }
 
 /** If a line of points goes into a rectangle: looked at every fifth of a millimetre. */
@@ -187,9 +228,11 @@ function outlineOf(p: Placed, f: Rect, x: number, y: number, turn: number): Mark
     return l < 3 ? [put([[-half, y0], [half, y0]]), put([[-half, y1], [half, y1]])] : [put([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]])]
   }
   const [a, b] = [(x1 - x0) * 0.16, (y1 - y0) * 0.16]
-  const corner = put([[x0 + a, y1], [x0, y1], [x0, y1 - b]])
-  const first = { ...put([[x0 - 0.28, y1 - 0.1], [x0 - 0.28, y1 - 0.1 - Math.min(0.5, b)]]), of: corner.line } // beside pin 1
-  return [put([[x0, y0 + b], [x0, y0], [x0 + a, y0]]), put([[x1 - a, y0], [x1, y0], [x1, y0 + b]]), put([[x1, y1 - b], [x1, y1], [x1 - a, y1]]), corner, first]
+  const [low, high] = [put([[x0, y0 + b], [x0, y0], [x0 + a, y0]]), put([[x0 + a, y1], [x0, y1], [x0, y1 - b]])]
+  const below = pinOneBelow(p.package)
+  const [from, way] = below ? [y0 + 0.1, 1] : [y1 - 0.1, -1]
+  const first = { ...put([[x0 - 0.28, from], [x0 - 0.28, from + way * Math.min(0.5, b)]]), of: (below ? low : high).line } // beside pin 1
+  return [low, put([[x1 - a, y0], [x1, y0], [x1, y0 + b]]), put([[x1, y1 - b], [x1, y1], [x1 - a, y1]]), high, first]
 }
 
 // ---------------------------------------------------------------- where the letters go
@@ -219,15 +262,18 @@ export function placeLabel(text: string, near: Rect, heights: readonly number[],
   return null
 }
 
+const SPOTS = 60_000
 /** The first free place for the name of the board: with big letters, better along it than turned. */
 function placePatch(text: string, outline: readonly Vec2[], free: (r: Rect) => boolean): Label | null {
   const [xs, ys] = [outline.map((p) => p[0]), outline.map((p) => p[1])]
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  // Every 0.7 mm, and on a board so big that those were more than `SPOTS`, further apart: nobody looks for the name that finely there.
+  const step = Math.max(0.7, Math.sqrt(((x1 - x0) * (y1 - y0)) / SPOTS))
   for (const [height, turn] of [[2.4, 0], [1.9, 0], [2.4, 90], [1.9, 90], [1.5, 0], [1.5, 90], [1.2, 0], [1.2, 90]] as const) {
     const [long, tall] = [textLength(text) * height + height * 1.1, height * 1.9]
     const [w, h] = turn ? [tall, long] : [long, tall]
-    for (let y = y1 - h / 2; y >= y0 + h / 2; y -= 0.7) {
-      for (let x = x0 + w / 2; x <= x1 - w / 2; x += 0.7) {
+    for (let y = y1 - h / 2; y >= y0 + h / 2; y -= step) {
+      for (let x = x0 + w / 2; x <= x1 - w / 2; x += step) {
         const rect: Rect = [x - w / 2, y - h / 2, x + w / 2, y + h / 2]
         if (free(rect)) return { text, at: [x, y], turn, height, rect }
       }
@@ -343,14 +389,22 @@ export function paintFace(face: Face, canvas: HTMLCanvasElement, longest = 2048)
     for (const line of all) line.forEach(([x, y], i) => (i ? c.lineTo(x * k, -y * k) : c.moveTo(x * k, -y * k)))
     c.stroke()
   }
+  // Letters without a drawing here (another alphabet) are those of the computer, in the same room.
+  const write = ({ text, height }: Label, width: number) => {
+    if (canWrite(text)) return lines(textStrokes(text, height), width)
+    c.font = `600 ${(height / 0.72) * k}px system-ui, sans-serif`
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText(text, 0, 0, textLength(text) * height * k)
+  }
   for (const m of face.marks) box(0, 0, 0, 0, 0, () => lines([m.line], m.width))
-  for (const l of face.labels) box(l.at[0], l.at[1], 0, 0, l.turn ? Math.PI / 2 : 0, () => lines(textStrokes(l.text, l.height), l.height * STROKE))
+  for (const l of face.labels) box(l.at[0], l.at[1], 0, 0, l.turn ? Math.PI / 2 : 0, () => write(l, l.height * STROKE))
   if (face.patch) {
     const p = face.patch
     box(p.at[0], p.at[1], p.rect[2] - p.rect[0], p.rect[3] - p.rect[1], 0, () => c.fill())
     c.globalCompositeOperation = 'multiply'
-    c.strokeStyle = '#00ffff'
-    box(p.at[0], p.at[1], 0, 0, p.turn ? Math.PI / 2 : 0, () => lines(textStrokes(p.text, p.height), p.height * 0.17))
+    c.strokeStyle = c.fillStyle = '#00ffff'
+    box(p.at[0], p.at[1], 0, 0, p.turn ? Math.PI / 2 : 0, () => write(p, p.height * 0.17))
   }
   // Where there is metal there is no ink.
   for (const [mode, paint] of [['multiply', '#00ffff'], ['lighter', '#00ff00']] as const) {

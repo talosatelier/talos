@@ -5,7 +5,7 @@ import { own } from './colours.ts'
 import { Matrix4 } from 'three'
 import type { Placed, Vec2, Vec3 } from '../types.ts'
 import { ink, plate, rounded, type Ink, type Solid } from './solid.ts'
-import { textLength, textStrokes } from './strokes.ts'
+import { canWrite, textLength, textStrokes } from './strokes.ts'
 
 /** The bare copper under a leg, gold plated. */
 export interface Pad { x: number; y: number; w: number; h: number; round?: boolean; turn?: number }
@@ -24,19 +24,25 @@ const COPPER = ink('#c4703c', 0.35, 1)
 const BAND = ink('#cfd1d4', 0.6)
 const BLACK = ink('#141518', 0.45)
 const GREEN = ink('#2c5b3f', 0.55)
-const LIGHTS: [RegExp, Ink][] = [[/green|verde/i, ink('#7fd695', 0.25)], [/red|roj/i, ink('#ee7a6c', 0.25)], [/blue|azul/i, ink('#83b4f2', 0.25)], [/./, ink('#f3ebc8', 0.25)]]
+const LIGHTS: [RegExp, Ink][] = [[/green|verde/i, ink('#7fd695', 0.25)], [/red|roj/i, ink('#ee7a6c', 0.25)], [/blue|azul/i, ink('#83b4f2', 0.25)]]
+/** One whose value says no colour, or says nothing. */
+const PLAIN_LIGHT = ink('#f3ebc8', 0.25)
 
 /** Takes +Y, where a strip goes, to the side `x` (-1 or 1) looks to; 0, backwards. */
 const quarterTurn = (x: number): Matrix4 => new Matrix4().makeRotationZ(x === 0 ? Math.PI : (-x * Math.PI) / 2)
 
-/** The marks of a chip: its value, if it fits, and the dot of pin 1. */
-function marks(s: Solid, w: number, h: number, z: number, value: string, dot = true): void {
+/** Those whose pin 1 is down on the left: their legs come out of their long sides, below and above. That of any other one, up on the left. */
+const PIN_1_BELOW = new Set(['SMD-4'])
+export const pinOneBelow = (name: string): boolean => PIN_1_BELOW.has(name.toUpperCase())
+
+/** The marks of a chip: its value, if it fits, and the dot of pin 1, up on the left or `below`. */
+function marks(s: Solid, w: number, h: number, z: number, value: string, dot: boolean | 'below' = true): void {
   const top = z + 0.012
   const text = value.trim().split(/\s/)[0] ?? ''
   const tall = Math.min(0.2 * h, (0.72 * w) / Math.max(1, textLength(text)))
-  if (text && Math.min(w, h) >= 2.4 && tall >= 0.28) s.strokes(textStrokes(text, tall), tall * 0.13, top, LASER)
+  if (text && canWrite(text) && Math.min(w, h) >= 2.4 && tall >= 0.28) s.strokes(textStrokes(text, tall), tall * 0.13, top, LASER)
   const r = Math.min(0.05 * Math.min(w, h), 0.28)
-  if (dot && Math.min(w, h) >= 1.2) s.moved(-w / 2 + 3 * r, h / 2 - 3 * r, 0, () => s.lathe([[r, top], [0, top]], 12, LASER))
+  if (dot && Math.min(w, h) >= 1.2) s.moved(-w / 2 + 3 * r, (dot === 'below' ? -1 : 1) * (h / 2 - 3 * r), 0, () => s.lathe([[r, top], [0, top]], 12, LASER))
 }
 
 const mould = (s: Solid, w: number, h: number, z0: number, z1: number, k: Ink = EPOXY): void => s.block([-w / 2, -h / 2, z0], [w / 2, h / 2, z1], Math.min(0.12, (z1 - z0) * 0.18, Math.min(w, h) * 0.08), k)
@@ -117,11 +123,11 @@ function power(s: Solid, [w, h, high]: Vec3, value: string): Pad[] {
 }
 
 /** A diode: two legs folded under it, and the band of its cathode, on the left. */
-function diode(s: Solid, [l, w, h]: Vec3, kind: 'folded' | 'straight'): Pad[] {
+function diode(s: Solid, [l, w, h]: Vec3, kind: 'folded' | 'straight', band = true): Pad[] {
   const lead = w * (kind === 'folded' ? 0.6 : 0.42)
   const body = kind === 'folded' ? l : l * 0.72
   mould(s, body * 0.94, w, h * 0.06, h)
-  s.box([-body * 0.3, 0, h + 0.002], [body * 0.13, w * 0.86, 0.02], 0, BAND)
+  if (band) s.box([-body * 0.3, 0, h + 0.002], [body * 0.13, w * 0.86, 0.02], 0, BAND)
   for (const x of [-1, 1]) {
     s.placed(quarterTurn(x), () => kind === 'folded'
       ? s.strip([[body * 0.44, h * 0.52], [l / 2 + 0.08, h * 0.52], [l / 2 + 0.08, 0.09], [l * 0.3, 0.09]], lead, 0.16, TIN)
@@ -130,11 +136,14 @@ function diode(s: Solid, [l, w, h]: Vec3, kind: 'folded' | 'straight'): Pad[] {
   return ends(l, lead, l * 0.2)
 }
 
-/** A capacitor of aluminium: its black foot, with two corners cut, the groove of its can, and the mark of the minus side on top. */
+/**
+ * A capacitor of aluminium: its black foot, with the two corners of the plus side cut, the groove of its can, and the mark of the minus side on
+ * top. Pin 1 is the plus, on the left, as in KiCad (CP_Elec_6.3x5.8) and in the photo of the Pololu D36V50F5.
+ */
 function aluminium(s: Solid, [l, w, h]: Vec3): Pad[] {
   const r = Math.min(l, w) / 2
   const foot = Math.max(0.5, h * 0.13)
-  s.prism(plate(l, w, [0, l * 0.18, l * 0.18, 0]), 0, foot, 0.08, BLACK)
+  s.prism(plate(l, w, [l * 0.18, 0, 0, l * 0.18]), 0, foot, 0.08, BLACK)
   const c = r * 0.95
   const lip = h * 0.05
   s.lathe([
@@ -142,7 +151,7 @@ function aluminium(s: Solid, [l, w, h]: Vec3): Pad[] {
     [c, h - c * 0.13], [c * 0.985, h - c * 0.07], [c * 0.94, h - c * 0.02], [c * 0.87, h], [c * 0.84, h - 0.03], [0, h - 0.03],
   ], 48, CAN)
   // The mark of the minus side, printed near the edge of its top.
-  s.block([-c * 0.8, -c * 0.24, h - 0.04], [-c * 0.42, c * 0.24, h - 0.012], 0, BLACK)
+  s.block([c * 0.42, -c * 0.24, h - 0.04], [c * 0.8, c * 0.24, h - 0.012], 0, BLACK)
   for (const x of [-1, 1]) s.box([x * (l / 2 + 0.12), 0, 0.12], [l * 0.16, l * 0.13, 0.2], 0.03, TIN)
   return [-1, 1].map((x) => ({ x: x * l * 0.42, y: 0, w: l * 0.42, h: l * 0.2 }))
 }
@@ -185,7 +194,7 @@ function tabbed(s: Solid, [a, b, h]: Vec3): Pad[] {
 }
 
 function light(s: Solid, [l, w, h]: Vec3, value: string): Pad[] {
-  const glow = LIGHTS.find(([say]) => say.test(value))![1]
+  const glow = LIGHTS.find(([say]) => say.test(value))?.[1] ?? PLAIN_LIGHT
   const t = l * 0.2
   s.box([0, 0, h * 0.18], [l * 0.98, w, h * 0.36], 0, CERAMIC)
   for (const x of [-1, 1]) s.box([x * (l / 2 - t / 2), 0, h * 0.2], [t, w * 1.01, h * 0.42], 0.03, GOLD)
@@ -230,7 +239,7 @@ const NAMED: Record<string, (s: Solid, size: Vec3, value: string) => Pad[]> = {
       s.block([-x / 2, -y / 2, 0.25], [x / 2, y / 2, h * 0.34], 0.03, GREEN)
       s.prism(rounded(x * 0.9, y * 0.9, 1), h * 0.34, h * 0.62, 0.12, STEEL)
       s.prism(rounded(x * 0.72, y * 0.72, 1), h * 0.62, h, 0.12, STEEL)
-      s.strokes(textStrokes(value, Math.min(1.6, (0.55 * x) / textLength(value))), 0.13, h + 0.012, LASER)
+      if (canWrite(value)) s.strokes(textStrokes(value, Math.min(1.6, (0.55 * x) / textLength(value))), 0.13, h + 0.012, LASER)
     } else {
       s.block([-x / 2, -y / 2, 0.22], [x / 2, y / 2, h * 0.45], 0.02, GREEN)
       s.box([0, 0, h * 0.72], [x * 0.99, y * 0.99, h * 0.56], 0.06, EPOXY)
@@ -251,10 +260,10 @@ const NAMED: Record<string, (s: Solid, size: Vec3, value: string) => Pad[]> = {
   },
   L4018: (s, size) => coil(s, size),
   'CAP-CAN': (s, size) => aluminium(s, size),
-  'CAP-TANT': (s, size) => {
-    const pads = diode(s, size, 'folded')
+  'CAP-TANT': (s, size) => { // with a band on its plus side, that is pin 1, on the left (CP_EIA-3528-21 of KiCad)
+    const pads = diode(s, size, 'folded', false)
     s.box([0, 0, size[2] * 0.53], [size[0] * 0.945, size[1] * 1.005, size[2] * 0.95], 0.1, ink('#e0a23a', 0.55))
-    s.box([size[0] * 0.33, 0, size[2] + 0.02], [size[0] * 0.13, size[1] * 0.9, 0.02], 0, ink('#8a4b1f', 0.6))
+    s.box([-size[0] * 0.33, 0, size[2] + 0.02], [size[0] * 0.13, size[1] * 0.9, 0.02], 0, ink('#8a4b1f', 0.6))
     return pads
   },
   CRYSTAL: (s, [x, y, h]) => {
@@ -281,7 +290,7 @@ const NAMED: Record<string, (s: Solid, size: Vec3, value: string) => Pad[]> = {
   'SMD-4': (s, [x, y, h]) => { // a relay of light: its four legs come out of its long sides, along Y
     const pads = [-1, 1].flatMap((i) => [-1, 1].map((j) => ({ x: i * 0.65, y: j * (y / 2 + 0.67), w: 1, h: 0.8 })))
     mould(s, x, y, 0.08, h)
-    marks(s, x, y, h, '')
+    marks(s, x, y, h, '', 'below') // pin 1 is the first of `pads`, as in the footprint of the TLP3317
     for (const i of [-1, 1]) for (const turn of [0, Math.PI]) s.moved(0, 0, 0, () => s.moved(i * 0.65, 0, 0, () => s.strip([[y / 2 - 0.05, h * 0.45], [y / 2 + 0.28, h * 0.45], [y / 2 + 0.5, 0.1], [y / 2 + 1, 0.1]], 0.4, 0.15, TIN)), turn)
     return pads
   },
@@ -300,7 +309,7 @@ const FAMILIES: [RegExp, Family][] = [
     const pads = chip(s, size, CERAMIC, RESISTIVE)
     const text = value.trim().split(/\s/)[0] ?? ''
     const tall = Math.min(size[1] * 0.42, (size[0] * 0.5) / Math.max(0.6, textLength(text)))
-    if (size[1] >= 1.2 && text.length <= 5 && tall >= 0.25) s.strokes(textStrokes(text, tall), tall * 0.14, size[2] * 0.99 + 0.01, BAND)
+    if (canWrite(text) && size[1] >= 1.2 && text.length <= 5 && tall >= 0.25) s.strokes(textStrokes(text, tall), tall * 0.14, size[2] * 0.99 + 0.01, BAND)
     return pads
   }],
   [/^C\d{4}$/, (s, size) => chip(s, size, DIELECTRIC, null)],
@@ -335,13 +344,16 @@ const FAMILIES: [RegExp, Family][] = [
 /** Those that have a drawing of their own; any other one, by its family or as a block. */
 export const PACKAGES = Object.keys(NAMED)
 
+const MOST_LEGS = 1000
+
 /** Draws a package and says the pads it stands on. One that is not known is a block of its size. */
 export function drawPackage(s: Solid, p: Pick<Placed, 'package' | 'size_mm' | 'value'>): Pad[] {
   const name = p.package.toUpperCase()
   const named = own(NAMED, name)
   if (named) return named(s, p.size_mm, p.value)
   const count = Number(/(\d+)$/.exec(name)?.[1] ?? 0)
-  const family = FAMILIES.find(([say]) => say.test(name))?.[1]
+  // A name is any text: one that asked for a million legs would be drawn for minutes. The biggest there are have some 300.
+  const family = count <= MOST_LEGS || /^(R|C|L|LED)\d{4}$/.test(name) ? FAMILIES.find(([say]) => say.test(name))?.[1] : undefined
   if (family) return family(s, p.size_mm, p.value, count)
   const [x, y, h] = p.size_mm
   mould(s, x, y, 0, h)

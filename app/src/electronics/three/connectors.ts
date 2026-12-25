@@ -2,10 +2,12 @@
 // frame of the connector (`mouthOf`): its ways along X, the mouth at z = 0 and the plug coming out towards Z. No brand is written on them.
 //
 // Their measures are those of the drawings: the solids that come with the boards of the library (PH, ZH, GH, XT30 and XT90) and, where there is
-// none, the footprints of KiCad (SH, EH, XH and XT60), which are drawn from the sheet of each maker.
+// none, the footprints of KiCad (SH, EH, XH and XT60), which are drawn from the sheet of each maker. Not all of them: the screw terminals, the
+// moulds of the USB plugs, how much is seen of each plug (`out`), the hood behind an XT60 and the groove of the plug of an XT follow no
+// drawing, and the page says so (`approximate`).
 
 import * as THREE from 'three'
-import type { Connector, Vec2, Vec3 } from '../types.ts'
+import type { Connector, Part, Vec2, Vec3 } from '../types.ts'
 import type { Pad } from './packages.ts'
 import { own } from './colours.ts'
 import { circle, ink, inset, rounded, soften, type Ink, type Solid } from './solid.ts'
@@ -25,7 +27,7 @@ const GOLD = ink('#e3bd62', 0.28, 1)
 const BORE = ink('#2a2208', 0.7)
 const GREEN = ink('#2f8055', 0.5)
 const RING = ink('#ffffff', 0.45, 0, 1)
-const SLEEVES: Record<'red' | 'blue' | 'yellow', Ink> = { red: ink('#c8323a', 0.4), blue: ink('#2c62b8', 0.4), yellow: ink('#d8b02a', 0.4) }
+const SLEEVES: Record<'red' | 'blue' | 'yellow' | 'grey', Ink> = { grey: ink('#8d9096', 0.4), red: ink('#c8323a', 0.4), blue: ink('#2c62b8', 0.4), yellow: ink('#d8b02a', 0.4) }
 
 /** Where a connector is soldered. `row`: from its mouth, or from its contacts if it stands up, to the row of their pads, of size `pad`; `hold`: to
  * the two that keep it down, `beside` the last contact and of size `tab`. Without them, its contacts go through the board. */
@@ -62,14 +64,43 @@ const kind = (k: Connector): 'jst' | 'xt' | 'header' | 'pads' | 'screw' | 'usb' 
   return /^(usb|micro-usb|mini-usb)/.test(f) ? 'usb' : 'none'
 }
 
+/** The only way of a connector that its part says is ground, or null: there is none, or there are several. */
+export function groundOf(part: Pick<Part, 'pins'>, k: Connector): number | null {
+  const ways = Array.from({ length: k.ways }, (_, i) => i + 1).filter((way) => part.pins.some((p) => p.function === 'ground' && p.id === `${k.id}.${way}`))
+  return ways.length === 1 ? ways[0]! : null
+}
+
+/** If it is an XT that cannot be drawn with its polarity: which of its two ways is the ground is not said. */
+export const unkeyed = (part: Pick<Part, 'pins'>, k: Connector): boolean => kind(k) === 'xt' && (k.ways !== 2 || groundOf(part, k) === null)
+
+/** If the shape it is drawn with follows no drawing of its maker. */
+export const approximate = (k: Connector): boolean => kind(k) === 'screw' || (kind(k) === 'usb' && family(k) !== 'usb-c') || family(k) === 'XT60'
+
+/** If nobody draws its body: not the page, that only does it on a board and of the families it knows, nor its part, with a shape within `FAR_MM` of it. */
+export function unshaped(k: Connector, { board, shapes }: Pick<Part, 'board' | 'shapes'>): boolean {
+  const what = kind(k)
+  if (/^leads/.test(k.family) || what === 'pads') return false
+  if (board !== null && what !== 'none' && !(what === 'usb' && family(k) !== 'usb-c') && !(what === 'screw' && Math.abs(k.out[2]) >= 0.5)) return false
+  return !shapes.some((s) => {
+    const half = s.kind === 'box' ? s.size_mm.map((v) => Math.abs(v) / 2) : s.axis.map((a) => (Math.abs(a) * s.length_mm + Math.sqrt(Math.max(0, 1 - a * a)) * s.d_mm) / 2)
+    return Math.hypot(...[0, 1, 2].map((i) => Math.max(0, Math.abs(k.at[i]! - s.at[i]!) - half[i]!))) <= FAR_MM
+  })
+}
+/** The same as in the rule `contact_in_the_air` (workers/…/electronics/rules.py). */
+const FAR_MM = 5
+
 /**
- * What goes into an XT, and the hole it goes into: with the two corners cut on the side of its last way. In those of Amass that is the
- * negative one, whatever the side of the board it lies on: with it, a plug only goes in one way. `less`: how much smaller than the housing.
+ * What goes into an XT, and the hole it goes into: with the two corners cut on the side of its ground, `minus`. That is the negative pole in
+ * those of Amass (XT60-M, XT30UPB-F: their footprints in KiCad), whichever way it is numbered: with it, a plug only goes in one way. If it is
+ * not known which one it is, no corner is cut: a polarity made up is worse than none. `less`: how much smaller than the housing.
  */
-function xtOutline(k: Connector, less: number): Vec2[] {
+function xtOutline(k: Connector, less: number, minus: number | null): Vec2[] {
   const { wide, high } = XT[family(k)]!
   const [x, y, cut] = [wide / 2 - less, high / 2 - less, high * 0.21]
-  return soften([[-x, -y], [x - cut, -y], [x, -y + cut], [x, y - cut], [x - cut, y], [-x, y]], high * 0.08)
+  const side = minus === null || k.ways !== 2 ? 0 : Math.sign(wayAt(k, minus)[0])
+  if (side === 0) return soften([[-x, -y], [x, -y], [x, y], [-x, y]], high * 0.08)
+  const right = soften([[-x, -y], [x - cut, -y], [x, -y + cut], [x, y - cut], [x - cut, y], [-x, y]], high * 0.08)
+  return side > 0 ? right : right.map(([a, b]): Vec2 => [-a, b]).reverse()
 }
 
 /** The housing that lies on a board, seen from its mouth: a block with its two upper edges round. Which way it goes is only seen in its hole. */
@@ -94,15 +125,16 @@ interface Foot { x: number; z: number; w: number; h: number; round?: boolean }
 
 /**
  * Draws the half on the board. `high`: from the board to the middle of its contacts, or to its mouth if it stands up. `lying`: the plug goes in
- * along the board, whose top is then towards Y (the caller turns it if it has to). `flip`: turned half a turn for that.
+ * along the board, whose top is then towards Y (the caller turns it if it has to). `flip`: turned half a turn for that. `minus`: the way that
+ * is ground (`groundOf`).
  */
-export function drawSocket(s: Solid, k: Connector, high: number, lying: boolean, flip: boolean): Foot[] {
+export function drawSocket(s: Solid, k: Connector, high: number, lying: boolean, flip: boolean, minus: number | null): Foot[] {
   const ways = Array.from({ length: k.ways }, (_, i) => wayAt(k, i + 1)).map(([x, y]): Vec2 => (flip ? [-x, -y] : [x, y]))
   const row = Math.max(...ways.map(([x]) => x)) * 2
   switch (kind(k)) {
     case 'jst': return jstSocket(s, JST[family(k)]!, ways, row, high, lying)
-    case 'xt': return xtSocket(s, k, ways, high, lying, flip)
-    case 'header': return header(s, ways, high)
+    case 'xt': return xtSocket(s, k, ways, high, lying, flip, minus)
+    case 'header': return header(s, ways, high, lying)
     case 'pads': {
       const d = k.ways === 1 ? 4.6 : Math.min(k.pitch_mm * 0.74, 1.9)
       return ways.map(([x, y]) => ({ x, z: y, w: d, h: d, round: true }))
@@ -204,13 +236,13 @@ function jstSocket(s: Solid, h: Housing, ways: Vec2[], row: number, high: number
   return feet
 }
 
-function xtSocket(s: Solid, k: Connector, ways: Vec2[], high: number, lying: boolean, flip: boolean): Foot[] {
+function xtSocket(s: Solid, k: Connector, ways: Vec2[], high: number, lying: boolean, flip: boolean, minus: number | null): Foot[] {
   const x = XT[family(k)]!
   const turned = (o: Vec2[]): Vec2[] => (flip ? o.map(([a, b]): Vec2 => [-a, -b]) : o)
-  const hole = turned(xtOutline(k, x.wall))
+  const hole = turned(xtOutline(k, x.wall, minus))
   if (!lying) { // the one with holes, standing up on its foot
     const [bore, foot] = [x.pin * 0.72, -high + Math.min(3.4, high * 0.4)]
-    s.prism(turned(xtOutline(k, -0.1)), -high, foot, 0.12, YELLOW)
+    s.prism(turned(xtOutline(k, -0.1, minus)), -high, foot, 0.12, YELLOW)
     s.prism(hole, foot - 0.05, 0, 0.12, YELLOW, ways.map(([a, b]) => circle(a, b, bore, 20)), YELLOW)
     for (const [a, b] of ways) s.moved(a, b, 0, () => s.lathe([[bore * 0.98, -0.25], [bore * 0.72, -0.3], [bore * 0.72, -high * 0.36]], 20, GOLD))
     return ways.map(([a, b]) => ({ x: a, z: b, w: x.pin * 1.9, h: x.pin * 1.9, round: true }))
@@ -268,7 +300,18 @@ function hood(s: Solid, outline: Vec2[], from: number, long: number, high: numbe
   s.lid(ring(1).map(([x, y]): Vec2 => [x, y]), from - long, false, k)
 }
 
-function header(s: Solid, ways: Vec2[], high: number): Foot[] {
+/** Pins of a square section. Lying down (PinHeader_1x03_P2.54mm_Horizontal of KiCad), 6 mm of them, their plastic and the elbow, one row behind the other. */
+function header(s: Solid, ways: Vec2[], high: number, lying: boolean): Foot[] {
+  if (lying) {
+    const rows = [...new Set(ways.map(([, y]) => y))].sort((a, b) => a - b)
+    return ways.map(([x, y]) => {
+      const back = -10.04 - 2.54 * rows.indexOf(y)
+      s.box([x, y, -7.27], [2.52, 2.52, 2.54], 0.28, BLACK)
+      s.block([x - 0.32, y - 0.32, back - 0.32], [x + 0.32, y + 0.32, 0], 0.14, GOLD)
+      s.block([x - 0.32, -high, back - 0.32], [x + 0.32, y, back + 0.32], 0.1, GOLD)
+      return { x, z: back, w: 1.8, h: 1.8, round: true }
+    })
+  }
   const foot = Math.min(2.5, high * 0.4)
   for (const [x, y] of ways) {
     s.box([x, y, -high + foot / 2], [2.52, 2.52, foot], 0.28, BLACK)
@@ -324,9 +367,9 @@ export interface End { way: number; d: number; awg: number | null; owner: number
 
 /**
  * Draws what there is on the end of a cable. `owner`: its row in the table of the cables; the ring of a dupont and the solder of a pad are of
- * their own wire. `high`: from the board to the mouth of a connector that stands up, or null.
+ * their own wire. `high`: from the board to the mouth of a connector that stands up, or null. `minus`: the way that is ground (`groundOf`).
  */
-export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: number, high: number | null): void {
+export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: number, high: number | null, minus: number | null): void {
   if (ends.length === 0) return
   const straight = Math.min(...ends.map((e) => e.straight))
   const far = (wanted: number): number => Math.max(0.6, Math.min(wanted, straight))
@@ -360,7 +403,7 @@ export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: nu
       const out = far(x.out)
       // On a board, lying, the plug goes into the shell; on one that stands up, it is the shell that goes over, down to its foot.
       const over = high === null ? 0 : 0.55
-      const [body, tail, waist] = [xtOutline(k, high === null ? x.wall + 0.08 : -over), xtOutline(k, 0.12 - over), xtOutline(k, 0.42 - over)]
+      const [body, tail, waist] = [xtOutline(k, high === null ? x.wall + 0.08 : -over, minus), xtOutline(k, 0.12 - over, minus), xtOutline(k, 0.42 - over, minus)]
       s.prism(body, high === null ? -x.deep * 0.6 : -Math.max(0.5, high - Math.min(3.4, high * 0.4) - 0.1), out * 0.12, 0, YELLOW)
       // What the fingers take: a rim, a groove and the part that the wires come out of.
       s.prism(tail, out * 0.1, out * 0.34, out * 0.03, YELLOW)
@@ -400,7 +443,8 @@ export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: nu
       for (const e of ends) {
         const r = e.d / 2
         const long = far(6.5)
-        const colour = e.awg !== null && e.awg <= 12 ? 'yellow' : e.awg !== null && e.awg <= 16 ? 'blue' : 'red'
+        // Its colour says the gauge it is for: of a wire whose gauge nobody has said, it says nothing.
+        const colour = e.awg === null ? 'grey' : e.awg <= 12 ? 'yellow' : e.awg <= 16 ? 'blue' : 'red'
         s.owner = e.owner
         s.moved(...wayAt(k, e.way), () => {
           s.lathe([[r * 1.2, -0.4], [r * 1.2, 0.5], [r * 1.65, 0.7], [r * 1.65, long * 0.75], [r * 1.35, long], [r * 1.02, long]], 20, (i) => (i < 2 ? TIN : SLEEVES[colour]))

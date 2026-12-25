@@ -3,8 +3,9 @@
 
 import type { Connector, Design, Part, Vec2, Vec3, Wire } from '../types.ts'
 import { own } from './colours.ts'
-import { drawPlug, type End } from './connectors.ts'
+import { drawPlug, groundOf, type End } from './connectors.ts'
 import { frameOf, mouthOf, splitPin, wayAt, wayOf } from './places.ts'
+import type { Remark } from './remarks.ts'
 import { ink, Solid } from './solid.ts'
 
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
@@ -15,10 +16,17 @@ const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0
 const long = (a: Vec3): number => Math.hypot(...a)
 const unit = (a: Vec3): Vec3 => times(1 / (long(a) || 1), a)
 
+/** The points of a path without those that are on top of the one before. Less than two: it has not been traced. */
+export function traced(path: readonly Vec3[]): Vec3[] {
+  const out: Vec3[] = []
+  for (const p of path) if (out.length === 0 || long(sub(p, out.at(-1)!)) > 1e-4) out.push(p)
+  return out
+}
+
 /** The line through the points, smooth, with a point at least every `step` where it bends and fewer where it goes straight. It goes through them all. */
 export function smoothed(path: readonly Vec3[], step: number): Vec3[] {
-  const clean = path.filter((p, i) => i === 0 || long(sub(p, path[i - 1]!)) > 1e-4)
-  if (clean.length < 3) return [...clean]
+  const clean = traced(path)
+  if (clean.length < 3) return clean
   const out: Vec3[] = [clean[0]!]
   for (let i = 0; i < clean.length - 1; i++) {
     const [p1, p2] = [clean[i]!, clean[i + 1]!]
@@ -88,8 +96,17 @@ export function straightRun(path: readonly Vec3[], out: Vec3, off: number): numb
 export function turnsOf(a: readonly Vec3[], b: readonly Vec3[]): number {
   const f = framesOf(a)
   let [sum, last] = [0, null as number | null]
+  // Two paths of thousands of points: each one is looked for near where the last one was, and not in the whole of the other wire.
+  const reach = a.length * b.length > 1e6 ? 64 + 4 * Math.ceil(b.length / a.length) : b.length
+  let here = -1
   for (const p of f) {
-    const near = b.reduce((m, q) => (long(sub(q, p.at)) < long(sub(m, p.at)) ? q : m))
+    let best = Infinity
+    const [from, to] = here < 0 ? [0, b.length] : [Math.max(0, here - reach), Math.min(b.length, here + reach + 1)]
+    for (let i = from; i < to; i++) {
+      const off = long(sub(b[i]!, p.at))
+      if (off < best) [best, here] = [off, i]
+    }
+    const near = b[here]!
     const d = sub(near, p.at)
     const angle = Math.atan2(dot(d, p.up), dot(d, p.side))
     if (last !== null) sum += Math.atan2(Math.sin(angle - last), Math.cos(angle - last))
@@ -98,12 +115,18 @@ export function turnsOf(a: readonly Vec3[], b: readonly Vec3[]): number {
   return Math.abs(sum) / (2 * Math.PI)
 }
 
+/** How many points are drawn in each turn of a wire around the others. */
+const PER_TURN = 26
+const lengthOf = (l: readonly Vec3[]): number => l.reduce((sum, p, i) => sum + (i ? long(sub(p, l[i - 1]!)) : 0), 0)
+/** How many points all the wires of a cable need to be drawn wound. */
+export const pointsToWind = (paths: readonly (readonly Vec3[])[], pitch: number): number => paths.length * Math.max(...paths.map((p) => p.length), Math.ceil((Math.max(...paths.map(lengthOf)) / pitch) * PER_TURN))
+
 /** The wires of a twisted cable, wound around the line that goes between them. Their ends stay where they were. */
 export function twisted(paths: readonly (readonly Vec3[])[], d: number, pitch: number): Vec3[][] {
   const n = paths.length
   const lines = paths.map((p) => smoothed(p, 2))
-  const reach = Math.max(...lines.map((l) => l.reduce((sum, p, i) => sum + (i ? long(sub(p, l[i - 1]!)) : 0), 0)))
-  const count = Math.max(...lines.map((l) => l.length), Math.ceil((reach / pitch) * 26), 24)
+  const reach = Math.max(...lines.map(lengthOf))
+  const count = Math.max(...lines.map((l) => l.length), Math.ceil((reach / pitch) * PER_TURN), 24)
   const even = lines.map((l) => resample(l, count))
   const middle = Array.from({ length: count }, (_, i) => times(1 / n, even.reduce<Vec3>((s, l) => add(s, l[i]!), [0, 0, 0])))
   const frames = framesOf(middle)
@@ -211,13 +234,35 @@ export function drawTube(s: Solid, line: readonly Vec3[], d: number, sides: numb
 export interface Plug { component: string; connector: string; wires: string[] }
 export interface CablesDrawn {
   solid: Solid
+  /** What is not drawn as the design says it. */
+  said: Remark[]
   /** The columns of the table: first the wires, in the order of the design, and then the plugs. */
   wires: { id: string; net: string; from: string; to: string; length: number }[]
   plugs: Plug[]
 }
 
+/**
+ * How many points are drawn at most. Each one is a ring of 10 to 20 sides, some 1.5 kB while it is worked out: these are a quarter of a
+ * gigabyte and about a second, and the biped of the examples, with its 98 wires, needs a twentieth part. Without a limit, a diameter
+ * written in metres took all the memory of the page.
+ */
+export const MOST = { wound: 40_000, lines: 100_000 }
+
+/** How many points each path may have so that all of them together are not over `most`: the short ones stay whole. */
+export function shareOf(counts: readonly number[], most: number): number {
+  let [left, still] = [most, counts.length]
+  for (const n of [...counts].sort((a, b) => a - b)) {
+    if (n * still > left) return Math.max(2, Math.floor(left / still))
+    left -= n
+    still--
+  }
+  return Infinity
+}
+const thinned = (line: Vec3[], most: number): Vec3[] => (line.length <= most ? line : Array.from({ length: most }, (_, i) => line[Math.round((i * (line.length - 1)) / (most - 1))]!))
+
 export function drawCables(design: Design, parts: Record<string, Part>): CablesDrawn {
   const solid = new Solid()
+  const said: Remark[] = []
   const components = new Map(design.components.map((c) => [c.id, c]))
   const connectorOf = (id: string): { k: Connector; part: Part } | null => {
     const [component, pin] = splitPin(id)
@@ -226,22 +271,50 @@ export function drawCables(design: Design, parts: Record<string, Part>): CablesD
     const k = way && part?.connectors.find((x) => x.id === way[0])
     return k && part ? { k, part } : null
   }
-  const paths = new Map(design.wires.map((w) => [w.id, w.path_mm]))
+  const lines = new Map(design.wires.map((w) => [w.id, traced(w.path_mm)]))
+  for (const [id, line] of lines) if (line.length < 2) said.push({ why: 'untraced', kind: 'wire', id })
+  const wound = new Set<string>()
+  let room = MOST.wound
   for (const cable of design.cables.filter((c) => c.twisted)) {
-    const mine = design.wires.filter((w) => w.cable === cable.id && w.path_mm.length >= 2)
+    const mine = design.wires.filter((w) => w.cable === cable.id && lines.get(w.id)!.length >= 2)
     if (mine.length < 2 || !sameWay(mine)) continue
-    const d = Math.max(...mine.map((w) => w.d_mm))
-    if (turnsOf(mine[0]!.path_mm, mine[1]!.path_mm) >= 0.7) continue // they are wound already
-    twisted(mine.map((w) => w.path_mm), d, 14 * d).forEach((p, i) => paths.set(mine[i]!.id, p))
+    const its = mine.map((w) => lines.get(w.id)!)
+    const pitch = 14 * Math.max(...mine.map((w) => w.d_mm))
+    const need = pointsToWind(its, pitch)
+    if (need <= MOST.wound && turnsOf(its[0]!, its[1]!) >= 0.7) continue // they are wound already
+    if (need > room) {
+      said.push({ why: 'untwisted', kind: 'cable', id: cable.id })
+      continue
+    }
+    try {
+      twisted(its, pitch / 14, pitch).forEach((p, i) => { lines.set(mine[i]!.id, p); wound.add(mine[i]!.id) })
+      room -= need
+    } catch {
+      said.push({ why: 'untwisted', kind: 'cable', id: cable.id })
+    }
   }
+  // Those that are not wound share what there is; one of those would be another thing with less points. Before and after they are smoothed.
+  const plain = design.wires.filter((w) => !wound.has(w.id))
+  const cut = new Set<string>()
+  const share = (): void => {
+    const most = shareOf(plain.map((w) => lines.get(w.id)!.length), MOST.lines)
+    for (const w of plain) {
+      const line = lines.get(w.id)!
+      if (line.length > most) { lines.set(w.id, thinned(line, most)); cut.add(w.id) }
+    }
+  }
+  share()
+  for (const w of design.wires) lines.set(w.id, smoothed(lines.get(w.id)!, Math.max(0.8, w.d_mm * 0.7)))
+  share()
+  for (const id of cut) said.push({ why: 'thinned', kind: 'wire', id })
   const plugs = new Map<string, Plug & { ends: End[]; k: Connector; part: Part }>()
   const wires = design.wires.map((w, row) => {
-    const path = paths.get(w.id)!
-    const line = smoothed(path, Math.max(0.8, w.d_mm * 0.7))
+    const line = lines.get(w.id)!
     const ends = [w.from, w.to].map((id) => connectorOf(id)) as [ReturnType<typeof connectorOf>, ReturnType<typeof connectorOf>]
     solid.owner = row
     const soldered = (e: ReturnType<typeof connectorOf>): number => (e && /^pads/.test(e.k.family) ? BARE_MM + w.d_mm * 0.35 : 0)
-    const length = line.length > 1 ? drawTube(solid, line, w.d_mm, w.d_mm >= 3 ? 20 : w.d_mm >= 1.6 ? 14 : 10, [soldered(ends[0]), soldered(ends[1])]) : 0
+    let length = 0
+    if (line.length > 1 && !solid.attempt(() => { length = drawTube(solid, line, w.d_mm, w.d_mm >= 3 ? 20 : w.d_mm >= 1.6 ? 14 : 10, [soldered(ends[0]), soldered(ends[1])]) })) said.push({ why: 'failed', kind: 'wire', id: w.id })
     ;[w.from, w.to].forEach((id, i) => {
       const e = ends[i]
       if (!e || line.length < 2) return
@@ -263,9 +336,10 @@ export function drawCables(design: Design, parts: Record<string, Part>): CablesD
     const board = p.part.board
     const standing = Math.abs(p.k.out[2]) > 0.5
     const high = board && standing ? (p.k.out[2] > 0 ? p.k.at[2] : -p.k.at[2] - board.thickness_mm) : null
-    solid.placed(frameOf(components.get(p.component)!).multiply(mouthOf(p.k)), () => drawPlug(solid, p.k, p.ends, design.wires.length + i, high))
+    const place = frameOf(components.get(p.component)!).multiply(mouthOf(p.k))
+    if (!solid.attempt(() => solid.placed(place, () => drawPlug(solid, p.k, p.ends, design.wires.length + i, high, groundOf(p.part, p.k))))) said.push({ why: 'failed', kind: 'connector', id: `${p.component}:${p.connector}` })
   })
-  return { solid, wires, plugs: [...plugs.values()].map(({ component, connector, wires: w }) => ({ component, connector, wires: w })) }
+  return { solid, said, wires, plugs: [...plugs.values()].map(({ component, connector, wires: w }) => ({ component, connector, wires: w })) }
 }
 
 /** The wires of a cable go from the same place to the same place, and start on the same side. */

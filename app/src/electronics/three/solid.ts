@@ -47,6 +47,22 @@ export class Solid {
     this.at = this.stack.pop()!
   }
 
+  /** Runs `draw`; if it fails, what it had drawn is taken away and everything is as it was. Says if it went well. */
+  attempt(draw: () => void): boolean {
+    const lists = [this.position, this.normal, this.colour, this.finish, this.index, this.wire, this.along]
+    const [had, at, deep, owner] = [lists.map((l) => l.length), this.at, this.stack.length, this.owner]
+    try {
+      draw()
+      return true
+    } catch {
+      lists.forEach((l, i) => { l.length = had[i]! })
+      this.at = at
+      this.stack.length = deep
+      this.owner = owner
+      return false
+    }
+  }
+
   moved(x: number, y: number, z: number, draw: () => void, turn = 0): void {
     this.placed(new THREE.Matrix4().makeRotationZ(turn).setPosition(x, y, z), draw)
   }

@@ -10,7 +10,7 @@ import { drawCables, drawTube, framesOf, smoothed, straightRun, turnsOf, twisted
 import { colourOf, FUNCTION_COLOURS, FUNCTIONS, inkOn, own } from '../../src/electronics/three/colours.ts'
 import { creased } from '../../src/electronics/three/crease.ts'
 import { Ghost, GHOST_MAX, GHOST_MIN, ORDER, skinOpacity } from '../../src/electronics/three/ghost.ts'
-import { drawPlug, drawSocket } from '../../src/electronics/three/connectors.ts'
+import { drawPlug, drawSocket, groundOf } from '../../src/electronics/three/connectors.ts'
 import { bandsOf, drawResistor, isResistor } from '../../src/electronics/three/model.ts'
 import { drawPackage } from '../../src/electronics/three/packages.ts'
 import { boundsOf, frameOf, mouthOf, still, wayAt } from '../../src/electronics/three/places.ts'
@@ -374,8 +374,8 @@ test('a family, a package, a part or a function called as something of every obj
     for (const lying of [true, false]) {
       const k: Connector = { ...pads, family: name, ways: 3 }
       const both = new Solid()
-      drawSocket(both, k, 2, lying, false)
-      drawPlug(both, k, [1, 2, 3].map((way) => ({ way, d: 1.3, awg: 26, owner: way, straight: 6 })), 0, 2)
+      drawSocket(both, k, 2, lying, false, null)
+      drawPlug(both, k, [1, 2, 3].map((way) => ({ way, d: 1.3, awg: 26, owner: way, straight: 6 })), 0, 2, null)
       assert.ok([...both.position, ...both.normal].every(Number.isFinite), say)
       const board: Part = { ...small, connectors: [{ ...k, out: lying ? [1, 0, 0] : [0, 0, 1], along: [0, 1, 0] }], board: { ...small.board!, placed: [{ ...small.board!.placed[0]!, package: name }] } }
       const b = drawBoard(board, board.board!)
@@ -395,8 +395,8 @@ test('each family of connector is drawn whole, lying and standing up, with its p
       for (const lying of [true, false]) {
         const k: Connector = { ...pads, family, ways, pitch_mm: pitch, at: [0, 0, 2.6], out: lying ? [0, -1, 0] : [0, 0, 1], along: [1, 0, 0] }
         const [half, plug] = [new Solid(), new Solid()]
-        const feet = drawSocket(half, k, lying ? 2.6 : 6, lying, false)
-        drawPlug(plug, k, Array.from({ length: ways }, (_, i) => ({ way: i + 1, d: 1, awg: 26, owner: i, straight: 6 })), 0, lying ? null : 6)
+        const feet = drawSocket(half, k, lying ? 2.6 : 6, lying, false, 2)
+        drawPlug(plug, k, Array.from({ length: ways }, (_, i) => ({ way: i + 1, d: 1, awg: 26, owner: i, straight: 6 })), 0, lying ? null : 6, 2)
         const say = `${family} ${ways} ${lying ? 'lying' : 'standing'}`
         assert.ok(feet.length >= ways, say)
         for (const s of [half, plug]) assert.ok(s.triangles > 0 && s.position.every(Number.isFinite) && look(s).wrong === 0, `${say}: ${look(s).wrong} triangles look inwards`)
@@ -427,7 +427,7 @@ test('an XT has its cut corners at the negative pole, and each pole is where the
       const poles = [1, 2].map((way) => part.pins.find((p) => p.id === `${k.id}.${way}`)!.function)
       assert.deepEqual(poles, ['power', 'ground'], say)
       const plug = new Solid()
-      drawPlug(plug, k, [1, 2].map((way) => ({ way, d: 2, awg: 16, owner: way, straight: 9 })), 0, Math.abs(k.out[2]) > 0.5 ? k.at[2] : null)
+      drawPlug(plug, k, [1, 2].map((way) => ({ way, d: 2, awg: 16, owner: way, straight: 9 })), 0, Math.abs(k.out[2]) > 0.5 ? k.at[2] : null, groundOf(part, k))
       assert.equal(cutOf(plug), Math.sign(wayAt(k, 2)[0]), `${say}: the corners of its plug`)
       const side = lies[say]
       if (side === undefined) continue
