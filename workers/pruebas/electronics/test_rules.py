@@ -494,6 +494,22 @@ class EachRule(unittest.TestCase):
         self.b.wire("imu_1")["path_mm"] = [[x + 9, y, z] for x, y, z in self.b.wire("imu_1")["path_mm"]]
         self.breaks("wire_off_its_contact", "imu_1", level="warning")
 
+    def test_contact_in_the_air(self):
+        self.assertFalse(self.b.of("contact_in_the_air"))
+        plug, = self.b.parts["tattu-funfly-6s-1300"]["connectors"]
+        plug["at"] = [0, 0, plug["at"][2] + 22.7 + 8.1]             # over the box of the battery
+        self.breaks("contact_in_the_air", "battery", "battery:XT60.1", "battery:XT60.2", level="warning")
+
+    def test_contact_in_the_air_of_a_solid_is_not_known(self):
+        """It has a board, but what stands on it is in its solid, which the rules do not read."""
+        imu = self.b.parts["adafruit-4754-bno085"]
+        self.assertFalse([f for f in self.b.of("not_checkable") if "in the air" in f["text"]["en"]])
+        for k in imu["connectors"]:
+            k["at"][2] += 30
+        self.assertFalse(self.b.of("contact_in_the_air"))
+        found, = [f for f in self.b.of("not_checkable") if "in the air" in f["text"]["en"]]
+        self.assertEqual([a["id"] for a in found["at"]], ["imu"])
+
     def test_not_checkable(self):
         del self.b.components["knee_l"]["settings"]["max_power_w"]
         self.breaks("not_checkable", "knee_l", level="info")

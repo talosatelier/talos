@@ -155,6 +155,7 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 | `needed_pin_free` | a pin its part does not work without, joined to nothing, or alone on its line |
 | `pin_in_two_nets`, `wire_off_its_net`, `net_not_wired` | what the lines say and what the wires do are not the same |
 | `wire_off_its_contact` | a wire whose path ends over 5 mm from its contact (`warning`) |
+| `contact_in_the_air` | a contact that is used, over 5 mm from everything that is drawn of its part: its board, what is on it and its `shapes` (`warning`). On a board, a connector whose body the page draws brings it with it. Of a part with nothing drawn, or whose `model` has no board, it is not known, and `not_checkable` says so |
 | `bend_too_tight` | a wire that bends to less than 5 times its outside (`warning`) |
 | `not_checkable` | what has not been checked for lack of a figure, one line for each datum whatever the parts it is missing of; and the figures used that are assumed, that are not of the maker, or that do not say whose they are (`info`) |
 
@@ -179,7 +180,8 @@ Each one with its document, its revision and its place in it. **What has none of
 | Two terminations of 120 Ω, and 500 mm of CAN with a single one | [Documentation of moteus](https://github.com/mjbots/moteus/blob/5d9c6693123a68a71894b2b1acdaa12868313307/docs/reference/pinouts.md), commit `5d9c669`, «CAN Termination» |
 | The resistance: 1.7241·10⁻⁸ Ω·m at 20 °C, and the section of its gauge | [NBS Handbook 100](https://nvlpubs.nist.gov/nistpubs/Legacy/hb/nbshandbook100.pdf), 21 February 1966, page 3, and section 2.2, page 6. A stranded wire has a little more |
 | The efficiency of a regulator that says none, 85 % | **Assumed**, ours. `not_checkable` gives both figures, with it and as if it were linear |
-| Up to 5 % between the voltage a line says and the one it gets; up to 5 mm between a wire and its contact; pull-ups of 2.2 to 10 kΩ | **Assumed**, ours |
+| Up to 5 % between the voltage a line says and the one it gets; up to 5 mm between a wire and its contact, and between a contact and its part; pull-ups of 2.2 to 10 kΩ | **Assumed**, ours |
+| How far the body of a connector on a board goes back from its mouth, 27.5 mm of an XT90, 18.5 of an XT60 and 10 of the others; and up to 5.2 mm from the board to the middle of one that lies on it | **Assumed**, ours: a little more than what the page draws |
 
 ## The library
 
@@ -193,7 +195,7 @@ In a part of a project the three may be missing; in those of the library, not.
 
 **What is not a figure** says it too, in two fields that may be missing: `can_termination_from`, beside `can_termination`, with `origin`, `source`, `at` and `note` as in a
 figure (`not_published` and `not_read` go with a null), and which the rules look at in the same way; and `summary_from`, the list of the `source` and `at` of what the
-`summary` says, which no rule reads. The page does not read them yet, so no part of the library has them.
+`summary` says, which no rule reads.
 
 **Limits.** Each text, number and list of a part has the most it can be, the same in the schema and in the reader. Only the reader says that a direction is of length 1,
 that a `source` exists, that a package has up to 2000 legs, and the rest of what one field says of another.

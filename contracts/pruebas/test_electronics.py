@@ -13,8 +13,6 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS = ROOT / "contracts" / "electronics"
 TYPES = ROOT / "app" / "src" / "electronics" / "types.ts"
-# Fields that may be missing and that the page does not read yet: it does not open a part that has one, so none of the library may
-NOT_IN_THE_PAGE = {"summary_from", "can_termination_from"}
 LIBRARY = ROOT / "workers" / "talos_trabajadores" / "electronics" / "library"
 
 
@@ -99,7 +97,7 @@ class SameAsTheTypes(unittest.TestCase):
     def test_the_same_fields_and_the_same_needed(self):
         for name, s in self.places().items():
             with self.subTest(name):
-                self.assertEqual(set(s["properties"]) - NOT_IN_THE_PAGE, set(self.types[name]))
+                self.assertEqual(set(s["properties"]), set(self.types[name]))
                 self.assertEqual(set(s["required"]), {f for f, (loose, _) in self.types[name].items() if not loose})
                 self.assertFalse(s["additionalProperties"])
 
@@ -141,7 +139,7 @@ class SameAsTheTypes(unittest.TestCase):
                             (self.design["properties"]["cables"]["items"], t["Design"]["cables"]), (self.opened["properties"]["mechanics"]["items"], t["Opened"]["mechanics"])):
             with self.subTest(kind[1][:60]):
                 every, loose = names(kind[1])
-                self.assertEqual(set(place["properties"]) - NOT_IN_THE_PAGE, every)
+                self.assertEqual(set(place["properties"]), every)
                 self.assertEqual(set(place["required"]), every - loose)
 
     def test_shared_definitions_are_the_same(self):
@@ -167,11 +165,6 @@ class Library(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual([f"{e.json_path}: {e.message}" for e in self.valid.iter_errors(part)], [])
                 self.assertEqual(part["id"], name)
-
-    def test_none_has_what_the_page_does_not_read_yet(self):
-        for name, part in self.parts.items():
-            with self.subTest(name):
-                self.assertEqual(NOT_IN_THE_PAGE & {*part, *part["electrical"]}, set())
 
     def test_a_figure_without_its_origin_does_not_pass(self):
         part = self.parts["xl330-m288-t"]

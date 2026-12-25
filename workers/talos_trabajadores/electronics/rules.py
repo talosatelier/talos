@@ -9,6 +9,7 @@ from collections import Counter, defaultdict
 
 from . import RULES
 from .circuit import EFFICIENCY, PASSES, Circuit, Joined, in_rings, listed, over, tidy
+from .drawn import away
 from .harness import OVER, TIGHTEST, contact
 from .reading import Text
 
@@ -26,7 +27,7 @@ BUNDLED = {8: 23, 10: 16.5, 12: 11.5, 14: 8.5, 16: 6.5, 18: 5, 20: 3.7, 22: 2.5,
 # Termination», commit 5d9c6693123a68a71894b2b1acdaa12868313307.
 SHORT_BUS_MM = 500
 CLOSE = 0.05                                                        # how near the voltage a line says and the one it gets have to be: assumed, ours
-NEAR_MM = 5.0                                                       # how far from its contact a wire may end: assumed, ours
+NEAR_MM = 5.0                                                       # how far from its contact a wire may end, and a contact from its part: assumed, ours
 CONTACTS = ("switch", "estop")                                      # their `max_a` is what they break
 HANDS_ON = ("fuse", "switch", "estop", "connector")                 # they have nothing inside that needs a ground
 SOURCES = ("battery", "regulator", *PASSES)                          # their `max_a` is what they give or let through, not what they take
@@ -926,7 +927,7 @@ def _phases(c: Circuit) -> tuple[list, dict]:
             said.append(("driver", x, None, told, most, doubt(c, x, p.split(":")[1], c.pin[p]), [p]))
         for q in takes:
             if over(told or most, c.pin[q]["max_a"]):
-                said.append(("motor" if told is not None else "peak", owner(q), x, told or most, c.pin[q]["max_a"], doubt(c, owner(q), q.split(":")[1], c.pin[q]), [q]))
+                said.append(("told" if told is not None else "peak", owner(q), x, told or most, c.pin[q]["max_a"], doubt(c, owner(q), q.split(":")[1], c.pin[q]), [q]))
     out = []
     for (what, x, by, amps, most, sure), same in _alike(said, lambda a: a[:6]).items():
         (en, es), pins = both([c.name(x)]), [p for a in same for p in a[6]]
@@ -936,7 +937,7 @@ def _phases(c: Circuit) -> tuple[list, dict]:
                              f"A {es} se le ha dicho que dé {amps:g} A por fase (`max_phase_a`), y da {most:g} A{sure[1]}. Bájalo.", *light))
             continue
         who, who_es = both([c.name(by)])
-        if what == "motor":
+        if what == "told":
             out.append(found(f"{who} may give {amps:g} A by each phase to {en}, which takes {most:g} A{sure[0]}. Lower its `max_phase_a`.",
                              f"{who_es} puede dar {amps:g} A por fase a {es}, que aguanta {most:g} A{sure[1]}. Baja su `max_phase_a`.", *light, ("component", by)))
         else:
@@ -1167,6 +1168,39 @@ def wire_off_its_contact(c: Circuit):
 
 
 @rule("warning")
+def contact_in_the_air(c: Circuit):
+    """The page draws each wire up to its contact: if nothing of its part is there, it ends cut in the air. Only of the contacts that are used."""
+    used = defaultdict(lambda: defaultdict(list))                   # part → (connector, way) → its pins in the design
+    for p in dict.fromkeys((*(p for n in c.nets.values() for p in n["pins"]), *(w[e] for w in c.design["wires"] for e in ("from", "to")))):
+        if c.place(p) is not None:                                  # in its part, it is of a connector
+            x, way = p.split(":")
+            plug, i = way.rsplit(".", 1)
+            used[c.components[x]["part"]][plug, int(i)].append(p)
+    off = defaultdict(lambda: (0.0, []))                            # (part, connector) → (how far the farthest one is, their pins)
+    for ident, ways in used.items():
+        part = c.part[owner(next(iter(ways.values()))[0])]
+        far = away(part, list(ways))
+        for ((plug, _), pins), mm in zip(ways.items(), far or [math.inf] * len(ways)):
+            if mm <= NEAR_MM:
+                continue
+            if far is None or part["model"] is not None:            # its solid may be there
+                c.lack("drawn", *map(owner, pins))
+            else:
+                most, before = off[ident, plug]
+                off[ident, plug] = max(most, mm), before + pins
+    if not off:
+        return
+    en, es = some([(f"{a} ({plug}), {mm:.1f} mm", f"{b} ({plug}), {mm:.1f} mm") for (_, plug), (mm, pins) in sorted(off.items(), key=lambda a: -a[1][0])
+                   for a, b in [both([c.name(x) for x in dict.fromkeys(map(owner, pins))])]])
+    one = len(off) == 1
+    yield found(f"{'A connector is' if one else f'{len(off)} connectors are'} in the air, away from everything that is drawn of {'its part' if one else 'their parts'}: {en}. What is joined there ends "
+                f"where there is nothing, and the length of its wires is not the real one. Correct where the connector is (`at`), or draw what holds it (`shapes`). Up to {NEAR_MM:g} mm is taken as good (assumed).",
+                f"{'Un conector está' if one else f'{len(off)} conectores están'} en el aire, lejos de todo lo que hay dibujado de su pieza: {es}. Lo que va ahí acaba donde no hay nada, y el "
+                f"largo de sus hilos no es el de verdad. Corrige dónde está el conector (`at`), o dibuja lo que lo sujeta (`shapes`). Hasta {NEAR_MM:g} mm se da por bueno (supuesto).",
+                *(("component", x) for _, pins in off.values() for x in dict.fromkeys(map(owner, pins))), *(("pin", p) for _, pins in off.values() for p in pins))
+
+
+@rule("warning")
 def bend_too_tight(c: Circuit):
     tight = [(radius / (TIGHTEST * w["d_mm"]), radius, w) for w in c.design["wires"] if (radius := c.measured[w["id"]]["min_radius_mm"]) is not None
              and over(TIGHTEST * w["d_mm"], radius)]
@@ -1206,6 +1240,8 @@ LACKS = {
                     "No se sabe la dirección de {who} en el bus I2C: no se ha comprobado si hay dos con la misma."),
     "can_id": ("The CAN identifier of {who} is not said: whether two have the same one has not been checked. Say it in the settings (`can_id`).",
                "No se dice el identificador CAN de {who}: no se ha comprobado si hay dos con el mismo. Dilo en los ajustes (`can_id`)."),
+    "drawn": ("Of {who}, nothing is drawn, or only a solid that is not read: whether what is joined there ends in the air has not been looked at. Draw it in its part (`board` or `shapes`).",
+              "De {who} no hay nada dibujado, o solo un sólido que no se lee: no se ha mirado si lo que va ahí acaba en el aire. Dibújalo en su pieza (`board` o `shapes`)."),
     "servo_id": ("The identifier of {who} on the bus is not said: whether two have the same one has not been checked. Say it in the settings (`servo_id`).",
                  "No se dice el identificador de {who} en el bus: no se ha comprobado si hay dos con el mismo. Dilo en los ajustes (`servo_id`)."),
 }

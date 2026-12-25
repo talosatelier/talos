@@ -36,7 +36,8 @@ def part(ident, kind, pins, *links, volts=(None, None), amps=None, typical=None,
     electrical = {"supply_min_v": figure(volts[0]), "supply_max_v": figure(volts[1]), "supply_abs_max_v": figure(None), "typical_a": figure(typical), "max_a": figure(amps),
                   "can_termination": termination, **({"can_termination_from": {"origin": "source", "source": "sheet"}} if termination else {}), "i2c": i2c, **{k: more.pop(k) for k in ("linear", "efficiency") if k in more}}
     return {"format": "talos-electronic-part/1", "id": ident, "name": ident, "maker": "Me", "kind": kind, "summary": text("Made up"),
-            "drawn": {"by": "Me", "from": None, "licence": None, "note": None}, "model": None, "board": None, "shapes": [],
+            "drawn": {"by": "Me", "from": None, "licence": None, "note": None}, "model": None, "board": None,
+            "shapes": [{"kind": "box", "at": [-5, 5 * (len(ways) - 1), 0], "size_mm": [10, 10 * len(ways) + 50, 4], "radius_mm": 0, "colour": "#222222", "metal": False}],
             "connectors": [{"id": c, "family": "leads", "ways": n, "rows": 1, "at": [0, 10 * i, 0], "out": [1, 0, 0], "along": [0, 1, 0], "pitch_mm": 2.5}
                            for i, (c, n) in enumerate(ways.items())],
             "pins": pins, "banks": [{"name": text("All"), "left": [p["id"] for p in pins], "right": [], "verified": True}], "devices": [], "links": inside,
