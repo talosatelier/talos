@@ -27,7 +27,11 @@ SAID = {k: M.Text(*v) for k, v in {                                 # those of `
                      "«machining» no es una carpeta de este proyecto: no se escribe en ella."),
     "busy": ("Another plan of this project is being saved and does not end: try again.",
                 "Otro plan de este proyecto se está guardando y no acaba: prueba otra vez."),
-    "internal": ("TALOS has failed. The detail is in the log.", "TALOS ha fallado. El detalle está en el registro."),
+    # What it prints is not seen from the app: it says what whoever reads it can do.
+    "internal": ("Something has broken inside TALOS: the fault is ours, not yours. Your project is as it was. Try again; if it happens "
+                 "again, tell us at github.com/talosatelier/talos/issues which part it was and what you had chosen.",
+                 "Se ha roto algo dentro de TALOS: el fallo es nuestro, no tuyo. Tu proyecto está como estaba. Prueba otra vez; si vuelve a "
+                 "pasar, cuéntanos en github.com/talosatelier/talos/issues qué pieza era y qué habías elegido."),
 }.items()}
 
 

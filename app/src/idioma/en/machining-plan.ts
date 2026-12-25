@@ -190,6 +190,7 @@ export const MACHINING_PLAN: Traduccion<typeof ES> = {
   'machining.plan.exp.no.none': 'This plan has no file to run.',
   'machining.plan.exp.seeFaults': 'See the faults',
   'machining.plan.exp.dangers': 'Dangerous in this plan',
+  'machining.plan.exp.fromSheet': 'Cut it from a sheet with tabs',
   'machining.plan.exp.safety': 'Safety list',
   'machining.plan.exp.missing': { one: '{n} left to tick.', other: '{n} left to tick.' },
   'machining.plan.exp.before': 'These files are from before your changes: they do not have them. Generate again to have them.',

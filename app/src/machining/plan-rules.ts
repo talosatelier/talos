@@ -202,6 +202,13 @@ export const dangers = (plan: Plan): Danger[] => [
   ...plan.operations.flatMap((op) => op.notices.filter((n) => n.level === 'error' || n.code === 'dangerous_value').map((notice) => ({ op, notice }))),
 ]
 
+/**
+ * The notice of a vise that has no hold of the part and stops the plan, if there is one: it says itself to cut it from a sheet with tabs, and
+ * under it that is offered. The last one, if several setups say it.
+ */
+export const tabsWayOut = (plan: Plan): Notice | null => (plan.request.holding !== 'vise' ? null
+  : plan.notices.findLast((n) => n.level === 'error' && (n.code === 'round_outline' || n.code === 'short_grip')) ?? null)
+
 /** Where that is said: a step, or a whole setup. */
 export interface Place { op: Operation | null; setup: Setup | null }
 /** `times`: how many times the plan says the same. `see`: the step of the wizard where it is seen, null if all there is to see is what it says. */

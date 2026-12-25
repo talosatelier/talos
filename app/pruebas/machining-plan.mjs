@@ -3,6 +3,7 @@
 // numbers of cutting are only consistent with each other: they are not advice. Used by the stand-in program (machining-pega.mjs)
 // and by the stand-in bridge of the browser tests (navegador/puente-machining.ts).
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 
 const T = (en, es) => ({ en, es })
 /** The fingerprint of a part as the program would find it now; `moved`: someone has added a hole to it. */
@@ -384,3 +385,14 @@ export const leftOf = (files) => Buffer.from(JSON.stringify({
   format: 'talos-machining-files/1',
   files: [...files].filter(([file]) => file !== 'machining.json').map(([file, b]) => ({ file, bytes: b.length, sha256: createHash('sha256').update(b).digest('hex') })),
 }))
+
+/**
+ * A plan of the real program, as it left it: a spacer of Ø25 × 12 mm with a bore of 8, in acetal, on a 3018 and held in the vise, which has no
+ * hold of it. Only its `plan.json`; the id, the rules and the fingerprint of the part are those the stand-in gives.
+ */
+export function realSpacer() {
+  const plan = JSON.parse(readFileSync(new URL('./machining-spacer-in-a-vise.json', import.meta.url), 'utf8'))
+  Object.assign(plan, { id: planId(plan.request), rules: RULES })
+  plan.part.sha256 = shaOf(plan.request.part)
+  return { plan, files: new Map([['plan.json', Buffer.from(JSON.stringify(plan))]]) }
+}

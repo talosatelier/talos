@@ -1,9 +1,9 @@
-import { useEffect, useId, useState, type ReactElement, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useState, type ReactElement, type ReactNode } from 'react'
 import { IconoAviso, IconoDerecha } from '../componentes/iconos.tsx'
 import { numeroFijo, t } from '../idioma/idioma.ts'
 import { LevelMark, Notices, TouchOff } from './OperationDetail.tsx'
 import { duration, toolName } from './plan-names.ts'
-import { beforeCutting, beforeFile, dangers, dryRunLift, inRuns, runOrder, saidApart, toolChanges, toolsIn, touchOff, whyNoFiles, type Look, type Place } from './plan-rules.ts'
+import { beforeCutting, beforeFile, dangers, dryRunLift, inRuns, runOrder, saidApart, tabsWayOut, toolChanges, toolsIn, touchOff, whyNoFiles, type Look, type Place } from './plan-rules.ts'
 import { filesHeld, outdated, pending, requestOf, say, type Machining, type MachiningState } from './store.ts'
 import type { GcodeFile, Operation, Plan, Tool } from './types.ts'
 
@@ -44,7 +44,7 @@ export function ExportStep({ store, state, plan }: { store: Machining; state: Ma
             {why === 'simulation' && <button type="button" className="boton boton--contorno" onClick={() => store.go('simulate')} data-hace="plan-ver-fallos">{t('machining.plan.exp.seeFaults')}</button>}
           </div>
         )}
-        <Dangers store={store} plan={plan} />
+        <Dangers store={store} state={state} plan={plan} />
         <LookFirst store={store} plan={plan} />
 
         <fieldset className="plan-safety" disabled={why !== null || held !== null} data-plan-safety={missing}>
@@ -122,8 +122,12 @@ const NotCut = ({ plan }: { plan: Plan }): ReactElement => (
 const CostLine = ({ what, eur }: { what: string; eur: number }): ReactElement => <><dt>{what}</dt><dd>{numeroFijo(eur, 2)} €</dd></>
 
 /** What is dangerous in the plan, each with the way to its step: beside the button, it cannot be missed. */
-function Dangers({ store, plan }: { store: Machining; plan: Plan }): ReactElement | null {
+function Dangers({ store, state, plan }: { store: Machining; state: MachiningState; plan: Plan }): ReactElement | null {
+  const id = useId()
   const all = dangers(plan)
+  // If something else has been put since, the bar over the plan already offers to generate it again.
+  const wayOut = !outdated(state) && state.running === null && requestOf(state.draft, {}) !== null ? tabsWayOut(plan) : null
+  const drops = Object.keys(state.overrides).length > 0
   if (all.length === 0) return null
   return (
     <section className="plan-export__no" data-plan-dangers={all.length}>
@@ -132,10 +136,20 @@ function Dangers({ store, plan }: { store: Machining; plan: Plan }): ReactElemen
         const inside = (
           <>
             <LevelMark level="error" />
-            <span className="hallazgo__texto">{say(notice.text)}{op && <span className="plan-check__where">{t('machining.plan.sim.inOp', { n: op.n, title: say(op.title) })}</span>}</span>
+            <span id={notice === wayOut ? `${id}-why` : undefined} className="hallazgo__texto">{say(notice.text)}{op && <span className="plan-check__where">{t('machining.plan.sim.inOp', { n: op.n, title: say(op.title) })}</span>}</span>
           </>
         )
-        return op === null ? <div key={i} className="hallazgo" data-plan-danger={notice.code}>{inside}</div> : (
+        return op === null ? (
+          <Fragment key={i}>
+            <div className="hallazgo" data-plan-danger={notice.code}>{inside}</div>
+            {notice === wayOut && (
+              <>
+                {drops && <p id={`${id}-drops`} className="plan-text texto-3" data-plan-drops>{t('machining.generate.dropsChanges')}</p>}
+                <button type="button" className="boton boton--contorno" aria-describedby={drops ? `${id}-why ${id}-drops` : `${id}-why`} onClick={() => void store.cutFromSheet()} data-hace="plan-cut-from-sheet">{t('machining.plan.exp.fromSheet')}</button>
+              </>
+            )}
+          </Fragment>
+        ) : (
           <button
             key={i} type="button" className="hallazgo plan-check" data-plan-danger={notice.code} data-hace="plan-ir-al-paso"
             onClick={() => {

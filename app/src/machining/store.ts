@@ -441,6 +441,13 @@ export class Machining {
     await this.order({ do: 'plan', part: request.part }, { do: 'plan', ...request, part: seen === undefined ? request.part : { ...request.part, sha256: seen } })
   }
 
+  /** The same again, cut from a sheet with tabs. As when a part of the library asks for it, that is of this part: it is not kept as how the person holds things. */
+  async cutFromSheet(): Promise<void> {
+    if (this.state.running || this.now() - this.changed < QUIETO_MS) return
+    this.put({ draft: { ...this.state.draft, holding: 'tabs' } })
+    await this.generate()
+  }
+
   private async order(about: About, request: unknown): Promise<void> {
     if (this.state.running) return
     const turn = ++this.turn

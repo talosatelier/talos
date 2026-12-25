@@ -194,6 +194,7 @@ export const MACHINING_PLAN = {
   'machining.plan.exp.no.none': 'Este plan no tiene ningún fichero que correr.',
   'machining.plan.exp.seeFaults': 'Ver los fallos',
   'machining.plan.exp.dangers': 'Peligroso en este plan',
+  'machining.plan.exp.fromSheet': 'Sacarla de una plancha con puentes',
   'machining.plan.exp.safety': 'Lista de seguridad',
   'machining.plan.exp.missing': { one: 'Falta {n} por marcar.', other: 'Faltan {n} por marcar.' },
   'machining.plan.exp.before': 'Estos ficheros son de antes de tus cambios: no los llevan. Genera otra vez para tenerlos.',
