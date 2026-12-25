@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { after } from 'node:test'
 import { Exportador } from '../../electron/exportador.ts'
+import { Machining } from '../../electron/machining.ts'
 import { Generador } from '../../electron/simulador.ts'
+import { foreignLibraries, pythonThatLooksAtHome } from '../foreign-libraries.ts'
 
 // Lo común de los programas aparte, en los dos: el que genera simulaciones y el que exporta.
 const base = mkdtempSync(join(tmpdir(), 'talos-aparte-'))
@@ -133,4 +136,33 @@ test('generar: si lo que no arranca es el cálculo, después de sus pruebas prev
   await hasta(() => g.ahora().estado === null, 'que se suelte')
   assert.match(g.ahora().fallo!.texto, /sin decir por qué \(salida ENOTDIR\)\.$/)
   assert.deepEqual(d.vistos.at(-1), g.ahora())
+})
+
+test('the three programs, and what they launch, do not see the Python libraries of the person: neither those of ~/.local nor those of PYTHONPATH (D-389)', async () => {
+  const python = pythonThatLooksAtHome()
+  const d = datos()
+  const registro = join(d.x.trabajadores, 'seen')
+  const libraries = foreignLibraries(python, d.x.trabajadores, { inPath: 'in_the_path', atHome: 'at_home' })
+  const env = { ...d.comun.env, ...libraries, PYTHONNOUSERSITE: undefined, SEEN: registro }
+  const look = 'from importlib.util import find_spec; print(*[n for n in ("in_the_path", "at_home") if find_spec(n)])'
+  // Without this the test would prove nothing: launched just like that, it does see them.
+  assert.equal(spawnSync(python, ['-c', look], { env: env as NodeJS.ProcessEnv, encoding: 'utf8' }).stdout.trim(), 'in_the_path at_home')
+
+  // Each one notes what it sees and what sees another one it launches as `generar` does with its calculation.
+  for (const name of ['generar', 'exportar', 'machining']) {
+    mkdirSync(join(d.x.trabajadores, 'talos_trabajadores', name), { recursive: true })
+    writeFileSync(join(d.x.trabajadores, 'talos_trabajadores', name, '__main__.py'), `import os, subprocess, sys
+here = subprocess.run([sys.executable, "-c", ${JSON.stringify(look)}], capture_output=True, text=True).stdout.split()
+from importlib.util import find_spec
+with open(os.environ["SEEN"], "a") as f:
+    print("${name}", [n for n in ("in_the_path", "at_home") if find_spec(n)], here, file=f)
+`)
+  }
+  const comun = { ...d.comun, env, donde: () => ({ programa: python, carpeta: d.x.trabajadores }) }
+  const all = [
+    new Generador({ ...comun, piezas: async () => [] }), new Exportador({ ...comun, hayConjunto: async () => true, ensenar: () => undefined }),
+    new Machining({ ...comun, parts: async () => null, previewFolder: join(d.x.trabajadores, 'previews'), pickFile: async () => null, show: () => undefined, print: async () => new Uint8Array() }),
+  ]
+  for (const g of all) await g.quePuede()
+  assert.equal(readFileSync(registro, 'utf8'), 'generar [] []\nexportar [] []\nmachining [] []\n')
 })
