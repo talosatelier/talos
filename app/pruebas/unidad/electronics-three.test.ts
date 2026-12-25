@@ -185,6 +185,19 @@ test('a name is beside what it names, and no part stands before it for who reads
   assert.ok(read >= 5, `${read}`)
 })
 
+test('the dash of pin 1 is printed beside its corner or not at all', () => {
+  let read = 0
+  for (const [id, d] of drawn) {
+    for (const f of d.faces) {
+      for (const m of f.marks.filter((q) => q.of)) {
+        read++
+        assert.ok(f.marks.some((q) => q.line === m.of), `${id} ${f.side}: a dash alone at ${m.line[0]}`)
+      }
+    }
+  }
+  assert.ok(read > 5, `${read}`)
+})
+
 test('the lower side is the same board turned over: its parts hang from it, and it is read from below', () => {
   const part = PARTS.find((p) => p.id === 'moteus-c1')!
   const b = drawn.get('moteus-c1')!

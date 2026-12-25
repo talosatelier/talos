@@ -18,6 +18,9 @@ interface Taken { rect: Rect; high: number }
 interface Shade { x: number; y: number; w: number; h: number; turn: number; high: number }
 export interface Label { text: string; at: Vec2; turn: 0 | 90; height: number; rect: Rect }
 
+/** A line printed on a board. One that says something of another, as the dash beside the corner of pin 1, is `of` it: without it, it is a stray line. */
+interface Mark { line: Vec2[]; width: number; of?: Vec2[] }
+
 /** What is on a side of a board, in millimetres and seen from it. */
 export interface Face {
   side: 'top' | 'bottom'
@@ -26,7 +29,7 @@ export interface Face {
   pads: (Pad & { hole?: number })[]
   shades: Shade[]
   /** Lines of the silkscreen that go with the parts. */
-  marks: { line: Vec2[]; width: number }[]
+  marks: Mark[]
   labels: Label[]
   /** The name of the board, dark on a white patch, if it fits. */
   patch: Label | null
@@ -131,7 +134,8 @@ function drawSide(solid: Solid, part: Part, board: Board, side: 'top' | 'bottom'
   write(wanted.filter((w) => !w.gaps))
   // A mark that a pad or a letter is on is not printed.
   const printed = [...face.labels, ...(face.patch ? [face.patch] : [])].map((l) => wider(l.rect, 0.32))
-  face.marks = face.marks.filter((m) => m.line.every((p) => within(face.outline, p, 0.2)) && !printed.some((r) => crosses(m.line, r)) && !face.pads.some((p) => m.line.some((q) => meet(around(p.x, p.y, p.w + 0.1, p.h + 0.1, p.turn ?? 0), [q[0], q[1], q[0], q[1]]))))
+  const clear = (line: Vec2[]): boolean => line.every((p) => within(face.outline, p, 0.2)) && !printed.some((r) => crosses(line, r)) && !face.pads.some((p) => line.some((q) => meet(around(p.x, p.y, p.w + 0.1, p.h + 0.1, p.turn ?? 0), [q[0], q[1], q[0], q[1]])))
+  face.marks = face.marks.filter((m) => clear(m.line) && (!m.of || clear(m.of)))
   return face
 }
 
@@ -172,10 +176,10 @@ function namesOf(part: Part, k: Connector, pads: readonly Pad[]): { text: string
 }
 
 /** Corners printed around a chip, and two lines along something with two ends. */
-function outlineOf(p: Placed, f: Rect, x: number, y: number, turn: number): { line: Vec2[]; width: number }[] {
+function outlineOf(p: Placed, f: Rect, x: number, y: number, turn: number): Mark[] {
   const [l, w] = p.size_mm
   const [c, n] = [Math.cos(turn), Math.sin(turn)]
-  const put = (line: Vec2[]): { line: Vec2[]; width: number } => ({ line: line.map(([a, b]): Vec2 => [x + a * c - b * n, y + a * n + b * c]), width: 0.13 })
+  const put = (line: Vec2[]): Mark => ({ line: line.map(([a, b]): Vec2 => [x + a * c - b * n, y + a * n + b * c]), width: 0.13 })
   if (Math.max(l, w) < 1.5) return []
   const [x0, y0, x1, y1] = [f[0] - 0.22, f[1] - 0.22, f[2] + 0.22, f[3] + 0.22]
   if (/^(R|C|L|LED|SOD|SM[ABC]$|FUSE|CAP-TANT)/.test(p.package) && Math.max(l, w) < 8) {
@@ -183,8 +187,9 @@ function outlineOf(p: Placed, f: Rect, x: number, y: number, turn: number): { li
     return l < 3 ? [put([[-half, y0], [half, y0]]), put([[-half, y1], [half, y1]])] : [put([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]])]
   }
   const [a, b] = [(x1 - x0) * 0.16, (y1 - y0) * 0.16]
-  const first = put([[x0 - 0.28, y1 - 0.1], [x0 - 0.28, y1 - 0.1 - Math.min(0.5, b)]]) // beside pin 1
-  return [put([[x0, y0 + b], [x0, y0], [x0 + a, y0]]), put([[x1 - a, y0], [x1, y0], [x1, y0 + b]]), put([[x1, y1 - b], [x1, y1], [x1 - a, y1]]), put([[x0 + a, y1], [x0, y1], [x0, y1 - b]]), first]
+  const corner = put([[x0 + a, y1], [x0, y1], [x0, y1 - b]])
+  const first = { ...put([[x0 - 0.28, y1 - 0.1], [x0 - 0.28, y1 - 0.1 - Math.min(0.5, b)]]), of: corner.line } // beside pin 1
+  return [put([[x0, y0 + b], [x0, y0], [x0 + a, y0]]), put([[x1 - a, y0], [x1, y0], [x1, y0 + b]]), put([[x1, y1 - b], [x1, y1], [x1 - a, y1]]), corner, first]
 }
 
 // ---------------------------------------------------------------- where the letters go
