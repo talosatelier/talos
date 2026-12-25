@@ -1,11 +1,14 @@
 // The connectors: the half that is soldered on the board and the one on the end of the cable, each family with its own shape. Drawn in the
 // frame of the connector (`mouthOf`): its ways along X, the mouth at z = 0 and the plug coming out towards Z. No brand is written on them.
+//
+// Their measures are those of the drawings: the solids that come with the boards of the library (PH, ZH, GH, XT30 and XT90) and, where there is
+// none, the footprints of KiCad (SH, EH, XH and XT60), which are drawn from the sheet of each maker.
 
 import * as THREE from 'three'
 import type { Connector, Vec2, Vec3 } from '../types.ts'
 import type { Pad } from './packages.ts'
 import { own } from './colours.ts'
-import { circle, ink, inset, plate, rounded, soften, type Ink, type Solid } from './solid.ts'
+import { circle, ink, inset, rounded, soften, type Ink, type Solid } from './solid.ts'
 import { wayAt } from './places.ts'
 
 const CREAM = ink('#efe5c2', 0.5)
@@ -24,23 +27,28 @@ const GREEN = ink('#2f8055', 0.5)
 const RING = ink('#ffffff', 0.45, 0, 1)
 const SLEEVES: Record<'red' | 'blue' | 'yellow', Ink> = { red: ink('#c8323a', 0.4), blue: ink('#2c62b8', 0.4), yellow: ink('#d8b02a', 0.4) }
 
-/** `margin`: what the housing is wider than its row of contacts. `deep`: lying down, how far back it goes. `thick`: standing up. `out`: how much of
- * the plug is seen. `high`: how thick the plug is. `closed`: its upper wall is whole, with a window in its mouth for the latch; the others have it
- * open in the middle, and a slot at each side. */
-interface Housing { margin: number; deep: number; thick: number; out: number; high: number; pin: number; closed?: true }
+/** Where a connector is soldered. `row`: from its mouth, or from its contacts if it stands up, to the row of their pads, of size `pad`; `hold`: to
+ * the two that keep it down, `beside` the last contact and of size `tab`. Without them, its contacts go through the board. */
+interface Pads { row: number; pad: Vec2; hold?: number; beside?: number; tab?: Vec2 }
+/** `margin`: what the housing is wider than its row of contacts. `deep`: lying down, how far back it goes. `thick`: standing up, of which `front`
+ * is from its contacts to the side its latch is on. `out`: how much of the plug is seen. `high`: how thick the plug is. `cheek`: how thick its
+ * two ends are. `roof`: what its upper wall is like: whole with two windows, with one wide window in its mouth for the latch, or open in the
+ * middle with a slot at each side. */
+interface Housing { margin: number; deep: number; thick: number; front: number; out: number; high: number; pin: number; cheek: number; roof: 'windows' | 'latch' | 'open'; lies: Pads; stands: Pads }
 const JST: Record<string, Housing> = {
-  'JST-SH': { margin: 3, deep: 4.2, thick: 2.9, out: 1.3, high: 1.9, pin: 0.25, closed: true },
-  'JST-GH': { margin: 5, deep: 4.6, thick: 4.2, out: 1.8, high: 3, pin: 0.3, closed: true },
-  'JST-ZH': { margin: 4.4, deep: 5.8, thick: 3.6, out: 2, high: 2.9, pin: 0.4 },
-  'JST-PH': { margin: 3.9, deep: 7.8, thick: 5, out: 2.6, high: 4.1, pin: 0.5 },
-  'JST-EH': { margin: 5, deep: 7.4, thick: 3.9, out: 2.8, high: 3.4, pin: 0.6 },
-  'JST-XH': { margin: 4.9, deep: 7.6, thick: 5.7, out: 3, high: 4.8, pin: 0.6 },
+  'JST-SH': { margin: 3, deep: 4.25, thick: 2.9, front: 1.45, out: 1.3, high: 1.9, pin: 0.25, cheek: 0.5, roof: 'latch', lies: { row: 4.575, pad: [0.6, 1.55], hold: 0.7, beside: 1.3, tab: [1.2, 1.8] }, stands: { row: 1.775, pad: [0.6, 1.55], hold: -0.75, beside: 1.3, tab: [1.2, 1.8] } },
+  'JST-GH': { margin: 4.5, deep: 4.05, thick: 4.25, front: 2.1, out: 1.8, high: 3, pin: 0.2, cheek: 0.7, roof: 'latch', lies: { row: 4.3, pad: [0.6, 1.7], hold: 1.1, beside: 1.85, tab: [1, 2.7] }, stands: { row: 2.325, pad: [0.6, 1.7], hold: -1.025, beside: 1.85, tab: [1, 2.8] } },
+  'JST-ZH': { margin: 4.5, deep: 6, thick: 3.7, front: 1.3, out: 2, high: 2.9, pin: 0.5, cheek: 1.25, roof: 'windows', lies: { row: 5.6, pad: [0.7, 2.5], hold: 1.95, beside: 1.95, tab: [1.1, 1.9] }, stands: { row: 2.4, pad: [0.7, 3.4], hold: 0.45, beside: 2.05, tab: [1.6, 2.4] } },
+  'JST-PH': { margin: 5.9, deep: 7.6, thick: 5, front: 1.9, out: 2.6, high: 4.1, pin: 0.5, cheek: 1.65, roof: 'windows', lies: { row: 7.25, pad: [1, 3.5], hold: 1.5, beside: 2.35, tab: [1.5, 3.4] }, stands: { row: 2.85, pad: [1, 5.5], hold: 0.6, beside: 2.4, tab: [1.6, 3] } },
+  'JST-EH': { margin: 5, deep: 8.2, thick: 3.8, front: 1.9, out: 2.8, high: 3.4, pin: 0.6, cheek: 0.7, roof: 'open', lies: { row: 6.7, pad: [1.7, 1.95] }, stands: { row: 0, pad: [1.7, 1.95] } },
+  'JST-XH': { margin: 4.9, deep: 11.5, thick: 5.75, front: 2.87, out: 3, high: 4.8, pin: 0.64, cheek: 0.8, roof: 'open', lies: { row: 9.2, pad: [1.7, 1.95] }, stands: { row: 0, pad: [1.7, 1.95] } },
 }
-/** Of an XT: how thick its body is, how deep, and how thick its contacts are. Its width comes from its two ways. */
-const XT: Record<string, { high: number; deep: number; pin: number; wall: number; out: number }> = {
-  XT30: { high: 5.2, deep: 9.6, pin: 2, wall: 0.55, out: 4.6 },
-  XT60: { high: 8.1, deep: 14, pin: 3.5, wall: 0.8, out: 7 },
-  XT90: { high: 10.6, deep: 18, pin: 4.5, wall: 1, out: 8 },
+/** Of an XT: how wide its housing is, how thick and how deep, how round its two upper edges are, and how thick its contacts are. `closed`: how much
+ * of it, behind, is the hood its contacts turn down in; without one they are seen, and two ears hold it. */
+const XT: Record<string, { wide: number; high: number; deep: number; round: number; pin: number; wall: number; out: number; closed: number; lies: Required<Pads> }> = {
+  XT30: { wide: 9.9, high: 5, deep: 9, round: 1, pin: 2, wall: 0.5, out: 4.8, closed: 0, lies: { row: 12.95, pad: [2.55, 2.55], hold: 2.95, beside: 3, tab: [1.5, 1.5] } },
+  XT60: { wide: 15.5, high: 8.1, deep: 18.2, round: 0.9, pin: 3.5, wall: 0.8, out: 7, closed: 4.5, lies: { row: 16.35, pad: [4.1, 4.1], hold: 10.35, beside: 3.15, tab: [0.9, 2] } },
+  XT90: { wide: 20.8, high: 10.3, deep: 27.1, round: 0.7, pin: 3.9, wall: 1, out: 8, closed: 6.4, lies: { row: 24.4, pad: [4.9, 4.9], hold: 15, beside: 4, tab: [1.3, 2.6] } },
 }
 
 const family = (k: Connector): string => k.family.replace(/-\d+x\d+$/, '')
@@ -54,12 +62,22 @@ const kind = (k: Connector): 'jst' | 'xt' | 'header' | 'pads' | 'screw' | 'usb' 
   return /^(usb|micro-usb|mini-usb)/.test(f) ? 'usb' : 'none'
 }
 
-/** The outline of an XT, with the two corners cut on the side of its last way. */
-function xtOutline(k: Connector, more = 0): Vec2[] {
-  const { high } = XT[family(k)]!
-  const cut = high * 0.27
-  const [x, y] = [k.pitch_mm + 0.15, high / 2]
-  return soften(inset([[-x, -y], [x - cut, -y], [x, -y + cut], [x, y - cut], [x - cut, y], [-x, y]], -more), high * 0.09)
+/**
+ * What goes into an XT, and the hole it goes into: with the two corners cut on the side of its last way. In those of Amass that is the
+ * negative one, whatever the side of the board it lies on: with it, a plug only goes in one way. `less`: how much smaller than the housing.
+ */
+function xtOutline(k: Connector, less: number): Vec2[] {
+  const { wide, high } = XT[family(k)]!
+  const [x, y, cut] = [wide / 2 - less, high / 2 - less, high * 0.21]
+  return soften([[-x, -y], [x - cut, -y], [x, -y + cut], [x, y - cut], [x - cut, y], [-x, y]], high * 0.08)
+}
+
+/** The housing that lies on a board, seen from its mouth: a block with its two upper edges round. Which way it goes is only seen in its hole. */
+function xtHousing(k: Connector): Vec2[] {
+  const { wide, high, round } = XT[family(k)]!
+  const [x, y] = [wide / 2, high / 2]
+  const arc = (from: number): Vec2[] => Array.from({ length: 6 }, (_, i): Vec2 => { const t = from + (Math.PI / 2) * (i / 5); return [Math.sign(Math.cos(from + 0.1)) * (x - round) + round * Math.cos(t), y - round + round * Math.sin(t)] })
+  return [[-x, -y], [x, -y], ...arc(0), ...arc(Math.PI / 2)]
 }
 
 /** A housing: solid from `back` to `floor`, and from there to the mouth, at 0, only its walls. */
@@ -96,108 +114,158 @@ export function drawSocket(s: Solid, k: Connector, high: number, lying: boolean,
 }
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
-/** What is left open in the middle of the upper wall, from its axis to each side. */
+/** What is left open in the middle of an open upper wall, from its axis to each side. */
 const gapOf = (h: Housing, w: number): number => Math.max(w * 0.2, w - h.margin * 0.6)
+/** Half of the way a PH has for the ridge of its plug: 2.6 mm with three contacts and 3.6 with four. The others have none. */
+const ridge = (h: Housing, xs: readonly number[]): number => (h.margin > 5 ? (xs.length - 0.4) / 2 : 0)
+
+/** The pads of a connector: those of its contacts, in the rows `xs`, and the two that hold it. */
+function soldered(p: Pads, xs: readonly number[]): Foot[] {
+  const round = p.tab === undefined
+  const feet: Foot[] = xs.map((x) => ({ x, z: -p.row, w: p.pad[0], h: p.pad[1], round }))
+  const last = Math.max(...xs)
+  if (p.tab) for (const side of [-1, 1]) feet.push({ x: side * (last + p.beside!), z: -p.hold!, w: p.tab[0], h: p.tab[1] })
+  return feet
+}
 
 /**
- * The housing of a JST, with its mouth at 0 and its upper side towards Y: from `low` to `top`, and `deep` back. The open ones (PH, XH, EH, ZH)
- * and the closed ones (GH, SH) are the two shapes there are; the measures of each family are those of its row and of its table.
+ * The housing of a JST, with its mouth at 0 and its upper side towards Y: from `low` to `top`, and `deep` back. `slit`: its upper wall is cut in
+ * the middle from the mouth, as in the PH that stands up. The measures of each family are those of its table.
  */
-function jstHousing(s: Solid, h: Housing, w: number, low: number, top: number, deep: number, xs: readonly number[]): void {
+function jstHousing(s: Solid, h: Housing, w: number, low: number, top: number, deep: number, xs: readonly number[], slit: number): void {
   const tall = top - low
-  const wall = Math.min(0.7, h.margin * 0.16)
+  const wall = Math.min(0.7, tall * 0.16)
   const at = (k: number): number => low + tall * k
-  if (h.closed) {
-    const holes = [rect(-w + wall * 1.3, low + wall, w - wall * 1.3, at(0.48)), rect(-w * 0.54, at(0.57), w * 0.54, at(0.88))]
-    for (const x of [-1, 1]) holes.push(rect(Math.min(x * w * 0.66, x * w * 0.86), at(0.64), Math.max(x * w * 0.66, x * w * 0.86), at(0.82)))
+  if (h.roof === 'latch') {
+    const holes = [rect(-w + wall * 1.3, low + wall, w - wall * 1.3, at(0.48)), rect(-w * 0.68, at(0.57), w * 0.68, at(0.88))]
     s.prism(rounded(w * 2, tall, 0.12, 2).map(([x, y]): Vec2 => [x, y + (low + top) / 2]), -deep * 0.72, 0, 0, CREAM, holes)
-    s.block([-w * 0.95, low, -deep], [w * 0.95, at(0.54), -deep * 0.7], 0.08, CREAM)
-    for (const x of [-1, 1]) s.block([x * (w - 0.1), at(0.2), -deep * 0.66], [x * (w + 0.35), at(0.72), -deep * 0.26], 0.06, CREAM)
+    s.block([-w, low, -deep], [w, at(0.54), -deep * 0.7], 0.08, CREAM)
     return
   }
-  const [rear, slot, gap] = [-deep * 0.8, deep * 0.25, gapOf(h, w)]
+  const [rear, slot] = [-deep * 0.79, Math.min(1.9, deep * 0.25)]
   s.block([-w, low, rear], [w, low + wall, 0], 0, CREAM)
-  s.block([-w, low, rear], [w, top, rear + wall * 1.6], 0, CREAM)
-  s.block([-w, top - wall, rear], [w, top, -deep * 0.5], 0, CREAM)
+  const under = h.roof === 'open' ? top : top - wall * 0.69
+  s.block([-w, low, rear], [w, under, rear + wall * 1.6], 0, CREAM)
   for (const x of [-1, 1]) {
-    const side = (y0: number, y1: number, z0: number, z1: number): void => s.block([x * (w - wall), y0, z0], [x * w, y1, z1], 0, CREAM)
-    side(low, top, rear, -slot)
-    side(low, at(0.46), -slot, 0)
-    side(at(0.62), top, -slot, 0)
-    s.block([x * (w - wall * 1.4), low, -deep], [x * w, at(0.58), rear + 0.05], 0, CREAM)
-    // The flap, and the slot between it and the side.
-    const flap = Math.max(gap + 0.2, w - wall - 0.65)
-    s.block([x * gap, top - wall, -deep * 0.51], [x * flap, top, 0], 0, CREAM)
-    s.block([x * gap, top - wall, -deep * 0.13], [x * w, top, 0], 0, CREAM)
+    const side = (y0: number, y1: number, z0: number, z1: number): void => s.block([x * (w - Math.min(0.7, h.cheek * 0.55)), y0, z0], [x * w, y1, z1], 0, CREAM)
+    side(low, under, rear, -slot)
+    side(low, at(0.47), -slot, -0.15)
+    side(at(0.62), under, -slot, 0)
+    s.block([x * (w - h.cheek * 0.6), low, -deep], [x * w, at(0.5), rear + 0.05], 0, CREAM)
   }
-  // The ribs of its back, between contact and contact.
-  xs.slice(1).forEach((x, i) => { const m = (x + xs[i]!) / 2; s.block([m - 0.2, low, rear - 0.28], [m + 0.2, at(0.86), rear + 0.05], 0, CREAM) })
+  if (h.roof === 'open') {
+    const gap = gapOf(h, w)
+    s.block([-w, top - wall, rear], [w, top, -deep * 0.5], 0, CREAM)
+    for (const x of [-1, 1]) { // the flap, and the slot between it and the side
+      s.block([x * gap, top - wall, -deep * 0.51], [x * Math.max(gap + 0.2, w - wall - 0.65), top, 0], 0, CREAM)
+      s.block([x * gap, top - wall, -deep * 0.13], [x * w, top, 0], 0, CREAM)
+    }
+    // The ribs of its back, between contact and contact.
+    xs.slice(1).forEach((x, i) => { const m = (x + xs[i]!) / 2; s.block([m - 0.2, low, rear - 0.28], [m + 0.2, at(0.86), rear + 0.05], 0, CREAM) })
+    return
+  }
+  // Its upper wall, whole but for two windows near its ends; and inside, what fills them and leaves only the way of the plug.
+  const [inner, outer] = [w - tall * 0.48, w - tall * 0.31]
+  const [from, to] = [deep * 0.27, deep * 0.55]
+  const key = ridge(h, xs)
+  const back = -rear
+  const cut: Vec2[] = slit > 0 ? [[slit, 0], [slit, deep * 0.52], [-slit, deep * 0.52], [-slit, 0]] : []
+  s.placed(new THREE.Matrix4().makeRotationX(-Math.PI / 2), () => s.prism([[w, 0], [w, back], [-w, back], [-w, 0], ...[...cut].reverse()], top - wall * 0.7, top, 0, CREAM, [rect(inner, from, outer, to), rect(-outer, from, -inner, to)]))
+  for (const x of [-1, 1]) {
+    s.block([x * (w - h.cheek), low, rear], [x * (w - h.cheek * 0.5), under, -0.02], 0, CREAM)
+    if (key > 0 && key < w - h.cheek) s.block([x * key, top - wall * 1.6, rear], [x * (w - h.cheek + 0.05), top - wall * 0.6, -0.02], 0, CREAM)
+  }
 }
 
 function jstSocket(s: Solid, h: Housing, ways: Vec2[], row: number, high: number, lying: boolean): Foot[] {
   const w = row / 2 + h.margin / 2
   const xs = ways.map(([x]) => x).sort((a, b) => a - b)
-  const feet: Foot[] = []
   if (lying) {
-    jstHousing(s, h, w, -high, high * 0.96, h.deep, xs)
-    for (const x of [-1, 1]) {
-      s.block([x * (w - 0.1), -high, -h.deep * 0.75], [x * (w + 0.7), -high + 0.35, -h.deep * 0.25], 0.05, TIN)
-      feet.push({ x: x * (w + 0.1), z: -h.deep * 0.5, w: 1.6, h: h.deep * 0.62 })
-    }
+    const feet = soldered(h.lies, xs)
+    jstHousing(s, h, w, -high, h.roof === 'latch' ? 4.25 * (h.margin / 4.5) - high : high * 0.98, h.deep, xs, 0)
+    for (const f of feet.slice(xs.length)) s.block([f.x - Math.sign(f.x) * 0.3, -high, f.z - h.lies.tab![1] * 0.36], [Math.sign(f.x) * (w + 0.02), -high + 0.3, f.z + h.lies.tab![1] * 0.36], 0.04, TIN)
+    const back = -h.deep * (h.roof === 'latch' ? 1 : 0.79)
     for (const x of xs) {
       s.box([x, 0, -h.deep * 0.45], [h.pin, h.pin, h.deep * 0.62], 0.04, TIN)
-      s.block([x - h.pin / 2, -high + 0.1, -h.deep * 0.8 - 0.35], [x + h.pin / 2, 0, -h.deep * 0.8 - 0.1], 0.03, TIN)
-      s.block([x - h.pin / 2, -high + 0.02, -h.deep - 0.9], [x + h.pin / 2, -high + 0.24, -h.deep * 0.8 - 0.1], 0.03, TIN)
-      feet.push({ x, z: -h.deep - 0.4, w: h.pin + 0.3, h: 1.7 })
+      if (!h.lies.tab) continue // they go down through the board
+      s.block([x - h.pin / 2, -high + 0.05, back - 0.25], [x + h.pin / 2, -high * 0.3, back + 0.02], 0.03, TIN)
+      s.block([x - h.pin / 2, -high + 0.02, -h.lies.row - h.lies.pad[1] * 0.38], [x + h.pin / 2, -high + 0.24, back], 0.03, TIN)
     }
     return feet
   }
-  const t = h.thick / 2
-  jstHousing(s, h, w, -t, t, high / 0.8, xs) // what there is behind its back is, standing up, under the board
+  const [near, far] = [h.front - h.thick, h.front]
+  jstHousing(s, h, w, near, far, high / 0.79, xs, ridge(h, xs)) // what there is behind its back is, standing up, under the board
+  const feet = soldered(h.stands, xs)
   for (const x of xs) {
-    s.box([x, 0, -high * 0.4], [h.pin, h.pin, high * 0.55], 0.04, TIN)
-    s.box([x, t + 0.35, -high + 0.12], [h.pin, 1.1, 0.2], 0.03, TIN)
-    feet.push({ x, z: t + 0.5, w: h.pin + 0.4, h: 1.7 })
+    s.box([x, 0, -high * 0.45], [h.pin, h.pin, high * 0.5], 0.04, TIN)
+    if (h.stands.tab) s.block([x - h.pin / 2, -h.stands.row - h.stands.pad[1] * 0.3, -high + 0.02], [x + h.pin / 2, near + 0.1, -high + 0.24], 0.03, TIN)
   }
-  for (const x of [-1, 1]) {
-    s.block([x * (w - 0.1), -t * 0.5, -high], [x * (w + 0.7), t * 0.5, -high + 0.35], 0.05, TIN)
-    feet.push({ x: x * (w + 0.1), z: 0, w: 1.6, h: h.thick * 0.7 })
-  }
+  for (const f of feet.slice(xs.length)) s.block([f.x - Math.sign(f.x) * 0.3, f.z - h.stands.tab![1] * 0.36, -high], [Math.sign(f.x) * (w + 0.02), f.z + h.stands.tab![1] * 0.36, -high + 0.3], 0.04, TIN)
   return feet
 }
 
 function xtSocket(s: Solid, k: Connector, ways: Vec2[], high: number, lying: boolean, flip: boolean): Foot[] {
   const x = XT[family(k)]!
   const turned = (o: Vec2[]): Vec2[] => (flip ? o.map(([a, b]): Vec2 => [-a, -b]) : o)
-  const [outline, hole] = [turned(xtOutline(k)), turned(xtOutline(k, -x.wall))]
-  if (!lying) { // the one with holes, standing up
-    const bore = x.pin * 0.72
-    s.prism(outline, -high, -high * 0.36, 0.12, YELLOW)
-    s.prism(hole, -high * 0.36 - 0.05, 0, 0.12, YELLOW, ways.map(([a, b]) => circle(a, b, bore, 20)), YELLOW)
+  const hole = turned(xtOutline(k, x.wall))
+  if (!lying) { // the one with holes, standing up on its foot
+    const [bore, foot] = [x.pin * 0.72, -high + Math.min(3.4, high * 0.4)]
+    s.prism(turned(xtOutline(k, -0.1)), -high, foot, 0.12, YELLOW)
+    s.prism(hole, foot - 0.05, 0, 0.12, YELLOW, ways.map(([a, b]) => circle(a, b, bore, 20)), YELLOW)
     for (const [a, b] of ways) s.moved(a, b, 0, () => s.lathe([[bore * 0.98, -0.25], [bore * 0.72, -0.3], [bore * 0.72, -high * 0.36]], 20, GOLD))
     return ways.map(([a, b]) => ({ x: a, z: b, w: x.pin * 1.9, h: x.pin * 1.9, round: true }))
   }
-  // Lying down: its shell, with the two pins in it, and the lugs that hold it to the board.
+  // Lying down: its shell, with the two pins in it, and what holds it to the board.
   const up = x.high / 2 - high
-  const feet: Foot[] = []
+  const feet = soldered(x.lies, ways.map(([a]) => a).sort((a, b) => a - b))
+  const rear = -(x.deep - x.closed)
   s.moved(0, up, 0, () => {
-    shell(s, outline, hole, -x.deep, -x.deep * 0.68, YELLOW, BORE)
+    shell(s, xtHousing(k), hole, rear, -Math.min(x.deep * 0.68, 15), YELLOW, BORE)
+    if (x.closed) hood(s, xtHousing(k), rear, x.closed, x.high, YELLOW)
   })
-  const wide = Math.max(...outline.map(([a]) => a))
-  for (const [a] of ways) {
-    s.moved(a, 0, 0, () => s.cylinder(x.pin / 2, -x.deep * 0.7, -x.deep * 0.1, 0.3, 20, GOLD))
-    s.box([a, -high + 0.35, -x.deep - 0.9], [x.pin * 0.75, 0.7, 2.1], 0.1, GOLD)
-    // The cups its two pins are held in, that come out behind.
-    s.placed(new THREE.Matrix4().makeRotationX(Math.PI).setPosition(a, up * 0.6, -x.deep + 0.1), () => s.lathe([[0, 0], [x.pin * 0.72, 0], [x.pin * 0.72, x.deep * 0.13], [x.pin * 0.62, x.deep * 0.2], [x.pin * 0.4, x.deep * 0.25], [0, x.deep * 0.27]], 24, CUP))
-    feet.push({ x: a, z: -x.deep - 1.1, w: x.pin * 1.7, h: x.pin * 1.9 })
+  for (const f of feet) f.round = f.w === f.h
+  const wide = x.wide / 2
+  for (const [a] of ways) s.moved(a, 0, 0, () => s.cylinder(x.pin / 2, -Math.min(x.deep * 0.7, 15.2), -x.deep * 0.1, 0.3, 20, GOLD))
+  if (x.closed) {
+    for (const f of feet.slice(ways.length)) s.block([Math.sign(f.x) * (wide - x.wall + 0.05), -high, f.z - 0.5], [Math.sign(f.x) * (wide + 0.03), x.high - high - 1, f.z + 0.5], 0.05, TIN)
+    return feet
   }
-  for (const side of [-1, 1]) {
-    const lug = x.high * 0.24
-    s.block([side * (wide - 0.1), -high, -x.deep * 0.62], [side * (wide + lug * 1.7), -high + x.high * 0.55, -x.deep * 0.28], 0.15, YELLOW)
-    s.placed(new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(side * (wide + lug * 0.85), -high + x.high * 0.55, -x.deep * 0.45), () => s.cylinder(lug * 0.42, -0.2, 0.12, 0.05, 16, TIN))
-    feet.push({ x: side * (wide + lug * 0.85), z: -x.deep * 0.45, w: lug * 2.2, h: lug * 2.2, round: true })
+  for (const [a] of ways) {
+    // The barrel of each contact, that comes out behind, and its leg, bent down into the board.
+    const [r, leg] = [x.pin * 0.625, x.pin / 2]
+    s.placed(new THREE.Matrix4().makeRotationX(Math.PI).setPosition(a, 0, -x.deep + 0.05), () => s.lathe([[r, 0], [r, 1.9], [r - 0.12, 2.05], [leg, 2.05], [leg, x.lies.row - x.deep]], 24, CUP))
+    s.placed(new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(a, 0, -x.lies.row), () => s.lathe([[leg, -high], [leg, 0], [leg * 0.92, leg * 0.38], [leg * 0.71, leg * 0.71], [leg * 0.38, leg * 0.92], [0, leg]], 24, CUP))
+  }
+  for (const f of feet.slice(ways.length)) { // its two ears, each with its pin
+    const side = Math.sign(f.x)
+    const [from, to] = [wide - 0.1, x.wide * 0.672]
+    const ear: Vec2[] = soften([[side * from, -1.25], [side * to, -1.25], [side * to, 1.25], [side * from, 1.25]], 0.85, 4).map(([a, b]): Vec2 => [a, b])
+    s.placed(new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, -high, f.z), () => {
+      s.prism(side > 0 ? ear : [...ear].reverse(), 0, x.high * 0.7, 0.12, YELLOW)
+      s.moved(f.x, 0, x.high * 0.7, () => s.cylinder(0.45, -0.2, 0.012, 0, 16, TIN))
+    })
   }
   return feet
+}
+
+/** What closes an XT behind: its housing going on, round above and at its two ends. */
+function hood(s: Solid, outline: Vec2[], from: number, long: number, high: number, k: Ink): void {
+  const steps = 10
+  const wide = Math.max(...outline.map(([x]) => x))
+  const ring = (u: number): Vec3[] => {
+    const less = 1 - Math.sqrt(Math.max(0, 1 - u * u * 0.92))
+    return outline.map(([x, y]): Vec3 => [x * (1 - (less * 3.5 * 1.4) / wide / 1.02), y > 0 ? y - less * high * 0.56 : y, from - long * u])
+  }
+  for (let i = 0; i < steps; i++) {
+    const [a, b] = [ring(i / steps), ring((i + 1) / steps)]
+    a.forEach((p, j) => {
+      const n = (j + 1) % a.length
+      const [q, r, t] = [a[n]!, b[n]!, b[j]!]
+      const normal = new THREE.Vector3().subVectors(new THREE.Vector3(...t), new THREE.Vector3(...p)).cross(new THREE.Vector3().subVectors(new THREE.Vector3(...q), new THREE.Vector3(...p))).normalize()
+      s.face([p, t, r, q], normal.toArray() as Vec3, k)
+    })
+  }
+  s.lid(ring(1).map(([x, y]): Vec2 => [x, y]), from - long, false, k)
 }
 
 function header(s: Solid, ways: Vec2[], high: number): Foot[] {
@@ -268,18 +336,20 @@ export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: nu
     case 'jst': {
       const h = JST[f]!
       const w = ((k.ways - 1) * k.pitch_mm + h.margin) / 2
-      const wall = Math.min(0.7, h.margin * 0.16)
+      const wall = Math.min(0.7, h.thick * 0.16)
       // From the board to its middle, if it lies on it; and which side is away from the board.
       const over = Math.abs(k.at[2]) > 0.8 && Math.abs(k.at[2]) < 5 ? Math.abs(k.at[2]) : h.thick / 2
-      const [low, top, deep] = high === null ? [-over, over * 0.96, h.deep] : [-h.thick / 2, h.thick / 2, high]
+      const [low, top, deep] = high === null ? [-over, over * 0.96, h.deep] : [h.front - h.thick, h.front, high]
       const away = k.out[0] * k.along[1] - k.out[1] * k.along[0]
       const out = far(h.out)
       const body = (): void => {
-        const roof = h.closed ? low + (top - low) * 0.46 : top - wall - 0.1
-        s.block([-w + wall * 1.3 + 0.08, low + wall + 0.08, -deep * 0.62], [w - wall * 1.3 - 0.08, roof, out], 0.1, NATURAL)
-        const key = h.closed ? w * 0.5 : gapOf(h, w) - 0.12
-        s.block([-key, roof - 0.1, -deep * (h.closed ? 0.6 : 0.46)], [key, top - (h.closed ? (top - low) * 0.16 : 0.05), out * 0.8], 0.08, NATURAL) // its latch, or what goes in the gap
-        s.block([-w + wall, low + wall * 0.5, Math.min(0.15, out * 0.2)], [w - wall, Math.max(roof, top - wall * 1.4), out * 0.62], 0.1, NATURAL) // the rim that the fingers pull
+        const latch = h.roof === 'latch'
+        const [inside, outside] = [w - h.cheek - 0.08, w - h.cheek * 0.62] // between the cheeks, and out of its mouth
+        const roof = latch ? low + (top - low) * 0.46 : top - wall * (h.roof === 'windows' ? 1.75 : 1) - 0.1
+        s.block([-inside, low + wall + 0.08, -deep * 0.62], [inside, roof, out], 0.1, NATURAL)
+        const key = latch ? w * 0.5 : h.roof === 'windows' ? (h.margin > 5 ? (k.ways - 0.4) / 2 - 0.12 : 0) : gapOf(h, w) - 0.12
+        if (key > 0) s.block([-key, roof - 0.1, -deep * (latch ? 0.6 : 0.46)], [key, top - (latch ? (top - low) * 0.16 : h.roof === 'windows' ? wall * 0.75 : 0.05), out * 0.8], 0.08, NATURAL) // its latch, or what goes in the gap
+        s.block([-outside, low + wall * 0.5, Math.min(0.15, out * 0.2)], [outside, Math.max(roof, top - wall * 1.4), out * 0.62], 0.1, NATURAL) // the rim that the fingers pull
       }
       if (high === null && (k.at[2] < 0 ? -away : away) < 0) s.placed(new THREE.Matrix4().makeRotationZ(Math.PI), body)
       else body()
@@ -288,10 +358,14 @@ export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: nu
     case 'xt': {
       const x = XT[f]!
       const out = far(x.out)
-      // On a board, lying, the plug goes into the shell; on one that stands up, and on the end of a cable, it is the shell that goes over.
-      const [body, tail] = high === null ? [xtOutline(k, -x.wall - 0.08), xtOutline(k, -x.wall * 0.4)] : [xtOutline(k, 0.55), xtOutline(k, 0.1)]
-      s.prism(body, -x.deep * (high === null ? 0.6 : 0.5), out * 0.55, 0.1, YELLOW)
-      s.prism(tail, out * 0.3, out, 0.1, YELLOW_DEEP)
+      // On a board, lying, the plug goes into the shell; on one that stands up, it is the shell that goes over, down to its foot.
+      const over = high === null ? 0 : 0.55
+      const [body, tail, waist] = [xtOutline(k, high === null ? x.wall + 0.08 : -over), xtOutline(k, 0.12 - over), xtOutline(k, 0.42 - over)]
+      s.prism(body, high === null ? -x.deep * 0.6 : -Math.max(0.5, high - Math.min(3.4, high * 0.4) - 0.1), out * 0.12, 0, YELLOW)
+      // What the fingers take: a rim, a groove and the part that the wires come out of.
+      s.prism(tail, out * 0.1, out * 0.34, out * 0.03, YELLOW)
+      s.prism(waist, out * 0.33, out * 0.42, 0, YELLOW_DEEP)
+      s.prism(tail, out * 0.41, out, out * 0.05, YELLOW)
       return
     }
     case 'header': {

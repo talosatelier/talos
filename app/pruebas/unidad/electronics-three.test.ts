@@ -341,6 +341,64 @@ test('each family of connector is drawn whole, lying and standing up, with its p
   }
 })
 
+// The negative pole of an XT is the one with its corners cut. In the housings of Amass that lie on a board, seen from their mouth and with the board
+// under them, it is on the left in the XT30PW-M and on the right in the XT90PW-M: measured in the solids and the pads of moteus-c1 r1.2 and of
+// mjpower-ss r2 (Apache-2.0), and the same in the footprints of KiCad.
+test('an XT has its cut corners at the negative pole, and each pole is where the real board has it', () => {
+  const cutOf = (s: Solid): number => { // at the end of which side it is thinner: 1 or -1
+    const at = Array.from({ length: s.vertices }, (_, i) => [s.position[i * 3]!, s.position[i * 3 + 1]!] as Vec2)
+    const wide = Math.max(...at.map(([x]) => Math.abs(x)))
+    const thick = (side: number): number => Math.max(...at.filter(([x]) => x * side > wide - 0.15).map(([, y]) => Math.abs(y)))
+    assert.ok(Math.abs(thick(1) - thick(-1)) > 0.5, `${thick(1)} ${thick(-1)}`)
+    return thick(1) < thick(-1) ? 1 : -1
+  }
+  const lies: Record<string, number> = { 'moteus-c1 J1': -1, 'mjpower-ss P7': 1 } // which side the negative pole is on, for who looks into it
+  let seen = 0
+  for (const part of PARTS) {
+    for (const k of part.connectors.filter((c) => c.family.startsWith('XT'))) {
+      const say = `${part.id} ${k.id}`
+      const poles = [1, 2].map((way) => part.pins.find((p) => p.id === `${k.id}.${way}`)!.function)
+      assert.deepEqual(poles, ['power', 'ground'], say)
+      const plug = new Solid()
+      drawPlug(plug, k, [1, 2].map((way) => ({ way, d: 2, awg: 16, owner: way, straight: 9 })), 0, Math.abs(k.out[2]) > 0.5 ? k.at[2] : null)
+      assert.equal(cutOf(plug), Math.sign(wayAt(k, 2)[0]), `${say}: the corners of its plug`)
+      const side = lies[say]
+      if (side === undefined) continue
+      const right = new THREE.Vector3(...k.out).negate().cross(new THREE.Vector3(0, 0, 1))
+      const [plus, minus] = [1, 2].map((way) => new THREE.Vector3(...wayAt(k, way)).applyMatrix4(mouthOf(k)))
+      assert.equal(Math.sign(minus!.sub(plus!).dot(right)), side, `${say}: its poles`)
+      seen++
+    }
+  }
+  assert.equal(seen, 2)
+  const c1 = PARTS.find((p) => p.id === 'moteus-c1')!.connectors.find((k) => k.id === 'J1')!
+  const at = (way: number): number[] => new THREE.Vector3(...wayAt(c1, way)).applyMatrix4(mouthOf(c1)).toArray().slice(0, 2).map((v) => Number(v.toFixed(3)))
+  assert.deepEqual([at(1), at(2)], [[-3.575, -18.95], [-8.575, -18.95]]) // V+ and GND
+})
+
+// Read in moteus_c1.kicad_pcb r1.2 and mjpower_ss.kicad_pcb, on the axes of the library: from the pads it stands on comes the shape of a
+// connector, and a housing of another variant of its family, or the size of a photo, would not reach them.
+test('a connector and a switch stand on the pads that the real board has for them', () => {
+  const REAL: Record<string, Vec2[]> = {
+    'moteus-c1': [
+      [-8.57, -6], [-3.57, -6], [-11.57, -16], [-0.57, -16], // J1, an XT30PW-M: its two contacts and its two ears
+      [14.15, -10.05], [14.15, -6.3], [14.15, -2.55], [17.35, -0.7], [17.35, -11.9], // AUX2, an SM07B-GHS
+      [-13.36, 2.45], [-13.36, -5.05], [-16.96, 4.4], [-16.96, -7], // SWD1, an S6B-ZR-SM4A
+    ],
+    'mjpower-ss': [[-18.02, -9.095], [-23.1, -12.905], [-28.18, -9.095]], // SW1, a G-107-0513
+  }
+  for (const [id, pads] of Object.entries(REAL)) {
+    const part = PARTS.find((p) => p.id === id)!
+    const { faces } = drawBoard(part, part.board!)
+    // Some are on the lower side, whose face is seen turned over.
+    const ours = faces.flatMap((f) => f.pads.map((p): Vec2 => [p.x, f.side === 'bottom' ? -p.y : p.y]))
+    for (const [x, y] of pads) {
+      const far = Math.min(...ours.map(([a, b]) => Math.hypot(a - x, b - y)))
+      assert.ok(far < 0.12, `${id}: the pad at ${x}, ${y} is ${far.toFixed(2)} mm from the nearest one drawn`)
+    }
+  }
+})
+
 test('the resistor at the end of a bus says what it is worth in its rings', () => {
   const [brown, red, black, yellow] = ['#7a4a21', '#d2322d', '#17181b', '#f2cf2a']
   assert.deepEqual(bandsOf(120), [brown, red, black, black, brown])

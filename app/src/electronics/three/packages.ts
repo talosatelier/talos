@@ -263,13 +263,13 @@ const NAMED: Record<string, (s: Solid, size: Vec3, value: string) => Pad[]> = {
     return ends(x, y * 0.8, x * 0.24)
   },
   'FUSE-1812': (s, size) => chip(s, size, GREEN, null),
-  'SLIDE-SWITCH': (s, [x, y, h]) => {
-    const deck = h * 0.62
-    s.block([-x / 2, -y / 2, 0.1], [x / 2, y / 2, deck * 0.86], 0.15, BLACK)
+  'SLIDE-SWITCH': (s, [x, y, h]) => { // as the solid of the G-107-0513: its slot, its lever at one end of it, and its three legs, that are not in a row
+    const deck = h * 0.646
+    s.block([-x / 2, -y / 2, 0.02], [x / 2, y / 2, deck * 0.86], 0.15, BLACK)
     s.block([-x / 2 - 0.05, -y / 2 - 0.05, deck * 0.8], [x / 2 + 0.05, y / 2 + 0.05, deck], 0.12, STEEL)
-    s.block([-x * 0.27, -y * 0.2, deck], [x * 0.27, y * 0.2, deck + 0.03], 0, BLACK)
-    s.block([-x * 0.25, -y * 0.17, deck], [0, y * 0.17, h], 0.15, ink('#e9e7e1', 0.5))
-    return [-1, 0, 1].map((i) => ({ x: i * x * 0.3, y: 0, w: 1.8, h: 1.8, round: true }))
+    s.block([-x * 0.24, -y * 0.245, deck], [x * 0.24, y * 0.245, deck + 0.03], 0, BLACK)
+    s.block([-x * 0.24, -y * 0.24, deck], [x * 0.065, y * 0.24, h], 0.15, ink('#e9e7e1', 0.5))
+    return [-1, 0, 1].map((i) => ({ x: i * 5.08, y: i ? -1.9 : 1.9, w: 2.4, h: 2.4, round: true }))
   },
   BUTTON: (s, [x, y, h]) => {
     s.block([-x / 2, -y / 2, 0.05], [x / 2, y / 2, h * 0.6], 0.1, BLACK)
@@ -278,13 +278,11 @@ const NAMED: Record<string, (s: Solid, size: Vec3, value: string) => Pad[]> = {
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) s.box([i * (x / 2 + 0.3), j * y * 0.33, 0.08], [0.8, 0.6, 0.14], 0.02, TIN)
     return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([i, j]) => ({ x: i * (x / 2 + 0.35), y: j * y * 0.33, w: 1.1, h: 0.9 }))
   },
-  'SMD-4': (s, [x, y, h]) => {
-    s.box([0, 0, h / 2], [x * 0.98, y, h], 0.06, ink('#e9e7e0', 0.55))
-    const pads: Pad[] = []
-    for (const [i, j] of [[-1, 1], [-1, -1], [1, -1], [1, 1]] as const) {
-      s.box([i * x * 0.44, j * y * 0.3, h * 0.2], [x * 0.16, y * 0.26, h * 0.4], 0.02, TIN)
-      pads.push({ x: i * x * 0.5, y: j * y * 0.3, w: x * 0.34, h: y * 0.34 })
-    }
+  'SMD-4': (s, [x, y, h]) => { // a relay of light: its four legs come out of its long sides, along Y
+    const pads = [-1, 1].flatMap((i) => [-1, 1].map((j) => ({ x: i * 0.65, y: j * (y / 2 + 0.67), w: 1, h: 0.8 })))
+    mould(s, x, y, 0.08, h)
+    marks(s, x, y, h, '')
+    for (const i of [-1, 1]) for (const turn of [0, Math.PI]) s.moved(0, 0, 0, () => s.moved(i * 0.65, 0, 0, () => s.strip([[y / 2 - 0.05, h * 0.45], [y / 2 + 0.28, h * 0.45], [y / 2 + 0.5, 0.1], [y / 2 + 1, 0.1]], 0.4, 0.15, TIN)), turn)
     return pads
   },
 }
