@@ -44,6 +44,7 @@ test('what is assumed in a design is said part by part, with its figures, and on
   for (const a of said) assert.ok(a.pins || a.figures.every((f) => ['assumed', 'not_read'].includes(f.figure.origin)))
   const sure = Object.fromEntries(Object.entries(parts).map(([k, p]) => [k, { ...p, pins: p.pins.map((q) => ({ ...q, origin: 'datasheet' as const })), electrical: Object.fromEntries(Object.entries(p.electrical).map(([f, v]) => [f, v !== null && typeof v === 'object' ? { ...v, origin: 'datasheet' } : v])) } as unknown as Part]))
   assert.deepEqual(assumedIn(design.components, sure), [])
+  assert.equal(assumedTexts([{ ...motor[0]!, figures: [], pins: false, notRead: 3 }, { ...motor[0]!, figures: [], pins: false, notRead: 3 }]).length, 2, 'only those of which the order of the pins is all there is go together')
   const plug = (name: string) => ({ ...motor[0]!, part: { ...motor[0]!.part, name }, figures: [] })
   assert.deepEqual(assumedTexts([plug('XT30'), motor[0]!, plug('GH')]), [assumedText(motor[0]!), 'el orden de los pines de «XT30», «GH»'])
 })

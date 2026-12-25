@@ -1,24 +1,22 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react'
 import { Luego } from '../componentes/Apagado.tsx'
 import { Ficha, IconElectronics, IconoCerrar, IconoCodigo, IconoCubo, IconoRotulo, IconoVolver, IconSchematic, IconThermal } from '../componentes/iconos.tsx'
 import { t } from '../idioma/idioma.ts'
-import type { DesignRef } from './bridge.ts'
 import { assumedIn, assumedTexts } from './facts.ts'
 import { mechanicsNote, type OpenAssembly } from './mechanics.ts'
 import { say } from './names.ts'
+import { IN_SIGHT, noticesOf } from './notices.ts'
 import { takesFocus } from './roving.ts'
 import { SchematicView } from './SchematicView.tsx'
 import { SidePanel } from './SidePanel.tsx'
 import { Start } from './Start.tsx'
-import { changed, sameDesign, unsure, VIEWS, type Electronics, type ElectronicsState, type OpenDesign } from './store.ts'
+import { VIEWS, type Electronics, type ElectronicsState, type OpenDesign } from './store.ts'
 import { WiringView } from './WiringView.tsx'
 
 const nothing = () => () => undefined
 export const useElectronics = (store: Electronics | null): ElectronicsState | null => useSyncExternalStore(store?.subscribe ?? nothing, () => store?.state ?? null)
 
 const ICONS = { wiring: IconoCubo, schematic: IconSchematic, thermal: IconThermal, firmware: IconoCodigo } as const
-const PHASES = ['reading', 'mechanics', 'checking', 'saving'] as const
-const phaseName = (phase: string): string => t(`electronics.phase.${PHASES.find((p) => p === phase) ?? 'start'}`)
 
 /** «Electronics», in the place of the viewer and the tests. What is open and chosen lives in the store: leaving and coming back loses nothing. */
 export function ElectronicsPage({ store, state, assembly, loading }: {
@@ -28,7 +26,7 @@ export function ElectronicsPage({ store, state, assembly, loading }: {
   /** It is still being read. */
   loading: boolean
 }): ReactElement {
-  const { view, design, choosing, cannot } = state
+  const { view, design, choosing } = state
   const all = useRef<HTMLElement>(null)
   const body = useRef<HTMLDivElement>(null)
   // On leaving, the keyboard goes back to where it came in (with the left column hidden, to what brings it back), unless whoever leaves
@@ -49,12 +47,6 @@ export function ElectronicsPage({ store, state, assembly, loading }: {
   useLayoutEffect(() => {
     if (last.current?.isConnected === false && document.activeElement === document.body) body.current?.focus({ preventScroll: true })
   })
-  // Back in the window: what was written meanwhile in the project, by a person or by an agent of a terminal.
-  useEffect(() => {
-    const again = () => store.refresh()
-    window.addEventListener('focus', again)
-    return () => window.removeEventListener('focus', again)
-  }, [store])
   const opened = design?.index.opened ?? null
   const note = opened === null ? null : mechanicsNote(opened.design.assembly, assembly, loading)
   const bodies = opened !== null && opened.design.assembly !== null && assembly?.id === opened.design.assembly ? assembly.bodies : null
@@ -86,9 +78,8 @@ export function ElectronicsPage({ store, state, assembly, loading }: {
           </span>
         )}
       </header>
-      {cannot !== null && <Bar alert text={t('electronics.cannot', { why: cannot })} button={t('electronics.askAgain')} hace="electronics-ask-again" onClick={() => void store.lookAgain()} />}
-      <Running store={store} state={state} />
-      {design && !showsStart && <><NotHere store={store} state={state} /><Changed store={store} state={state} design={design} />{view === 'wiring' && note !== null && <Bar text={note} mark="mechanics" />}<OnPaper state={state} design={design} /></>}
+      <Bars store={store} state={state} note={view === 'wiring' ? note : null} />
+      {design && !showsStart && <OnPaper state={state} design={design} />}
       <div ref={body} className="electronics__body" tabIndex={-1} role="group" aria-label={showsStart ? t('electronics.start.title') : t(`electronics.view.${view}`)}>
         {showsStart || design === null ? <Start store={store} state={state} /> : (
           <>
@@ -104,40 +95,28 @@ export function ElectronicsPage({ store, state, assembly, loading }: {
   )
 }
 
-function Bar({ text, button, hace, onClick, onClose, mark, alert = false }: { text: string; button?: string; hace?: string; onClick?: () => void; /** It is taken away by whoever has read it. */ onClose?: () => void; mark?: string; alert?: boolean }): ReactElement {
-  return (
-    <div className="electronics-bar" role={alert ? 'alert' : 'status'} data-bar={mark}>
-      <span>{text}</span>
-      {button && <button type="button" className="boton boton--contorno boton--peq" onClick={onClick} data-hace={hace}>{button}</button>}
-      {onClose && <button type="button" className="boton-icono" title={t('electronics.dismiss')} aria-label={t('electronics.dismiss')} onClick={onClose} data-hace="electronics-dismiss"><IconoCerrar /></button>}
-    </div>
-  )
-}
-
-function Running({ store, state }: { store: Electronics; state: ElectronicsState }): ReactElement | null {
-  const nameOf = (d: DesignRef): string => {
-    const known = d.source === 'example' ? state.can?.examples.find((e) => e.id === d.id)?.name : state.list?.designs.find((e) => e.id === d.id)?.name
-    return known ? say(known) : d.id
+/** What is to be known now, one line each. The first ones are in sight and the rest are asked for: in a low window they left no room for the drawing. */
+function Bars({ store, state, note }: { store: Electronics; state: ElectronicsState; note: string | null }): ReactElement | null {
+  const [whole, setWhole] = useState(false)
+  const all = noticesOf(state, note)
+  const rest = all.length - IN_SIGHT
+  const acts = {
+    stop: () => void store.stop(), again: () => void store.lookAgain(), reopen: () => { if (state.design) void store.openDesign(state.design.ref) },
   }
-  if (state.running) return <Bar text={t('electronics.opening', { name: nameOf(state.running.design), phase: phaseName(state.running.phase) })} button={t('electronics.stop')} hace="electronics-stop" onClick={() => void store.stop()} />
-  if (state.failure) return <Bar alert text={t('electronics.failed', { name: nameOf(state.failure.design), why: state.failure.text })} mark="failure" onClose={() => store.dismiss('failure')} />
-  return null
-}
-
-/** What it was come in for from the 3D of the app is not in this design. */
-function NotHere({ store, state: { notHere } }: { store: Electronics; state: ElectronicsState }): ReactElement | null {
-  if (notHere === null) return null
-  return <Bar text={t(notHere.why === 'absent' ? 'electronics.notHere.absent' : 'electronics.notHere.elsewhere', { id: notHere.id, assembly: notHere.assembly })} mark="not-here" onClose={() => store.dismiss('notHere')} />
-}
-
-/** The file it was opened from is another one now, or nobody knows. */
-function Changed({ store, state, design }: { store: Electronics; state: ElectronicsState; design: OpenDesign }): ReactElement | null {
-  if (state.running) return null
-  const reopen = { button: t('electronics.reopen'), hace: 'electronics-reopen', onClick: () => void store.openDesign(design.ref) }
-  if (unsure(state)) return <Bar text={t('electronics.unsure')} mark="unsure" {...reopen} />
-  if (changed(state) !== true) return null
-  if (!state.list?.designs.some((d) => sameDesign({ source: 'project', id: d.id }, design.ref))) return <Bar text={t('electronics.gone')} />
-  return <Bar text={t('electronics.changed')} {...reopen} />
+  const HACE = { stop: 'electronics-stop', again: 'electronics-ask-again', reopen: 'electronics-reopen' } as const
+  const NAMES = { stop: 'electronics.stop', again: 'electronics.askAgain', reopen: 'electronics.reopen' } as const
+  return (
+    <>
+      {(whole ? all : all.slice(0, IN_SIGHT)).map(({ mark, text, alert, act, close }) => (
+        <div key={mark} className="electronics-bar" role={alert ? 'alert' : 'status'} data-bar={mark}>
+          <span>{text}</span>
+          {act && <button type="button" className="boton boton--contorno boton--peq" onClick={acts[act]} data-hace={HACE[act]}>{t(NAMES[act])}</button>}
+          {close && <button type="button" className="boton-icono" title={t('electronics.dismiss')} aria-label={t('electronics.dismiss')} onClick={() => store.dismiss(close)} data-hace="electronics-dismiss"><IconoCerrar /></button>}
+        </div>
+      ))}
+      {rest > 0 && <div className="electronics-more"><button type="button" className="boton boton--fantasma boton--peq" aria-expanded={whole} onClick={() => setWhole(!whole)} data-hace="electronics-notices">{whole ? t('electronics.notices.less') : t('electronics.notices.more', { n: rest })}</button></div>}
+    </>
+  )
 }
 
 /** Always in sight, whatever is chosen: nobody has built it, what is assumed in it, and how much nobody has looked at. */

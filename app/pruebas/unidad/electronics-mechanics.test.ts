@@ -18,7 +18,7 @@ function robot() {
     id: 'robot', fichas: new Map(), piezas: parts.map((p, indice) => ({ id: p.id, indice, malla: { disponible: true, id: `m${indice}`, triangulos: 12, origen: 'measure' } })),
     conjunto: { gravedad: null, componentes: [], uniones: [], piezas: parts.map((p) => ({ id: p.id, solido: null, colocacion: p.at, motivoColocacion: p.at ? null : 'su matriz no gira' })) },
   } as unknown as ConjuntoServido
-  return { conjuntoId: 'robot', conjunto, mallas: new Map(parts.flatMap((p, i) => (p.mesh ? [[`m${i}`, p.mesh] as const] : []))), erroresMalla: new Map([[4, 'La malla está a medias.']]) }
+  return { conjuntoId: 'robot', errorConjunto: null, conjunto, mallas: new Map(parts.flatMap((p, i) => (p.mesh ? [[`m${i}`, p.mesh] as const] : []))), erroresMalla: new Map([[4, 'La malla está a medias.']]) }
 }
 
 test('the parts seen through are those the 3D of the assembly draws, where it draws them; the others, with its reason', () => {
@@ -28,7 +28,7 @@ test('the parts seen through are those the 3D of the assembly draws, where it dr
   assert.deepEqual([a.id, a.bodies], ['robot', [{ id: 'shell', mesh: d.mallas.get('m0'), placement: AT }]])
   assert.deepEqual(a.missing.map((m) => [m.nombre, m.motivo]), main.sinDibujo.map((m) => [m.nombre, m.motivo]))
   assert.equal(a.missing.length, 5)
-  assert.equal(openAssembly({ ...d, conjunto: null }), null)
+  assert.equal(openAssembly({ ...d, conjuntoId: null, conjunto: null }), null)
 })
 
 test('what is not drawn of the assembly is said in one line, with how many and why; while it loads, nothing', () => {
@@ -47,4 +47,13 @@ test('a design of an assembly that is not the open one says so; one of none has 
   assert.equal(mechanicsNote('arm', null, false), mechanicsNote('arm', a, false))
   assert.equal(mechanicsNote('arm', null, true), null)
   assert.equal(mechanicsNote(null, a, false), null)
+})
+
+test('an assembly that is open and cannot be read is not said to be closed', () => {
+  const broken = openAssembly({ ...robot(), conjunto: null, errorConjunto: 'Le falta una llave.' })!
+  assert.deepEqual([broken.id, broken.bodies], ['robot', []])
+  assert.equal(mechanicsNote('robot', broken, false), 'El conjunto «robot» está abierto, pero no se ha podido leer, y aquí no se ven sus piezas: Le falta una llave.')
+  assert.equal(mechanicsNote('robot', { ...broken, unread: '' }, false), 'El conjunto «robot» está abierto, pero no se ha podido leer, y aquí no se ven sus piezas.')
+  assert.equal(mechanicsNote('robot', broken, true), null)
+  assert.match(mechanicsNote('arm', broken, false)!, /no está abierto/)
 })

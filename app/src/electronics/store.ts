@@ -7,6 +7,7 @@ import type { About, DesignList, DesignRef, Done, ElectronicsBridge, Failure, Ru
 import { readList, readOpened, readState, readWhatCan, splitPin, Unreadable } from './read.ts'
 import { exists, index, related, spokenOf, type Indexed } from './related.ts'
 import type { Related, View as From } from './three/viewer.ts'
+import { whenTurnEnds, type AgentsAtWork } from './turns.ts'
 import type { Function, Selection, Text } from './types.ts'
 
 declare global {
@@ -44,6 +45,8 @@ export interface ElectronicsState {
   /** The designs of the project; null until read, and if they cannot be read. */
   list: DesignList | null
   listTrouble: string | null
+  /** The list was asked for after what is open was opened: only then can they be compared. */
+  compared: boolean
   design: OpenDesign | null
   /** Being read, after the program has left it. */
   reading: boolean
@@ -80,7 +83,7 @@ export const sameDesign = (a: DesignRef, b: DesignRef): boolean => a.source === 
 
 const NONE = { functions: new Set<Function>(), voltages: new Set<number | null>() } as const
 const quiet = (): ElectronicsState => ({
-  open: false, view: 'wiring', can: null, cannot: null, running: null, failure: null, list: null, listTrouble: null, design: null, reading: false, choosing: false, selection: null, notHere: null, related: null, finding: null, focus: null,
+  open: false, view: 'wiring', can: null, cannot: null, running: null, failure: null, list: null, listTrouble: null, compared: false, design: null, reading: false, choosing: false, selection: null, notHere: null, related: null, finding: null, focus: null,
   hidden: NONE, mechanics: true, ghost: GHOST.start, explode: 0, flow: false, byFunction: false, from: { view: 'iso', n: 0 }, pointed: 0, zoom: 1,
 })
 
@@ -89,14 +92,14 @@ export function changed(s: ElectronicsState): boolean | null {
   const { design, list } = s
   if (!design) return null
   if (design.ref.source === 'example') return false
-  if (list === null || design.sha256 === null) return null
+  if (list === null || design.sha256 === null || !s.compared) return null
   const now = list.designs.find((d) => d.id === design.ref.id)
   if (now) return now.sha256 === null ? null : now.sha256 !== design.sha256
   // It may be one of those that do not fit in the list.
   return list.more > 0 ? null : true
 }
 /** It has been looked at, and it cannot be known. */
-export const unsure = (s: ElectronicsState): boolean => s.design !== null && (s.list !== null || s.listTrouble !== null) && changed(s) === null
+export const unsure = (s: ElectronicsState): boolean => s.design !== null && s.compared && changed(s) === null
 
 export class Electronics {
   state: ElectronicsState = quiet()
@@ -104,8 +107,10 @@ export class Electronics {
   private readonly bridge: ElectronicsBridge
   /** Goes up with each order: the late answer to an earlier one does not touch the one of now. */
   private turn = 0
-  /** Same, for the list and for the design being read. */
-  private listing = 0
+  /** The list being read, and the one that was asked for meanwhile: however many times, one more is enough. */
+  private listing: Promise<void> | null = null
+  private relisting: Promise<void> | null = null
+  /** Same as `turn`, for the design being read. */
   private opening = 0
   /** The app already knows of the one running: a «nothing running» arriving now means it has ended. */
   private confirmed = false
@@ -115,8 +120,14 @@ export class Electronics {
   /** «Open another» was asked for while one was opening: that one does not take the person away when it is done. */
   private elsewhere = false
 
-  constructor(bridge: ElectronicsBridge) {
+  private readonly agents: AgentsAtWork | null
+  /** Stops looking at who may be writing in the project. */
+  private unwatch: (() => void) | null = null
+
+  /** `agents`: those of the window, that may leave a design or change the one that is open. */
+  constructor(bridge: ElectronicsBridge, agents: AgentsAtWork | null = null) {
     this.bridge = bridge
+    this.agents = agents
   }
 
   subscribe = (f: () => void): (() => void) => {
@@ -143,9 +154,10 @@ export class Electronics {
 
   // ---------------------------------------------------------------- in, out and around
 
-  /** `component`: the one chosen in the assembly, to find it here if the design is of it and has it. */
+  /** `component`: the one chosen in the assembly, to find it here if the design is of it and has it. Then the design is what is seen. */
   enter(component?: Wanted): void {
-    this.put({ open: true, notHere: null })
+    this.put({ open: true, notHere: null, ...(component && this.state.design ? { choosing: false } : {}) })
+    this.unwatch ??= this.watch()
     this.wanted = component ?? null
     this.findWanted()
     void this.ask()
@@ -153,7 +165,21 @@ export class Electronics {
   }
 
   leave(): void {
+    this.unwatch?.()
+    this.unwatch = null
     this.put({ open: false })
+  }
+
+  /** While the page is open: back in the window, or when an agent ends its turn, somebody may have written in the project. */
+  private watch(): () => void {
+    const again = () => void this.readList()
+    const w = typeof window === 'undefined' ? null : window
+    w?.addEventListener('focus', again)
+    const unheard = this.agents && whenTurnEnds(this.agents, again)
+    return () => {
+      w?.removeEventListener('focus', again)
+      unheard?.()
+    }
   }
 
   /** The two things that may be missing: the program and the designs. */
@@ -161,13 +187,9 @@ export class Electronics {
     await Promise.all([this.ask(), this.readList()])
   }
 
-  /** Somebody may have written in the project: with the page open, it is looked at again. */
-  refresh(): void {
-    if (this.state.open) void this.readList()
-  }
-
   /** What was said has been read. */
   dismiss(what: 'failure' | 'notHere'): void {
+    if (what === 'notHere') this.wanted = null
     this.put({ [what]: null })
   }
 
@@ -189,8 +211,14 @@ export class Electronics {
     this.put({ can: can ?? this.state.can, cannot })
   }
 
-  async readList(): Promise<void> {
-    const listing = ++this.listing
+  /** One at a time. Done when one that began after asking for it has been read. */
+  readList(): Promise<void> {
+    if (this.listing) return (this.relisting ??= this.listing.then(() => { this.relisting = null; return this.readList() }))
+    this.listing = this.readListNow().finally(() => { this.listing = null })
+    return this.listing
+  }
+
+  private async readListNow(): Promise<void> {
     let read: Partial<ElectronicsState>
     try {
       const list = readList(await this.bridge.lista())
@@ -199,7 +227,8 @@ export class Electronics {
     } catch {
       read = { list: null, listTrouble: t('electronics.list.trouble') }
     }
-    if (listing === this.listing) this.put(read)
+    // Of before what was asked for later: it is shown, but what is open may be newer.
+    this.put({ ...read, compared: this.relisting === null })
   }
 
   choose(choosing: boolean): void {
@@ -251,7 +280,7 @@ export class Electronics {
     const again = before !== null && sameDesign(before.ref, ref)
     const selection = again && this.state.selection && exists(found, this.state.selection) ? this.state.selection : null
     this.put({
-      reading: false, choosing: this.elsewhere, failure: null, notHere: null, design: { ref, turn, sha256, index: found }, selection, related: related(found, selection), finding: null,
+      reading: false, choosing: this.elsewhere, failure: null, notHere: null, compared: false, design: { ref, turn, sha256, index: found }, selection, related: related(found, selection), finding: null,
       focus: again && this.state.focus !== null && found.components.has(this.state.focus) ? this.state.focus : null, ...(again ? {} : { hidden: NONE, explode: 0, zoom: 1 }),
     })
     this.findWanted()

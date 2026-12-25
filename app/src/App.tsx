@@ -24,7 +24,6 @@ import type { Machining } from './machining/store.ts'
 import { ElectronicsPage, useElectronics } from './electronics/ElectronicsPage.tsx'
 import { openAssembly as assemblyOf } from './electronics/mechanics.ts'
 import type { Electronics } from './electronics/store.ts'
-import { whenTurnEnds } from './electronics/turns.ts'
 import { ApartadoSimulaciones } from './componentes/ApartadoSimulaciones.tsx'
 import { BotonExportar } from './componentes/Exportar.tsx'
 import type { CargaSimulacion } from './componentes/Simulaciones.tsx'
@@ -578,9 +577,7 @@ export function App({ arranque, datos, agentes, notas, simulador, exportador, ma
   const c = d?.conjunto
   // Only while it is looked at: what «Electronics» sees through, if the design is of this assembly.
   const seeThrough = wiring?.open === true
-  const openAssembly = useMemo(() => (seeThrough && d ? assemblyOf(d) : null), [seeThrough, c, d?.conjuntoId, d?.mallas, d?.erroresMalla])
-  // An agent that ends its turn may have left a design, or changed the one that is open.
-  useEffect(() => (agentes && electronics ? whenTurnEnds(agentes, () => electronics.refresh()) : undefined), [agentes, electronics])
+  const openAssembly = useMemo(() => (seeThrough && d ? assemblyOf(d) : null), [seeThrough, c, d?.conjuntoId, d?.errorConjunto, d?.mallas, d?.erroresMalla])
   const decl = elegido?.tipo === 'pieza' ? c?.conjunto.piezas.find((p) => p.id === elegido.id) : undefined
   const rutaSolido = decl?.solido ?? null
   let queEs: string | null = null

@@ -6,6 +6,7 @@ import { openedOf } from '../electronics-design.mjs'
 import { expect, test, trasPrimeraImagen } from './ayuda.ts'
 import { enumerar } from './inventario.ts'
 import { abrirContraMalo, borrarCarpeta, respuestasBase, type Respuestas } from './malo.ts'
+import { estado as agentIs, ponerPuenteAgentes } from './puente-agentes.ts'
 import { ponerPuenteFalso } from './puente-ajustes.ts'
 import { onElectronics, putElectronicsBridge } from './puente-electronics.ts'
 
@@ -356,6 +357,55 @@ test('the designs of the project: one that changes says so and is opened again; 
     await expect(page.locator('.electronics-bar[role="alert"]')).toContainText('No hay ningún diseño «mine».')
     await hace(page, 'electronics-back-to-design').click()
     await expect(page.locator('.electronics__name')).toHaveText('El mío, dos')
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('without leaving the page: the design changes, and it is said when the window comes back and when an agent ends its turn', async ({ page, vigilancia }) => {
+  void vigilancia
+  const server = await putElectronicsBridge(page)
+  const is = (sha: string) => server.designs.set('mine', { opened: openedOf({ id: 'mine', name: { en: 'Mine', es: 'El mío' } }), sha256: sha.repeat(64) })
+  is('a')
+  await ponerPuenteAgentes(page, { semilla: [{ perfil: 'Escritor', sueltos: [{ tipo: 'persona.mensaje', texto: 'Hola', fotos: 0 }, { tipo: 'agente.estado', estado: 'trabajando' }] }] })
+  const a = await open(page)
+  try {
+    await enter(page)
+    await page.locator('[data-design="mine"]').click()
+    await expect(page.locator('.electronics__name')).toHaveText('El mío')
+    const bar = page.locator('[data-bar="changed"]')
+    is('b')
+    await expect(bar).toHaveCount(0)
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(bar).toBeVisible()
+    await hace(page, 'electronics-reopen').click()
+    await expect(bar).toHaveCount(0)
+    await expect(page.locator('[data-wiring="ready"]')).toBeAttached({ timeout: 60_000 })
+    is('c')
+    await agentIs(page, 0, 'espera_mensaje')
+    await expect(bar).toBeVisible()
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('a figure from a shop says in its row, with words, that it is not of the maker, and what its citation lacks', async ({ page, vigilancia }) => {
+  void vigilancia
+  const shop = openedOf()
+  const battery = shop.parts['tattu-funfly-6s-1300']!
+  battery.sources = [{ id: 'shop', title: 'Page of a shop', url: 'https://shop.example/', read: '2026-12-25', kind: 'other' }]
+  battery.electrical.max_a = { value: 130, origin: 'source', source: 'shop' }
+  await putElectronicsBridge(page, {}, shop)
+  const a = await open(page)
+  try {
+    await openExample(page)
+    await page.locator('[data-component="battery"]').click()
+    await expect(card(page).locator('[data-not-of-maker]')).toBeVisible()
+    await expect(card(page).locator('[data-not-of-maker]')).toHaveText('no es del fabricante')
+    await expect(card(page).locator('[data-citation-lacks="revision at"]')).toHaveText('falta: revisión, página')
+    await expect(page.locator('[data-assumed]')).toContainText('corriente máxima, 130 A, y no es del fabricante')
+    // Nothing goes out of the panel.
+    expect(await card(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
   } finally {
     await a.cerrar()
   }

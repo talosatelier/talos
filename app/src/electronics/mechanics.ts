@@ -6,14 +6,21 @@ import { t } from '../idioma/idioma.ts'
 import { construirDibujable, type SinDibujo } from '../visor/entrada.ts'
 import type { Body } from './three/viewer.ts'
 
-export interface OpenAssembly { id: string; bodies: Body[]; missing: SinDibujo[] }
+export interface OpenAssembly {
+  id: string
+  bodies: Body[]
+  missing: SinDibujo[]
+  /** It is the one that is open, and it could not be read: why, or nothing if it is not known. */
+  unread: string | null
+}
 
-export function openAssembly(d: Pick<EstadoDatos, 'conjuntoId' | 'conjunto' | 'mallas' | 'erroresMalla'>): OpenAssembly | null {
-  if (!d.conjunto || d.conjuntoId === null) return null
+export function openAssembly(d: Pick<EstadoDatos, 'conjuntoId' | 'conjunto' | 'errorConjunto' | 'mallas' | 'erroresMalla'>): OpenAssembly | null {
+  if (d.conjuntoId === null) return null
+  if (!d.conjunto) return { id: d.conjuntoId, bodies: [], missing: [], unread: d.errorConjunto ?? '' }
   const { entrada, sinDibujo } = construirDibujable(d.conjunto, d.mallas, d.erroresMalla)
   return {
     id: d.conjuntoId, bodies: entrada.piezas.map((p) => ({ id: p.id, mesh: p.malla, placement: p.colocacion })),
-    missing: sinDibujo.filter((x) => x.tipo === 'pieza'),
+    missing: sinDibujo.filter((x) => x.tipo === 'pieza'), unread: null,
   }
 }
 
@@ -23,6 +30,7 @@ const NAMED = 3
 export function mechanicsNote(of: string | null, open: OpenAssembly | null, loading: boolean): string | null {
   if (of === null || loading) return null
   if (open?.id !== of) return t('electronics.wiring.notOpen', { assembly: of })
+  if (open.unread !== null) return open.unread === '' ? t('electronics.wiring.unread', { assembly: of }) : t('electronics.wiring.unread.why', { assembly: of, why: open.unread })
   const { missing } = open
   if (missing.length === 0) return null
   const why = missing.slice(0, NAMED).map((m) => `${m.nombre}: ${m.motivo.replace(/\.$/, '')}`)

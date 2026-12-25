@@ -21,11 +21,11 @@ const line = (s: Stated) => [s.name, s.value]
 
 test('a figure says its document, its revision and where in it; if the document is not of the maker, in words', () => {
   const p = board()
-  assert.deepEqual(citationOf(p, { origin: 'source', source: 'sheet', at: 'p. 12, table 4' }), { text: 'Datasheet of the board · Rev. 7.0 · p. 12, table 4', whose: 'maker' })
-  assert.deepEqual(citationOf(p, { origin: 'source', source: 'shop' }), { text: 'Page of a shop', whose: 'other' })
-  assert.deepEqual(citationOf(p, { origin: 'source', source: 'old' }), { text: 'Drawing', whose: null })
+  assert.deepEqual(citationOf(p, { origin: 'source', source: 'sheet', at: 'p. 12, table 4' }), { text: 'Datasheet of the board · Rev. 7.0 · p. 12, table 4', whose: 'maker', missing: [] })
+  assert.deepEqual(citationOf(p, { origin: 'source', source: 'shop' }), { text: 'Page of a shop', whose: 'other', missing: ['revision', 'at'] })
+  assert.deepEqual(citationOf(p, { origin: 'source', source: 'old' }), { text: 'Drawing', whose: null, missing: ['whose', 'revision', 'at'] })
   // What is assumed may say what it was worked out from.
-  assert.deepEqual(citationOf(p, { origin: 'assumed', source: 'old', at: 'p. 3' }), { text: 'Drawing · p. 3', whose: null })
+  assert.deepEqual(citationOf(p, { origin: 'assumed', source: 'old', at: 'p. 3' }), { text: 'Drawing · p. 3', whose: null, missing: [] })
   assert.equal(citationOf(p, { origin: 'source' }), null)
   assert.equal(citationOf(p, { origin: 'source', source: 'gone' }), null)
 })
@@ -78,6 +78,12 @@ test('the band counts what nobody has read, what is not of the maker and the pin
   assert.ok(of({ max_a: { value: 20, origin: 'assumed' } }).endsWith(`«${name}» (corriente máxima, 20 A)`))
   assert.equal(only({ ...certain, electrical: { ...certain.electrical, max_a: { value: null, origin: 'not_published' } } }).length, 0)
   assert.equal(only({ ...certain, devices: certain.devices.map((d) => ({ ...d, pins: pins(d.pins, 'assumed') })) })[0]!.pins, true)
+  // Its pins, by the same measure as its figures.
+  const [one, two, ...rest] = certain.pins
+  const said = (all: Part['pins']) => only({ ...certain, pins: all }).map(assumedText)
+  assert.ok(said([{ ...one!, origin: 'not_read' }, ...certain.pins.slice(1)])[0]!.endsWith(`«${name}» (1 pin sin leer)`))
+  assert.ok(said([{ ...one!, source: 'shop' }, { ...two!, source: 'shop' }, ...rest])[0]!.endsWith(`«${name}» (2 pines de una fuente que no es del fabricante)`))
+  assert.deepEqual(said([{ ...one!, origin: 'not_published' }, ...certain.pins.slice(1)]), [])
 })
 
 test('what the contract says of a source is read; without it, nothing changes', () => {

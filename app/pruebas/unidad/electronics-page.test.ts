@@ -1,0 +1,110 @@
+// What «Electronics» puts on screen, as React writes it, without a browser: the card with where each figure comes from, and the notices.
+// What needs a browser (the keyboard, the layout) is in pruebas/navegador/electronics.spec.ts.
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test, { after, before } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { createElement, type ComponentType } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createServer, type ViteDevServer } from 'vite'
+import { index } from '../../src/electronics/related.ts'
+import { noticesOf } from '../../src/electronics/notices.ts'
+import { Electronics, type ElectronicsState } from '../../src/electronics/store.ts'
+import type { Opened, Part } from '../../src/electronics/types.ts'
+import { designOf, openedOf, partOf } from '../electronics-design.mjs'
+
+const folder = mkdtempSync(join(tmpdir(), 'talos-page-'))
+let vite: ViteDevServer
+let Page: ComponentType<Record<string, unknown>>
+before(async () => {
+  vite = await createServer({
+    root: fileURLToPath(new URL('../..', import.meta.url)), configFile: false, appType: 'custom', cacheDir: folder, logLevel: 'error',
+    server: { middlewareMode: true, hmr: false, watch: null, ws: false }, optimizeDeps: { noDiscovery: true, include: [] },
+  })
+  const { ponerIdioma } = (await vite.ssrLoadModule('/src/idioma/idioma.ts')) as { ponerIdioma: (i: string) => void }
+  ponerIdioma('es')
+  Page = ((await vite.ssrLoadModule('/src/electronics/ElectronicsPage.tsx')) as { ElectronicsPage: typeof Page }).ElectronicsPage
+})
+after(async () => {
+  await vite.close()
+  rmSync(folder, { recursive: true, force: true })
+})
+
+const LIST = { designs: [], misnamed: [], more: 0, project: true, trouble: null }
+const stateOf = (o: Opened, x: Partial<ElectronicsState> = {}): ElectronicsState => ({
+  ...new Electronics({} as never).state, open: true, list: LIST, compared: true, design: { ref: { source: 'example', id: 'leg' }, turn: 1, sha256: null, index: index(o) }, ...x,
+})
+function page(state: ElectronicsState): string {
+  const store = new Electronics({} as never)
+  store.state = state
+  return renderToStaticMarkup(createElement(Page, { store, state, assembly: null, loading: false }))
+}
+const text = (s: string) => s.replace(/<svg.*?<\/svg>/gs, '').replace(/<[^>]+>/g, '|').replace(/\s*\|[\s|]*/g, ' | ')
+/** The row of the card of that name. */
+const row = (s: string, name: string) => text(new RegExp(`<dt>${name}</dt><dd>(.*?)</dd>`, 's').exec(s)?.[1] ?? 'no row')
+
+const SOURCES = [
+  { id: 'sheet', title: 'Datasheet', url: 'https://maker.example/sheet', read: '2026-12-25', revision: 'Rev. 2', kind: 'maker' as const },
+  { id: 'shop', title: 'Shop', url: 'https://shop.example', read: '2026-12-25', kind: 'other' as const },
+  { id: 'old', title: 'Drawing', url: 'https://maker.example/old', read: '2026-12-25' },
+]
+const battery = (): Part => {
+  const p = partOf('tattu-funfly-6s-1300')
+  return {
+    ...p, sources: SOURCES, pins: p.pins.map((q) => ({ ...q, max_v: 51, origin: q.id === 'XT60.1' ? 'source' as const : 'not_read' as const, source: q.id === 'XT60.1' ? 'shop' : undefined })) as Part['pins'],
+    electrical: {
+      ...p.electrical, max_a: { value: 130, origin: 'source', source: 'shop', at: 'p. 1' }, supply_max_v: { value: 25.2, origin: 'source', source: 'sheet', at: 'p. 3, table 1' },
+      supply_min_v: { value: 18, origin: 'source', source: 'old' }, typical_a: { value: 9, origin: 'assumed' }, supply_abs_max_v: { value: null, origin: 'not_published' },
+    },
+  }
+}
+const own = () => openedOf({}, {}, { 'tattu-funfly-6s-1300': battery() })
+
+test('in the row of each figure: its document, what its citation lacks, and that it is not of the maker', () => {
+  const s = page(stateOf(own(), { selection: { kind: 'component', id: 'battery' } }))
+  assert.equal(row(s, 'Alimentación, hasta'), ' | 25,2 V | con fuente | Datasheet · Rev. 2 · p. 3, table 1 | ')
+  assert.equal(row(s, 'Corriente máxima'), ' | 130 A | con fuente | no es del fabricante | Shop · p. 1 | falta: revisión | ')
+  assert.equal(row(s, 'Alimentación, desde'), ' | 18 V | con fuente | Drawing | falta: de quién es, revisión, página | ')
+  assert.equal(row(s, 'Corriente normal'), ' | 9 A | supuesto | ')
+  assert.equal(row(s, 'Se estropea por encima de'), ' | no publicado | ')
+})
+
+test('the termination a part has is a figure of it: without a citation, it says so; what the design sets is not of any document', () => {
+  const of = (has: 'fixed' | 'none' | 'selectable' | null) => {
+    const p = partOf('mjcanfd-usb-1x')
+    return row(page(stateOf(openedOf({}, {}, { [p.id]: { ...p, electrical: { ...p.electrical, can_termination: has } } }), { selection: { kind: 'component', id: 'can' } })), 'Terminación CAN')
+  }
+  assert.deepEqual([of('fixed'), of('none'), of('selectable'), of(null)], ['120 Ω, fija | no se dice de qué documento sale | ', 'no tiene | no se dice de qué documento sale | ', '120 Ω, encendida | no se dice de qué documento sale | ', 'el diseño no lo dice'])
+})
+
+test('a pin, by the same measure; a figure of one that nobody has read does not look like a published one', () => {
+  const of = (id: string) => page(stateOf(own(), { selection: { kind: 'pin', id: `battery:${id}` } }))
+  assert.equal(row(of('XT60.1'), 'De dónde sale'), ' | con fuente | no es del fabricante | Shop | falta: revisión, página | ')
+  assert.equal(row(of('XT60.1'), 'Aguanta hasta'), '51 V')
+  assert.equal(row(of('XT60.2'), 'Aguanta hasta'), '51 V | sin leer | ')
+})
+
+test('the band names the board with pins that nobody has read or that are not of its maker', () => {
+  const s = page(stateOf(own()))
+  assert.match(text(s), /batería «FunFly 6S 1300 mAh» \(.*1 pin sin leer; 1 pin de una fuente que no es del fabricante\)/)
+})
+
+test('however much there is to say, two lines are in sight and the rest are one button away', () => {
+  const far = openedOf(designOf({ assembly: 'robot' }))
+  const all: Partial<ElectronicsState> = {
+    failure: { do: 'open', design: { source: 'project', id: 'other' }, text: 'Está roto.', code: null }, cannot: 'no contesta.', notHere: { assembly: 'robot', id: 'camera', why: 'absent' }, list: null, listTrouble: 'Sin permiso.',
+  }
+  const state = stateOf(far, all)
+  state.design = { ...state.design!, ref: { source: 'project', id: 'mine' }, sha256: 'a'.repeat(64) }
+  assert.deepEqual(noticesOf(state, 'Falta una pieza.').map((n) => n.mark), ['failure', 'not-here', 'cannot', 'unsure', 'mechanics'])
+  assert.match(noticesOf(state, null).find((n) => n.mark === 'unsure')!.text, /desde que lo abriste\. Sin permiso\.$/, 'why the list cannot be read')
+  const s = page(state)
+  assert.deepEqual([...s.matchAll(/data-bar="([^"]+)"/g)].map((m) => m[1]), ['failure', 'not-here'])
+  assert.match(text(s), /\| 3 avisos más \|/)
+  // Nothing to fold, nothing to press.
+  assert.doesNotMatch(page(stateOf(openedOf())), /electronics-notices|data-bar/)
+  // With the designs on screen, what is of the one that is open is not said.
+  assert.deepEqual(noticesOf({ ...state, choosing: true }, null).map((n) => n.mark), ['failure', 'cannot'])
+})

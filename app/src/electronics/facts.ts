@@ -5,13 +5,18 @@ import { say } from './names.ts'
 import type { Component, Figure, Part, Source } from './types.ts'
 
 // ------------------------------------------------------------------------------------------------ where it comes from
-/** The document it comes from, its revision and where in it. `whose`: null, the part does not say if it is of its maker. */
-export interface Citation { text: string; whose: Source['kind'] | null }
+/**
+ * The document it comes from, its revision and where in it. `whose`: null, the part does not say if it is of its maker. `missing`: what a
+ * citation has and this one does not, if the figure is what the document says.
+ */
+export interface Citation { text: string; whose: 'maker' | 'other' | null; missing: ('whose' | 'revision' | 'at')[] }
 const sourceOf = (part: Part, id: string | undefined): Source | undefined => (id === undefined ? undefined : part.sources.find((s) => s.id === id))
 /** Of a figure or a pin; null, it does not say which one. */
 export function citationOf(part: Part, x: Pick<Figure, 'origin' | 'source' | 'at'>): Citation | null {
   const s = sourceOf(part, x.source)
-  return s ? { text: [s.title, s.revision, x.at].filter(Boolean).join(' · '), whose: s.kind ?? null } : null
+  if (!s) return null
+  const lacks = { whose: !s.kind, revision: !s.revision, at: !x.at }
+  return { text: [s.title, s.revision, x.at].filter(Boolean).join(' · '), whose: s.kind ?? null, missing: x.origin === 'source' ? (['whose', 'revision', 'at'] as const).filter((k) => lacks[k]) : [] }
 }
 
 // ------------------------------------------------------------------------------------------------ the figures
@@ -50,14 +55,22 @@ export function figuresOf(part: Part): Stated[] {
 }
 
 // ------------------------------------------------------------------------------------------------ what is assumed
-export interface Assumed { part: Part; figures: Stated[]; pins: boolean }
-const notOfMaker = (part: Part, f: Figure): boolean => f.origin === 'source' && sourceOf(part, f.source)?.kind === 'other'
+export interface Assumed {
+  part: Part
+  figures: Stated[]
+  /** Some of its pins are assumed. */
+  pins: boolean
+  /** How many of its pins nobody has read, and how many are of a source that is not of the maker. */
+  notRead: number
+  notOfMaker: number
+}
+const notOfMaker = (part: Part, f: Pick<Figure, 'origin' | 'source'>): boolean => f.origin === 'source' && sourceOf(part, f.source)?.kind === 'other'
 /** The parts of the design with something its author supposes, nobody has read or its maker does not say: it is said always in sight. */
 export function assumedIn(components: readonly Component[], parts: Readonly<Record<string, Part>>): Assumed[] {
-  return [...new Set(components.map((c) => c.part))].map((id) => parts[id]!).map((part) => ({
+  return [...new Set(components.map((c) => c.part))].map((id) => parts[id]!).map((part) => ({ part, all: [...part.pins, ...part.devices.flatMap((d) => d.pins)] })).map(({ part, all }) => ({
     part, figures: figuresOf(part).filter(({ figure: f }) => f.origin === 'assumed' || f.origin === 'not_read' || notOfMaker(part, f)),
-    pins: [...part.pins, ...part.devices.flatMap((d) => d.pins)].some((p) => p.origin === 'assumed'),
-  })).filter((a) => a.figures.length > 0 || a.pins)
+    pins: all.some((p) => p.origin === 'assumed'), notRead: all.filter((p) => p.origin === 'not_read').length, notOfMaker: all.filter((p) => notOfMaker(part, p)).length,
+  })).filter((a) => a.figures.length > 0 || a.pins || a.notRead > 0 || a.notOfMaker > 0)
 }
 function assumedFigure(part: Part, { short, value, figure }: Stated): string {
   if (figure.origin === 'not_read') return t('electronics.assumed.notRead', { figure: short })
@@ -65,14 +78,18 @@ function assumedFigure(part: Part, { short, value, figure }: Stated): string {
   return notOfMaker(part, figure) ? t('electronics.assumed.notOfMaker', { figure: said }) : said
 }
 export function assumedText(a: Assumed): string {
-  const what = [...a.figures.map((f) => assumedFigure(a.part, f)), ...(a.pins ? [t('electronics.assumed.pins')] : [])]
+  const what = [...a.figures.map((f) => assumedFigure(a.part, f)), 
+    ...(a.pins ? [t('electronics.assumed.pins')] : []), ...(a.notRead > 0 ? [t('electronics.assumed.pins.notRead', { n: a.notRead })] : []),
+    ...(a.notOfMaker > 0 ? [t('electronics.assumed.pins.notOfMaker', { n: a.notOfMaker })] : []),
+  ]
   return t('electronics.assumed.part', { kind: t(`electronics.part.${a.part.kind}`), part: a.part.name, figures: what.join('; ') })
 }
 /** One after the other; those of which only the order of the pins is assumed, together. */
 export function assumedTexts(all: readonly Assumed[]): string[] {
-  const pins = all.filter((a) => a.figures.length === 0)
+  const onlyOrder = (a: Assumed) => a.figures.length === 0 && a.notRead === 0 && a.notOfMaker === 0
+  const pins = all.filter(onlyOrder)
   if (pins.length < 2) return all.map(assumedText)
-  return [...all.filter((a) => a.figures.length > 0).map(assumedText), t('electronics.assumed.onlyPins', { parts: pins.map((a) => t('electronics.quoted', { name: a.part.name })).join(', ') })]
+  return [...all.filter((a) => !onlyOrder(a)).map(assumedText), t('electronics.assumed.onlyPins', { parts: pins.map((a) => t('electronics.quoted', { name: a.part.name })).join(', ') })]
 }
 
 // ------------------------------------------------------------------------------------------------ what it is set to

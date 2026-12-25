@@ -94,7 +94,7 @@ machining?.start()
 
 // Electronics (src/electronics): the design that is open and what is chosen in it live here, for the same reason.
 const wiring = electronicsBridge(window.talosElectronics)
-const electronics = wiring ? new Electronics(wiring) : null
+const electronics = wiring ? new Electronics(wiring, agentes) : null
 electronics?.start()
 
 /** La raíz se vuelve a pintar entera al cambiar el idioma (sin recargar: lo abierto sigue abierto). */

@@ -25,6 +25,7 @@ function Cited({ part, of }: { part: Part; of: Pick<Figure, 'origin' | 'source' 
     <>
       {c.whose === 'other' && <span className="insignia insignia--mirar" data-not-of-maker>{t('electronics.cite.other')}</span>}
       <span className="electronics-note" data-cited={of.source}>{c.text}</span>
+      {c.missing.length > 0 && <span className="electronics-note estado--mirar" data-citation-lacks={c.missing.join(' ')}>{t('electronics.cite.missing', { what: c.missing.map((k) => t(`electronics.cite.missing.${k}`)).join(', ') })}</span>}
     </>
   )
 }
@@ -92,7 +93,7 @@ function OfComponent({ x, store, id }: Shared & { id: string }): ReactElement {
       <Rows>
         <Of name={t('electronics.card.part')}>{p.name}<span className="electronics-note">{t(`electronics.part.${p.kind}`)} · {p.maker}</span></Of>
         {settingsOf(p, c).map((s) => <Of key={s.key} name={s.name}>{s.value}{s.unused && <span className="electronics-note estado--mirar" data-unused={s.key}>{t('electronics.card.setting.unused')}</span>}</Of>)}
-        {(e.can_termination !== null || on !== false) && <Of name={t('electronics.card.termination')}>{t(e.can_termination === 'none' ? 'electronics.card.termination.none' : e.can_termination === 'fixed' ? 'electronics.card.termination.fixed' : on === null ? 'electronics.card.termination.unsaid' : on ? 'electronics.card.termination.on' : 'electronics.card.termination.off')}</Of>}
+        {(e.can_termination !== null || on !== false) && <Of name={t('electronics.card.termination')}>{t(e.can_termination === 'none' ? 'electronics.card.termination.none' : e.can_termination === 'fixed' ? 'electronics.card.termination.fixed' : on === null ? 'electronics.card.termination.unsaid' : on ? 'electronics.card.termination.on' : 'electronics.card.termination.off')}{e.can_termination !== null && <span className="electronics-note estado--mirar" data-cited="none">{t('electronics.cite.none')}</span>}</Of>}
         {figuresOf(p).map((f) => <FigureRow key={f.key} part={p} stated={f} />)}
       </Rows>
       {nets.length > 0 && <><Sub>{t('electronics.card.lines')}</Sub><div className="lista electronics-list">{nets.map((n) => <Go key={n.id} store={store} to={{ kind: 'net', id: n.id }} fn={n.function} meta={voltsLabel(n.voltage_v, battery.has(n.id))}>{n.name}</Go>)}</div></>}
@@ -111,6 +112,8 @@ function OfPin({ x, store, id }: Shared & { id: string }): ReactElement {
   const nets = x.netsOfPin.get(id) ?? []
   const link = linkAt(x, id)
   const also = alternatesOf(p)
+  // A figure of a pin that does not come from a source is not left alone: its mark goes beside it, and not only in the row of the pin.
+  const doubt = p.origin === 'source' || p.origin === 'measured' ? null : <> <OriginMark origin={p.origin} /></>
   return (
     <>
       <Title>{p.name}</Title>
@@ -119,9 +122,9 @@ function OfPin({ x, store, id }: Shared & { id: string }): ReactElement {
         <Of name={t('electronics.card.function')}><Swatch fn={p.function} /> {functionName(p.function)}</Of>
         <Of name={t('electronics.card.type')}>{t(`electronics.pinType.${p.type}`)}</Of>
         {p.role !== null && <Of name={t('electronics.card.role')}><span className="mono">{p.role.toUpperCase()}</span></Of>}
-        {p.level_v !== null && <Of name={t('electronics.card.level')}>{t('electronics.unit.v', { n: numero(p.level_v) })}</Of>}
-        {p.max_v !== null && <Of name={t('electronics.card.maxVolts')}>{t('electronics.unit.v', { n: numero(p.max_v) })}</Of>}
-        {p.max_a !== null && <Of name={t('electronics.card.maxAmps')}>{t('electronics.unit.a', { n: numero(p.max_a, 3) })}</Of>}
+        {p.level_v !== null && <Of name={t('electronics.card.level')}>{t('electronics.unit.v', { n: numero(p.level_v) })}{doubt}</Of>}
+        {p.max_v !== null && <Of name={t('electronics.card.maxVolts')}>{t('electronics.unit.v', { n: numero(p.max_v) })}{doubt}</Of>}
+        {p.max_a !== null && <Of name={t('electronics.card.maxAmps')}>{t('electronics.unit.a', { n: numero(p.max_a, 3) })}{doubt}</Of>}
         {link && link.pins.length > 1 && <Of name={t('electronics.card.inside')}><span className="mono">{link.id}</span></Of>}
         <Of name={t('electronics.card.origin')}><OriginMark origin={p.origin} /> <Cited part={partOf(x, component)} of={p} /></Of>
         {also.length > 0 && <Of name={t('electronics.card.alternates')}><span className="electronics-alternates">{also.map((a) => <span key={a.text} className="mono"><Swatch fn={a.fn} /> {a.text}</span>)}</span></Of>}

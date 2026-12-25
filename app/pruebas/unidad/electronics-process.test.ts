@@ -31,11 +31,11 @@ function bench(how: string, env: Record<string, string> = {}) {
   mkdirSync(join(project, 'electronics'), { recursive: true })
   const log = join(folder, 'log')
   writeFileSync(log, '')
-  const x = { project: project as string | null }
+  const x = { project: project as string | null, later: 0 }
   const seen: State[] = []
   const previews = join(folder, 'data', 'electronics-preview')
   const e = new Electronics({
-    donde: () => ({ programa: STAND_IN, carpeta: base }), env: { ...process.env, PEGA_ELECTRONICS: how, PEGA_REGISTRO: log, ...env }, proyecto: () => x.project, previewFolder: previews, avisar: (s) => seen.push(structuredClone(s)), plazoParar: 400,
+    donde: () => ({ programa: STAND_IN, carpeta: base }), env: { ...process.env, PEGA_ELECTRONICS: how, PEGA_REGISTRO: log, ...env }, proyecto: () => x.project, previewFolder: previews, avisar: (s) => seen.push(structuredClone(s)), plazoParar: 400, now: () => Date.now() + x.later,
   })
   const started = () => readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { pid: number; order: string; args: string[] })
   const ended = () => until(() => e.ahora().estado === null, 'the end')
@@ -301,4 +301,54 @@ test('a file with the mark some editors put in front is read by the program, and
   assert.equal(one!.name?.en, 'Marked')
   writeFileSync(part, '{ }')
   assert.notEqual((await e.list()).designs[0]!.sha256, one!.sha256, 'and the parts it names are seen')
+})
+
+test('the parts cannot be read: whether the design has changed is not known, and it is not said that it has', { skip: process.getuid?.() === 0 }, async () => {
+  const { e, project, save } = bench('good')
+  const design = designOf({ id: 'mine' })
+  design.components[0]!.part = 'my-board'
+  save('mine', design)
+  const parts = join(project, 'electronics', 'parts')
+  mkdirSync(parts)
+  const part = join(parts, 'my-board.json')
+  writeFileSync(part, '{}')
+  const now = async () => (await e.list()).designs[0]!
+  const before = await now()
+  assert.match(before.sha256!, /^[0-9a-f]{64}$/)
+  for (const what of [parts, part]) {
+    chmodSync(what, 0)
+    try {
+      assert.deepEqual(await now(), { ...before, sha256: null })
+    } finally {
+      chmodSync(what, what === parts ? 0o755 : 0o644)
+    }
+    assert.deepEqual(await now(), before)
+  }
+  // Without the folder there is nothing to read: it is another design.
+  rmSync(parts, { recursive: true })
+  assert.match((await now()).sha256!, /^[0-9a-f]{64}$/)
+  assert.notEqual((await now()).sha256, before.sha256)
+})
+
+test('a design that has not changed is not read again; one that has just been written is, even with the same size', async () => {
+  const { e, x, save } = bench('good')
+  const big = designOf({ id: 'mine', name: { en: 'x', es: 'x' }, description: { en: 'x'.repeat(1 << 20), es: 'x' } })
+  save('mine', big)
+  const first = await e.list()
+  save('mine', { ...big, name: { ...big.name, es: 'y' } })
+  const second = await e.list()
+  assert.equal(second.designs[0]!.name?.es, 'y')
+  assert.notEqual(second.designs[0]!.sha256, first.designs[0]!.sha256)
+  if (process.platform !== 'linux') return
+  const taken = () => Number(/^rchar: (\d+)/m.exec(readFileSync('/proc/self/io', 'utf8'))![1])
+  // Just written: with a clock that goes by twos of a second it could change again and look the same, so it is read.
+  const soon = taken()
+  await e.list()
+  assert.ok(taken() - soon > 1 << 20)
+  // Some time later.
+  x.later = 60_000
+  await e.list()
+  const before = taken()
+  assert.deepEqual(await e.list(), second)
+  assert.ok(taken() - before < 1 << 19, `${taken() - before} bytes`)
 })

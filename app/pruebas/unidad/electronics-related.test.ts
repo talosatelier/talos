@@ -112,6 +112,16 @@ test('two CAN in one connector: the first CAN_H with the first CAN_L, and the se
   assert.deepEqual(canBuses(index(openedOf(d, {}, { 'two-ports': one }))).map((b) => b.nets), [['can_h', 'can_l'], ['can2_h', 'can2_l']])
 })
 
+test('CAN_H comes in by one connector and CAN_L goes out by another: the board joins them inside, and it is one bus', () => {
+  const d = designOf()
+  const keep = new Set(['bus_1_h', 'bus_1_l'])
+  d.wires = d.wires.filter((w) => !w.id.startsWith('bus_') || keep.has(w.id))
+  for (const w of d.wires) if (w.id === 'bus_1_l') Object.assign(w, { from: 'hip:CAN_DBG1.2', to: 'knee:CAN1.2' })
+  for (const n of d.nets) if (n.function === 'can') n.pins = [...new Set(d.wires.filter((w) => w.net === n.id).flatMap((w) => [w.from, w.to]))]
+  assert.deepEqual(d.nets.filter((n) => n.function === 'can').map((n) => n.pins), [['can:J1.1', 'hip:CAN1.1'], ['hip:CAN_DBG1.2', 'knee:CAN1.2']])
+  assert.deepEqual(canBuses(index(openedOf(d))).map((b) => b.nets), [['can_h', 'can_l']])
+})
+
 test('a termination that the design does not say is neither on nor off', () => {
   const of = (settings: Record<string, number | boolean | string>, has: 'selectable' | 'fixed' | 'none' | null = 'selectable') => {
     const d = designOf()

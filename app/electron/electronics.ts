@@ -39,6 +39,8 @@ type Refused = Extract<Contesta, { ok: false }>
 export interface ElectronicsData extends DatosPrograma<Request, Finished> {
   /** Where the design that is open is left: a folder of the app, outside the project. */
   previewFolder: string
+  /** The time, for the tests. */
+  now?: () => number
 }
 
 const WORDS: Palabras = {
@@ -68,21 +70,28 @@ async function inTime<T>(p: Promise<T>): Promise<T> {
 const within = <T>(p: Promise<T>): Promise<T | null> => inTime(p).catch(() => null)
 const codeOf = (e: unknown): string => (e as NodeJS.ErrnoException).code ?? '?'
 
-/** A normal file of that folder of at most `max` bytes, without following links or waiting for whoever writes in a pipe. */
-async function readNormal(folder: string, file: string, max: number): Promise<Buffer> {
+/**
+ * A normal file of that folder of at most `max` bytes, without following links or waiting for whoever writes in a pipe. With its mark: which
+ * file it is, how big and when it was last written. If it is that of `known`, it is not read: no bytes.
+ */
+async function readMarked(folder: string, file: string, max: number, known?: string): Promise<{ mark: string; written: number; bytes: Buffer | null }> {
   const path = await realpath(join(folder, file))
   if (!path.startsWith(folder + sep)) throw new Error(file)
   const f = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   try {
-    const s = await f.stat()
+    const s = await f.stat({ bigint: true })
     if (!s.isFile() || s.size > max) throw new Error(file)
+    const mark = [s.dev, s.ino, s.size, s.mtimeNs, s.ctimeNs].join(':')
+    const written = Number(s.mtimeNs > s.ctimeNs ? s.mtimeNs : s.ctimeNs) / 1e6
+    if (mark === known) return { mark, written, bytes: null }
     const b = await f.readFile()
     if (b.length > max) throw new Error(file)
-    return b
+    return { mark, written, bytes: b }
   } finally {
     await f.close()
   }
 }
+const readNormal = async (folder: string, file: string, max: number): Promise<Buffer> => (await readMarked(folder, file, max)).bytes!
 
 const hashOf = (b: Uint8Array | string): string => createHash('sha256').update(b).digest('hex')
 
@@ -98,29 +107,73 @@ async function folderOf(project: string, ...name: string[]): Promise<string> {
   return folder
 }
 
-interface Parts { folder: string; ids: ReadonlySet<string> }
-/** The parts written beside the designs, by their id. */
-async function partsIn(project: string): Promise<Parts> {
-  const folder = await within(folderOf(project, FOLDER, PARTS))
-  const names = folder === null ? [] : await within(readdir(folder)) ?? []
-  return { folder: folder ?? '', ids: new Set(names.flatMap((x) => (x.endsWith('.json') && isDesignId(x.slice(0, -5)) ? [x.slice(0, -5)] : []))) }
+/** What is looked at of a design or of a part: its fingerprint, its name and the parts it names. */
+interface Facts { hash: string; name: DesignEntry['name']; parts: string[] }
+function factsOf(b: Buffer): Facts {
+  const facts: Facts = { hash: hashOf(b), name: null, parts: [] }
+  try {
+    const x = jsonOf(b)
+    const all = objeto(x)?.components
+    if (Array.isArray(all)) facts.parts = [...new Set(all.map((c) => objeto(c)?.part).filter((p) => typeof p === 'string'))].sort()
+    facts.name = nameIn(x)
+  } catch { /* half written, or not a design: its row says that it cannot be read, and the program, what is wrong in it */ }
+  return facts
 }
 
-/** Of a design and of those parts of the project it names: any of them changes, and it is another one. `read`: those already read. */
-async function fingerprint(design: Buffer, { folder, ids: parts }: Parts, read = new Map<string, Promise<string>>()): Promise<string> {
-  const own = hashOf(design)
-  if (parts.size === 0) return own
-  let named: string[] = []
+/** A disk may write down the time by twos of a second: what was written less than this ago could change again with the same mark. */
+const SETTLED_MS = 3000
+/** What was read of each file, so as not to read it again while it is the same one: the list is asked for each time the window comes back. */
+class Remembered {
+  private known = new Map<string, Facts & { mark: string }>()
+  private seen = new Set<string>()
+  private readonly now: () => number
+  constructor(now: () => number = Date.now) {
+    this.now = now
+  }
+
+  async of(folder: string, file: string, max: number): Promise<Facts> {
+    const path = join(folder, file)
+    const before = this.known.get(path)
+    const { mark, written, bytes } = await readMarked(folder, file, max, before?.mark)
+    this.seen.add(path)
+    if (bytes === null) return before!
+    const facts = factsOf(bytes)
+    if (this.now() - written > SETTLED_MS) this.known.set(path, { ...facts, mark })
+    else this.known.delete(path)
+    return facts
+  }
+
+  /** What has not been looked at since the last time is no longer there, or is of another project. */
+  forget(): void {
+    for (const path of this.known.keys()) if (!this.seen.has(path)) this.known.delete(path)
+    this.seen = new Set()
+  }
+}
+
+interface Parts { folder: string; ids: ReadonlySet<string> }
+/** The parts written beside the designs, by their id; null if they cannot be read. */
+async function partsIn(project: string): Promise<Parts | null> {
   try {
-    const all = objeto(jsonOf(design))?.components
-    if (Array.isArray(all)) named = [...new Set(all.map((c) => objeto(c)?.part).filter((p) => typeof p === 'string'))].filter((p) => parts.has(p)).sort()
-  } catch { /* the program is the one that says what is wrong in it */ }
-  if (named.length === 0) return own
-  const each = await Promise.all(named.map((p) => {
-    if (!read.has(p)) read.set(p, readNormal(folder, `${p}.json`, MAX_PART).then(hashOf, () => 'unread'))
-    return read.get(p)!.then((h) => `${p} ${h}`)
+    const folder = await inTime(folderOf(project, FOLDER, PARTS))
+    return { folder, ids: new Set((await inTime(readdir(folder))).flatMap((x) => (x.endsWith('.json') && isDesignId(x.slice(0, -5)) ? [x.slice(0, -5)] : []))) }
+  } catch (e) {
+    return codeOf(e) === 'ENOENT' ? { folder: '', ids: new Set() } : null
+  }
+}
+
+/** Of a design and of those parts of the project it names: any of them changes, and it is another one. Null: they cannot be read, and it is not known. */
+async function fingerprint(design: Facts, parts: Parts | null, files: Remembered): Promise<string | null> {
+  if (parts === null) return null
+  const each = await Promise.all(design.parts.filter((p) => parts.ids.has(p)).map(async (p) => {
+    try {
+      return `${p} ${(await inTime(files.of(parts.folder, `${p}.json`, MAX_PART))).hash}`
+    } catch (e) {
+      // It is not a file, it is too big, it goes out of the project or it has just gone: the program does not take it either.
+      return ['?', 'ENOENT', 'ELOOP'].includes(codeOf(e)) ? `${p} unread` : null
+    }
   }))
-  return hashOf([own, ...each].join('\n'))
+  if (each.includes(null)) return null
+  return each.length === 0 ? design.hash : hashOf([design.hash, ...each].join('\n'))
 }
 
 export class Electronics extends ProgramaAparte<Request, CanDo, ElectronicsData, Finished> {
@@ -137,6 +190,7 @@ export class Electronics extends ProgramaAparte<Request, CanDo, ElectronicsData,
   private opened = 0
   /** That of the one being opened: it is only kept if it ends well. */
   private making: string | null = null
+  private files: Remembered | null = null
 
   protected leerQuePuede(lines: Record<string, unknown>[]): CanDo | null {
     const x = lines.find((l) => objeto(l.electronics))
@@ -212,9 +266,13 @@ export class Electronics extends ProgramaAparte<Request, CanDo, ElectronicsData,
     return { folder: await mkdtemp(join(this.d.previewFolder, 'design-')), sha256 }
   }
 
-  private async fingerprintOf(project: string, id: string): Promise<string> {
+  private get remembered(): Remembered {
+    return (this.files ??= new Remembered(this.d.now))
+  }
+
+  private async fingerprintOf(project: string, id: string): Promise<string | null> {
     const root = await realpath(project)
-    return fingerprint(await readNormal(await folderOf(root, FOLDER), `${id}.json`, MAX_DESIGN), await partsIn(root))
+    return fingerprint(await this.remembered.of(await folderOf(root, FOLDER), `${id}.json`, MAX_DESIGN), await partsIn(root), this.remembered)
   }
 
   private finish(p: Request, mine: number, folder: string, sha256: string | null, said: Record<string, unknown>): void {
@@ -282,15 +340,11 @@ export class Electronics extends ProgramaAparte<Request, CanDo, ElectronicsData,
     const more = names.splice(MAX_DESIGNS).length + misnamed.splice(MAX_DESIGNS).length
     const designs: DesignEntry[] = []
     const parts = await partsIn(root)
-    const read = new Map<string, Promise<string>>()
     for (const id of names) {
-      const b = await within(readNormal(folder, `${id}.json`, MAX_DESIGN))
-      let name: DesignEntry['name'] = null
-      try {
-        if (b) name = nameIn(jsonOf(b))
-      } catch { /* half written, or not a design: its row says that it cannot be read */ }
-      designs.push({ id, name, sha256: b && await within(fingerprint(b, parts, read)) })
+      const facts = await within(this.remembered.of(folder, `${id}.json`, MAX_DESIGN))
+      designs.push({ id, name: facts?.name ?? null, sha256: facts && await within(fingerprint(facts, parts, this.remembered)) })
     }
+    this.remembered.forget()
     return { ...nothing, designs, misnamed, more }
   }
 }
