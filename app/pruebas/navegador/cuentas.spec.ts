@@ -19,6 +19,7 @@ const TEXTOS = {
     sinSaldo: 'DeepSeek acepta la clave, pero dice que no hay saldo', cero: 'Saldo: 0,00 USD',
     sinAlmacen: 'Este equipo no tiene un almacén seguro de claves: la clave no se guarda.', equipo: 'Modelos del equipo', ollamaApagado: 'Ollama no está en marcha en localhost:11434',
     sinLlamada: 'Qwen (Alibaba Cloud Model Studio) no tiene una llamada que compruebe la clave sin gastar.', sinProbar: 'Sin probar con una cuenta de verdad', comprobada: 'comprobada',
+    noAccount: 'con ninguna cuenta · Añadir una · tope', details: 'Más sobre el próximo agente', localModel: 'un modelo de tu equipo (Ollama, LM Studio)', stops: 'se para en el primer tope al que llegue',
   },
   en: {
     titulo: 'Accounts', elegir: 'What will the engine work with?', probados: 'Tested with a real account: Anthropic (Claude) and Ollama. The others, not yet', comprobar: 'Check', guardar: 'Save account',
@@ -27,6 +28,7 @@ const TEXTOS = {
     sinSaldo: 'DeepSeek accepts the key, but says there is no balance', cero: 'Balance: 0.00 USD',
     sinAlmacen: 'This computer has no secure key store: the key is not saved.', equipo: 'Models on this computer', ollamaApagado: 'Ollama is not running at localhost:11434',
     sinLlamada: 'Qwen (Alibaba Cloud Model Studio) has no call that checks the key without spending.', sinProbar: 'Not tested with a real account', comprobada: 'checked',
+    noAccount: 'with no account · Add one · limit', details: 'More about the next agent', localModel: 'a model on your computer (Ollama, LM Studio)', stops: 'stops at the first limit it reaches',
   },
 } as const
 type Idioma = keyof typeof TEXTOS
@@ -144,6 +146,39 @@ test('si guardar pasa del plazo no se dice «no se ha guardado»: se dice que no
 
 for (const idioma of ['en', 'es'] as const) {
   const T = TEXTOS[idioma]
+
+  test(`(${idioma}) with no account, one short line under the box: «Add one» opens the form, and the long part is behind the (i)`, async ({ page, abrir }) => {
+    const c = await lanzadorDePrueba()
+    try {
+      await abrirConCuentas(page, abrir, c, idioma)
+      const line = page.locator('[data-con-que="agente"]')
+      const bubble = line.locator('[data-info-text]')
+      await expect(line.locator('[data-problema-de-la-cuenta]')).toBeVisible()
+      await expect.poll(async () => (await line.innerText()).replace(/\s+/g, ' ')).toContain(T.noAccount)
+      // One line, at the usual width and at the narrowest one of the design.
+      for (const width of [1920, 1100]) {
+        await page.setViewportSize({ width, height: 800 })
+        const { high, row } = await line.evaluate((e) => ({ high: e.getBoundingClientRect().height, row: parseFloat(getComputedStyle(e).lineHeight) }))
+        expect(high, `at ${width} px wide`).toBeLessThan(row * 1.6)
+      }
+      // The long part is not on the page until it is asked for, and then it is read whole, inside the window.
+      await expect(bubble).toBeHidden()
+      await line.getByRole('button', { name: T.details }).hover()
+      await expect(bubble).toBeVisible()
+      await expect(bubble).toContainText(T.localModel)
+      await expect(bubble).toContainText('Claude Code')
+      await expect(bubble).toContainText(T.stops)
+      const b = (await bubble.boundingBox())!
+      expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= 1100 && b.y + b.height <= 800, JSON.stringify(b)).toBe(true)
+      await page.mouse.move(5, 5)
+      await expect(bubble).toBeHidden()
+      await line.locator('[data-hace="add-account-from-the-box"]').click()
+      await expect(cuentas(page)).toHaveAttribute('data-vista', 'elegir')
+      await expect(cuentas(page)).toContainText(T.elegir)
+    } finally {
+      await c.cerrar()
+    }
+  })
 
   test(`(${idioma}) añadir DeepSeek desde el «+»: la clave mala no se guarda, la buena sí; se ve en la lista y en la columna, y se borra`, async ({ page, abrir }) => {
     const c = await lanzadorDePrueba()

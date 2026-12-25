@@ -52,6 +52,7 @@ export const IconoPapelera = (p: P) => <Base {...p}><path d="M2.75 4.25h10.5M6.2
 export const IconoAmpliar = (p: P) => <Base {...p}><path d="M9.75 2.25h4v4M14 2l-4.75 4.75M6.25 13.75h-4v-4M2 14l4.75-4.75" /></Base>
 export const IconoPanelIzq = (p: P) => <Base {...p}><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M6 3v10" /></Base>
 export const IconoPanelDer = (p: P) => <Base {...p}><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M10 3v10" /></Base>
+export const IconInfo = (p: P) => <Base {...p}><circle cx="8" cy="8" r="6.2" /><path d="M8 7.4v3.6" /><circle cx="8" cy="5.1" r=".5" fill="currentColor" /></Base>
 export const IconoAviso = (p: P) => <Base {...p}><path d="M8 2.2l6.2 11H1.8z" /><path d="M8 6.5v3.2" /><circle cx="8" cy="11.5" r=".5" fill="currentColor" /></Base>
 
 export const IconoEscudo = (p: P) => <Base {...p}><path d="M8 1.75l5.25 2v4c0 3.2-2.2 5.4-5.25 6.5C4.95 13.15 2.75 10.95 2.75 7.75v-4z" /><path d="M5.75 8l1.6 1.6 2.9-3.1" /></Base>
