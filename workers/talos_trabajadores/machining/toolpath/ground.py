@@ -36,6 +36,9 @@ SHAPE = 1e-4            # mm²: less than this is rounding noise
 BOARD = 1.0             # into the sacrificial board under the block, where there is one
 BREAK = 0.3             # mm the full diameter goes past a through hole; what opens it in a sheet, `SHEET_THROUGH`
 ON_BOARD = ("clamps", "tabs", "vacuum")
+UPRIGHT = 0.1           # a face is a wall up to this much off the vertical (its normal, up: 5.7°); from there on, a sloped one
+ON_EDGE = 0.02          # mm between the outline of the part at a height and the wall it is of
+SHORT = 0.3             # mm: less of a wall than this is where a sloped face crosses the line of one, not a wall
 
 
 def quad(r: float, sagitta: float = SAGITTA) -> int:
@@ -99,6 +102,7 @@ class Ground:
         mesh = part.to_mesh64()
         corners = np.asarray(mesh.tri_verts, dtype=np.int64)
         self.tri = np.asarray(mesh.vert_properties)[:, :3][corners] if part.num_tri() else np.zeros((0, 3, 3))
+        self.corners, self._walls = corners.reshape(-1, 3), None
         n = np.cross(self.tri[:, 1] - self.tri[:, 0], self.tri[:, 2] - self.tri[:, 0])
         size = np.linalg.norm(n, axis=1)
         self.nz = np.divide(n[:, 2], size, out=np.zeros(len(n)), where=size > 0)
@@ -184,6 +188,45 @@ class Ground:
             for z, length in zip(np.round(t[foot, a, 2], 3).tolist(), size.tolist()):
                 out[z] = out.get(z, 0.0) + length
         return sorted((z for z, length in out.items() if length > 0.2 and low + EPS < z < high - EPS), reverse=True)
+
+    def leaning(self, low: float, high: float) -> bool:
+        """Whether from above some sloped or curved face is seen between those heights."""
+        t = self.tri[(self.nz > UPRIGHT) & (self.nz < 0.99999)]
+        return bool(((t[:, :, 2].max(axis=1) > low + EPS) & (t[:, :, 2].min(axis=1) < high - EPS)).any())
+
+    def walls(self, z: float):
+        """The outline of the part at height z, only where it is that of a wall: a face that is upright, or nearly, or that goes in below."""
+        if self._walls is None:
+            self._walls = self._upright()
+        lines, tops = self._walls
+        edge, some = self.part_above(z).boundary, lines[tops > z + EPS]
+        if not len(some):
+            return LineString()
+        shapely.prepare(edge)
+        near = unary_union(shapely.buffer(some[shapely.dwithin(some, edge, ON_EDGE)], ON_EDGE).tolist())
+        if edge.length - edge.intersection(near).length < 1e-6:
+            return edge
+        found = edge.intersection(near)
+        found = shapely.line_merge(found) if found.geom_type == "MultiLineString" else found
+        return shapely.MultiLineString([p for p in shapely.get_parts(found) if p.geom_type == "LineString" and p.length > SHORT])
+
+    def _upright(self) -> tuple:
+        """(the walls seen from above, each triangle a line or a sliver; the height each gets to)."""
+        wall = np.abs(self.nz) <= UPRIGHT
+        shapes = [shapely.linearrings(self.tri[wall][:, :, :2]), shapely.polygons(self.tri[wall][:, :, :2])]
+        tops = [self.tri[wall][:, :, 2].max(axis=1)] * 2
+        # and where the part is widest without any wall: the edge between a face seen from above and one seen from below
+        ends = np.sort(self.corners[:, [[0, 1], [1, 2], [2, 0]]].reshape(-1, 2), axis=1)
+        points = np.stack([self.tri, self.tri[:, [1, 2, 0]]], axis=2).reshape(-1, 2, 3)
+        _, first, which = np.unique(ends, axis=0, return_index=True, return_inverse=True)
+        seen, hidden = np.zeros(len(first), dtype=bool), np.zeros(len(first), dtype=bool)
+        nz = np.repeat(self.nz, 3)
+        np.logical_or.at(seen, which.ravel(), nz > 0)
+        np.logical_or.at(hidden, which.ravel(), nz < -UPRIGHT)
+        some = points[first[seen & hidden]]
+        shapes.append(shapely.linestrings(some[:, :, :2]))
+        tops.append(some[:, :, 2].max(axis=1))
+        return np.concatenate(shapes), np.concatenate(tops)
 
     def fixtures(self, z: float):
         """Where the centre of the tool cannot be because of jaws and clamps."""

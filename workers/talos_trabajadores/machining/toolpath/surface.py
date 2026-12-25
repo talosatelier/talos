@@ -20,6 +20,7 @@ STEP = 0.005            # two points this close with a jump between them are a w
 LIFT = 0.004            # all of it goes this much higher: more than what CHORD and FLAT may lower it
 FLAT = 0.003            # of the simplified row
 LINK = 3.0              # diameters: rows nearer than this are joined over the surface
+RESTS = 0.003           # it still rests on a face with another one this much higher: a curve is drawn with triangles
 STEEP = 1.0             # a face that goes up more than this from one row to the next needs rows the other way too
 FINER = 3.0             # times as many rows, at most, where both ways are steep
 RECENT = 40             # rows back that are looked at for a place where it is already cut
@@ -28,6 +29,7 @@ NARROW = 2.0            # mm: a level strip narrower than this, beside a curve, 
 GRID = 0.2              # mm between the points where it is known how much is left over the faces
 STAYS = 0.1             # mm: less than this left on a face, because of the jaws, is not worth a word: the simulator does not say it either
 SPARE = 1.1             # times `ap_mm`: with no more than that over the face, one pass
+STRING = 20.0           # mm of short rows, one after another, that it goes down along
 AROUND = 1.5            # mm a pass higher up begins before what it has to take, and ends after it: it comes in from the air
 POINTS = 200            # that the tool is dropped on at a time: on a finely drawn face there are thousands of edges under each one
 MANY = 5000             # points of an outline that are grown all together: 5000 may take 250 MB, and 10,000, 1 GB (executed)
@@ -168,7 +170,7 @@ def over_surface(drop: Dropper, lines: list, low: float, step: float, mine: Drop
         s, which = np.insert(s, i + 1, new), np.insert(which, i + 1, which[i])
     rests = np.ones(len(s), dtype=bool)
     if mine is not None:
-        rests = heights(which, s, mine) > np.maximum(z - 1e-4, low + 1e-6)
+        rests = heights(which, s, mine) > np.maximum(z - RESTS, low + 1e-6)
         near = (np.diff(which) == 0) & (np.abs(np.diff(z)) < 2 * np.diff(s) + 1e-9)          # and one point more to each side
         rests = rests | np.append(False, rests[:-1] & near) | np.append(rests[1:] & near, False)
     out = []
@@ -303,7 +305,7 @@ def stretches(path: np.ndarray, some: np.ndarray) -> list:
 
 def go_over(g, w, runs: list, lift: float, drop: Dropper, left: Left, low: float, fine: float, step: float) -> None:
     """The rows one after another, `lift` over the face. None goes down into more than `ap_mm`: what cannot be begun is left as it is."""
-    done, last, short, most = [], None, [], SPARE * (g.op.ap_mm or math.inf)
+    done, last, short, most, beside = [], None, [], SPARE * (g.op.ap_mm or math.inf), max(2.1 * step, g.r)
 
     def free(a, way, b) -> bool:
         return not g.held_off(dense(np.array([a, *way, b]), 0.5)).any()
@@ -313,22 +315,41 @@ def go_over(g, w, runs: list, lift: float, drop: Dropper, left: Left, low: float
         ways = [None if way is None or not free(a, way + (0, 0, lift), b) else way + (0, 0, lift) for way, (a, b) in zip(ways, pairs)]
         return [None if way is None or (len(way) and left.over(way).max() > most) else way for way in ways]
 
-    ways = links([(p[-1], q[0]) for p, q in zip(runs, runs[1:])], LINK * g.tool.d_mm)
+    def strung(k: int) -> tuple:
+        """The short row k and those that follow it, each time the nearest, as a single one: (it, which). In the bottom of a groove, or in
+        the round foot of a wall, as wide as the tool, each row is too short to go down along it, but not all of them together."""
+        path, some, starts = short[k], [k], np.array([q[0, :2] for q in short])
+        while np.hypot(*np.diff(path[:, :2], axis=0).T).sum() < STRING:
+            far = np.hypot(*(starts - path[-1, :2]).T)
+            far[[*made, *some]] = math.inf
+            n = int(np.argmin(far))
+            way = links([(path[-1], short[n][0])], beside)[0] if far[n] <= beside else None
+            if way is None:
+                break
+            path, some = np.concatenate([path, way, short[n]]), [*some, n]
+        return path, some
+
+    ways, made = links([(p[-1], q[0]) for p, q in zip(runs, runs[1:])], LINK * g.tool.d_mm), set()
     for again in (False, True):                              # the short ones that have to wait for those beside them go at the end
         for k, path in enumerate(short if again else runs):
+            if again and k in made:
+                continue
             start, gap = path[0], math.inf
             link = ways[k - 1] if last is not None and not again and last is runs[k - 1] else None
             if link is None and done:                        # down beside it, where a row has already been, and from there
                 been = np.concatenate(done if again else done[-RECENT:])
                 gaps = np.hypot(*(been[:, :2] - start[:2]).T)
                 near, gap = been[int(np.argmin(gaps))], float(gaps.min())
-                link = links([(near, start)], 2.1 * step)[0]
+                link = links([(near, start)], beside if again else 2.1 * step)[0]
                 if link is not None:
                     w.approach(*near)
                     w.feed(*near, w.f_down)
-            if link is None and not come_down(g, w, path, left, again and gap > 1.5 * step):
-                short += [] if again else [path]
-                continue
+            if link is None:
+                path, some = strung(k) if again else (path, [])
+                if not come_down(g, w, path, left, again and gap > 1.5 * step, len(some) > 1):
+                    short += [] if again else [path]
+                    continue
+                made.update(some)
             for x, y, z in path if link is None else [*link, *path]:
                 w.feed(x, y, z)
             left.cut(path)
@@ -361,8 +382,9 @@ def joined(drop: Dropper, pairs: list, low: float, fine: float, longest: float) 
     return out
 
 
-def come_down(g, w, path: np.ndarray, left: Left, tell: bool) -> bool:
-    """To the beginning of a row; if there is much material over it, there and back along the row itself. False if it is too short."""
+def come_down(g, w, path: np.ndarray, left: Left, tell: bool, bent: bool = False) -> bool:
+    """To the beginning of a row; if there is much material over it, there and back along the row itself (`bent`: which is not straight).
+    False if it is too short."""
     x, y, z = path[0]
     travel = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(path[:, :2], axis=0).T))])
     near = GRID / 2                                          # between two points of the grid there may be more, on a slope
@@ -385,7 +407,7 @@ def come_down(g, w, path: np.ndarray, left: Left, tell: bool) -> bool:
     whole = float(np.hypot(*(part[-1] - part[0])[:2]))
     while top - way * w.slope > lowest:
         for line in (part, part[::-1]):
-            if top - (way + whole) * w.slope > highest:         # still over all of it: a row is straight
+            if not bent and top - (way + whole) * w.slope > highest:         # still over all of it: a row is straight
                 line = line[[0, -1]]
             for p, q in zip(line, line[1:]):
                 way += float(np.hypot(*(q - p)[:2]))
