@@ -8,7 +8,7 @@ import { expect, lanzarApp, PEGA, RAIZ, test } from './ayuda.ts'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 test('a design of the project and the example: opened, seen in every view, opened again when it changes; the page cannot ask for anything else', async ({ carpeta }) => {
-  test.setTimeout(240_000)
+  test.setTimeout(360_000)
   const { proyecto, estado } = crearProyecto(carpeta, 'completo')
   const log = join(carpeta, 'log')
   writeFileSync(log, '')
@@ -23,6 +23,8 @@ test('a design of the project and the example: opened, seen in every view, opene
   const { app, ventana, errores } = await lanzarApp(['--project', proyecto, '--state', estado, '--server', PEGA], {
     TALOS_PYTHON: join(RAIZ, 'pruebas', 'electronics-pega.mjs'), TALOS_WORKERS: carpeta, PEGA_REGISTRO: log, DBUS_SESSION_BUS_ADDRESS: 'disabled:',
   })
+  // Coming in draws the 3D again, and by software on a busy computer the page has been seen not to answer for over 30 s.
+  ventana.setDefaultTimeout(90_000)
   const hace = (x: string) => ventana.locator(`[data-hace="${x}"]`)
   const started = () => readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { order: string; args: string[] })
   try {
