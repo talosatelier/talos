@@ -1,14 +1,14 @@
-// Where the boards are photographed: a dark slate room with a wide window above, or a bright one if the theme is light; its background, its
-// lights and the soft shadow on its floor.
+// Where the boards are photographed: a dark slate room under a wide and soft ceiling of light, or a bright one if the theme is light; its
+// background, its lights and the soft shadow on its floor.
 
 import * as THREE from 'three'
 import { HorizontalBlurShader } from 'three/addons/shaders/HorizontalBlurShader.js'
 import { VerticalBlurShader } from 'three/addons/shaders/VerticalBlurShader.js'
 import { ORDER } from './ghost.ts'
 
-interface Look { sky: [string, string, string]; faded: string; walls: number; floor: number; window: number; sun: number; lamp: number; fill: number; ambient: number; env: number; shade: number; grid: string; lines: number }
-const DARK: Look = { sky: ['#22262f', '#343945', '#262c35'], faded: '#2f343f', walls: 0.13, floor: 0.09, window: 4.6, sun: 0.8, lamp: 0.62, fill: 1.25, ambient: 0.75, env: 0.9, shade: 0.8, grid: '#74879b', lines: 0.3 }
-const LIGHT: Look = { sky: ['#e9ecf1', '#f7f8fa', '#dfe3ea'], faded: '#eceef2', walls: 0.6, floor: 0.6, window: 3.6, sun: 1.15, lamp: 0.75, fill: 0.6, ambient: 0.8, env: 0.8, shade: 0.4, grid: '#8d99ab', lines: 0.4 }
+interface Look { sky: [string, string, string]; faded: string; ceiling: number; walls: number; floor: number; window: number; sun: number; lamp: number; fill: number; ambient: number; env: number; shade: number; grid: string; lines: number }
+const DARK: Look = { sky: ['#22262f', '#343945', '#262c35'], faded: '#2f343f', ceiling: 0.62, walls: 0.13, floor: 0.09, window: 4.6, sun: 0.8, lamp: 0.62, fill: 1.25, ambient: 0.75, env: 0.9, shade: 0.8, grid: '#74879b', lines: 0.3 }
+const LIGHT: Look = { sky: ['#e9ecf1', '#f7f8fa', '#dfe3ea'], faded: '#eceef2', ceiling: 1, walls: 0.6, floor: 0.6, window: 3.6, sun: 1.15, lamp: 0.75, fill: 0.6, ambient: 0.8, env: 0.8, shade: 0.4, grid: '#8d99ab', lines: 0.4 }
 
 /** Where the sun is: above, in front (-Y) and to the left, as in the pictures: what looks at us is lit, and the shadows go away from us. */
 const SUN = new THREE.Vector3(-0.38, -0.55, 1).normalize()
@@ -112,7 +112,7 @@ export class Studio {
 
   /** What the metals reflect. It is drawn into a texture, that is lost with the WebGL context: it is then drawn again. */
   light(): void {
-    const { walls, floor, window: glass } = this.look
+    const { ceiling, walls, floor, window: glass } = this.look
     const room = new THREE.Scene()
     const made: { dispose(): void }[] = []
     const add = (g: THREE.BufferGeometry, colour: THREE.Color, side: THREE.Side, at?: [number, number, number], look = false): void => {
@@ -122,11 +122,22 @@ export class Studio {
       made.push(g, m.material)
       room.add(m)
     }
-    add(new THREE.BoxGeometry(20, 20, 14), new THREE.Color(0.96, 0.99, 1.04).multiplyScalar(walls), THREE.BackSide)
-    add(new THREE.PlaneGeometry(20, 20), new THREE.Color(0.96, 0.98, 1).multiplyScalar(floor), THREE.DoubleSide, [0, 0, -6.9])
+    // All around, from the floor to the ceiling, a bit brighter behind and to the right. A flat lid is a mirror: with a small and strong window
+    // above it was grey from one side and burnt white from another. It gets as much light from this, and hardly changes as one goes around it.
+    const dome = new THREE.SphereGeometry(12, 48, 32)
+    const at = dome.getAttribute('position')
+    const [d, back] = [new THREE.Vector3(), new THREE.Vector3(0.35, 0.5, 0.8).normalize()]
+    dome.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: at.count }, (_, i) => {
+      d.fromBufferAttribute(at, i).normalize()
+      const up = d.z < 0 ? THREE.MathUtils.lerp(walls, floor, THREE.MathUtils.smoothstep(-d.z, 0, 0.3)) : THREE.MathUtils.lerp(walls, ceiling, THREE.MathUtils.smoothstep(d.z, 0.12, 0.62))
+      const k = up * (d.z < 0 ? 1 : 0.85 + 0.3 * Math.max(0, d.dot(back)))
+      return [0.98 * k, 0.99 * k, 1.02 * k]
+    }).flat(), 3))
+    const around = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })
+    room.add(new THREE.Mesh(dome, around))
+    made.push(dome, around)
     const pane = (w: number, h: number, at: [number, number, number], k: number, warm = 0): void => add(new THREE.PlaneGeometry(w, h), new THREE.Color(1 + warm * 0.04, 1, 1 - warm * 0.08).multiplyScalar(glass * k), THREE.DoubleSide, at, true)
-    pane(7, 4.5, [1.5, 3.5, 6.6], 1, 1) // the window: above and behind
-    pane(1.6, 9, [-8.5, -2, 3.5], 0.55) // a tall one at each side: the lines of light on the cans and on the cables
+    pane(1.6, 9, [-8.5, -2, 3.5], 0.55) // a long window at each side: the lines of light on the cans and on the cables
     pane(1.2, 8, [8.8, -4, 2.5], 0.6, 1)
     pane(6, 1, [0, -9, 4.5], 0.35)
     pane(6, 7, [-4, -8.5, 0.5], 0.13) // a big and dim one in front, to the left: the sides of the metals go from grey to dark
