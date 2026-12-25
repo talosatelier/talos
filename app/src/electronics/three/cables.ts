@@ -242,11 +242,11 @@ export interface CablesDrawn {
 }
 
 /**
- * How many points are drawn at most. Each one is a ring of 10 to 20 sides, some 1.5 kB while it is worked out: these are a quarter of a
- * gigabyte and about a second, and the biped of the examples, with its 98 wires, needs a twentieth part. Without a limit, a diameter
- * written in metres took all the memory of the page.
+ * How many points are drawn at most, in the twisted cables and in the other wires. Each one is a ring of 10 to 20 sides: at the limit it is about
+ * a second of work and 200 MB, and the biped of the examples, with its 98 wires, has 6,200 points. A diameter written in metres asked for
+ * hundreds of thousands, and took all the memory of the page.
  */
-export const MOST = { wound: 40_000, lines: 100_000 }
+export const MOST = { wound: 30_000, lines: 60_000 }
 
 /** How many points each path may have so that all of them together are not over `most`: the short ones stay whole. */
 export function shareOf(counts: readonly number[], most: number): number {
