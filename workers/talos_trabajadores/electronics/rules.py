@@ -412,10 +412,10 @@ def not_checkable(c: Circuit):
                 unfed.append(n)
     for who in unknown.values():
         who = sorted(who)
-        name = c.part[who[0]]["name"]
-        yield found(f"It is not known how much current {len(who)} «{name}» may take: whether what feeds them is enough has not been checked. "
+        name = f"«{c.part[who[0]]['name']}»" if len(who) == 1 else f"{len(who)} «{c.part[who[0]]['name']}»"
+        yield found(f"It is not known how much current {name} may take: whether the supply is enough has not been checked. "
                     "Say it in its settings (`max_power_w` or `max_a`).",
-                    f"No se sabe cuánta corriente pueden pedir {len(who)} «{name}»: no se ha comprobado si lo que los alimenta da para tanto. "
+                    f"No se sabe cuánta corriente {'puede' if len(who) == 1 else 'pueden'} pedir {name}: no se ha comprobado si la alimentación da para tanto. "
                     "Dilo en sus ajustes (`max_power_w` o `max_a`).", *(("component", x) for x in who))
     blind = {x: [n for n, pins in c.given_by(x).items() if c.takers(n) and c.part[x]["kind"] not in SOURCES
                  and all(c.pin[p]["max_a"] is None for p in pins)] for x in c.components}
