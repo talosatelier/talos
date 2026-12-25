@@ -77,6 +77,12 @@ def text(en: str, es: str, **v) -> Text:
     return Text(en.format(**put(False)), es.format(**put(True)))
 
 
+# what is said of a drill that cannot be driven; `planner.name_mills` puts in its place the one that does open the hole
+ANY_MILL = Text("Add to your magazine an end mill that is thinner than the hole and reaches its bottom, and it will be opened going round; "
+                "or lower the feed.",
+                "Añade a tu almacén una fresa más fina que el agujero y que llegue al fondo, y se abrirá dando vueltas; o baja el avance.")
+
+
 def notice(code: str, level: str, en: str, es: str, at=None, **v) -> Notice:
     return Notice(code, level, text(en, es, **v), at)
 
@@ -799,10 +805,7 @@ def _along(row: dict, own: bool, fastest: float, kind, tool, material, machine, 
         power = round(s.add("P", "f·Vc·D·kc/240", f"{turn:.4g} × {there:.0f} × {across:g} × {kc:.0f} / 240", cut.watts(n, turn), "W"), 1)
         s.stalls(power, n, *((Text("Lower the feed, or drill it first with a thinner drill.",
                                    "Baja el avance, o taládralo antes con una broca más fina."), Text("This cut", "Este corte"),
-                              Text("Add to your magazine an end mill that is thinner than the hole and reaches its bottom, and it will be "
-                                   "opened going round; or lower the feed.",
-                                   "Añade a tu almacén una fresa más fina que el agujero y que llegue al fondo, y se abrirá dando vueltas; "
-                                   "o baja el avance.")) if kind == "drill" else (Text("Lower the feed.", "Baja el avance."),)))
+                              ANY_MILL) if kind == "drill" else (Text("Lower the feed.", "Baja el avance."),)))
     else:
         s.no_power()
     editable = {"rpm": turns(n, machine, vc_all, d),

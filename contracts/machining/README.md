@@ -93,7 +93,9 @@ Codes of the `notices` of a step: `over_power` (a `warning` if it asks for more 
 `error` if for more than it gives for a moment), `spindle_unknown` (no power was given: nobody has checked it), `slow_for_its_feed` (the
 machine cannot feed as fast as the published speed asks for, and so it turns slower), `small_dimple` (a narrower spot than usual, for lack of power), `tap_runs_on` (the tap goes on past its Z until the
 spindle turns back), `dangerous_value` (a value set by hand, outside what is published; an `error` if it would break the tool), `leave_not_used` (a value set by
-hand that no later step could take off), `mill_instead` (what would open a hole that the spindle cannot drill).
+hand that no later step could take off), `mill_instead` (how much wider a hole that the spindle cannot drill has to be for a mill there is to open
+it; the mill that would open it as it is, if with it there are files, is in the text of `over_power`), `pointed_bottom` (a bottom drawn flat that a
+drill leaves as a cone, not lower than drawn: `info` under a thread, a `warning` if not), `thread_short` (how far the thread gets).
 
 The second opinion runs the `camsim` of CAMotics: that of the variable `TALOS_CAMSIM` or, without it, the one in the `PATH`.
 

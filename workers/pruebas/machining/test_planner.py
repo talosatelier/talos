@@ -14,7 +14,7 @@ from unittest import mock
 import cadquery as cq
 
 from talos_trabajadores.comun.demostracion import Fallo, PeticionMala
-from talos_trabajadores.machining import cutting, features, library, pipeline, planner, setups
+from talos_trabajadores.machining import cutting, features, library, pipeline, planner, setups, toolpath
 from talos_trabajadores.machining.library import shapes
 from talos_trabajadores.machining.library.catalog import PARTS
 from talos_trabajadores.machining.model import OP_KINDS, Hole, Machine, PartRef, Request, Stock, Tool
@@ -67,13 +67,13 @@ def planned(f, shape, tools=None, held="vise", material="al6061", stock=None, **
     return (*planner.plan(f, request, places), places)
 
 
-def whole(shape, material="al6061", held="vise", tools=None, stock=None) -> dict:
+def whole(shape, material="al6061", held="vise", tools=None, stock=None, machine=ROUTER) -> dict:
     """The plan as the person gets it: with its moves, simulated."""
     with tempfile.TemporaryDirectory() as folder:
         file = Path(folder) / "machining/imported/part.step"
         file.parent.mkdir(parents=True)
         cq.exporters.export(cq.Workplane(cq.Shape.cast(shape)), str(file))
-        request = Request(PartRef("imported", id="part.step"), material, ROUTER, magazine() if tools is None else tools,
+        request = Request(PartRef("imported", id="part.step"), material, machine, magazine() if tools is None else tools,
                           stock or Stock(), held)
         return pipeline.run(request, Path(folder))[0]
 
@@ -304,6 +304,95 @@ class Tools(unittest.TestCase):
     def test_only_a_flat_bottom_keeps_the_drill_away(self):
         self.assertIn("bore", kinds(made(box_part(holes=[hole(d=4.5, depth=5, bottom="flat")]))[0]))
         self.assertNotIn("bore", kinds(made(box_part(holes=[hole(d=4.5, depth=5, bottom="cone")]))[0]))
+
+
+class Blind(unittest.TestCase):
+    """A blind hole drawn with a flat bottom, as beginners draw them: a thin one is drilled, and what the point leaves is said."""
+    @staticmethod
+    def drawn(d=2.5, deep=8.0, high=12, **more):
+        return box_part((60, 40, high), [Hole("h1", (20, 20, high), UP, d, deep, through=False, bottom="flat", **more)])
+
+    @staticmethod
+    def point(d=2.5) -> float:
+        return d / 2 / math.tan(math.radians(70))
+
+    def test_with_a_thread_it_is_drilled_and_tapped_and_the_point_stays_over_the_bottom(self):
+        ops, _, notices, _ = made(self.drawn(thread="M3"))
+        drill, tap = (next((o for o in ops if o.kind == k), None) for k in ("drill", "tap"))
+        self.assertIsNotNone(drill, codes(notices))
+        self.assertIsNotNone(tap)
+        self.assertNotIn("no_tool_for_hole", codes(notices))
+        q = drill.holes[0]
+        self.assertGreaterEqual(q["z_bottom"] - self.point(), q["z_top"] - 8.0)
+        self.assertAlmostEqual(q["z_bottom"] - self.point(), q["z_top"] - 8.0, delta=0.001)
+        self.assertEqual(tap.holes[0]["z_bottom"], q["z_bottom"])                      # the tap stays out of the cone
+        left = next(n for n in drill.notices if n.code == "pointed_bottom")
+        self.assertEqual(left.level, "info")
+        self.assertIn("0.45 mm", left.text.en)
+        self.assertIn("0,45 mm", left.text.es)
+        short = next(n for n in tap.notices if n.code == "thread_short")
+        self.assertEqual(short.level, "info")
+        self.assertIn("7.54 of the 8 mm", short.text.en)
+
+    def test_a_thread_that_is_left_too_short_by_the_point_is_a_warning(self):
+        ops = made(self.drawn(deep=4.6, thread="M3"))[0]
+        told, = [n for o in ops if o.kind == "tap" for n in o.notices if n.code == "thread_short"]
+        self.assertEqual(told.level, "warning")
+        self.assertIn("draw the hole 0.4 mm deeper", told.text.en)
+        self.assertIn("0,4 mm más hondo", told.text.es)
+
+    def test_without_a_thread_it_is_drilled_if_no_mill_gets_there_and_that_is_a_warning(self):
+        ops, _, notices, _ = made(self.drawn())
+        drill = next((o for o in ops if o.kind == "drill"), None)
+        self.assertIsNotNone(drill, codes(notices))
+        left = next(n for n in drill.notices if n.code == "pointed_bottom")
+        self.assertEqual(left.level, "warning")
+        self.assertIn("0.45 mm", left.text.en)
+
+    def test_the_mill_that_leaves_it_flat_goes_first_and_a_fit_is_never_drilled(self):
+        for deep, d in ((5, 4.5), (5, 2.4)):
+            self.assertIn("bore", kinds(made(self.drawn(d, deep))[0]))
+            self.assertNotIn("drill", kinds(made(self.drawn(d, deep))[0]))
+        ops, _, notices, _ = made(self.drawn(fit="H7"))
+        self.assertNotIn("drill", kinds(ops))
+        self.assertIn("no_tool_for_hole", codes(notices))
+
+    def test_a_drill_that_the_spindle_cannot_drive_does_not_leave_the_part_without_files(self):
+        machine = dataclasses.replace(ROUTER, spindle_w=100)
+        f = self.drawn(4.5, 10)
+        self.assertTrue(any(n.code == "over_power" and n.level == "error" for o in made(
+            box_part((60, 40, 12), [hole(at=(20, 20, 12), d=4.5, depth=10, through=False, bottom="cone")]), machine=machine)[0]
+            for n in o.notices if o.kind == "drill"))
+        ops, _, notices, _ = made(f, machine=machine)
+        self.assertNotIn("drill", kinds(ops))
+        self.assertIn("end mill of 4 mm or less", next(n.text.en for n in notices if n.code == "no_tool_for_hole"))
+
+    def test_one_shallower_than_the_point_is_not_drilled_nor_is_the_dimple_deeper_than_the_hole(self):
+        self.assertNotIn("drill", kinds(made(self.drawn(deep=0.4))[0]))
+        spot = next(o for o in made(self.drawn(deep=1.4, thread="M3"), machine=CENTRE)[0] if o.kind == "spot")
+        self.assertGreaterEqual(spot.z_bottom, spot.z_top - 1.4)                       # with the bevel of its thread it would go to 1.55
+        f, shape = seen(block(cq.Workplane(origin=(0, 0, 18.8)).circle(1.25).extrude(5)))
+        f.holes[0].thread = "M3"
+        ops, tools, _, places = planned(f, shape)
+        self.assertLessEqual({"spot", "drill"}, set(kinds(ops)))
+        for o in (o for o in ops if o.kind in ("spot", "drill")):
+            s = next(s for s in places if s.id == o.setup)
+            path = toolpath.generate(o, s, next(t for t in tools if t.id == o.tool), setups._there(s.solid, s))
+            self.assertGreater(min(m.z for m in path.moves), o.holes[0]["z_top"] - 1.2 - 0.02, o.kind)
+
+    def test_what_is_missing_names_the_drill_that_would_do(self):
+        told = next(n for n in made(self.drawn(1.4, 5))[2] if n.code == "no_tool_for_hole").text
+        self.assertIn("1.4 mm drill", told.en)
+        self.assertIn("1.2 mm or less", told.en)
+
+    def test_the_whole_plan_has_files_and_never_cuts_under_the_drawn_bottom(self):
+        away = [cq.Workplane(origin=(x, 0, 4)).circle(1.25).extrude(20) for x in (-20, 20)]
+        plan = whole(seen(block(*away, z=12))[1])
+        self.assertEqual(errors(plan), [])
+        self.assertTrue(plan["gcode"]["files"])
+        self.assertIn("drill", {o["kind"] for o in plan["operations"]})
+        self.assertEqual(plan["simulation"]["gouge_max_mm"], 0)
+        self.assertNotIn("leftover", {c["code"] for c in plan["simulation"]["checks"]})      # it is said once, by the step
 
 
 class Gaps(unittest.TestCase):
@@ -732,6 +821,32 @@ class Sides(unittest.TestCase):
         self.assertRegex(told.text.en, r"end mill of (2[.,]\d|3) mm or less with 14[.,]5 mm")
         self.assertEqual([g.up for g in places[0].gone], [(0.0, -1.0, 0.0)])
 
+    @staticmethod
+    def fork(*more):
+        """A base with two ears and a pin across them, and holes in the base that the gap between them is seen through."""
+        part = cq.Workplane().box(40, 30, 6, centered=(True, True, False))
+        for x in (-12, 12):
+            part = part.union(cq.Workplane().box(6, 30, 28, centered=(True, True, False)).translate((x, 0, 0)))
+        for y in (-9, 9):
+            part = part.cut(cq.Workplane(origin=(0, y, -1)).circle(2.25).extrude(8))
+        for x in (cq.Workplane("YZ", origin=(-50, 0, 19)).circle(3).extrude(100), *more):
+            part = part.cut(x)
+        return part
+
+    def test_what_another_side_opens_is_not_told_as_missing_from_this_one(self):
+        f, shape = seen(self.fork())
+        ops, _, notices, places = planned(f, shape)
+        self.assertTrue([o for o in ops if o.kind == "rough" and next(s for s in places if s.id == o.setup).side])
+        self.assertNotIn("side_not_milled", codes(notices))
+
+    def test_and_what_nobody_opens_still_is_and_only_that(self):
+        f, shape = seen(self.fork(cq.Workplane().box(1.0, 12, 5, centered=(True, True, False)).translate((6, 0, 0))))
+        _, _, notices, _ = planned(f, shape)
+        told = [n for n in notices if n.code == "side_not_milled"]
+        self.assertEqual(len(told), 1)
+        self.assertIn("−Z", told[0].text.en)
+        self.assertIn(" 5 mm down", told[0].text.en)
+
     def test_a_window_in_the_wall_of_a_box_is_opened_from_its_side(self):
         """The back of that wall is only seen from inside the box: without its height nothing told the window from what the top opens."""
         window = cq.Workplane("YZ", origin=(24, 0, 12)).slot2D(14, 7).extrude(10)
@@ -778,7 +893,7 @@ class Sides(unittest.TestCase):
         return block(cq.Workplane(origin=(0, 0, 4)).rect(50, 40).extrude(20).edges("|Z").fillet(4), x=60, y=50, z=22)
 
     def test_a_hole_of_a_side_that_is_left_out_is_named_with_the_tool_it_takes(self):
-        ops, _, notices, places = planned(*seen(block(bore_y(4.5, 12))))
+        ops, _, notices, places = planned(*seen(block(bore_y(4.5, 12))), tools=magazine("drill-4-5"))
         self.assertEqual(len(places), 2)
         told = next(n for n in notices if n.code == "no_tool_for_hole")
         self.assertIn("h1", told.text.en)
@@ -1357,14 +1472,44 @@ class Catalogue(unittest.TestCase):
         machine = next(Machine(**m["machine"]) for m in json.loads((DATA / "machines.json").read_text(encoding="utf-8"))["machines"]
                        if m["id"] == "sherline-5410")
         f = box_part((60, 40, 20), [hole(at=(20, 20, 20), d=4.5, depth=20, through=True, bottom="open")])
-        drill = next(o for o in made(f, machine=machine)[0] if o.kind == "drill")
-        told = next(n for n in drill.notices if n.code == "mill_instead").text.en
+        ops = made(f, machine=machine)[0]
+        drill = next(o for o in ops if o.kind == "drill")
+        planner.name_mills(ops)
+        told = next(n for n in drill.notices if n.code == "over_power").text.en
         asked = re.search(r"end mill of ([\d.]+) mm with ([\d.]+) mm of cutting length that can stick out (\d+)", told)
         d, long, out = map(float, asked.groups())
         mill = dataclasses.replace(next(t for t in magazine() if t.d_mm == d and t.kind == "flat"), id="long", number=90,
                                    flute_length_mm=long, stickout_mm=out)
         ops = made(f, machine=machine, tools=[*magazine(), mill])[0]
         self.assertEqual([o.tool for o in ops if o.kind in ("drill", "bore")], ["long"])
+
+    def test_the_mill_to_add_is_named_where_it_is_read_only_if_with_it_there_are_files(self):
+        """The plate of 10 mm with four holes of 4.5 that a hand router cannot drill: with the mill that the reason of the block names, the
+        plan has its files. Where not even with it, what is said is what was said."""
+        machine = next(Machine(**m["machine"]) for m in json.loads((DATA / "machines.json").read_text(encoding="utf-8"))["machines"]
+                       if m["id"] == "longmill-mk2-30x30")
+        shape = seen(block(*(cq.Workplane(origin=(x, 0, -1)).circle(2.25).extrude(20) for x in (-20, 20)), z=10))[1]
+        before = whole(shape, machine=machine)
+        self.assertEqual(before["gcode"]["files"], [])
+        said_ = before["gcode"]["blocked"][0]
+        self.assertIn("end mill of 3 mm with 10.5 mm of cutting length that can stick out 12 mm", said_["en"])
+        self.assertIn("fresa plana de 3 mm con 10,5 mm de corte útil que pueda salir 12 mm", said_["es"])
+        mill = dataclasses.replace(next(t for t in magazine() if t.id == "flat-3-2f"), id="long", number=90, flute_length_mm=10.5,
+                                   stickout_mm=12)
+        after = whole(shape, tools=[*magazine(), mill], machine=machine)
+        self.assertTrue(after["gcode"]["files"])
+        self.assertIn(("bore", "long"), {(o["kind"], o["tool"]) for o in after["operations"]})
+
+    def test_a_mill_is_not_named_if_it_stalls_too_or_if_something_else_stops_the_plan(self):
+        f = box_part((60, 40, 20), [hole(at=(20, 20, 20), d=4.5, depth=20, through=True, bottom="open")])
+        for watts, more, named in ((300, [], True), (60, [], True), (1, [], False),              # with 60, its dimple stalls as well
+                                   (300, [cutting.notice("other", "error", "No.", "No.")], False)):
+            ops = made(f, machine=dataclasses.replace(ROUTER, spindle_w=watts))[0]
+            next(o for o in ops if o.kind == "rough").notices += more
+            planner.name_mills(ops)
+            told = next(n.text.en for o in ops if o.kind == "drill" for n in o.notices if n.code == "over_power")
+            self.assertEqual("that can stick out" in told, named, told)
+            self.assertEqual(cutting.ANY_MILL.en in told, not named, told)
 
     def test_a_wall_thinner_than_what_is_advised_is_said(self):
         for wall, told in ((0.5, True), (0.8, False)):

@@ -75,6 +75,8 @@ def run(request: Request, project: Path, say=lambda phase, done=None, total=None
         checks = [c for c in checks if (c.code, c.level) != ("clamp_in_the_way", "warning")]
     checks.sort(key=lambda c: ("error", "warning", "info").index(c.level))
 
+    if not _errors(checks) and not _errors(notices):
+        planner.name_mills(operations)
     danger, written = _danger(notices, operations), []
     if not danger and not _errors(checks):
         say("writing")
