@@ -66,6 +66,28 @@ class Servos(unittest.TestCase):
         lit = b.lit("supply_out_of_range")
         self.assertLessEqual({"board:J4.2", "s1:TTL-A.2", "s2:TTL-A.2"}, lit)
 
+    def test_the_battery_may_get_in_by_the_xt60_of_the_board(self):
+        """It is the line of the terminal: nothing is missing, and the servos get the same."""
+        b = chain()
+        b.nets["five"]["pins"], b.nets["gnd"]["pins"] = ["reg:J1.1", "board:J5.2"], [p.replace("board:J4.1", "board:J5.1") for p in b.nets["gnd"]["pins"]]
+        self.assertEqual(self.errors(b), set())
+        b.nets["bat"]["pins"] = ["battery:XT60.1", "board:J5.2"]
+        b.off("reg:J1.1")
+        self.assertLessEqual({"board:J5.2", "s1:TTL-A.2"}, b.lit("supply_out_of_range"))
+
+    def test_the_serial_port_of_the_board_is_not_that_of_its_pins(self):
+        b = chain()
+        b.put("pi", "raspberry-pi-5")
+        b.nets["gnd"]["pins"].append("pi:J8.6")
+        b.net("a", "uart", "pi:J8.8", "board:J12.3")
+        b.net("b", "uart", "pi:J8.10", "board:J12.4")
+        b.net("c", "uart", "board:J7.8")
+        self.assertNotIn("uart_not_crossed", self.errors(b))
+        self.assertNotIn("output_against_output", self.errors(b))
+        b.nets["a"]["pins"][1] = "board:J12.4"
+        b.nets["b"]["pins"][1] = "board:J12.3"
+        self.assertLessEqual({"uart_not_crossed", "output_against_output"}, self.errors(b))
+
     def test_two_supplies_at_the_two_ends_of_a_chain(self):
         b = chain()
         b.put("other", "pololu-4091-d36v50f5")

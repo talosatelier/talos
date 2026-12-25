@@ -36,6 +36,15 @@ class Library(unittest.TestCase):
                 self.assertEqual(len(banked), len(set(banked)))
                 self.assertEqual(set(banked), {x["id"] for x in p["pins"]})
 
+    def test_the_holes_of_the_openrb_are_where_its_solid_has_them(self):
+        """Measured on the solid of ROBOTIS; which one is which, from the square pads of its Gerber and the picture of its manual."""
+        part = library.parts()["openrb-150"]
+        ways = {f"{c['id']}.{i}": library.way_at(c, i) for c in part["connectors"] for i in range(1, c["ways"] + 1)}
+        for pin, at in (("J5.1", (-24.26, 3.61)), ("J5.2", (-24.26, -3.59)), ("J12.1", (-15.7, -2.59)), ("J12.2", (-15.7, -0.59)), ("J12.3", (-15.7, 1.41)), ("J12.4", (-15.7, 3.41))):
+            with self.subTest(pin):
+                for a, b in zip(ways[pin], at):
+                    self.assertAlmostEqual(a, b, delta=0.01)
+
     def test_every_figure_has_its_source(self):
         def figures(x):
             if isinstance(x, dict):
