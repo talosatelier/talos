@@ -14,7 +14,7 @@ const EPOXY = ink('#1c1d20', 0.5)
 const LASER = ink('#77797e', 0.75)
 const TIN = ink('#d3d6da', 0.3, 0.95)
 const STEEL = ink('#c9ccd1', 0.28, 1)
-const CAN = ink('#d6d8dc', 0.22, 1)
+const CAN = ink('#d6d8dc', 0.3, 1)
 const GOLD = ink('#e3bd62', 0.28, 1)
 const CERAMIC = ink('#e6e2d8', 0.6)
 const RESISTIVE = ink('#17181b', 0.35)
@@ -295,7 +295,7 @@ const FAMILIES: [RegExp, Family][] = [
   // The shunt of a power board is a strip of metal with two ends of brass, and not a chip.
   [/^R(2512|2010|3920)$/, (s, [l, w, h]) => {
     s.box([0, 0, h * 0.72], [l * 0.52, w * 0.9, h * 0.44], 0.05, ink('#8d9096', 0.45, 0.85))
-    for (const x of [-1, 1]) s.box([x * l * 0.37, 0, h * 0.47], [l * 0.26, w, h * 0.9], 0.08, ink('#d9b768', 0.32, 1))
+    for (const x of [-1, 1]) s.box([x * l * 0.37, 0, h * 0.47], [l * 0.26, w, h * 0.9], 0.08, ink('#ead189', 0.34, 0.5))
     return ends(l, w, l * 0.26)
   }],
   [/^R\d{4}$/, (s, size, value) => {

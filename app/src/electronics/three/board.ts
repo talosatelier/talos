@@ -32,8 +32,8 @@ export interface Face {
 
 export interface BoardDrawn { solid: Solid; faces: Face[]; thickness: number; colour: string }
 
-const FIBRE = ink('#ded3a6', 0.66)
-const FIBRE_DARK = ink('#dacea1', 0.67)
+const FIBRE = ink('#cbc094', 0.66)
+const FIBRE_DARK = ink('#c6bb8f', 0.67)
 const PLATED = ink('#e3bd62', 0.35, 1)
 
 /** Takes the frame of a side to that of the board: the upper one is the board's own. */

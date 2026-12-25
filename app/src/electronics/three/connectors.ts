@@ -10,8 +10,8 @@ import { wayAt } from './places.ts'
 
 const CREAM = ink('#efe5c2', 0.5)
 const NATURAL = ink('#f3eee0', 0.46)
-const YELLOW = ink('#f2b705', 0.36)
-const YELLOW_DEEP = ink('#e3a600', 0.4)
+const YELLOW = ink('#f7be10', 0.3)
+const YELLOW_DEEP = ink('#f0b40a', 0.34)
 /** The cups of the contacts of an XT, that come out behind its housing. */
 const CUP = ink('#dcc58c', 0.42, 0.35)
 const BLACK = ink('#17181b', 0.5)
