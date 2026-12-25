@@ -247,6 +247,28 @@ test('each wire has its own colour, or that of what it does, and only what goes 
   })
 })
 
+test('of two designs that are opened at once the last one stays, and what the one before had is given back', async () => {
+  await show(opened([part('one')], two, [wire('w')]), async (v) => {
+    const paints = new Set<THREE.Material>()
+    for (const s of [inside(v).scene, inside(v).numbers]) s.traverse((x) => { if (x instanceof THREE.Mesh && x.parent?.type === 'Group') paints.add(x.material as THREE.Material) })
+    let back = 0
+    // Those of the room are not of the design: they stay.
+    const its = [...paints].filter((m) => m instanceof THREE.MeshStandardMaterial || (m instanceof THREE.ShaderMaterial && 'uId' in m.uniforms))
+    assert.ok(its.length >= 4, `${its.length}`)
+    for (const m of its) m.addEventListener('dispose', () => { back++ })
+    const slow = opened([{ ...part('slow'), model: 'models/slow.glb' }], [component('s', 'slow')])
+    slow.models = { slow: 'slow.glb' }
+    let arrive = (): void => {}
+    const late = v.open(slow, () => new Promise((_, no) => { arrive = () => no(new Error('late')) }))
+    await v.open({ ...opened([part('one')], [component('z', 'one')]) }, none)
+    arrive()
+    await late
+    nextFrame()
+    assert.deepEqual([...inside(v).drawn.keys()], ['z'])
+    assert.equal(back, its.length)
+  })
+})
+
 test('a change of theme, or of size, takes nothing from the card that it does not give back', async () => {
   await show(opened([part('one')], two, [wire('w')]), (v) => {
     const theme = observers.find((o) => o.kind === 'theme')!
