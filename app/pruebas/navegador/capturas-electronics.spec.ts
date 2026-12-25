@@ -69,6 +69,14 @@ for (const { lang, theme, width, height } of CASES) {
         await photo('09_wiring_pin')
         await hace('electronics-to-findings').click()
         await photo('10_findings')
+        // The finding that speaks of most things, with all of them lit.
+        const light = hace('electronics-light')
+        const many = await light.evaluateAll((all) => all.map((x) => Number(/\d+/.exec(x.textContent ?? '')?.[0] ?? 0)))
+        if (many.length > 0) {
+          await light.nth(many.indexOf(Math.max(...many))).click()
+          await dormir(400)
+          await photo('11_lit')
+        }
       } finally {
         await a.cerrar()
         borrarCarpeta(b.carpeta)

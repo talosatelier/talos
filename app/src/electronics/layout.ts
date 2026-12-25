@@ -119,6 +119,9 @@ function attempt(blocks: readonly BlockIn[], edges: readonly EdgeIn[], { margin,
       }
       groups.push(g)
     })
+    // What is joined to no other column has no height of its own: it goes against what comes after it, and not where the paper begins.
+    const free = groups.findIndex((g) => g.want.length > 0)
+    for (let i = free - 1; i >= 0; i--) groups[i]!.at = groups[i + 1]!.at - room(lanes, c, column.indexOf(groups[i + 1]!.blocks[0]!)) - groups[i]!.size
     for (const g of groups) {
       let y = g.at
       for (const b of g.blocks) {
@@ -148,7 +151,8 @@ function attempt(blocks: readonly BlockIn[], edges: readonly EdgeIn[], { margin,
       number(b)
     }
   }
-  const length = (): number => lines.reduce((s, e) => { const [a, b] = ends(e); return s + Math.abs(a - b) }, 0)
+  /** Those of one column weigh more: what goes in a chain stays in its order. */
+  const length = (): number => lines.reduce((s, e) => { const [a, b] = ends(e); return s + Math.abs(a - b) * (e.a.column === e.b.column ? 3 : 1) }, 0)
 
   const none = new Map<string, number>()
   columns.forEach((column, c) => settle(column, c, none, () => null))

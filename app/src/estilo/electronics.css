@@ -77,8 +77,8 @@
 .scheme-block[data-main] .scheme-block__body { stroke: var(--contact); stroke-width: 1.5; }
 .scheme-block[data-chosen] .scheme-block__body { stroke: var(--acento); stroke-width: 2.5; }
 .scheme-block [role="button"]:hover .scheme-block__body { stroke: var(--contact); }
-[data-motor] .scheme-block__body { fill: var(--paper); stroke: var(--paper-ink); stroke-width: 1.4; }
-[data-motor] .scheme-block__title { fill: var(--paper-ink); }
+[data-symbol="motor"] .scheme-block__body { fill: var(--paper); stroke: var(--paper-ink); stroke-width: 1.4; }
+[data-symbol="motor"] .scheme-block__title { fill: var(--paper-ink); }
 .scheme-block__title { fill: var(--board-ink); font-family: var(--letra); font-weight: 600; }
 .scheme-block__sub { fill: var(--board-dim); }
 .scheme-row__strong { fill: var(--board-ink); }

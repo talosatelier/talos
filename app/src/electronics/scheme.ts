@@ -19,6 +19,7 @@ export interface Row {
   /** The label at its end: a voltage, or what the line does. */
   chip: { text: string; fn: Function } | null
 }
+export type Symbol = 'motor' | 'plug'
 export interface Block {
   id: string
   title: string[]
@@ -28,8 +29,8 @@ export interface Block {
   main: boolean
   /** It has the 120 Ω of the end of a CAN bus, and they are on. */
   terminated: boolean
-  /** Drawn as a motor is drawn in a schematic, and not as a board: a circle beside whoever drives it. */
-  motor: boolean
+  /** Drawn as it is in a schematic, and not as a board: a motor, a circle beside whoever drives it; a plug half way along a cable, a small piece of it. */
+  symbol: Symbol | null
   rows: Row[]
   place: PlacedBlock
 }
@@ -42,8 +43,7 @@ export const SIZE = { row: 10, title: 12, sub: 9.5, chip: 8.5 } as const
 const SANS: [RegExp, number][] = [[/[MWmw@%]/u, 0.9], [/\p{Lu}/u, 0.72], [/[0-9+_=]/u, 0.64], [/[iljtfr.,:;'| ()\-/]/u, 0.38]]
 export const sansWidth = (s: string): number => [...s].reduce((n, c) => n + (SANS.find(([of]) => of.test(c))?.[1] ?? 0.58), 0)
 const MARGIN = 46
-/** The symbol of a motor. */
-const MOTOR = 30
+const SYMBOL: Record<Symbol, number> = { motor: 30, plug: 38 }
 const cut = (s: string, most: number, wide: (s: string) => number = (x) => x.length): string => {
   if (wide(s) <= most) return s
   let n = s.length - 1
@@ -62,7 +62,7 @@ export function wrap(s: string, most: number, lines = 2, wide: (s: string) => nu
 
 /** `fn`: the few letters of a function that go in a label. */
 export interface Words { say: (x: Text) => string; fn: (f: Function) => string }
-interface Draft { id: string; column: number; name: string; sub: string; target: Selection | null; main: boolean; terminated: boolean; motor?: boolean; rows: Row[] }
+interface Draft { id: string; column: number; name: string; sub: string; target: Selection | null; main: boolean; terminated: boolean; symbol?: Symbol | null; rows: Row[] }
 
 /** Puts names, widths and places to the blocks of any of the three. */
 function draw(drafts: Draft[], edges: (EdgeIn & { strands: Strand[] })[], widest: number): Scheme {
@@ -71,11 +71,11 @@ function draw(drafts: Draft[], edges: (EdgeIn & { strands: Strand[] })[], widest
     const long = (r: Row) => (r.strong.length + r.text.length + (r.strong && r.text ? 1 : 0)) * SIZE.row * MONO
     const most = (side: Side) => Math.max(0, ...d.rows.filter((r) => r.side === side).map(long))
     const both = most('left') + most('right') + (most('left') > 0 && most('right') > 0 ? 18 : 0) + 24
-    const width = d.motor ? MOTOR : Math.ceil(Math.min(260, Math.max(100, both, Math.min(widest, sansWidth(d.name) * SIZE.title + 24), d.sub.length * SIZE.sub * MONO + 24 + (d.terminated ? 44 : 0))))
-    const title = d.motor ? [d.name] : wrap(d.name, (width - 22) / SIZE.title, 2, sansWidth)
+    const width = d.symbol ? SYMBOL[d.symbol] : Math.ceil(Math.min(260, Math.max(100, both, Math.min(widest, sansWidth(d.name) * SIZE.title + 24), d.sub.length * SIZE.sub * MONO + 24 + (d.terminated ? 56 : 0))))
+    const title = d.symbol ? [d.name] : wrap(d.name, (width - 22) / SIZE.title, 2, sansWidth)
     blocks.set(d.id, {
       draft: d, title,
-      block: { id: d.id, column: d.column, width, head: d.motor ? 1 : title.length > 1 ? 3 : 2, left: d.rows.filter((r) => r.side === 'left').map((r) => r.key), right: d.rows.filter((r) => r.side === 'right').map((r) => r.key) },
+      block: { id: d.id, column: d.column, width, head: d.symbol ? 0 : title.length > 1 ? 3 : 2, left: d.rows.filter((r) => r.side === 'left').map((r) => r.key), right: d.rows.filter((r) => r.side === 'right').map((r) => r.key) },
     })
   }
   // Where there are no labels, no room is kept for them.
@@ -86,7 +86,7 @@ function draw(drafts: Draft[], edges: (EdgeIn & { strands: Strand[] })[], widest
   const lines = new Map(p.edges.map((e) => [e.id, e]))
   return {
     width: p.width, height: p.height,
-    blocks: [...blocks.values()].map(({ draft: { name: _, column: __, ...d }, title }) => ({ ...d, motor: d.motor === true, title, place: at.get(d.id)! })),
+    blocks: [...blocks.values()].map(({ draft: { name: _, column: __, ...d }, title }) => ({ ...d, symbol: d.symbol ?? null, title, place: at.get(d.id)! })),
     lines: edges.map((e) => ({ id: e.id, strands: e.strands, place: lines.get(e.id)! })),
   }
 }
@@ -95,7 +95,7 @@ function draw(drafts: Draft[], edges: (EdgeIn & { strands: Strand[] })[], widest
 
 /** The energy to the left, the computers in the middle and the boards of the motors to the right. */
 const COLUMN: Record<Part['kind'], number> = {
-  battery: 0, fuse: 0, switch: 0, estop: 0, distribution: 1, regulator: 1, sbc: 2, mcu_board: 2, imu: 2, can_transceiver: 2, encoder: 2, foc_driver: 3, servo_bus: 3, motor: 4, connector: 3,
+  battery: 0, fuse: 0, switch: 0, estop: 0, distribution: 1, regulator: 1, sbc: 2, mcu_board: 2, imu: 2, can_transceiver: 2, encoder: 2, foc_driver: 3, servo_bus: 3, motor: 4, connector: 2,
 }
 
 /** A wire, or what stands for it in a line that has not been wired yet: each pin to the next one of its line. */
@@ -120,11 +120,21 @@ function chipOf(nets: readonly Net[], battery: ReadonlySet<number>, words: Words
   return { text: cut(text, 6), fn: n.function }
 }
 
-const nameOf = (x: Indexed, c: Component, words: Words) => ({ name: words.say(c.label), sub: subOf(partOf(x, c.id), c) })
+const nameOf = (x: Indexed, c: Component, words: Words) => {
+  const name = words.say(c.label)
+  const sub = subOf(partOf(x, c.id), c)
+  return { name, sub: sub === name ? '' : sub }
+}
+/** A name that does not fit loses its first words, which are those of the maker: what tells one model from another comes last. */
+const short = (name: string, most: number): string => {
+  let s = name
+  while (s.length > most && /^\p{L}+ /u.test(s)) s = s.slice(s.indexOf(' ') + 1)
+  return cut(s, most)
+}
 function subOf(p: Part, c: Component): string {
   const { can_id, i2c_address, servo_id } = c.settings
   const has = typeof can_id === 'number' ? ` · ID ${can_id}` : typeof servo_id === 'number' ? ` · ID ${servo_id}` : typeof i2c_address === 'number' ? ` · 0x${i2c_address.toString(16)}` : ''
-  return `${cut(p.name, 20)}${has}`
+  return `${short(p.name, 21)}${has}`
 }
 
 /** All the boards: a ribbon for each cable between two of them, with each of its wires. */
@@ -132,18 +142,26 @@ export function overview(x: Indexed, words: Words): Scheme {
   const { components } = x.opened.design
   const battery = batteryVolts(x)
   const joined = hops(x).filter((h) => splitPin(h.from).component !== splitPin(h.to).component)
-  // What only closes the end of a line goes beside whoever it hangs from.
-  const drives = new Set(components.filter((c) => COLUMN[partOf(x, c.id).kind] === 3).map((c) => c.id))
+  const near = new Map<string, Set<string>>(components.map((c) => [c.id, new Set()]))
+  for (const h of joined) {
+    const [a, b] = [splitPin(h.from).component, splitPin(h.to).component]
+    near.get(a)!.add(b)
+    near.get(b)!.add(a)
+  }
+  const kindOf = (id: string) => partOf(x, id).kind
+  /** A motor that only hangs from its board, and a plug between others: they have no more to say than who they are. */
+  const symbols = new Map<string, Symbol>(components.flatMap((c): [string, Symbol][] => {
+    const k = kindOf(c.id)
+    const n = near.get(c.id)!.size
+    return k === 'motor' && n === 1 ? [[c.id, 'motor']] : k === 'connector' && n > 1 ? [[c.id, 'plug']] : []
+  }))
+  // A connector goes by those it joins: half way between them, or in their column. What only closes the end of a line, beside whoever it hangs from.
   const columnOf = (c: Component): number => {
-    const p = partOf(x, c.id)
-    if (p.kind !== 'connector') return COLUMN[p.kind]
-    const others = joined.flatMap((h) => { const [a, b] = [splitPin(h.from).component, splitPin(h.to).component]; return a === c.id ? [b] : b === c.id ? [a] : [] })
-    return others.some((o) => drives.has(o)) ? 3 : 2
+    if (kindOf(c.id) !== 'connector') return COLUMN[kindOf(c.id)]
+    const its = [...near.get(c.id)!].filter((o) => kindOf(o) !== 'connector').map((o) => Math.min(COLUMN[kindOf(o)], 3))
+    return its.length === 0 ? 2 : (Math.min(...its) + Math.max(...its)) / 2
   }
   const columns = new Map(components.map((c) => [c.id, columnOf(c)]))
-  /** A motor that only hangs from its board. */
-  const hangs = (c: Component): boolean => partOf(x, c.id).kind === 'motor' && new Set(joined.flatMap((h) => { const [a, b] = [splitPin(h.from).component, splitPin(h.to).component]; return a === c.id ? [b] : b === c.id ? [a] : [] })).size === 1
-  const motors = new Set(components.filter(hangs).map((c) => c.id))
   const last = [...new Set(columns.values())].sort((a, b) => a - b).at(-1) ?? 0
   const several = new Set(columns.values()).size > 1
   const ribbons = new Map<string, Hop[]>()
@@ -167,18 +185,29 @@ export function overview(x: Indexed, words: Words): Scheme {
       const names = pins.map((p) => pinAt(x, p)!.name)
       // Here, the connector: its pins, one by one, are in the drawing of each board. Unless they fit.
       const text = names.join(' ')
-      const isMotor = motors.has(me)
+      const mine = symbols.has(me)
       rows.get(me)!.push({
-        key, side: several ? sideTowards(columns.get(me)!, columns.get(other)!, last) : 'left', pins, chip: isMotor || motors.has(other) ? null : chip,
-        strong: isMotor || connectors.length !== 1 ? '' : cut(connectors[0]!, 8), text: isMotor ? '' : connectors.length === 1 ? (text.length <= 8 ? text : '') : cut(text, 14),
+        key, side: several ? sideTowards(columns.get(me)!, columns.get(other)!, last) : 'left', pins, chip: mine || symbols.get(other) === 'motor' ? null : chip,
+        strong: mine || connectors.length !== 1 ? '' : cut(connectors[0]!, 8), text: mine ? '' : connectors.length === 1 ? (text.length <= 8 ? text : '') : cut(text, 14),
       })
     }
     end(from, to)
     end(to, from)
     return { id: key, strands: all.map(strandOf), from: { block: from, row: key }, to: { block: to, row: key } }
   })
-  return draw(components.map((c) => ({
-    id: c.id, column: columns.get(c.id)!, ...nameOf(x, c, words), target: { kind: 'component', id: c.id }, main: false, terminated: terminated(x, c), motor: motors.has(c.id), rows: rows.get(c.id)!,
+  // Those that go one after the other in their column, as in a chain of servos, together and in the order of the chain: from one of its ends.
+  const order: Component[] = []
+  const beside = (id: string) => [...near.get(id)!].filter((o) => columns.get(o) === columns.get(id))
+  const walk = (c: Component): void => {
+    if (order.includes(c)) return
+    order.push(c)
+    for (const o of components) if (near.get(c.id)!.has(o.id) && columns.get(o.id) === columns.get(c.id)) walk(o)
+  }
+  for (const c of components) if (beside(c.id).length < 2 && near.get(c.id)!.size > beside(c.id).length) walk(c)
+  components.forEach(walk)
+  return draw(order.map((c) => ({
+    id: c.id, column: columns.get(c.id)!, ...nameOf(x, c, words), ...(symbols.get(c.id) === 'plug' ? { sub: cut(partOf(x, c.id).connectors[0]?.family.replace(/^.*-/, '') ?? '', 5) } : {}),
+    target: { kind: 'component', id: c.id }, main: false, terminated: terminated(x, c), symbol: symbols.get(c.id) ?? null, rows: rows.get(c.id)!,
   })), edges, 146)
 }
 

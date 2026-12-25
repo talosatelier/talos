@@ -107,15 +107,16 @@ function BlockDrawing({ block: b, looks, entry, lines }: { block: Block; looks: 
   const row = new Map(b.rows.map((q) => [`${q.side}:${q.key}`, q]))
   const { open } = looks
   const choose = b.target ? () => looks.select(chosen ? null : b.target) : open && !b.id.startsWith('~') ? () => open(b.id) : undefined
-  if (b.motor) {
-    const at = b.place.rows[0]!
+  if (b.symbol) {
+    const middle = { x: x + width / 2, y: y + height / 2 }
     return (
-      <g className="scheme-block" data-block={b.id} data-motor data-dim={!lit || undefined} data-chosen={chosen || undefined}>
+      <g className="scheme-block" data-block={b.id} data-symbol={b.symbol} data-dim={!lit || undefined} data-chosen={chosen || undefined}>
         <g role="button" tabIndex={entry ? 0 : -1} aria-pressed={chosen} data-rove data-hace="electronics-block" aria-label={t('electronics.scheme.block', { name: b.title.join(' '), part: b.sub })} onClick={choose}>
           <title>{b.title.join(' ')}</title>
-          <circle className="scheme-block__body" cx={x + width / 2} cy={at.y} r={width / 2} />
-          <text className="scheme-block__title" x={x + width / 2} y={at.y} textAnchor="middle" dominantBaseline="central" fontSize={SIZE.title}>M</text>
+          {b.symbol === 'motor' ? <circle className="scheme-block__body" cx={middle.x} cy={middle.y} r={width / 2} /> : <rect className="scheme-block__body" x={x} y={y + 1} width={width} height={height - 2} rx={4} />}
+          <text className="scheme-block__title" x={middle.x} y={middle.y} textAnchor="middle" dominantBaseline="central" fontSize={b.symbol === 'motor' ? SIZE.title : SIZE.chip}>{b.symbol === 'motor' ? 'M' : b.sub}</text>
         </g>
+        {b.symbol === 'plug' && b.place.rows.map((p) => <Contact key={`${p.side}:${p.key}`} x={p.x} y={p.y} r={2.8} />)}
       </g>
     )
   }

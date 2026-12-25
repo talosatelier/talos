@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { index } from '../../src/electronics/related.ts'
 import { inside, neighbours, overview, wrap, type Scheme } from '../../src/electronics/scheme.ts'
-import { openedOf } from '../electronics-design.mjs'
+import { openedOf, partOf } from '../electronics-design.mjs'
 import { troddenOn } from '../electronics-drawing.ts'
 
 const x = index(openedOf())
@@ -20,12 +20,39 @@ test('all the boards: the energy to the left, the computer in the middle, the bo
   assert.equal(at(s, 'fuse').place.column, at(s, 'battery').place.column)
   assert.equal(at(s, 'end').place.column, at(s, 'knee').place.column, 'what closes the bus, by the boards it hangs from')
   // A motor is beside its board, as its symbol, with no label; it can still be chosen.
-  assert.deepEqual(s.blocks.filter((b) => b.motor).map((b) => [b.id, b.target?.id, b.rows.length]), [['hip_motor', 'hip_motor', 1], ['knee_motor', 'knee_motor', 1]])
-  assert.ok(neighbours(x, 'knee', words).blocks.every((b) => !b.motor))
+  assert.deepEqual(s.blocks.filter((b) => b.symbol === 'motor').map((b) => [b.id, b.target?.id, b.rows.length]), [['hip_motor', 'hip_motor', 1], ['knee_motor', 'knee_motor', 1]])
+  assert.ok(neighbours(x, 'knee', words).blocks.every((b) => b.symbol === null))
   assert.deepEqual(s.lines.flatMap((l) => l.strands.map((w) => w.wire)).sort(), x.opened.design.wires.map((w) => w.id).sort())
   for (const v of ['VBAT', '5V', 'CAN', 'I2C', 'USB']) assert.ok(chips(s).has(v), `${v}: ${[...chips(s)].join(' ')}`)
   assert.deepEqual(s.blocks.filter((b) => b.terminated).map((b) => b.id).sort(), ['can', 'end'])
   assert.ok(at(s, 'hip').sub.endsWith('ID 1'))
+})
+
+test('a chain of servos goes in its order, whatever order they were written in; a plug half way along a cable, a small piece between the two it joins', () => {
+  const base = openedOf()
+  const end = partOf('can-terminator-ph3')
+  const [family] = end.connectors
+  const plug = { ...end, id: 'inline', name: 'XT30', connectors: ['A', 'B'].map((id) => ({ ...family!, id, family: 'XT30', ways: 2 })), pins: ['A.1', 'A.2', 'B.1', 'B.2'].map((id) => ({ ...end.pins[0]!, id, name: id })), links: [], banks: [] }
+  const [like] = base.design.components
+  const component = (id: string, part: string) => ({ ...like!, id, part, label: { en: id, es: id }, settings: {} })
+  const wire = (id: string, net: string, from: string, to: string) => ({ ...base.design.wires[0]!, id, net, from, to, cable: null })
+  const wires = [
+    wire('w1', 'bat', 'battery:XT60.1', 'plug:A.1'), wire('w2', 'bat', 'plug:B.1', 'board:J4.1'), wire('s1', 'data', 'board:J8.3', 'first:TTL-A.3'),
+    wire('s2', 'data', 'first:TTL-B.3', 'second:TTL-A.3'), wire('s3', 'data', 'second:TTL-B.3', 'third:TTL-A.3'), wire('s4', 'data', 'third:TTL-B.3', 'fourth:TTL-A.3'),
+  ]
+  const net = (id: string, fn: 'power' | 'servo') => ({ id, name: id, function: fn, voltage_v: null, pins: [...new Set(wires.filter((w) => w.net === id).flatMap((w) => [w.from, w.to]))] })
+  const own = index({
+    ...base, parts: { ...base.parts, inline: plug, 'openrb-150': partOf('openrb-150'), 'xl330-m288-t': partOf('xl330-m288-t') },
+    design: { ...base.design, components: [component('third', 'xl330-m288-t'), component('first', 'xl330-m288-t'), component('fourth', 'xl330-m288-t'), component('battery', like!.part), component('second', 'xl330-m288-t'), component('plug', 'inline'), component('board', 'openrb-150')], nets: [net('bat', 'power'), net('data', 'servo')], cables: [], wires },
+  })
+  const s = overview(own, words)
+  assert.deepEqual(troddenOn(s), [])
+  const chain = ['first', 'second', 'third', 'fourth'].map((id) => at(s, id).place)
+  assert.equal(new Set(chain.map((b) => b.column)).size, 1)
+  assert.deepEqual(chain.map((b) => b.y), chain.map((b) => b.y).sort((a, b) => a - b))
+  assert.deepEqual([at(s, 'plug').symbol, at(s, 'plug').sub], ['plug', 'XT30'])
+  assert.ok(at(s, 'battery').place.x < at(s, 'plug').place.x && at(s, 'plug').place.x < at(s, 'board').place.x)
+  assert.equal(at(s, 'first').sub, 'XL330-M288-T', 'the model, and not the maker and half of the model')
 })
 
 test('one board with those it is joined to: its lines, wire by wire, by the side they come from', () => {

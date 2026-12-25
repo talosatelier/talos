@@ -28,7 +28,8 @@ const BETWEEN = 44
 const LEAST = 0.78
 /** Two banks side by side, as in the reference, if they can be read; if not, one under the other. */
 function fit(banks: Bank[], room: number): number | null {
-  const s = room / (2 * Math.max(...banks.map(widthOf)) + BETWEEN)
+  const [a = 0, b = 0] = banks.map(widthOf).sort((p, q) => q - p)
+  const s = room / (a + b + BETWEEN)
   return s >= LEAST ? Math.min(1, s) : null
 }
 

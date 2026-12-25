@@ -16,7 +16,7 @@ export const componentName = (x: Indexed, id: string): string => { const c = x.c
 export function pinName(x: Indexed, full: string): string {
   const { component, pin } = splitPin(full)
   const p = pinAt(x, full)
-  return `${componentName(x, component)} · ${pin}${p && p.name !== pin ? ` ${p.name}` : ''}`
+  return `${componentName(x, component)} · ${pin}${p && p.name !== pin.slice(pin.lastIndexOf('.') + 1) ? ` ${p.name}` : ''}`
 }
 export function selectionName(x: Indexed, s: Selection): string {
   if (s.kind === 'component') return componentName(x, s.id)
