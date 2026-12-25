@@ -1,0 +1,72 @@
+// What is drawn in the schematics, with the made-up leg of electronics-design.mjs: who goes where, what each label says, and that nothing is
+// trodden on.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { index } from '../../src/electronics/related.ts'
+import { inside, neighbours, overview, wrap, type Scheme } from '../../src/electronics/scheme.ts'
+import { openedOf } from '../electronics-design.mjs'
+import { troddenOn } from '../electronics-drawing.ts'
+
+const x = index(openedOf())
+const words = { say: (s: { es: string }) => s.es, fn: (f: string) => f.toUpperCase().slice(0, 5) }
+const at = (s: Scheme, id: string) => s.blocks.find((b) => b.id === id)!
+const chips = (s: Scheme) => new Set(s.blocks.flatMap((b) => b.rows.flatMap((r) => (r.chip ? [r.chip.text] : []))))
+
+test('all the boards: the energy to the left, the computer in the middle, the boards of the motors to the right; each wire once', () => {
+  const s = overview(x, words)
+  assert.deepEqual(troddenOn(s), [])
+  const columns = ['battery', 'power', 'computer', 'hip', 'hip_motor'].map((id) => at(s, id).place.x)
+  assert.deepEqual(columns, [...columns].sort((a, b) => a - b))
+  assert.equal(at(s, 'fuse').place.column, at(s, 'battery').place.column)
+  assert.ok(at(s, 'end').place.x > at(s, 'knee').place.x)
+  assert.deepEqual(s.lines.flatMap((l) => l.strands.map((w) => w.wire)).sort(), x.opened.design.wires.map((w) => w.id).sort())
+  for (const v of ['VBAT', '5V', 'CAN', 'I2C', 'USB', 'PHASE']) assert.ok(chips(s).has(v), `${v}: ${[...chips(s)].join(' ')}`)
+  assert.deepEqual(s.blocks.filter((b) => b.terminated).map((b) => b.id).sort(), ['can', 'end'])
+  assert.ok(at(s, 'hip').sub.endsWith('ID 1'))
+})
+
+test('one board with those it is joined to: its lines, wire by wire, by the side they come from', () => {
+  const s = neighbours(x, 'computer', words)
+  assert.deepEqual(troddenOn(s), [])
+  assert.deepEqual(s.blocks.map((b) => b.id).sort(), ['can', 'computer', 'imu', 'regulator'])
+  assert.ok(at(s, 'regulator').place.x < at(s, 'computer').place.x && at(s, 'computer').place.x < at(s, 'can').place.x)
+  assert.equal(s.lines.length, 10)
+  const names = at(s, 'computer').rows.map((r) => [r.strong, r.text, r.chip!.text])
+  assert.ok(names.some((r) => r.join() === '3V3,J8.1,3V3') && names.some((r) => r.join() === 'GPIO2,J8.3,I2C'), JSON.stringify(names))
+  // With nothing wired yet, what there is on each line.
+  const bare = neighbours(index(openedOf({ wires: [], cables: [] })), 'imu', words)
+  assert.ok(bare.blocks.length > 1 && bare.lines.every((l) => l.strands[0]!.target.kind === 'net'))
+  assert.deepEqual(troddenOn(bare), [])
+})
+
+test('inside a motor board: the microcontroller in the middle, its SPI with its 3V3, and the supplies as labels', () => {
+  const s = inside(x, 'knee', words)!
+  assert.deepEqual(troddenOn(s), [])
+  const part = x.opened.parts['moteus-c1']!
+  const [mcu] = s.blocks.filter((b) => b.main)
+  assert.match(mcu!.title.join(' '), /STM32/)
+  const spi = part.links.filter((l) => l.function === 'spi')
+  assert.ok(spi.length >= 4)
+  for (const l of spi) {
+    const line = s.lines.find((y) => y.id.startsWith(`${l.id}/`))
+    assert.ok(line, l.id)
+    assert.equal(mcu!.rows.find((r) => r.key === l.id)!.chip!.text, '3V3', l.id)
+    // Chosen, it is a pin of its chip: that is what lights the line up in the other views.
+    assert.match(line.strands[0]!.target.id, /^knee:/)
+  }
+  assert.ok(s.blocks.some((b) => b.rows.some((r) => r.key.startsWith('=') && r.chip!.fn === 'ground')))
+  assert.ok(s.lines.every((l) => l.strands[0]!.fn !== 'ground' && l.strands[0]!.fn !== 'power'))
+  assert.equal(inside(x, 'hip_motor', words), null)
+})
+
+test('the same design always gives the same drawing; an empty one, an empty one', () => {
+  assert.deepEqual(overview(index(openedOf()), words), overview(x, words))
+  const empty = overview(index(openedOf({ components: [], nets: [], cables: [], wires: [] })), words)
+  assert.deepEqual([empty.blocks, empty.lines], [[], []])
+})
+
+test('a long name goes in two lines, and what does not fit is said to be cut', () => {
+  assert.deepEqual(wrap('Hip board', 20), ['Hip board'])
+  assert.deepEqual(wrap('Placa del giro de la cadera izquierda', 20), ['Placa del giro de la', 'cadera izquierda'])
+  assert.deepEqual(wrap('Unpronounceablenessism', 10), ['Unpronoun…'])
+})

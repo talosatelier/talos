@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import test, { after } from 'node:test'
 import { Exportador } from '../../electron/exportador.ts'
 import { Machining } from '../../electron/machining.ts'
+import { Electronics } from '../../electron/electronics.ts'
 import { Generador } from '../../electron/simulador.ts'
 import { foreignLibraries, pythonThatLooksAtHome } from '../foreign-libraries.ts'
 
@@ -138,7 +139,7 @@ test('generar: si lo que no arranca es el cálculo, después de sus pruebas prev
   assert.deepEqual(d.vistos.at(-1), g.ahora())
 })
 
-test('the three programs, and what they launch, do not see the Python libraries of the person: neither those of ~/.local nor those of PYTHONPATH (D-389)', async () => {
+test('the four programs, and what they launch, do not see the Python libraries of the person: neither those of ~/.local nor those of PYTHONPATH (D-389)', async () => {
   const python = pythonThatLooksAtHome()
   const d = datos()
   const registro = join(d.x.trabajadores, 'seen')
@@ -149,7 +150,7 @@ test('the three programs, and what they launch, do not see the Python libraries 
   assert.equal(spawnSync(python, ['-c', look], { env: env as NodeJS.ProcessEnv, encoding: 'utf8' }).stdout.trim(), 'in_the_path at_home')
 
   // Each one notes what it sees and what sees another one it launches as `generar` does with its calculation.
-  for (const name of ['generar', 'exportar', 'machining']) {
+  for (const name of ['generar', 'exportar', 'machining', 'electronics']) {
     mkdirSync(join(d.x.trabajadores, 'talos_trabajadores', name), { recursive: true })
     writeFileSync(join(d.x.trabajadores, 'talos_trabajadores', name, '__main__.py'), `import os, subprocess, sys
 here = subprocess.run([sys.executable, "-c", ${JSON.stringify(look)}], capture_output=True, text=True).stdout.split()
@@ -162,7 +163,8 @@ with open(os.environ["SEEN"], "a") as f:
   const all = [
     new Generador({ ...comun, piezas: async () => [] }), new Exportador({ ...comun, hayConjunto: async () => true, ensenar: () => undefined }),
     new Machining({ ...comun, parts: async () => null, previewFolder: join(d.x.trabajadores, 'previews'), pickFile: async () => null, show: () => undefined, print: async () => new Uint8Array() }),
+    new Electronics({ ...comun, previewFolder: join(d.x.trabajadores, 'previews') }),
   ]
   for (const g of all) await g.quePuede()
-  assert.equal(readFileSync(registro, 'utf8'), 'generar [] []\nexportar [] []\nmachining [] []\n')
+  assert.equal(readFileSync(registro, 'utf8'), 'generar [] []\nexportar [] []\nmachining [] []\nelectronics [] []\n')
 })

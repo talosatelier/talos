@@ -1,0 +1,216 @@
+// Electronics: launches the separate program `python -m talos_trabajadores.electronics` (contracts/electronics), which reads a design, checks
+// it and leaves in a folder of the app all that is needed to draw it. It writes nothing in the project. The page names things (an example, a
+// design of `<project>/electronics/`, a file of the contract) and never sends or receives paths of the computer: they are put here. Launching,
+// following and stopping the program is what `programa-aparte.ts` does for all of them. Without Electron: tested with `node --test`.
+
+import { createHash } from 'node:crypto'
+import { constants } from 'node:fs'
+import { mkdir, mkdtemp, open, readdir, realpath, rm } from 'node:fs/promises'
+import { join, sep } from 'node:path'
+import { no, objeto, ProgramaAparte, type Contesta, type DatosPrograma, type EstadoPrograma, type Palabras, type Sitio } from './programa-aparte.ts'
+import { idioma, t as tr } from '../src/idioma/idioma.ts'
+import type { About, DesignEntry, DesignList, WhatCan } from '../src/electronics/bridge.ts'
+import { isDesignId, nameIn, readDesignRef, readWhatCan, sizeLimit } from '../src/electronics/read.ts'
+
+/** The folder of the project where its designs are. */
+const FOLDER = 'electronics'
+/** What the program answers when it has left the design in the folder it was given (contract). */
+const PREVIEW = 'preview'
+/** The most a design of the project may take (contract). */
+const MAX_DESIGN = 16 << 20
+const MAX_DESIGNS = 200
+/** How long a disk is waited for. */
+const DISK_MS = 20_000
+
+export type Request = About
+export interface Finished extends About {
+  /** Of the file of the project it was opened from, as it was just before; null in an example, or if it could not be read. */
+  sha256: string | null
+  /** Goes up each time one is opened: the same one opened again is another. */
+  turn: number
+}
+export interface CanDo { electronics: WhatCan | null; why: string | null }
+export type State = EstadoPrograma<Request, Finished>
+type Refused = Extract<Contesta, { ok: false }>
+
+export interface ElectronicsData extends DatosPrograma<Request, Finished> {
+  /** Where the design that is open is left: a folder of the app, outside the project. */
+  previewFolder: string
+}
+
+const WORDS: Palabras = {
+  sinModulo: () => tr('electronics.program.noModule'),
+  noContesta: () => tr('electronics.program.noAnswer'),
+  peticionMala: () => tr('electronics.program.badRequest'),
+  cambioProyecto: () => tr('resto.sim.cambioProyecto'),
+  ocupado: () => tr('electronics.program.busy'),
+  sinProyecto: () => tr('resto.sim.sinProyecto'),
+  paradoAntes: () => tr('resto.sim.paradoAntes'),
+  noLee: () => tr('resto.sim.noLee'),
+  sinPorque: () => tr('electronics.program.noReason'),
+  cortado: (codigo) => tr('electronics.program.cut', { codigo }),
+  noSeEntiende: () => tr('electronics.program.notUnderstood'),
+}
+
+/** Whatever the disk takes, up to the limit; null if it does not answer or fails. */
+async function within<T>(p: Promise<T>): Promise<T | null> {
+  let clock: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race([p, new Promise<null>((done) => { clock = setTimeout(() => done(null), DISK_MS) })])
+  } catch {
+    return null
+  } finally {
+    clearTimeout(clock)
+  }
+}
+
+/** A normal file of that folder of at most `max` bytes, without following links or waiting for whoever writes in a pipe. */
+async function readNormal(folder: string, file: string, max: number): Promise<Buffer> {
+  const path = await realpath(join(folder, file))
+  if (!path.startsWith(folder + sep)) throw new Error(file)
+  const f = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  try {
+    const s = await f.stat()
+    if (!s.isFile() || s.size > max) throw new Error(file)
+    const b = await f.readFile()
+    if (b.length > max) throw new Error(file)
+    return b
+  } finally {
+    await f.close()
+  }
+}
+
+const hashOf = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex')
+
+export class Electronics extends ProgramaAparte<Request, CanDo, ElectronicsData, Finished> {
+  protected readonly modulo = 'talos_trabajadores.electronics'
+  protected readonly palabras = WORDS
+  protected readonly codigoSinPrograma = 'sin_programa'
+  protected readonly registro = { alPreguntar: '[talos] electronics', alHacer: '[talos] electronics' }
+  protected override readonly largoFallo = 4000
+  protected override readonly conCodigo = true
+  // It does not heed the signal while it loads its libraries; with less, it is killed without clearing what it had half done.
+  protected override readonly esperaAlParar = 5000
+  /** Where the design that is open is. */
+  private preview: string | null = null
+  private opened = 0
+
+  protected leerQuePuede(lines: Record<string, unknown>[]): CanDo | null {
+    const x = lines.find((l) => objeto(l.electronics))
+    try {
+      return x ? { electronics: readWhatCan(x.electronics), why: null } : null
+    } catch (e) {
+      return { electronics: null, why: tr('electronics.notUnderstood', { where: (e as Error).message }) }
+    }
+  }
+
+  protected conNada(why: string): CanDo {
+    return { electronics: null, why }
+  }
+
+  protected vale(q: CanDo): boolean {
+    return q.electronics !== null
+  }
+
+  /** In the language of the window if it comes in both; if not, as it comes. */
+  protected override porque(failure: Record<string, unknown>): unknown {
+    const own = objeto(failure.texts)?.[idioma()]
+    return typeof own === 'string' && own.trim() !== '' ? own : failure.text
+  }
+
+  do(x: unknown, turn: unknown = this.turno): Promise<Contesta> {
+    let request: Request | null = null
+    try {
+      const o = objeto(x)
+      if (o?.do === 'open') request = { do: 'open', design: readDesignRef(o.design) }
+    } catch { /* it is not a design: said below */ }
+    return this.empezar(request, turn)
+  }
+
+  /** The program is the one that says that a design is not there, or what is wrong in it. */
+  protected impide(): Promise<string | null> {
+    return Promise.resolve(null)
+  }
+
+  protected hacer(p: Request, project: string, where: Sitio, mine: number): void {
+    // Its folder is made on the way: it is waited for as if it were part of the program.
+    void this.prepare(p, project).then(({ folder, sha256 }) => {
+      if (this.vuelta !== mine) return void within(rm(folder, { recursive: true, force: true }))
+      const args = ['make', '--project', project, '--request', JSON.stringify({ do: 'open', design: p.design }), '--preview', folder]
+      this.correr(this.lanzar(where, args), p, mine, (said) => this.finish(p, mine, folder, sha256, said))
+    }).catch((e: unknown) => {
+      if (this.vuelta !== mine) return
+      this.vuelta++
+      console.warn(`${this.registro.alHacer}: ${String(e)}`)
+      this.poner({ estado: null, fallo: { ...p, texto: this.palabras.cortado((e as NodeJS.ErrnoException).code ?? '?') } })
+    })
+  }
+
+  private async prepare(p: Request, project: string): Promise<{ folder: string; sha256: string | null }> {
+    // Read before the program does: if somebody writes it in between, it is said that it has changed, and never the other way round.
+    const sha256 = p.design.source === 'project' ? await within(this.designs(project).then((f) => readNormal(f, `${p.design.id}.json`, MAX_DESIGN)).then(hashOf)) : null
+    // A new folder each time: whoever is reading the one before does not find half of each.
+    await mkdir(this.d.previewFolder, { recursive: true })
+    return { folder: await mkdtemp(join(this.d.previewFolder, 'design-')), sha256 }
+  }
+
+  private finish(p: Request, mine: number, folder: string, sha256: string | null, said: Record<string, unknown>): void {
+    if (this.vuelta !== mine) return
+    this.vuelta++
+    const good = said.id === PREVIEW
+    if (good) this.preview = folder
+    void this.clearPreviews(this.preview)
+    this.poner(good ? { estado: null, fallo: null, hecho: { ...p, sha256, turn: ++this.opened } } : { estado: null, fallo: { ...p, texto: this.palabras.noSeEntiende() } })
+  }
+
+  /** Those of designs opened before, and those of a TALOS that was closed all of a sudden. */
+  private async clearPreviews(keep: string | null): Promise<void> {
+    const all = await within(readdir(this.d.previewFolder)) ?? []
+    for (const x of all) {
+      const folder = join(this.d.previewFolder, x)
+      if (x.startsWith('design-') && folder !== keep) await within(rm(folder, { recursive: true, force: true }))
+    }
+  }
+
+  /** On changing project or closing: the design that was open was of the other one. */
+  override async parar(): Promise<void> {
+    await super.parar()
+    this.preview = null
+    await this.clearPreviews(null)
+  }
+
+  /** The folder of the designs, only if it is really in the project: a link in its place does not take the page anywhere else. */
+  private async designs(project: string): Promise<string> {
+    const folder = join(await realpath(project), FOLDER)
+    if ((await realpath(folder)) !== folder) throw new Error(FOLDER)
+    return folder
+  }
+
+  /** A file of the design that is open, by its name in the contract. */
+  async read(x: unknown): Promise<{ ok: true; bytes: Uint8Array } | Refused> {
+    const file = objeto(x)?.file
+    const max = sizeLimit(file)
+    if (typeof file !== 'string' || max === null) return no('peticion_mala', this.palabras.peticionMala()) as Refused
+    const b = this.preview && await within(realpath(this.preview).then((folder) => readNormal(folder, file, max)))
+    return b ? { ok: true, bytes: new Uint8Array(b) } : (no('no_esta', tr('electronics.program.fileGone', { file })) as Refused)
+  }
+
+  /** The designs of the open project, by their name. One that cannot be read is said, never left out. */
+  async list(): Promise<DesignList> {
+    const project = this.d.proyecto()
+    const folder = project && await within(this.designs(project))
+    if (!folder) return { designs: [], more: 0 }
+    const names = (await within(readdir(folder)) ?? []).flatMap((x) => (x.endsWith('.json') && isDesignId(x.slice(0, -5)) ? [x.slice(0, -5)] : [])).sort()
+    const more = names.splice(MAX_DESIGNS).length
+    const designs: DesignEntry[] = []
+    for (const id of names) {
+      const b = await within(readNormal(folder, `${id}.json`, MAX_DESIGN))
+      let name: DesignEntry['name'] = null
+      try {
+        if (b) name = nameIn(JSON.parse(b.toString('utf8')))
+      } catch { /* half written, or not a design: its row says that it cannot be read */ }
+      designs.push({ id, name, sha256: b && hashOf(b) })
+    }
+    return { designs, more }
+  }
+}

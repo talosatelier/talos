@@ -123,6 +123,25 @@ contextBridge.exposeInMainWorld(
   }),
 )
 
+// Electronics (contracts/electronics), treated the same way. A design is asked for by its id, and its files by their name in the contract.
+const electronics = ipcRenderer.invoke('talos:electronics:ahora') as Promise<{ turno?: number }>
+contextBridge.exposeInMainWorld(
+  'talosElectronics',
+  Object.freeze({
+    quePuede: () => ipcRenderer.invoke('talos:electronics:que-puede'),
+    hacer: async (p: unknown) => ipcRenderer.invoke('talos:electronics:hacer', p, (await electronics).turno ?? null),
+    cancelar: () => ipcRenderer.invoke('talos:electronics:cancelar'),
+    alCambiar: (f: unknown) => {
+      if (typeof f !== 'function') return
+      const g = f as (x: unknown) => void
+      ipcRenderer.on('talos:electronics:estado', (_e, x: unknown) => g(x))
+      void ipcRenderer.invoke('talos:electronics:ahora').then(g)
+    },
+    leer: (x: unknown) => ipcRenderer.invoke('talos:electronics:leer', x),
+    lista: () => ipcRenderer.invoke('talos:electronics:lista'),
+  }),
+)
+
 // El lanzador valida cada petición (contrato ventana-agentes-v3 §4); aquí solo se pasa. Al oyente no le llega el
 // objeto de Electron, solo el dato.
 contextBridge.exposeInMainWorld(

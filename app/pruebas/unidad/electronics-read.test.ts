@@ -1,0 +1,74 @@
+// The strict reader of «Electronics»: what the program leaves is read whole, or it is said where it is not understood.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { isDesignId, nameIn, readList, readOpened, readState, readWhatCan, sizeLimit, splitPin, Unreadable } from '../../src/electronics/read.ts'
+import { openedOf, whatCan } from '../electronics-design.mjs'
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const broken = (change: (o: any) => void): string => {
+  const o = structuredClone(openedOf()) as any
+  change(o)
+  try {
+    readOpened(o)
+  } catch (e) {
+    assert.ok(e instanceof Unreadable, String(e))
+    return e.message
+  }
+  return 'it was read'
+}
+
+test('what the program leaves is read as it is', () => {
+  const o = openedOf()
+  assert.deepEqual(readOpened(JSON.parse(JSON.stringify(o))), JSON.parse(JSON.stringify(o)))
+  assert.deepEqual(readWhatCan(whatCan()), whatCan())
+})
+
+test('a rule nobody knows here yet is read just the same: it is shown with its text', () => {
+  const o = structuredClone(openedOf())
+  o.check.findings.push({ code: 'yet_another_rule', level: 'warning', text: { en: 'x', es: 'x' }, at: [] })
+  assert.equal(readOpened(o).check.findings.at(-1)!.code, 'yet_another_rule')
+})
+
+test('what is not understood is said with its place', () => {
+  assert.match(broken((o) => { o.design.wires[3].awg = 'thick' }), /wires\[3\]\.awg/)
+  assert.match(broken((o) => { o.design.components[0].position_mm = [0, 0] }), /components\[0\]\.position_mm/)
+  assert.match(broken((o) => { o.design.components[1].part = 'gone' }), /components\[1\]\.part/)
+  assert.match(broken((o) => { o.design.nets[0].function = 'magic' }), /nets\[0\]\.function/)
+  assert.match(broken((o) => { o.design.wires[0].to = 'nobody:J1.1' }), /wires\[0\]/)
+  assert.match(broken((o) => { o.design.wires[0].net = 'nothing' }), /wires\[0\]/)
+  assert.match(broken((o) => { o.check.findings[0].level = 'fine' }), /findings\[0\]\.level/)
+  assert.match(broken((o) => { delete o.design.built }), /built/)
+  assert.match(broken((o) => { o.format = 'talos-electronics-opened/2' }), /format/)
+  assert.match(broken((o) => { o.mechanics[0].file = '../x.stl' }), /mechanics\[0\]\.file/)
+})
+
+test('no broken byte gets through as anything but «not understood»', () => {
+  const text = JSON.stringify(openedOf())
+  let read = 0
+  for (let i = 0; i < 1200; i++) {
+    const at = (i * 7919) % text.length
+    const bad = text.slice(0, at) + ['0', '"', '\u0000', 'ÿ', '-', '}'][i % 6]! + text.slice(at + 1)
+    try {
+      readOpened(JSON.parse(bad))
+      read++
+    } catch (e) {
+      assert.ok(e instanceof Unreadable || e instanceof SyntaxError, `${at}: ${String(e)}`)
+    }
+  }
+  assert.ok(read > 0)
+})
+
+test('only the files of the contract have a name, each with the most it may take', () => {
+  assert.ok(sizeLimit('design.json')! > sizeLimit('part.glb')!)
+  for (const f of ['../design.json', 'a/b.stl', 'x.step', '', '.glb', 'design.json/', 3, null]) assert.equal(sizeLimit(f), null, String(f))
+  assert.deepEqual([isDesignId('foc_biped'), isDesignId('../x'), isDesignId(''), isDesignId('a b')], [true, false, false, false])
+  assert.deepEqual(splitPin('knee_l:J2.1'), { component: 'knee_l', pin: 'J2.1' })
+})
+
+test('the state and the list: what is odd is left out, and never breaks the page', () => {
+  assert.deepEqual(readState({ estado: null, fallo: null }), { running: null, failure: null, done: null })
+  assert.equal(readState({ estado: { do: 'open', design: { source: 'example', id: 'leg' }, fase: 'reading' } }).running?.phase, 'reading')
+  for (const x of [null, 3, 'x', [], { estado: 7 }, { hecho: {} }, { fallo: [] }]) assert.doesNotThrow(() => readState(x), JSON.stringify(x))
+  assert.deepEqual(readList({ designs: [{ id: 'leg', name: null, sha256: null }], more: 2 }), { designs: [{ id: 'leg', name: null, sha256: null }], more: 2 })
+  assert.deepEqual([nameIn({ format: 'talos-electronics/1', name: { en: 'a', es: 'b' } }), nameIn({ format: 'talos-electronics/1', name: 'a' }), nameIn(null)], [{ en: 'a', es: 'b' }, null, null])
+})

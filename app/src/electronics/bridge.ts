@@ -1,0 +1,33 @@
+// What the page and the main process say to each other of «Electronics» (electron/electronics.ts). The shapes of a design are in types.ts,
+// which is the contract with the program.
+
+import type { Text } from './types.ts'
+
+/** Where a design is: an example, which comes with the program, or `<project>/electronics/<id>.json`. */
+export interface DesignRef { source: 'example' | 'project'; id: string }
+export interface About { do: 'open'; design: DesignRef }
+
+export interface Example { id: string; name: Text; description: Text }
+export interface LibraryEntry { id: string; name: string; maker: string; kind: string }
+/** What the program answers to `options`. */
+export interface WhatCan { version: string; rules: number; examples: Example[]; parts: LibraryEntry[] }
+
+/** A design of the project, as its file says it. `name` null: the file is there and cannot be read. */
+export interface DesignEntry { id: string; name: Text | null; sha256: string | null }
+export interface DesignList { designs: DesignEntry[]; more: number }
+
+export interface Running extends About { phase: string }
+export interface Failure extends About { text: string; code: string | null }
+/** `sha256`: of the file of the project it was opened from, to know if it has changed since; null in an example. */
+export interface Done extends About { sha256: string | null; turn: number }
+
+/** `window.talosElectronics`. Whatever it gives is of another process: `read.ts` looks at all of it. */
+export interface ElectronicsBridge {
+  quePuede(): Promise<unknown>
+  hacer(x: { do: 'open'; design: DesignRef }): Promise<unknown>
+  cancelar(): Promise<unknown>
+  alCambiar(f: (x: unknown) => void): void
+  /** A file of the design that is open, by its name in the contract. */
+  leer(x: { file: string }): Promise<unknown>
+  lista(): Promise<unknown>
+}

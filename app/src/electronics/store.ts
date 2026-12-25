@@ -1,0 +1,296 @@
+// What the page knows of «Electronics»: the design that is open, what is chosen in it (one thing, the same in all the views) and how it is
+// being looked at. Talks to the main process through `window.talosElectronics` (electron/electronics.ts) and never sends or receives paths of
+// the computer. Lives outside React: leaving the page and coming back, or changing view, loses nothing.
+
+import { t, idioma } from '../idioma/idioma.ts'
+import type { About, DesignList, DesignRef, Done, ElectronicsBridge, Failure, Running, WhatCan } from './bridge.ts'
+import { readList, readOpened, readState, readWhatCan, splitPin, Unreadable } from './read.ts'
+import { exists, index, related, type Indexed } from './related.ts'
+import type { Related, View as From } from './three/viewer.ts'
+import type { Function, Selection, Text } from './types.ts'
+
+declare global {
+  interface Window { talosElectronics?: unknown }
+}
+
+/** The four views. The last two are not made yet. */
+export const VIEWS = ['wiring', 'schematic', 'thermal', 'firmware'] as const
+export type View = (typeof VIEWS)[number]
+export type ReadyView = 'wiring' | 'schematic'
+
+export const GHOST = { min: 0.05, max: 0.25, start: 0.12 } as const
+
+export interface OpenDesign {
+  ref: DesignRef
+  /** Goes up with each one opened: whoever draws it knows that it is another one. */
+  turn: number
+  /** Of the file of the project it was opened from. */
+  sha256: string | null
+  index: Indexed
+}
+export interface ElectronicsState {
+  open: boolean
+  view: ReadyView
+  /** What the program can do; null until it answers. */
+  can: WhatCan | null
+  /** Why it cannot do anything, or null. */
+  cannot: string | null
+  running: Running | null
+  failure: Failure | null
+  /** The designs of the project; null until read. */
+  list: DesignList | null
+  listTrouble: string | null
+  design: OpenDesign | null
+  /** Being read, after the program has left it. */
+  reading: boolean
+  /** With a design open, the page of the designs is on screen to change it. */
+  choosing: boolean
+  selection: Selection | null
+  related: Related | null
+  /** The board the schematic shows with its neighbours and what is inside it; null, all of them. */
+  focus: string | null
+  /** What is not seen: functions and voltages (null: not known). */
+  hidden: { functions: ReadonlySet<Function>; voltages: ReadonlySet<number | null> }
+  mechanics: boolean
+  ghost: number
+  explode: number
+  flow: boolean
+  /** Each wire with the colour of its function, and not with that of its insulation. */
+  byFunction: boolean
+  /** From where the 3D was last asked to be seen. */
+  from: { view: From; n: number }
+  /** How big the schematic is drawn: 1, as wide as its place. */
+  zoom: number
+}
+
+/** The words of the program, in the language of the window. */
+export const say = (x: Text): string => x[idioma()]
+export const sameDesign = (a: DesignRef, b: DesignRef): boolean => a.source === b.source && a.id === b.id
+
+const NONE = { functions: new Set<Function>(), voltages: new Set<number | null>() } as const
+const quiet = (): ElectronicsState => ({
+  open: false, view: 'wiring', can: null, cannot: null, running: null, failure: null, list: null, listTrouble: null, design: null, reading: false, choosing: false, selection: null, related: null, focus: null,
+  hidden: NONE, mechanics: true, ghost: GHOST.start, explode: 0, flow: false, byFunction: false, from: { view: 'iso', n: 0 }, zoom: 1,
+})
+
+/** The file of the design it was opened from is no longer that one. Null: it is not known. */
+export function changed(s: ElectronicsState): boolean | null {
+  if (!s.design || s.design.ref.source === 'example' || s.list === null || s.design.sha256 === null) return s.design?.ref.source === 'example' ? false : null
+  const now = s.list.designs.find((d) => d.id === s.design!.ref.id)
+  return now ? (now.sha256 === null ? null : now.sha256 !== s.design.sha256) : true
+}
+
+export class Electronics {
+  state: ElectronicsState = quiet()
+  private readonly listeners = new Set<() => void>()
+  private readonly bridge: ElectronicsBridge
+  /** Goes up with each order: the late answer to an earlier one does not touch the one of now. */
+  private turn = 0
+  /** Same, for the list and for the design being read. */
+  private listing = 0
+  private opening = 0
+  /** The app already knows of the one running: a «nothing running» arriving now means it has ended. */
+  private confirmed = false
+  private files = new Map<string, Promise<Uint8Array>>()
+  /** What is to be chosen as soon as a design that has it is open: it was come in from its card in the assembly. */
+  private wanted: string | null = null
+
+  constructor(bridge: ElectronicsBridge) {
+    this.bridge = bridge
+  }
+
+  subscribe = (f: () => void): (() => void) => {
+    this.listeners.add(f)
+    return () => this.listeners.delete(f)
+  }
+
+  private put(x: Partial<ElectronicsState>): void {
+    this.state = { ...this.state, ...x }
+    for (const f of this.listeners) f()
+  }
+
+  start(): void {
+    this.bridge.alCambiar((x) => {
+      const { running, failure, done } = readState(x)
+      if (running) this.confirmed = true
+      else if (this.state.running && !this.confirmed) return
+      // Nothing running, and nothing else said, does not take away what is being said.
+      if (!running && !failure && !done && !this.state.running) return
+      this.put({ running, failure: running ? null : failure })
+      if (!running && done) void this.read(done)
+    })
+  }
+
+  // ---------------------------------------------------------------- in, out and around
+
+  /** `component`: the one chosen in the assembly, to find it here if the design has it. */
+  enter(component?: string): void {
+    this.put({ open: true })
+    this.wanted = component ?? null
+    this.findWanted()
+    void this.ask()
+    void this.readList()
+  }
+
+  leave(): void {
+    this.put({ open: false })
+  }
+
+  show(view: ReadyView): void {
+    if (view !== this.state.view) this.put({ view })
+  }
+
+  /** Each time it is entered: what was missing may have been installed. */
+  async ask(): Promise<void> {
+    let can: WhatCan | null = null
+    let cannot: string | null = null
+    try {
+      const r = (await this.bridge.quePuede()) as { electronics?: unknown; why?: unknown } | null
+      if (r?.electronics) can = readWhatCan(r.electronics)
+      else cannot = typeof r?.why === 'string' && r.why !== '' ? r.why : t('electronics.noAnswer')
+    } catch (e) {
+      cannot = this.unread(e)
+    }
+    this.put({ can: can ?? this.state.can, cannot })
+  }
+
+  async readList(): Promise<void> {
+    const listing = ++this.listing
+    let read: Partial<ElectronicsState>
+    try {
+      read = { list: readList(await this.bridge.lista()), listTrouble: null }
+    } catch {
+      read = { listTrouble: t('electronics.list.trouble') }
+    }
+    if (listing === this.listing) this.put(read)
+  }
+
+  choose(choosing: boolean): void {
+    this.put({ choosing })
+    if (choosing) void this.readList()
+  }
+
+  // ---------------------------------------------------------------- opening a design
+
+  async openDesign(design: DesignRef): Promise<void> {
+    if (this.state.running) return
+    const turn = ++this.turn
+    this.confirmed = false
+    const about: About = { do: 'open', design }
+    // At once, without waiting for the app: a double click does not ask for two.
+    this.put({ running: { ...about, phase: '' }, failure: null })
+    const r = await this.answer(this.bridge.hacer(about))
+    if (turn !== this.turn || !this.state.running) return
+    if (r.ok) this.confirmed = true
+    // Confirmed without having been accepted: another one is running that is not of this page, and the app tells of it.
+    else if (!this.confirmed) this.put({ running: null, failure: r.code === 'parado' ? null : { ...about, text: r.text, code: null } })
+  }
+
+  async stop(): Promise<void> {
+    if (!this.state.running) return
+    const { turn } = this
+    const r = await this.answer(this.bridge.cancelar())
+    if (r.ok && turn === this.turn && this.state.running && !this.confirmed) this.put({ running: null })
+  }
+
+  private async read({ design: ref, sha256, turn }: Done): Promise<void> {
+    if (this.state.design?.turn === turn && sameDesign(this.state.design.ref, ref)) return
+    const opening = ++this.opening
+    this.files = new Map()
+    this.put({ reading: true })
+    let found: Indexed
+    try {
+      found = index(readOpened(JSON.parse(new TextDecoder().decode(await this.file('design.json'))) as unknown))
+      this.files.delete('design.json')
+    } catch (e) {
+      if (opening === this.opening) this.put({ reading: false, failure: { do: 'open', design: ref, text: e instanceof SyntaxError ? t('electronics.program.notUnderstood') : this.unread(e), code: null } })
+      return
+    }
+    if (opening !== this.opening) return
+    const before = this.state.design
+    // The same one, made again: what was chosen and what was hidden stay, as far as they are still there.
+    const again = before !== null && sameDesign(before.ref, ref)
+    const selection = again && this.state.selection && exists(found, this.state.selection) ? this.state.selection : null
+    this.put({
+      reading: false, choosing: false, failure: null, design: { ref, turn, sha256, index: found }, selection, related: related(found, selection),
+      focus: again && this.state.focus !== null && found.components.has(this.state.focus) ? this.state.focus : null, ...(again ? {} : { hidden: NONE, explode: 0, zoom: 1 }),
+    })
+    this.findWanted()
+    void this.readList()
+  }
+
+  /** A file of the design that is open, by its name in the contract. Read once; fails with an `Error` ready to show. */
+  file(name: string): Promise<Uint8Array> {
+    let p = this.files.get(name)
+    if (!p) {
+      const { files } = this
+      p = this.answer(this.bridge.leer({ file: name })).then((r) => {
+        if (r.ok && r.bytes instanceof Uint8Array) return r.bytes
+        files.delete(name)
+        throw new Error(r.text)
+      })
+      files.set(name, p)
+    }
+    return p
+  }
+
+  private async answer(p: Promise<unknown>): Promise<{ ok: boolean; code: string; text: string; bytes?: unknown }> {
+    try {
+      const r = (await p) as Record<string, unknown> | null
+      return { ok: r?.ok === true, code: typeof r?.codigo === 'string' ? r.codigo : '', text: typeof r?.texto === 'string' && r.texto !== '' ? r.texto.slice(0, 4000) : t('electronics.noAnswer'), bytes: r?.bytes }
+    } catch {
+      return { ok: false, code: '', text: t('electronics.noAnswer') }
+    }
+  }
+
+  private unread(e: unknown): string {
+    return e instanceof Unreadable ? t('electronics.notUnderstood', { where: e.message }) : e instanceof Error && e.message !== '' ? e.message : t('electronics.noAnswer')
+  }
+
+  // ---------------------------------------------------------------- what is chosen
+
+  /** The same in all the views. A component, or the pin of one that is not in sight, takes the schematic to its board. */
+  select(selection: Selection | null): void {
+    const { design, focus } = this.state
+    if (!design || (selection && !exists(design.index, selection))) return
+    const lit = related(design.index, selection)
+    let board = focus
+    if (selection?.kind === 'component') board = selection.id
+    else if (selection?.kind === 'pin' && (focus === null || !lit!.components.has(focus))) board = splitPin(selection.id).component
+    this.put({ selection, related: lit, focus: board })
+  }
+
+  /** `null`: all the boards. What is chosen stays. */
+  look(focus: string | null): void {
+    if (focus === null || this.state.design?.index.components.has(focus)) this.put({ focus })
+  }
+
+  private findWanted(): void {
+    if (this.wanted === null || !this.state.design?.index.components.has(this.wanted)) return
+    this.select({ kind: 'component', id: this.wanted })
+    this.wanted = null
+  }
+
+  // ---------------------------------------------------------------- how it is looked at
+
+  toggle(what: { fn: Function } | { volts: number | null }): void {
+    const flip = <T>(all: ReadonlySet<T>, x: T): ReadonlySet<T> => { const next = new Set(all); if (!next.delete(x)) next.add(x); return next }
+    const { functions, voltages } = this.state.hidden
+    this.put({ hidden: 'fn' in what ? { functions: flip(functions, what.fn), voltages } : { functions, voltages: flip(voltages, what.volts) } })
+  }
+
+  showAll(): void {
+    this.put({ hidden: NONE })
+  }
+
+  set(x: Partial<Pick<ElectronicsState, 'mechanics' | 'ghost' | 'explode' | 'flow' | 'byFunction' | 'zoom'>>): void {
+    const within = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+    this.put({
+      ...x, ...(x.ghost === undefined ? {} : { ghost: within(x.ghost, GHOST.min, GHOST.max) }), ...(x.explode === undefined ? {} : { explode: within(x.explode, 0, 1) }), ...(x.zoom === undefined ? {} : { zoom: within(x.zoom, 0.5, 3) }),
+    })
+  }
+
+  seeFrom(view: From): void {
+    this.put({ from: { view, n: this.state.from.n + 1 } })
+  }
+}

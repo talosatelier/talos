@@ -93,6 +93,7 @@ export const APP = {
   'limite.zona.las simulaciones': 'las simulaciones',
   'limite.zona.las notas': 'las notas',
   'limite.zona.machining': 'el mecanizado',
+  'limite.zona.electronics': 'la electrónica',
   'limite.titulo': 'No se ha podido enseñar {zona}.',
   'limite.texto': 'Lo que dio el servicio tiene algo que esta ventana no sabe pintar: {error}',
   'limite.sigue': 'El resto de la ventana sigue. Se vuelve a intentar sola cuando llegue un dato nuevo.',
