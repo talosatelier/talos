@@ -91,12 +91,39 @@ test('tables: with their lines or without them, and what is not a table', () => 
   assert.deepEqual(read('**Results**\n\n| Check | Now |\n|---|:-:|\n| `prints` | to review, 17 |\n| `simulate` | **10.80×** |\n\nend'),
     ['<strong>Results</strong>', 'table(Check | Now // <code>prints</code> | to review, 17 // <code>simulate</code> | <strong>10.80×</strong>)', 'end'])
   const [t] = readMarkdown('a | b | c\n:-- | --: | :-:\n1 | 2\n1 | 2 | 3 | 4\n`x \\| y` | \\| | z')
-  assert.equal(block(t!), 'table(a | b | c // 1 | 2 |  // 1 | 2 | 3 // <code>x | y</code> | | | z)', 'a short row is filled and a long one is cut')
+  assert.equal(block(t!), 'table(a | b | c // 1 | 2 |  // 1 | 2 | 3 | 4 // <code>x | y</code> | | | z)', 'a short row is filled, and a long one keeps what is left over in its last cell')
   assert.deepEqual(t!.kind === 'table' && t!.align, ['left', 'right', 'center'])
   assert.deepEqual(read('a | b\nc | d'), ['a | b\nc | d'])
   assert.deepEqual(read('a | b\n---'), ['a | b', 'rule'])
   assert.deepEqual(read('| a |\n|---|---|'), ['| a |\n|---|---|'], 'with another number of columns it is not one')
   assert.deepEqual(read('Summary:\n| a | b |\n|---|---|\n| 1 | 2 |'), ['Summary:', 'table(a | b // 1 | 2)'])
+})
+
+test('a row with more cells than the head loses nothing: a result is never hidden', () => {
+  const rows = (head: string, ...xs: string[]): Inline[][][] => {
+    const [t] = readMarkdown([head, head.replace(/[^|]+/g, '---'), ...xs].join('\n'))
+    return t?.kind === 'table' ? t.rows : assert.fail('it is not a table')
+  }
+  const cells = (row: string, head = '| Check | Result |'): string[] => rows(head, row)[0]!.map(show)
+  assert.deepEqual(cells('| `fits|holds` | fails |'), ['<code>fits|holds</code>', 'fails'], 'a bar inside code does not split, if that way the row fits')
+  assert.deepEqual(cells('| ``a|`b`` | `c \\| d|e` |'), ['<code>a|`b</code>', '<code>c | d|e</code>'])
+  assert.deepEqual(cells('| tibia | passes | but the knee fails: 0.35 |'), ['tibia', 'passes | but the knee fails: 0.35'])
+  assert.deepEqual(cells('| |F| max | 12 N |'), ['', 'F | max | 12 N'])
+  assert.deepEqual(cells('| `a|b` | c | d |'), ['<code>a|b</code>', 'c | d'], 'also when there is still one left over')
+  assert.deepEqual(cells('| a ` b | c | ` d |'), ['a ` b', 'c | ` d'], 'one that does not close is not code')
+  assert.deepEqual(cells('| a | b | |'), ['a', 'b'], 'an empty one says nothing')
+  assert.equal(plainText('| Check | Result |\n|---|---|\n| `fits|holds` | fails |'), 'Check · Result fits|holds · fails')
+
+  // Whatever the row, every word of it comes out, and in its order.
+  let seed = 7
+  const pick = (n: number): number => (seed = (seed * 48271) % 2147483647) % n
+  for (let k = 0; k < 4000; k++) {
+    let n = 0
+    const row = Array.from({ length: 1 + pick(14) }, () => ['|', '|', '`', '``', '\\|', ' ', `w${n++}`, `w${n++}`][pick(8)]!).join('')
+    const line = row.trim() === '' || !row.includes('|') ? `| ${row} |` : row
+    if (/^\s*(`{3,}|[-*+] |>)/.test(line)) continue
+    assert.deepEqual(plainText(`| a | b |\n|---|---|\n${line}`).match(/w\d+/g), line.match(/w\d+/g), JSON.stringify(line))
+  }
 })
 
 test('in one line, only the words', () => {
@@ -109,7 +136,7 @@ test('nothing takes longer than its length asks for, and no depth breaks it', ()
   const hard: Record<string, string> = {
     stars: '*a '.repeat(n), doubles: '**a'.repeat(n), ticks: Array.from({ length: 900 }, (_, i) => '`'.repeat(i % 60 + 1) + 'x').join(' '), brackets: '['.repeat(n), links: '[a]('.repeat(n),
     quotes: '>'.repeat(n), lists: Array.from({ length: 1500 }, (_, i) => `${' '.repeat(i)}- a`).join('\n'), pipes: `${'|a'.repeat(n)}\n${'|-'.repeat(n)}`, hashes: `# a${' #'.repeat(n)}b`,
-    dashes: `${'- '.repeat(n)}x`, spaces: `a${' '.repeat(n)}b`, bars: '\\'.repeat(n), mixed: '*a **b _c ~~d `e'.repeat(n / 8), fences: '```\n'.repeat(n / 4), nested: '- '.repeat(n) + 'a',
+    dashes: `${'- '.repeat(n)}x`, spaces: `a${' '.repeat(n)}b`, bars: '\\'.repeat(n), mixed: '*a **b _c ~~d `e'.repeat(n / 8), longRow: `|a|b|\n|-|-|\n${'|`x'.repeat(n)}`, fences: '```\n'.repeat(n / 4), nested: '- '.repeat(n) + 'a',
   }
   for (const [name, text] of Object.entries(hard)) {
     const start = performance.now()
