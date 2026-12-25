@@ -190,3 +190,10 @@ One JSON for each part in `workers/talos_trabajadores/electronics/library/`; whe
 as a shop. A figure, and a pin, say with `at` where in that document they are: page, table or figure. **A figure of a source that is not of the maker does not count as
 published**: it can be written, and the rules use it as one that is assumed and say so. If a source does not say its `kind`, `not_checkable` says of how many figures.
 In a part of a project the three may be missing; in those of the library, not.
+
+**What is not a figure** says it too, in two fields that may be missing: `can_termination_from`, beside `can_termination`, with `origin`, `source`, `at` and `note` as in a
+figure (`not_published` and `not_read` go with a null), and which the rules look at in the same way; and `summary_from`, the list of the `source` and `at` of what the
+`summary` says, which no rule reads. The page does not read them yet, so no part of the library has them.
+
+**Limits.** Each text, number and list of a part has the most it can be, the same in the schema and in the reader. Only the reader says that a direction is of length 1,
+that a `source` exists, that a package has up to 2000 legs, and the rest of what one field says of another.

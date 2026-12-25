@@ -573,17 +573,19 @@ def can_termination(c: Circuit):
         wires = c.wires_of(nets)
         long = sum(max(c.measured[w["id"]]["length_mm"], c.apart[w["id"]]) for w in wires)     # no shorter than from one contact to the other
         light = [("net", n) for n in nets] + [("component", x) for x in on]
+        # Of one that does not say where it comes from, nobody says whose word it is.
+        sure = next((d for d in [doubt(c, x, "can_termination", c.part[x]["electrical"].get("can_termination_from", {"origin": "source"})) for x in who if kinds[x]] if d[0]), ("", ""))
         if blind and len(on) <= 2 <= len(on) + len(blind):
             en, es = both([c.name(x) for x in blind])
-            yield found(f"«{name}» needs two terminations of 120 ohms, one at each end: {len(on)} {'is' if len(on) == 1 else 'are'} known, and of {en} it is not said whether there is one on. "
+            yield found(f"«{name}» needs two terminations of 120 ohms, one at each end: {len(on)} {'is' if len(on) == 1 else 'are'} known{sure[0]}, and of {en} it is not said whether there is one on. "
                         "Say it in the settings (`can_termination`).",
-                        f"«{name}» necesita dos terminaciones de 120 ohmios, una en cada punta: {'se conoce' if len(on) == 1 else 'se conocen'} {len(on)}, y de {es} no se dice si tiene una puesta. "
+                        f"«{name}» necesita dos terminaciones de 120 ohmios, una en cada punta: {'se conoce' if len(on) == 1 else 'se conocen'} {len(on)}{sure[1]}, y de {es} no se dice si tiene una puesta. "
                         "Dilo en los ajustes (`can_termination`).", *light, *(("component", x) for x in blind), level="info")
         elif len(on) != 2:
             short = len(on) == 1 and wires and long < SHORT_BUS_MM
-            yield found(f"«{name}» has {len(on)} terminations of 120 ohms and it needs two, one at each end"
+            yield found(f"«{name}» has {len(on)} terminations of 120 ohms{sure[0]} and it needs two, one at each end"
                         + (f". At {long:.0f} mm it may work with one (mjbots says up to {SHORT_BUS_MM})." if short else ": the signal bounces and messages are lost."),
-                        f"«{name}» tiene {len(on)} terminaciones de 120 ohmios y necesita dos, una en cada punta"
+                        f"«{name}» tiene {len(on)} terminaciones de 120 ohmios{sure[1]} y necesita dos, una en cada punta"
                         + (f". Con {long:.0f} mm puede que funcione con una (mjbots dice que hasta {SHORT_BUS_MM})." if short else ": la señal rebota y se pierden mensajes."),
                         *light, level="warning" if short else None)
         near = defaultdict(set)
@@ -1208,7 +1210,7 @@ LACKS = {
                  "No se dice el identificador de {who} en el bus: no se ha comprobado si hay dos con el mismo. Dilo en los ajustes (`servo_id`)."),
 }
 FIGURES = {"supply_min_v": ("its least voltage", "su voltaje mínimo"), "supply_max_v": ("its most voltage", "su voltaje máximo"), "max_a": ("its current", "su corriente"),
-           "typical_a": ("what it takes as a rule", "lo que pide normalmente"), "efficiency": ("its efficiency", "su rendimiento")}
+           "typical_a": ("what it takes as a rule", "lo que pide normalmente"), "can_termination": ("its CAN termination", "su terminación CAN"), "efficiency": ("its efficiency", "su rendimiento")}
 LEANT_ON = {
     "assumed": ("Figures the rules have used that are assumed, and that nobody has published or measured: {n}. What they say, or do not say, is worth as much as those are: {what}.",
                 "Cifras supuestas que han usado las reglas, y que nadie ha publicado ni medido: {n}. Lo que dicen, o callan, vale lo que valgan ellas: {what}."),

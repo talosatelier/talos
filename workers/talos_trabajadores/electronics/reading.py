@@ -178,8 +178,20 @@ def _placed(f: dict, at: str) -> dict:
     return f
 
 
+FROM = {"source": words(100), "at": PLACE, "note": words(2000)}
+
+
+def _why(f: dict, at: str) -> dict:
+    """What an origin needs beside it: which source, or why."""
+    origin = f["origin"]
+    needs = "source" if origin == "source" else None if origin == "measured" else "note"
+    if needs and needs not in f:
+        raise wrong(f"{at}.{needs}", f"it is missing: its origin is «{origin}»", f"falta: su origen es «{origin}»")
+    return _placed(f, at)
+
+
 def figure(low, high, above=False):
-    shape = shaped({"source": words(100), "at": PLACE, "note": words(2000)}, value=maybe(number(low, high, above=above)), origin=one_of(*ORIGINS))
+    shape = shaped(FROM, value=maybe(number(low, high, above=above)), origin=one_of(*ORIGINS))
 
     def read(x, at):
         f = shape(x, at)
@@ -187,11 +199,18 @@ def figure(low, high, above=False):
         if (origin in UNKNOWN) != (f["value"] is None):
             raise wrong(f"{at}.value", *((f"with the origin «{origin}» it has to be null", f"con el origen «{origin}» tiene que ser null") if origin in UNKNOWN
                                          else (f"with the origin «{origin}» it cannot be null", f"con el origen «{origin}» no puede ser null")))
-        needs = "source" if origin == "source" else None if origin == "measured" else "note"
-        if needs and needs not in f:
-            raise wrong(f"{at}.{needs}", f"it is missing: its origin is «{origin}»", f"falta: su origen es «{origin}»")
-        return _placed(f, at)
+        return _why(f, at)
     return read
+
+
+def _electrical(x, at):
+    e = _ELECTRICAL(x, at)
+    if said := e.get("can_termination_from"):
+        if (said["origin"] in UNKNOWN) != (e["can_termination"] is None):
+            raise wrong(f"{at}.can_termination_from.origin", *(("«can_termination» is null: it has to be not_published or not_read", "«can_termination» es null: tiene que ser not_published o not_read")
+                        if e["can_termination"] is None else (f"with the origin «{said['origin']}» «can_termination» has to be null", f"con el origen «{said['origin']}» «can_termination» tiene que ser null")))
+        _why(said, f"{at}.can_termination_from")
+    return e
 
 
 def outline(x, at):
@@ -231,8 +250,14 @@ PIN_ID = words(60, re.compile(r"[^\s:\ufeff]+"))
 _PIN = shaped({"source": words(100), "at": PLACE}, id=PIN_ID, name=words(100), function=one_of(*FUNCTIONS), type=one_of(*PIN_TYPES), alternates=many(words(100), 0, 100),
                    level_v=VOLTS, max_v=VOLTS, max_a=AMPS, role=maybe(one_of(*ROLES)), needed=yes_no, origin=one_of(*ORIGINS))
 PINS = many(lambda x, at: _placed(_PIN(x, at), at), 0, 2000, key=lambda p: p["id"])
+_ELECTRICAL = shaped(
+    {"linear": yes_no, "efficiency": figure(0, 1, above=True), "can_termination_from": shaped(FROM, origin=one_of(*ORIGINS))},
+    **{k: figure(-1000, 1000) for k in ("supply_min_v", "supply_max_v", "supply_abs_max_v")}, typical_a=figure(0, 1e4), max_a=figure(0, 1e4),
+    can_termination=maybe(one_of("fixed", "selectable", "none")),
+    i2c=maybe(shaped(default_address=number(0, 119, whole=True), addresses=many(number(3, 119, whole=True), 0, 117, key=int), pullup_ohm=maybe(number(0, 1e9, above=True)))))
 PART = shaped(
-    {"own_switches": many(shaped(id=words(40, ID), pins=many(PIN_ID, 2, 2, key=str)), 0, 20, key=lambda s: s["id"]),
+    {"summary_from": many(shaped({"at": PLACE}, source=words(100)), 1, 50, key=lambda s: " ".join(s.values())),
+     "own_switches": many(shaped(id=words(40, ID), pins=many(PIN_ID, 2, 2, key=str)), 0, 20, key=lambda s: s["id"]),
      "shared_limits": many(shaped({"raised": shaped(setting=words(64, ID), max_a=figure(0, 1e4))}, id=words(40, ID), name=TEXT, pins=many(PIN_ID, 1, 2000, key=str),
                                   max_a=figure(0, 1e4)), 0, 50, key=lambda s: s["id"])},
     format=one_of("talos-electronic-part/1"), id=words(64, FILE_ID), name=words(100), maker=words(100), kind=one_of(*KINDS), summary=TEXT,
@@ -248,10 +273,7 @@ PART = shaped(
     banks=many(shaped(name=TEXT, left=many(PIN_ID, 0, 2000), right=many(PIN_ID, 0, 2000), verified=yes_no), 0, 100),
     devices=many(shaped(id=words(40, ID), name=words(100), kind=words(100), pins=PINS), 0, 100, key=lambda d: d["id"]),
     links=many(shaped({"one_way": yes_no}, id=words(100), function=one_of(*FUNCTIONS), level_v=VOLTS, pins=many(PIN_ID, 2, 2000, key=str)), 0, 1000, key=lambda k: k["id"]),
-    electrical=shaped({"linear": yes_no, "efficiency": figure(0, 1, above=True)}, **{k: figure(-1000, 1000) for k in ("supply_min_v", "supply_max_v", "supply_abs_max_v")}, typical_a=figure(0, 1e4), max_a=figure(0, 1e4),
-                      can_termination=maybe(one_of("fixed", "selectable", "none")),
-                      i2c=maybe(shaped(default_address=number(0, 119, whole=True), addresses=many(number(3, 119, whole=True), 0, 117, key=int),
-                                       pullup_ohm=maybe(number(0, 1e9, above=True))))),
+    electrical=_electrical,
     sources=many(shaped({"revision": words(200), "kind": one_of(*SOURCES)}, id=words(100), title=words(500), url=words(1000, re.compile(r"https?://\S+")), read=words(10, re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}"))),
                  0, 200, key=lambda s: s["id"]))
 
@@ -266,6 +288,7 @@ def part(x: object, ident: str) -> dict:
     cited += [(f"pins[{i}]", q) for i, q in enumerate(p["pins"])]
     cited += [(f"devices[{i}].pins[{j}]", q) for i, d in enumerate(p["devices"]) for j, q in enumerate(d["pins"])]
     cited += [(f"shared_limits[{i}]{at}.max_a", q["max_a"]) for i, s in enumerate(p.get("shared_limits", ())) for at, q in (("", s), (".raised", s.get("raised"))) if q]
+    cited += [(f"summary_from[{i}]", s) for i, s in enumerate(p.get("summary_from", ()))]
     for at, q in cited:
         if "source" in q and q["source"] not in sources:
             raise wrong(f"{file}{at}.source", f"there is no source «{q['source']}»", f"no hay ninguna fuente «{q['source']}»")

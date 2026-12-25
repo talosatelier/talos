@@ -457,6 +457,30 @@ class WhereFiguresComeFrom(Quiet):
         for source in ("sheet", "measured"):
             self.assertEqual(self.right(source).findings, [])
 
+    def test_a_termination_says_where_it_comes_from(self):
+        """It is the word of a document too: two that are assumed are not a bus that has been looked at."""
+        def bus(*origins, ends=("fixed", "none", "fixed")):
+            kit = Kit(b=battery(volts=(24, 24)))
+            for i, (end, origin) in enumerate(zip(ends, origins)):
+                p = board(f"p{i}", *CAN, links=CAN_LINKS, kind="foc_driver", termination=end)
+                p["electrical"]["can_termination_from"] = {k: v for k, v in figure(1, origin).items() if k != "value"}
+                if origin is None:                                  # as before there was that field
+                    del p["electrical"]["can_termination_from"]
+                kit.put(f"n{i}", p, can_id=i)
+            for role, way in (("h", 1), ("l", 2)):
+                kit.net(role, "can", f"n0:C2.{way}", f"n1:C1.{way}", f"n1:C2.{way}", f"n2:C1.{way}").wire(role, f"n0:C2.{way}", f"n1:C1.{way}").wire(role, f"n1:C2.{way}", f"n2:C1.{way}")
+            return kit.fed("n0", "n1", "n2").wired(only=("v", "g"))
+        self.assertEqual(bus("sheet", "sheet", "sheet").findings, [])
+        for origin, word in (("assumed", "assumed"), ("shop", "not of the maker"), ("somebody", "does not say whether"), (None, "does not say whether")):
+            with self.subTest(origin):
+                found, = bus("sheet", "sheet", origin).findings
+                self.assertEqual((found["code"], found["level"]), ("not_checkable", "info"))
+                self.assertIn(word, found["text"]["en"])
+                self.assertIn("«n2», its CAN termination", found["text"]["en"])
+        wrong = bus("sheet", "assumed", "sheet", ends=("fixed", "fixed", "fixed"))
+        self.assertIn("3 terminations of 120 ohms (assumed)", wrong.said("can_termination", "error"))
+        self.assertIn("3 terminaciones de 120 ohmios (supuesto)", wrong.said("can_termination", "error", "es"))
+
     def test_a_figure_that_was_not_used_is_not_counted(self):
         b = board("l")
         b["electrical"]["max_a"] = figure(1, "assumed")

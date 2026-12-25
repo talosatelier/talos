@@ -34,11 +34,13 @@
     },
     "name": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 100
     },
     "maker": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 100
     },
     "kind": {
       "enum": [
@@ -62,6 +64,33 @@
     "summary": {
       "$ref": "#/$defs/text"
     },
+    "summary_from": {
+      "description": "Where what its `summary` says comes from: the figures it gives, above all.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "at": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Where in its source it is: page, table or figure."
+          }
+        }
+      }
+    },
     "drawn": {
       "description": "Who drew it and from what: no model of a manufacturer goes in without permission.",
       "type": "object",
@@ -75,13 +104,15 @@
       "properties": {
         "by": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 100
         },
         "from": {
           "anyOf": [
             {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "maxLength": 500
             },
             {
               "type": "null"
@@ -92,7 +123,8 @@
           "anyOf": [
             {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "maxLength": 100
             },
             {
               "type": "null"
@@ -116,7 +148,8 @@
       "anyOf": [
         {
           "type": "string",
-          "pattern": "^models/[a-z0-9][a-z0-9_-]*\\.glb$"
+          "pattern": "^models/[a-z0-9][a-z0-9_-]*\\.glb$",
+          "maxLength": 200
         },
         {
           "type": "null"
@@ -140,13 +173,15 @@
             "outline": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/vec2"
+                "$ref": "#/$defs/flat_spot"
               },
-              "minItems": 3
+              "minItems": 3,
+              "maxItems": 400
             },
             "thickness_mm": {
               "type": "number",
-              "exclusiveMinimum": 0
+              "exclusiveMinimum": 0,
+              "maximum": 50
             },
             "colour": {
               "type": "string",
@@ -163,20 +198,23 @@
                 ],
                 "properties": {
                   "at": {
-                    "$ref": "#/$defs/vec2"
+                    "$ref": "#/$defs/flat_spot"
                   },
                   "d_mm": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "maximum": 200
                   }
                 }
-              }
+              },
+              "maxItems": 500
             },
             "placed": {
               "type": "array",
               "items": {
                 "$ref": "#/$defs/placed"
-              }
+              },
+              "maxItems": 300
             }
           }
         },
@@ -205,14 +243,15 @@
                 "const": "box"
               },
               "at": {
-                "$ref": "#/$defs/vec3"
+                "$ref": "#/$defs/spot"
               },
               "size_mm": {
-                "$ref": "#/$defs/vec3"
+                "$ref": "#/$defs/size"
               },
               "radius_mm": {
                 "type": "number",
-                "minimum": 0
+                "minimum": 0,
+                "maximum": 1000
               },
               "colour": {
                 "type": "string",
@@ -240,18 +279,20 @@
                 "const": "cylinder"
               },
               "at": {
-                "$ref": "#/$defs/vec3"
+                "$ref": "#/$defs/spot"
               },
               "axis": {
-                "$ref": "#/$defs/vec3"
+                "$ref": "#/$defs/direction"
               },
               "d_mm": {
                 "type": "number",
-                "exclusiveMinimum": 0
+                "exclusiveMinimum": 0,
+                "maximum": 1000
               },
               "length_mm": {
                 "type": "number",
-                "exclusiveMinimum": 0
+                "exclusiveMinimum": 0,
+                "maximum": 1000
               },
               "colour": {
                 "type": "string",
@@ -263,19 +304,22 @@
             }
           }
         ]
-      }
+      },
+      "maxItems": 500
     },
     "connectors": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/connector"
-      }
+      },
+      "maxItems": 100
     },
     "pins": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/pin"
-      }
+      },
+      "maxItems": 2000
     },
     "banks": {
       "description": "How the pinout is drawn.",
@@ -296,23 +340,24 @@
           "left": {
             "type": "array",
             "items": {
-              "type": "string",
-              "minLength": 1
-            }
+              "$ref": "#/$defs/pin_id"
+            },
+            "maxItems": 2000
           },
           "right": {
             "type": "array",
             "items": {
-              "type": "string",
-              "minLength": 1
-            }
+              "$ref": "#/$defs/pin_id"
+            },
+            "maxItems": 2000
           },
           "verified": {
             "description": "Whether the order of the pins is that of the real connector.",
             "type": "boolean"
           }
         }
-      }
+      },
+      "maxItems": 100
     },
     "devices": {
       "description": "The chips with a pinout of their own.",
@@ -329,24 +374,29 @@
         "properties": {
           "id": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_+.-]{0,63}$",
+            "maxLength": 40
           },
           "name": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 100
           },
           "kind": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 100
           },
           "pins": {
             "type": "array",
             "items": {
               "$ref": "#/$defs/pin"
-            }
+            },
+            "maxItems": 2000
           }
         }
-      }
+      },
+      "maxItems": 100
     },
     "links": {
       "description": "The lines inside the part, between its chips and its connectors.",
@@ -363,7 +413,8 @@
         "properties": {
           "id": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 100
           },
           "function": {
             "$ref": "#/$defs/function"
@@ -372,22 +423,26 @@
             "type": [
               "number",
               "null"
-            ]
+            ],
+            "minimum": -1000,
+            "maximum": 1000
           },
           "pins": {
             "type": "array",
             "items": {
-              "type": "string",
-              "minLength": 1
+              "$ref": "#/$defs/pin_id"
             },
-            "minItems": 2
+            "minItems": 2,
+            "maxItems": 2000,
+            "uniqueItems": true
           },
           "one_way": {
             "description": "A diode: the current only goes from the first of its `pins` to the others.",
             "type": "boolean"
           }
         }
-      }
+      },
+      "maxItems": 1000
     },
     "own_switches": {
       "description": "The switches of the part itself that join two of its pins, whatever is joined to these. In the `settings` of a component, with their `id`: `false`, open; `true`, closed.",
@@ -409,8 +464,7 @@
           "pins": {
             "type": "array",
             "items": {
-              "type": "string",
-              "minLength": 1
+              "$ref": "#/$defs/pin_id"
             },
             "minItems": 2,
             "maxItems": 2,
@@ -444,14 +498,14 @@
           "pins": {
             "type": "array",
             "items": {
-              "type": "string",
-              "minLength": 1
+              "$ref": "#/$defs/pin_id"
             },
             "minItems": 1,
-            "uniqueItems": true
+            "uniqueItems": true,
+            "maxItems": 2000
           },
           "max_a": {
-            "$ref": "#/$defs/figure"
+            "$ref": "#/$defs/amps"
           },
           "raised": {
             "description": "The limit there is instead when this one of the `settings` of the component is `true`.",
@@ -467,7 +521,7 @@
                 "pattern": "^[A-Za-z0-9][A-Za-z0-9_+.-]{0,63}$"
               },
               "max_a": {
-                "$ref": "#/$defs/figure"
+                "$ref": "#/$defs/amps"
               }
             }
           }
@@ -488,23 +542,29 @@
       ],
       "properties": {
         "supply_min_v": {
-          "$ref": "#/$defs/figure"
+          "$ref": "#/$defs/volts"
         },
         "supply_max_v": {
-          "$ref": "#/$defs/figure"
+          "$ref": "#/$defs/volts"
         },
         "supply_abs_max_v": {
-          "$ref": "#/$defs/figure"
+          "$ref": "#/$defs/volts"
         },
         "typical_a": {
-          "$ref": "#/$defs/figure"
+          "$ref": "#/$defs/amps"
         },
         "max_a": {
-          "$ref": "#/$defs/figure"
+          "$ref": "#/$defs/amps"
         },
         "efficiency": {
           "description": "Of a regulator that is not linear: what comes out over what gets in, from 0 to 1.",
-          "$ref": "#/$defs/figure"
+          "$ref": "#/$defs/figure",
+          "properties": {
+            "value": {
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            }
+          }
         },
         "linear": {
           "description": "Of a regulator: as much current gets in as goes out, and the rest of the voltage is lost as heat.",
@@ -516,6 +576,80 @@
             "selectable",
             "none",
             null
+          ]
+        },
+        "can_termination_from": {
+          "description": "Where its `can_termination` comes from, as in a figure. The rules take one that is not of the maker as assumed.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "origin"
+          ],
+          "dependentRequired": {
+            "at": [
+              "source"
+            ]
+          },
+          "properties": {
+            "origin": {
+              "enum": [
+                "source",
+                "measured",
+                "assumed",
+                "not_published",
+                "not_read"
+              ]
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "at": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Where in its source it is: page, table or figure."
+            },
+            "note": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "origin": {
+                    "const": "source"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "source"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "origin": {
+                    "enum": [
+                      "assumed",
+                      "not_published",
+                      "not_read"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "note"
+                ]
+              }
+            }
           ]
         },
         "i2c": {
@@ -540,13 +674,16 @@
                     "type": "integer",
                     "minimum": 3,
                     "maximum": 119
-                  }
+                  },
+                  "maxItems": 117,
+                  "uniqueItems": true
                 },
                 "pullup_ohm": {
                   "anyOf": [
                     {
                       "type": "number",
-                      "exclusiveMinimum": 0
+                      "exclusiveMinimum": 0,
+                      "maximum": 1000000000
                     },
                     {
                       "type": "null"
@@ -559,6 +696,43 @@
               "type": "null"
             }
           ]
+        }
+      },
+      "if": {
+        "properties": {
+          "can_termination": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "can_termination_from": {
+            "properties": {
+              "origin": {
+                "enum": [
+                  "not_published",
+                  "not_read"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "can_termination_from": {
+            "properties": {
+              "origin": {
+                "not": {
+                  "enum": [
+                    "not_published",
+                    "not_read"
+                  ]
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -577,15 +751,18 @@
         "properties": {
           "id": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 100
           },
           "title": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 500
           },
           "url": {
             "type": "string",
-            "pattern": "^https?://"
+            "pattern": "^https?://\\S+$",
+            "maxLength": 1000
           },
           "read": {
             "type": "string",
@@ -605,7 +782,8 @@
             ]
           }
         }
-      }
+      },
+      "maxItems": 200
     }
   },
   "$defs": {
@@ -630,22 +808,24 @@
         }
       }
     },
-    "vec2": {
+    "flat_spot": {
+      "description": "A place of its board (mm).",
       "type": "array",
       "items": {
         "type": "number",
-        "minimum": -100000,
-        "maximum": 100000
+        "minimum": -200,
+        "maximum": 200
       },
       "minItems": 2,
       "maxItems": 2
     },
-    "vec3": {
+    "spot": {
+      "description": "A place of the part, in its own frame (mm).",
       "type": "array",
       "items": {
         "type": "number",
-        "minimum": -100000,
-        "maximum": 100000
+        "minimum": -1000,
+        "maximum": 1000
       },
       "minItems": 3,
       "maxItems": 3
@@ -687,7 +867,9 @@
           "type": [
             "number",
             "null"
-          ]
+          ],
+          "minimum": -10000,
+          "maximum": 10000
         },
         "origin": {
           "enum": [
@@ -700,11 +882,13 @@
         },
         "source": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 100
         },
         "note": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 2000
         },
         "at": {
           "type": "string",
@@ -803,7 +987,8 @@
         },
         "name": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 100
         },
         "function": {
           "$ref": "#/$defs/function"
@@ -824,29 +1009,37 @@
           "type": "array",
           "items": {
             "type": "string",
-            "minLength": 1
-          }
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "maxItems": 100
         },
         "level_v": {
           "description": "Its high level, or the voltage it gives.",
           "type": [
             "number",
             "null"
-          ]
+          ],
+          "minimum": -1000,
+          "maximum": 1000
         },
         "max_v": {
           "description": "The most it takes without harm.",
           "type": [
             "number",
             "null"
-          ]
+          ],
+          "minimum": -1000,
+          "maximum": 1000
         },
         "max_a": {
           "description": "The most it gives or takes.",
           "type": [
             "number",
             "null"
-          ]
+          ],
+          "minimum": 0,
+          "maximum": 10000
         },
         "role": {
           "description": "What part of a bus it is.",
@@ -882,7 +1075,8 @@
         },
         "source": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 100
         },
         "at": {
           "type": "string",
@@ -908,21 +1102,26 @@
       "properties": {
         "ref": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 40
         },
         "package": {
           "description": "One of README.md; another one is drawn as a block.",
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 40
         },
         "value": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 100
         },
         "at": {
-          "$ref": "#/$defs/vec2"
+          "$ref": "#/$defs/flat_spot"
         },
         "rotation": {
-          "type": "number"
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
         },
         "side": {
           "enum": [
@@ -932,7 +1131,14 @@
         },
         "size_mm": {
           "description": "Length, width and height, before its rotation.",
-          "$ref": "#/$defs/vec3"
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 200
+          },
+          "minItems": 3,
+          "maxItems": 3
         }
       }
     },
@@ -952,16 +1158,19 @@
       "properties": {
         "id": {
           "type": "string",
-          "minLength": 1
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_+.-]{0,63}$",
+          "maxLength": 40
         },
         "family": {
           "description": "One of README.md.",
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 40
         },
         "ways": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 200
         },
         "rows": {
           "description": "With 2, the odd ways are in one row and the even ones in the other.",
@@ -972,19 +1181,65 @@
         },
         "at": {
           "description": "The middle of its contacts, at its mouth.",
-          "$ref": "#/$defs/vec3"
+          "$ref": "#/$defs/spot"
         },
         "out": {
           "description": "Where the plug comes out.",
-          "$ref": "#/$defs/vec3"
+          "$ref": "#/$defs/direction"
         },
         "along": {
           "description": "From way 1 to the last.",
-          "$ref": "#/$defs/vec3"
+          "$ref": "#/$defs/direction"
         },
         "pitch_mm": {
           "description": "0 if it only has one way.",
           "type": "number",
+          "minimum": 0,
+          "maximum": 300
+        }
+      }
+    },
+    "size": {
+      "description": "Length, width and height.",
+      "type": "array",
+      "items": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 1000
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "direction": {
+      "description": "Of length 1.",
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": -1.001,
+        "maximum": 1.001
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "pin_id": {
+      "type": "string",
+      "pattern": "^[^\\s:]{1,60}$"
+    },
+    "volts": {
+      "description": "A figure of volts.",
+      "$ref": "#/$defs/figure",
+      "properties": {
+        "value": {
+          "minimum": -1000,
+          "maximum": 1000
+        }
+      }
+    },
+    "amps": {
+      "description": "A figure of amperes.",
+      "$ref": "#/$defs/figure",
+      "properties": {
+        "value": {
           "minimum": 0
         }
       }

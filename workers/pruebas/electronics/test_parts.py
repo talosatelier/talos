@@ -1,5 +1,6 @@
 """A part of the project is read as strictly as a design: what is wrong is said with its file and its place, and one that is taken can be
 drawn and checked, however strange it is."""
+import contextlib
 import copy
 import json
 import random
@@ -32,7 +33,7 @@ def pin(ident, function="power", kind="passive", **more):
 def board(ident="my-board"):
     """A board of one's own that has one of everything."""
     return json.loads(json.dumps({                                  # so that no two fields are the same object
-        "format": "talos-electronic-part/1", "id": ident, "name": "Mine", "maker": "Me", "kind": "mcu_board", "summary": TEXT,
+        "format": "talos-electronic-part/1", "id": ident, "name": "Mine", "maker": "Me", "kind": "mcu_board", "summary": TEXT, "summary_from": [{"source": "sheet", "at": "p. 1"}],
         "drawn": {"by": "Me", "from": None, "licence": None, "note": TEXT}, "model": None,
         "board": {"outline": [[-10, -5], [10, -5], [10, 5], [-10, 5]], "thickness_mm": 1.6, "colour": "#1f5fa8", "holes": [{"at": [8, 3], "d_mm": 2}],
                   "placed": [{"ref": "U1", "package": "QFN-48", "value": "", "at": [0, 0], "rotation": 90, "side": "top", "size_mm": [7, 7, 0.9]}]},
@@ -49,7 +50,8 @@ def board(ident="my-board"):
         "own_switches": [{"id": "SW1", "pins": ["J1.1", "J2.3"]}],
         "shared_limits": [{"id": "outs", "name": TEXT, "pins": ["J2.3"], "max_a": VOLTS, "raised": {"setting": "more", "max_a": {"value": 8, "origin": "measured"}}}],
         "electrical": {"supply_min_v": VOLTS, "supply_max_v": {"value": 6, "origin": "measured"}, "supply_abs_max_v": UNKNOWN, "typical_a": UNKNOWN,
-                       "max_a": {"value": 0.3, "origin": "assumed", "note": "By eye"}, "can_termination": None,
+                       "max_a": {"value": 0.3, "origin": "assumed", "note": "By eye"}, "can_termination": "fixed",
+                       "can_termination_from": {"origin": "source", "source": "sheet", "at": "p. 6"},
                        "i2c": {"default_address": 74, "addresses": [74, 75], "pullup_ohm": 4700}},
         "sources": [{"id": "sheet", "title": "Datasheet", "url": "https://example.com/a.pdf", "read": "2026-12-25", "revision": "Rev. 7", "kind": "maker"}]}))
 
@@ -86,7 +88,12 @@ SHAPE = [
     (["links", 2, "one_way"], "yes", "links[2].one_way"), (["own_switches", 0, "pins"], ["J1.1"], "own_switches[0].pins"), (["own_switches", 0, "id"], "a b", "own_switches[0].id"),
     (["shared_limits", 0, "pins"], [], "shared_limits[0].pins"), (["shared_limits", 0, "max_a"], 0.6, "shared_limits[0].max_a"), (["shared_limits", 0, "name"], KeyError, "shared_limits[0].name"),
     (["shared_limits", 0, "raised", "setting"], KeyError, "shared_limits[0].raised.setting"), (["electrical", "linear"], 1, "electrical.linear"),
-    (["electrical", "efficiency"], 0.9, "electrical.efficiency")]
+    (["electrical", "efficiency"], 0.9, "electrical.efficiency"), (["summary_from"], [], "summary_from"), (["summary_from", 0, "source"], KeyError, "summary_from[0].source"),
+    (["summary_from", 0, "origin"], "source", "summary_from[0].origin"), (["electrical", "can_termination_from"], "sheet", "electrical.can_termination_from"),
+    (["electrical", "can_termination_from", "source"], KeyError, "electrical.can_termination_from.source"),
+    (["electrical", "can_termination_from", "origin"], "not_published", "electrical.can_termination_from.origin"),
+    (["electrical", "can_termination"], None, "electrical.can_termination_from.origin"), (["electrical", "can_termination_from", "origin"], "assumed", "electrical.can_termination_from.note"),
+    (["electrical", "can_termination_from"], {"origin": "measured", "at": "p. 3"}, "electrical.can_termination_from.at")]
 # What only the reader sees
 MEANING = [
     (["id"], "another", "id"), (["model"], "models/adafruit-4754-bno085.glb", "model"), (["\ud800"], 1, "\ufffd"), (["name"], "a" * 101, "name"), (["name"], "a\nb", "name"),
@@ -106,7 +113,8 @@ MEANING = [
     (["electrical", "supply_min_v", "source"], "none", "electrical.supply_min_v.source"), (["electrical", "supply_max_v", "value"], 4, "electrical.supply_max_v.value"),
     (["electrical", "max_a", "value"], -1, "electrical.max_a.value"), (["electrical", "i2c", "default_address"], 10, "electrical.i2c.default_address"),
     (["electrical", "i2c", "addresses", 1], 74, "electrical.i2c.addresses[1]"), (["sources", None], board()["sources"][0], "sources[1]"),
-    (["sources", 0, "url"], "https://a b", "sources[0].url"), (["own_switches", 0, "pins", 1], "J7.1", "own_switches[0].pins[1]"),
+    (["sources", 0, "url"], "https://a b", "sources[0].url"), (["summary_from", 0, "source"], "none", "summary_from[0].source"), (["summary_from", None], {"source": "sheet", "at": "p. 1"}, "summary_from[1]"),
+    (["electrical", "can_termination_from", "source"], "none", "electrical.can_termination_from.source"), (["own_switches", 0, "pins", 1], "J7.1", "own_switches[0].pins[1]"),
     (["own_switches", None], board()["own_switches"][0], "own_switches[1]"), (["shared_limits", 0, "pins", 0], "U1.PA0", "shared_limits[0].pins[0]"),
     (["shared_limits", None], board()["shared_limits"][0], "shared_limits[1]"), (["shared_limits", 0, "raised", "max_a", "value"], 1, "shared_limits[0].raised.max_a.value"),
     (["shared_limits", 0, "max_a", "source"], "none", "shared_limits[0].max_a.source"),
@@ -130,8 +138,9 @@ class Parts(unittest.TestCase):
 
     def test_a_part_written_before_there_were_places_and_revisions_goes_on_being_good(self):
         x = board()
-        for field in ("own_switches", "shared_limits"):
+        for field in ("own_switches", "shared_limits", "summary_from"):
             del x[field]
+        del x["electrical"]["can_termination_from"]
         del x["sources"][0]["revision"], x["sources"][0]["kind"], x["electrical"]["supply_min_v"]["at"], x["pins"][0]["at"], x["links"][2]["one_way"]
         self.assertEqual([e.message for e in self.schema.iter_errors(x)], [])
         self.assertEqual(reading.part(copy.deepcopy(x), "my-board"), x)
@@ -164,6 +173,64 @@ class Parts(unittest.TestCase):
                 self.assertIn(f"«parts/my-board.json: {where}»", text["en"])
                 self.assertIn(f"«parts/my-board.json: {where}»", text["es"])
                 self.assertFalse(self.schema.is_valid(x))
+
+    def test_a_termination_that_nobody_says_says_where_it_was_looked_for(self):
+        x = put(put(board(), ["electrical", "can_termination"], None), ["electrical", "can_termination_from"], {"origin": "not_published", "source": "sheet", "at": "p. 6", "note": "Its drawing has no resistor"})
+        self.assertEqual([e.message for e in self.schema.iter_errors(x)], [])
+        self.assertEqual(reading.part(copy.deepcopy(x), "my-board"), x)
+
+    def test_the_schema_has_the_same_limits(self):
+        """In each place of a part, at the limit of some place and just over it, the two take the same and stop the same."""
+        x = put(put(board(), ["drawn", "from"], "a"), ["drawn", "licence"], "MIT")
+        longs = [n + more for n in (40, 60, 64, 100, 200, 500, 1000, 2000) for more in (0, 1)]
+        numbers = [n * sign for n in (0, 1, 1.01, 2, 50, 51, 119, 120, 200, 201, 300, 301, 360, 361, 1000, 1001, 1e4, 10_001, 1e9, 1.1e9) for sign in (1, -1)]
+        seen, stopped = set(), 0
+
+        def leaves(at, path):
+            for k, v in at.items() if isinstance(at, dict) else enumerate(at):
+                yield from leaves(v, [*path, k]) if isinstance(v, (dict, list)) else [([*path, k], v)]
+
+        def takes(y, value):
+            try:
+                reading.PART(y, "")
+            except D.Fallo as e:
+                return "a direction" in e.text["en"] and abs(value) <= 1        # the schema cannot say its length: only that of each number
+            return True
+        for path, was in leaves(x, []):
+            place = tuple("*" if isinstance(k, int) else k for k in path)
+            if place in seen or was is None or isinstance(was, bool):
+                continue
+            seen.add(place)
+            for value in [("https://a/" + "a" * n)[:n] if path[-1] == "url" else "a" * n for n in longs] if isinstance(was, str) else numbers:
+                y = put(x, path, value)
+                with self.subTest(path, value=str(value)[:9], long=len(str(value))):
+                    taken = takes(y, value)
+                    self.assertEqual(self.schema.is_valid(y), taken)
+                    stopped += not taken
+        self.assertGreater(len(seen), 60)
+        self.assertGreater(stopped, 500)
+
+    def test_and_the_same_longest_lists(self):
+        def every(errors):
+            for e in errors:
+                yield e.validator
+                yield from every(e.context)
+        for path, most in ((["pins"], 2000), (["pins", 0, "alternates"], 100), (["banks"], 100), (["banks", 0, "left"], 2000), (["banks", 0, "right"], 2000), (["devices"], 100),
+                           (["devices", 0, "pins"], 2000), (["links"], 1000), (["links", 0, "pins"], 2000), (["own_switches"], 20), (["own_switches", 0, "pins"], 2),
+                           (["shared_limits"], 50), (["shared_limits", 0, "pins"], 2000), (["connectors"], 100), (["shapes"], 500), (["sources"], 200), (["summary_from"], 50),
+                           (["board", "outline"], 400), (["board", "holes"], 500), (["board", "placed"], 300), (["electrical", "i2c", "addresses"], 117)):
+            one = board()
+            for step in path:
+                one = one[step]
+            for n in (most, most + 1):
+                x = put(board(), path, [one[0] if one else "a"] * n)
+                with self.subTest(path, n=n), self.assertRaises(D.Fallo) if n > most else contextlib.nullcontext():
+                    self.assertEqual("maxItems" in every(self.schema.iter_errors(x)), n > most)
+                    try:
+                        reading.PART(x, "")
+                    except D.Fallo as said:                         # that they are all the same one is another matter
+                        if "a list of" in said.text["en"]:
+                            raise
 
     def test_what_makes_no_sense_says_where(self):
         for path, value, where in MEANING:
