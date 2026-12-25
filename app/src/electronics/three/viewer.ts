@@ -13,7 +13,7 @@ import { gripOf } from './connectors.ts'
 import { Ghost, ORDER } from './ghost.ts'
 import { CAN_OHMS, drawResistor, drawShape, isResistor, readModel } from './model.ts'
 import { cableNumbers, cablePaint, cableShadow, facePaint, gripNumbers, numberPaint, ROWS, Shared, solidPaint } from './paint.ts'
-import { frameOf, mouthOf, splitPin } from './places.ts'
+import { boundsOf, frameOf, mouthOf, splitPin, still } from './places.ts'
 import { Solid } from './solid.ts'
 import { Studio } from './studio.ts'
 
@@ -330,7 +330,7 @@ export class WiringViewer {
     const h = v * this.camera.aspect
     // The corners of each thing, seen from there: how far to each side they go, to put them in the middle, and from how far they fit.
     const corners = [...this.drawn.values()].filter((d) => d.group.visible).map((d) => d.group as THREE.Object3D)
-      .concat(this.shown.mechanics ? this.ghosts.group.children : []).map((o) => new THREE.Box3().setFromObject(o)).filter((b) => !b.isEmpty())
+      .concat(this.shown.mechanics ? this.ghosts.group.children : []).map((o) => boundsOf([o])).filter((b) => !b.isEmpty())
       .flatMap((b) => Array.from({ length: 8 }, (_, i) => new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).sub(this.controls.target)))
     let far = 0
     for (let again = 0; again < 3; again++) {
@@ -400,10 +400,12 @@ export class WiringViewer {
     return this.whole
   }
 
+  private toSee(): THREE.Object3D[] {
+    return this.shown.mechanics ? [this.things, this.ghosts.group] : [this.things]
+  }
+
   private boxOf(): THREE.Box3 {
-    const box = new THREE.Box3().setFromObject(this.things)
-    if (this.shown.mechanics && this.ghosts.group.children.length > 0) box.union(new THREE.Box3().setFromObject(this.ghosts.group))
-    return box
+    return boundsOf(this.toSee())
   }
 
   private lookAt(centre: THREE.Vector3, radius: number, from: THREE.Vector3): void {
@@ -552,9 +554,7 @@ export class WiringViewer {
     const p = this.drawPart(part, model)
     const [lit, hot] = [{ value: 1 }, { value: 0 }]
     const group = new THREE.Group()
-    const inside = new THREE.Group()
-    inside.matrixAutoUpdate = false
-    inside.matrix.copy(frameOf(c))
+    const inside = still(frameOf(c))
     const add = (g: THREE.BufferGeometry, m: THREE.Material): void => {
       const mesh = new THREE.Mesh(g, m)
       mesh.castShadow = mesh.receiveShadow = true
@@ -569,9 +569,7 @@ export class WiringViewer {
     const paint = numberPaint(number)
     this.paints.push(paint)
     const same = new THREE.Group()
-    const twin = new THREE.Group()
-    twin.matrixAutoUpdate = false
-    twin.matrix.copy(inside.matrix)
+    const twin = still(inside.matrix)
     for (const g of [p.solid, ...p.faces.map((f) => f.geometry)]) twin.add(new THREE.Mesh(g, paint))
     same.add(twin)
     this.numbers.add(same)
@@ -648,10 +646,11 @@ export class WiringViewer {
   /** Which body each component goes with, and where each body goes when all is taken apart. */
   private placeBodies(): void {
     this.bodies.clear()
-    const box = new THREE.Box3().setFromObject(this.ghosts.group)
+    for (const b of this.ghosts.group.children) b.position.set(0, 0, 0) // they are measured put together, though they are shown apart
+    const box = boundsOf([this.ghosts.group])
     if (box.isEmpty()) for (const d of this.drawn.values()) box.expandByPoint(d.sphere.center)
     box.getCenter(this.centre)
-    for (const b of this.ghosts.group.children) this.bodies.set(b.name, new THREE.Box3().setFromObject(b).getCenter(new THREE.Vector3()).sub(this.centre).multiplyScalar(APART))
+    for (const b of this.ghosts.group.children) this.bodies.set(b.name, boundsOf([b]).getCenter(new THREE.Vector3()).sub(this.centre).multiplyScalar(APART))
     for (const d of this.drawn.values()) d.apart.copy((d.c.body && this.bodies.get(d.c.body)) || new THREE.Vector3())
     this.ghosts.group.visible = this.shown.mechanics
     this.fillEnds()
@@ -943,10 +942,7 @@ export class WiringViewer {
     if (all && this.studio.aim(whole ? all.center : this.controls.target, Math.min(seen * 1.15, all.radius * 1.25))) this.stale.shadow = true
     if (this.stale.floor) {
       this.stale.floor = false
-      this.scene.updateMatrixWorld() // what has just come in does not know yet where it is
-      const box = new THREE.Box3()
-      for (const o of [this.things, ...(this.shown.mechanics ? [this.ghosts.group] : [])]) box.union(new THREE.Box3().setFromObject(o))
-      this.studio.stand(box, [this.things, ...(this.shown.mechanics ? [this.ghosts.group] : [])])
+      this.studio.stand(this.boxOf(), this.toSee())
     }
     if (this.stale.shadow) {
       this.stale.shadow = false

@@ -9,6 +9,28 @@ export function frameOf(c: Pick<Component, 'rotation' | 'position_mm'>): THREE.M
   return new THREE.Matrix4().set(a[0], a[1], a[2], x, b[0], b[1], b[2], y, d[0], d[1], d[2], z, 0, 0, 0, 1)
 }
 
+/** Something put in its place by a matrix, once and for all. */
+export function still(m: THREE.Matrix4): THREE.Group {
+  const g = new THREE.Group()
+  g.matrixAutoUpdate = false
+  g.matrix.copy(m)
+  g.matrixWorldNeedsUpdate = true
+  return g
+}
+
+/**
+ * How far some things go, all together. Before being drawn, or if what they hang from has just moved, they do not know where they are:
+ * `Box3.setFromObject` would take them where they were, or in the origin.
+ */
+export function boundsOf(things: readonly THREE.Object3D[]): THREE.Box3 {
+  const box = new THREE.Box3()
+  for (const o of things) {
+    o.updateWorldMatrix(true, true)
+    box.union(new THREE.Box3().setFromObject(o))
+  }
+  return box
+}
+
 /** The frame of a connector: its middle in the origin, its ways along X, and Z towards where the plug comes out. */
 export function mouthOf(k: Connector): THREE.Matrix4 {
   const z = new THREE.Vector3(...k.out).normalize()

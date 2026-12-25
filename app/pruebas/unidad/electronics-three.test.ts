@@ -9,14 +9,14 @@ import { drawBoard, faceGeometry, meet, placeLabel, sideFrame, within, type Boar
 import { drawCables, drawTube, framesOf, smoothed, straightRun, turnsOf, twisted } from '../../src/electronics/three/cables.ts'
 import { colourOf, FUNCTION_COLOURS, FUNCTIONS, inkOn, own } from '../../src/electronics/three/colours.ts'
 import { creased } from '../../src/electronics/three/crease.ts'
-import { GHOST_MAX, GHOST_MIN, ORDER, skinOpacity } from '../../src/electronics/three/ghost.ts'
+import { Ghost, GHOST_MAX, GHOST_MIN, ORDER, skinOpacity } from '../../src/electronics/three/ghost.ts'
 import { drawPlug, drawSocket } from '../../src/electronics/three/connectors.ts'
 import { bandsOf, drawResistor, isResistor } from '../../src/electronics/three/model.ts'
 import { drawPackage } from '../../src/electronics/three/packages.ts'
-import { frameOf, mouthOf, wayAt } from '../../src/electronics/three/places.ts'
+import { boundsOf, frameOf, mouthOf, still, wayAt } from '../../src/electronics/three/places.ts'
 import { circle, ink, plate, rounded, soften, Solid } from '../../src/electronics/three/solid.ts'
 import { textLength, textStrokes } from '../../src/electronics/three/strokes.ts'
-import type { Connector, Design, Part, Vec2, Vec3 } from '../../src/electronics/types.ts'
+import type { Component, Connector, Design, Part, Vec2, Vec3 } from '../../src/electronics/types.ts'
 
 const LIBRARY = new URL('../../../workers/talos_trabajadores/electronics/library/', import.meta.url)
 const PARTS = readdirSync(LIBRARY).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(new URL(f, LIBRARY), 'utf8')) as Part)
@@ -371,4 +371,27 @@ test('a sculpted mesh shows its long edges, without the crumbs of its triangles,
   assert.equal(rough.clear, 1, 'without its crumbs it is as clean as the other')
   const comb = Array.from({ length: 60 }, (_, i) => flat(new THREE.BoxGeometry(100, 60, 0.2).translate(0, 0, i))).flat()
   assert.ok(creased(Float32Array.from(comb)).clear < 0.2, 'sixty sheets one on another would be a fog of lines')
+})
+
+test('what has just been opened is measured where it is, with no body of the robot and before anything is drawn', () => {
+  const turn = [[0, -1, 0], [1, 0, 0], [0, 0, 1]] as Component['rotation']
+  const places: [number, number, number][] = [[0, 0, 150], [120, -40, 30], [-90, 60, 210]]
+  const things = new THREE.Group()
+  const groups = places.map((position_mm) => {
+    const [group, inside] = [new THREE.Group(), still(frameOf({ rotation: turn, position_mm }))]
+    inside.add(new THREE.Mesh(new THREE.BoxGeometry(20, 10, 4)))
+    group.add(inside)
+    things.add(group)
+    return group
+  })
+  const box = boundsOf([things])
+  assert.deepEqual([box.min.toArray(), box.max.toArray()].map((p) => p.map(Math.round)), [[-95, -50, 28], [125, 70, 212]])
+  // Taken apart, before it is drawn again.
+  groups[1]!.position.set(100, 0, 0)
+  assert.equal(Math.round(boundsOf([things]).max.x), 225)
+  // The same for a body of the robot.
+  const ghost = new Ghost()
+  ghost.add('leg', { posiciones: Float32Array.from([0, 0, 0, 10, 0, 0, 0, 10, 0]) } as Parameters<Ghost['add']>[1], new THREE.Matrix4().makeTranslation(0, 0, 80))
+  assert.equal(boundsOf([ghost.group]).min.z, 80)
+  ghost.dispose()
 })

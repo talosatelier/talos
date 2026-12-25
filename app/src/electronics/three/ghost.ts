@@ -7,6 +7,7 @@
 import * as THREE from 'three'
 import type { MallaLeida } from '../../dominio/stl.ts'
 import { creased } from './crease.ts'
+import { still } from './places.ts'
 
 /** What is drawn after what: the solid things are 0. */
 export const ORDER = { solid: 0, floor: 1, edgesBehind: 10, depth: 11, skin: 12, edges: 13, pins: 30 } as const
@@ -72,11 +73,7 @@ void main() {
     lines.setAttribute('color', new THREE.BufferAttribute(tone, 4, true))
     const body = new THREE.Group()
     body.name = id
-    const inside = new THREE.Group()
-    if (matrix) {
-      inside.matrixAutoUpdate = false
-      inside.matrix.copy(matrix)
-    }
+    const inside = still(matrix ?? new THREE.Matrix4())
     const put = (o: THREE.Object3D, order: number): void => {
       o.renderOrder = order
       inside.add(o)
