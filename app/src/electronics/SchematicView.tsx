@@ -90,7 +90,7 @@ const Empty = ({ children }: { children: ReactNode }): ReactElement => <p classN
 function Zoom({ store, zoom, whole }: { store: Electronics; zoom: number; whole: number | null }): ReactElement {
   return (
     <span className="electronics-zoom">
-      {whole !== null && <button type="button" className="boton boton--peq" onClick={() => store.set({ zoom: whole })} data-hace="electronics-whole">{t('electronics.scheme.whole')}</button>}
+      {whole !== null && <button type="button" className="boton boton--contorno boton--peq" onClick={() => store.set({ zoom: whole })} data-hace="electronics-whole">{t('electronics.scheme.whole')}</button>}
       <button type="button" className="boton-icono" aria-label={t('electronics.scheme.further')} title={t('electronics.scheme.further')} onClick={() => store.set({ zoom: zoom / 1.2 })} data-hace="electronics-further">−</button>
       <button type="button" className="boton boton--fantasma boton--peq" title={t('electronics.scheme.fit')} aria-label={t('electronics.scheme.fit')} onClick={() => store.set({ zoom: 1 })} data-hace="electronics-fit">{t('electronics.look.percent', { n: Math.round(zoom * 100) })}</button>
       <button type="button" className="boton-icono" aria-label={t('electronics.scheme.closer')} title={t('electronics.scheme.closer')} onClick={() => store.set({ zoom: zoom * 1.2 })} data-hace="electronics-closer">+</button>

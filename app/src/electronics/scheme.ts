@@ -71,7 +71,7 @@ function draw(drafts: Draft[], edges: (EdgeIn & { strands: Strand[] })[], widest
     const long = (r: Row) => (r.strong.length + r.text.length + (r.strong && r.text ? 1 : 0)) * SIZE.row * MONO
     const most = (side: Side) => Math.max(0, ...d.rows.filter((r) => r.side === side).map(long))
     const both = most('left') + most('right') + (most('left') > 0 && most('right') > 0 ? 18 : 0) + 24
-    const width = d.symbol ? SYMBOL[d.symbol] : Math.ceil(Math.min(260, Math.max(100, both, Math.min(widest, sansWidth(d.name) * SIZE.title + 24), d.sub.length * SIZE.sub * MONO + 24 + (d.terminated ? 56 : 0))))
+    const width = d.symbol ? SYMBOL[d.symbol] : Math.ceil(Math.min(260, Math.max(100, both, Math.min(widest, sansWidth(d.name) * SIZE.title + 24), d.sub.length * SIZE.sub * MONO + 24 + (d.terminated ? 50 : 0))))
     const title = d.symbol ? [d.name] : wrap(d.name, (width - 22) / SIZE.title, 2, sansWidth)
     blocks.set(d.id, {
       draft: d, title,
@@ -122,7 +122,9 @@ function chipOf(nets: readonly Net[], battery: ReadonlySet<number>, words: Words
 
 const nameOf = (x: Indexed, c: Component, words: Words) => {
   const name = words.say(c.label)
-  const sub = subOf(partOf(x, c.id), c)
+  const p = partOf(x, c.id)
+  // Of a plug, its family: that is what it goes in by.
+  const sub = p.kind === 'connector' && p.connectors[0] ? p.connectors[0].family : subOf(p, c)
   return { name, sub: sub === name ? '' : sub }
 }
 /** A name that does not fit loses its first words, which are those of the maker: what tells one model from another comes last. */

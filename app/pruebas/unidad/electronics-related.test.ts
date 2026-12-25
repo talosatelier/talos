@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { batteryVolts, canBuses, voltsLabel } from '../../src/electronics/lines.ts'
-import { exists, index, related } from '../../src/electronics/related.ts'
+import { exists, index, related, spokenOf } from '../../src/electronics/related.ts'
 import type { Selection } from '../../src/electronics/types.ts'
 import { openedOf } from '../electronics-design.mjs'
 
@@ -69,4 +69,9 @@ test('a CAN bus, from one end to the other, with its 120 Ω; with branches it ha
   const [star] = canBuses(index(openedOf({ wires: branch.concat({ ...wires.find((w) => w.id === 'bus_3_h')!, id: 'extra', from: 'can:J1.1', to: 'knee:CAN1.1' }) })))
   assert.equal(star!.chain, false)
   assert.equal(star!.along.length, 4)
+})
+
+test('what a finding speaks of: its wires with their ends, and of a board the board alone', () => {
+  const r = spokenOf(x, [{ kind: 'wire', id: 'bus_1_h' }, { kind: 'component', id: 'power' }, { kind: 'component', id: 'not_there' }])
+  assert.deepEqual([[...r.wires], [...r.components].sort(), [...r.pins].sort()], [['bus_1_h'], ['can', 'hip', 'power'], ['can:J1.1', 'hip:CAN1.1']])
 })

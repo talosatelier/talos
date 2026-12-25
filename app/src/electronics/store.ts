@@ -5,7 +5,7 @@
 import { t, idioma } from '../idioma/idioma.ts'
 import type { About, DesignList, DesignRef, Done, ElectronicsBridge, Failure, Running, WhatCan } from './bridge.ts'
 import { readList, readOpened, readState, readWhatCan, splitPin, Unreadable } from './read.ts'
-import { exists, index, related, together, type Indexed } from './related.ts'
+import { exists, index, related, spokenOf, type Indexed } from './related.ts'
 import type { Related, View as From } from './three/viewer.ts'
 import type { Function, Selection, Text } from './types.ts'
 
@@ -271,7 +271,7 @@ export class Electronics {
     const f = design?.index.opened.check.findings[finding]
     if (!design || !f || f.at.length === 0) return
     if (now === finding) this.put({ finding: null, related: null })
-    else this.put({ finding, selection: null, related: together(f.at.map((s) => related(design.index, s))), focus: null, pointed: pointed + 1 })
+    else this.put({ finding, selection: null, related: spokenOf(design.index, f.at), focus: null, pointed: pointed + 1 })
   }
 
   /** Chosen from a list or a finding: it may be out of sight, so it is brought into view. */

@@ -101,10 +101,16 @@ export function related(x: Indexed, s: Selection | null): Related | null {
   for (const p of pins) components.add(splitPin(p).component)
   return { components, pins, nets, wires }
 }
-
-/** What lights up with several things at once. */
-export function together(all: readonly (Related | null)[]): Related {
+/** What a finding speaks of, all at once. Of a board, only the board: with its wires and those at their other end, ten of them would be half the robot. */
+export function spokenOf(x: Indexed, all: readonly Selection[]): Related {
   const out = { components: new Set<string>(), pins: new Set<string>(), nets: new Set<string>(), wires: new Set<string>() }
-  for (const r of all) for (const k of ['components', 'pins', 'nets', 'wires'] as const) for (const x of r?.[k] ?? []) out[k].add(x)
+  for (const s of all) {
+    if (s.kind === 'component') {
+      if (exists(x, s)) out.components.add(s.id)
+      continue
+    }
+    const r = related(x, s)
+    for (const k of ['components', 'pins', 'nets', 'wires'] as const) for (const one of r?.[k] ?? []) out[k].add(one)
+  }
   return out
 }
