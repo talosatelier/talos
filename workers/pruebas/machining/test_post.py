@@ -314,15 +314,38 @@ class Text_(unittest.TestCase):
                 x.text = x.text.replace("- 26.000)", "- 25.000)")
                 self.assertEqual(codes(P.compare(x, "grbl", ops, paths)), {"gcode_differs"})
 
-    def test_coming_from_the_changer_it_goes_across_before_going_down(self):
-        words = blocks(write("linuxcnc", atc=True)[0].text)
-        for t in ("T1 M6", "T2 M6"):
-            i = words.index(t)
-            first = [w for w in words[i:] if w.startswith("G0")][:2]
-            self.assertRegex(first[0], r"^G0 X\S+ Y\S+$")
-            self.assertRegex(first[1], r"^G0 Z\S+$")
-        words = blocks(write("linuxcnc", "m6")[0].text)                    # by hand, over the part: up first
-        self.assertEqual(words[words.index("T1 M6") + 2], "G0 Z5.000")
+    def test_after_a_change_of_tool_it_goes_up_if_it_is_low_and_never_down(self):
+        """The file does not know where M6 leaves Z: a longer tool may be inside the part, and one in the changer must not go down there."""
+        for how, more in (("auto", {"atc": True}), ("m6", {})):
+            words = blocks(write("linuxcnc", how, **more)[0].text)
+            for n, t in enumerate(("T1 M6", "T2 M6"), 1):
+                with self.subTest(how, tool=t):
+                    i = words.index(t)
+                    self.assertEqual(words[i + 1:i + 5], [f"G43 H{n}", f"o{n} if [#5422 LT 5.000]", "G0 Z5.000", f"o{n} endif"])
+                    first = [w for w in words[i + 5:] if w.startswith("G0")][:2]
+                    self.assertRegex(first[0], r"^G0 X\S+ Y\S+$")
+                    self.assertRegex(first[1], r"^G0 Z\S+$")
+        for x in write("linuxcnc") + write("grblhal", atc=True):
+            self.assertNotRegex("\n".join(blocks(x.text)), r"[\[#o]")
+
+    def test_it_goes_up_over_the_clamps(self):
+        setups, ops, paths, tools = job()
+        setups[0].keepout = [[-10, 0, -8, 0, 60, 12.0]]
+        x = write("linuxcnc", atc=True, what=(setups, ops, paths, tools))[0]
+        self.assertIn("o2 if [#5422 LT 13.000]\nG0 Z13.000\no2 endif\n", x.text)
+        self.assertEqual(P.compare(x, "linuxcnc", ops, paths), [])
+        x.text = x.text.replace("o2 if [#5422 LT 13.000]\nG0 Z13.000", "o2 if [#5422 LT 5.000]\nG0 Z5.000")
+        self.assertEqual(P.lint(x.text, "linuxcnc", machine("linuxcnc", atc=True)), [], "the linter does not know of the clamps")
+        self.assertEqual(codes(P.compare(x, "linuxcnc", ops, paths)), {"gcode_differs"})
+
+    def test_a_file_with_changes_says_that_the_machine_has_to_go_up_for_them(self):
+        for how, more in (("auto", {"atc": True}), ("m6", {})):
+            for x in write("linuxcnc", how, **more):
+                said = re.sub(r"\)\n\((- )?", " ", x.text)
+                for w in ("has to raise Z by itself", "tiene que subir la Z sola", "TOOL_CHANGE_QUILL_UP = 1", "TOOL_CHANGE_POSITION",
+                          "one file per tool", "un fichero por herramienta"):
+                    self.assertIn(w, said)
+        self.assertNotIn("QUILL", "".join(x.text for x in write("linuxcnc") + write()))
 
     def test_no_part_of_a_comment_is_an_order_of_linuxcnc(self):
         for word in ("logopen,/tmp/x", "py,import os", "abort,x", "MSG,x", "print,x", "debug,x", "l og,x", "probeopen x", "logclose"):
@@ -541,7 +564,32 @@ class Lint(unittest.TestCase):
         self.wrong("first_move", "G0 X33.000 Y20.000\nG0 Z5.000", "G0 Z5.000\nG0 X33.000 Y20.000", "linuxcnc", text, m)
         self.wrong("first_move", "G0 X33.000 Y20.000\nG0 Z5.000", "G0 X33.000 Y20.000\nG1 Z1.000 F100.0", "linuxcnc", text, m)
         by_hand = runs(write("linuxcnc", "m6"))[0].text
-        self.wrong("first_move", "G43 H1\nG0 Z5.000", "G43 H1\nG0 X0.000 Y0.000", "linuxcnc", by_hand, machine("linuxcnc"))
+        self.wrong("first_move", self.UP, "", "linuxcnc", by_hand, machine("linuxcnc"))
+
+    UP = "o1 if [#5422 LT 5.000]\nG0 Z5.000\no1 endif\n"
+
+    def test_linuxcnc_goes_up_after_each_change_in_these_words_and_no_others(self):
+        m = machine("linuxcnc", atc=True)
+        text = runs(write("linuxcnc", atc=True))[0].text
+        self.assertEqual(P.lint(text, "linuxcnc", m), [])
+        for new in ("", "G0 Z5.000\n", "G0 Z[[#5422 + 5.000 + ABS[#5422 - 5.000]] / 2]\n"):          # as before, down, and in one line
+            with self.subTest(new):
+                self.wrong("first_move", self.UP, new, "linuxcnc", text, m)
+        for old, new in (("LT", "GT"), ("LT", "LE"), ("#5422", "#5421"), ("#5422", "#<_z>"), ("[#5422 LT 5.000]", "[1]"), ("o1 if", "O1 IF"),
+                         ("LT 5.000", "LT 5"), ("LT 5.000", "LT -5.000"), ("LT 5.000", "LT 1.000"), ("G0 Z5.000", "G0 Z1.000"),
+                         ("G0 Z5.000", "G1 Z5.000"), ("G0 Z5.000", "G0 X1.000 Z5.000"), ("G0 Z5.000\n", ""), ("o1 endif\n", ""),
+                         ("o1 endif", "o2 endif"), ("o1 endif", "o1 else"), ("G0 Z5.000\n", "G0 Z5.000\nG0 X0.000 Y0.000\n")):
+            with self.subTest(old, new=new):
+                self.assertIn(old, self.UP)
+                self.assertTrue(P.lint(text.replace(self.UP, self.UP.replace(old, new, 1), 1), "linuxcnc", m))
+        self.wrong("bad_number", "o2 if", "o1 if", "linuxcnc", text.replace("o2 endif", "o1 endif"), m)
+        self.wrong("bad_number", self.UP, self.UP + self.UP.replace("o1", "o9"), "linuxcnc", text, m)
+        self.wrong("bad_number", "G43 H1\n" + self.UP, self.UP + "G43 H1\n", "linuxcnc", text, m)
+        self.wrong("bad_number", "S20000 M3\n", "S20000 M3\n" + self.UP.replace("o1", "o9"), "linuxcnc", text, m)
+        self.wrong("bad_number", "S20000 M3\n", "#1 = 2\nS20000 M3\n", "linuxcnc", text, m)
+        self.wrong("bad_number", "G0 X10.000 Y10.000", self.UP + "G0 X10.000 Y10.000")
+        split = write("linuxcnc")[0].text
+        self.wrong("bad_number", "M5\nG0 Z5.000\n", "M5\n" + self.UP, "linuxcnc", split, machine("linuxcnc"))
 
     def test_the_same_fault_a_thousand_times_is_said_once(self):
         found = P.lint(GOOD.replace("G1 X20.000 F600.0", "\n".join(["G1 X20.000 F9999.0"] * 1000)), "grbl", machine())
@@ -563,6 +611,18 @@ class ReadBack(unittest.TestCase):
                   "G2 X1.000 Y1.000 R3.000"):
             with self.subTest(w), self.assertRaises(P.Unreadable):
                 P.read(GOOD.replace("G40", w, 1), "linuxcnc")
+
+    def test_going_up_if_it_is_low_leaves_the_height_unknown(self):
+        text = runs(write("linuxcnc", atc=True))[0].text
+        up, across, down = P.read(text, "linuxcnc")[:3]
+        self.assertEqual((up.kind, up.z, up.up, across.up), ("rapid", 5.0, True, False))
+        self.assertTrue(math.isnan(up.x) and math.isnan(across.z))
+        self.assertEqual((down.x, down.y, down.z), (33.0, 20.0, 5.0))
+        for old, new in (("G0 Z5.000\no1", "G0 Z4.000\no1"), ("LT", "GT"), ("#5422", "#5421"), ("o1 endif", "o2 endif"), ("o1 endif\n", "")):
+            with self.subTest(old, new=new), self.assertRaises(P.Unreadable):
+                P.read(text.replace(old, new, 1), "linuxcnc")
+        with self.assertRaises(P.Unreadable):
+            P.read(text, "grblhal")
 
     def differs(self, old, new):
         setups, ops, paths, tools = job()
@@ -681,6 +741,7 @@ class Mutants(unittest.TestCase):
         "no retract at the end": _sub(r"^G0 Z5\.000\n(?=M5\nM9\n(G49\n)?M30)", ""),
         "low between steps": _sub(r"^G0 Z5\.000$", "G0 Z1.000"),
     }
+    UP = r"^o\d+ if \[#5422 LT (.*)\]\nG0 Z.*\no\d+ endif\n"
     SPLIT = {"another T": _sub("^T1$", "T2"), "no T": _sub(r"^T\d+$\n", "")}
     LINUXCNC = {
         "the tool of before": _sub(r"^T2 M6\nG43 H2$", "T1 M6\nG43 H1"),
@@ -689,6 +750,9 @@ class Mutants(unittest.TestCase):
         "corners 5 mm round": _sub(r"^G64 .*$", "G64 P5.000"),
         "corners as round as it likes": _sub(r"^G64 .*$", "G64"),
         "the length left on": _sub(r"^G49\nM30", "M30"),
+        "not up after a change": _sub(UP, ""),
+        "down after a change": _sub(UP, r"G0 Z\1\n"),
+        "up only to 1 after a change": _sub(UP, "o9 if [#5422 LT 1.000]\nG0 Z1.000\no9 endif\n"),
     }
 
     def test_every_one_is_caught(self):
