@@ -1,4 +1,5 @@
-import { useRef, type KeyboardEvent, type ReactElement, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactElement, type ReactNode } from 'react'
+import { nextStop, stopFor, type Stop, type Way } from './roving.ts'
 import { FUNCTION_COLOURS, inkOn } from './three/colours.ts'
 import type { Function } from './types.ts'
 
@@ -15,15 +16,30 @@ export function Chip({ x, y, width, height, fn, text, size, radius = 3, dim = fa
 /** A golden contact, as in the holes of a board. */
 export const Contact = ({ x, y, r = 3.2 }: { x: number; y: number; r?: number }): ReactElement => <circle className="drawing-contact" cx={x} cy={y} r={r} />
 
-const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+const ARROWS: Record<string, Way> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }
+/** What the arrows go to: `data-rove`, and the pins written in a board, `data-rove-row`, with their side. */
+const STOPS = '[data-rove], [data-rove-row]'
+function placeOf(el: Element): Stop {
+  const r = el.getBoundingClientRect()
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2, block: el.closest('[data-block]')?.getAttribute('data-block') ?? null, side: el.getAttribute('data-rove-row') as Stop['side'] }
+}
 /**
- * What is inside is one stop of the keyboard: the arrows go to the nearest thing that way, and Enter or the space bar choose it. What can be
- * chosen carries `data-rove` and `tabIndex` −1; the one the keyboard comes in by, 0.
+ * What is inside is one stop of the keyboard: the arrows go from one thing to another (roving.ts), and Enter or the space bar choose it. What
+ * can be chosen carries `tabIndex` −1 always, and the one the keyboard comes in by, `data-entry`: the stop is put here, and React does not
+ * touch it.
  */
 export function Roving({ label, className, children }: { label: string; className?: string; children: ReactNode }): ReactElement {
   const box = useRef<HTMLDivElement>(null)
+  const moved = useRef<{ at: Element; entry: Element | null } | null>(null)
+  const all = () => [...box.current!.querySelectorAll<SVGElement>(STOPS)]
+  const entry = () => box.current!.querySelector<SVGElement>('[data-entry]')
+  useLayoutEffect(() => {
+    const stops = all()
+    const one = stopFor<Element>(stops, { active: document.activeElement, moved: moved.current, entry: entry() })
+    for (const el of stops) el.setAttribute('tabindex', el === one ? '0' : '-1')
+  })
   const onKey = (e: KeyboardEvent): void => {
-    const now = (e.target as Element).closest<SVGElement>('[data-rove]')
+    const now = (e.target as Element).closest<SVGElement>(STOPS)
     if (!now) return
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
@@ -33,27 +49,14 @@ export function Roving({ label, className, children }: { label: string; classNam
     const way = ARROWS[e.key]
     if (!way || e.ctrlKey || e.metaKey || e.altKey) return
     e.preventDefault()
-    const middle = (x: Element) => { const r = x.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] as const }
-    const [x, y] = middle(now)
-    let best: SVGElement | null = null
-    let least = Infinity
-    for (const one of box.current!.querySelectorAll<SVGElement>('[data-rove]')) {
-      if (one === now) continue
-      const [ox, oy] = middle(one)
-      const along = (ox - x) * way[0] + (oy - y) * way[1]
-      const aside = Math.abs((ox - x) * way[1]) + Math.abs((oy - y) * way[0])
-      // Straight on goes first: what is to one side costs three times what is ahead.
-      if (along > 1 && along + aside * 3 < least) {
-        least = along + aside * 3
-        best = one
-      }
-    }
-    if (best) {
-      now.setAttribute('tabindex', '-1')
-      best.setAttribute('tabindex', '0')
-      best.focus()
-      best.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-    }
+    const stops = all()
+    const next = nextStop(stops.map(placeOf), stops.indexOf(now), way)
+    if (next === null) return
+    const best = stops[next]!
+    moved.current = { at: best, entry: entry() }
+    for (const el of stops) el.setAttribute('tabindex', el === best ? '0' : '-1')
+    best.focus()
+    best.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
   return <div ref={box} className={className} role="group" aria-label={label} onKeyDown={onKey}>{children}</div>
 }

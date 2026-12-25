@@ -89,12 +89,14 @@
 .scheme-row__strong { fill: var(--board-ink); }
 .scheme-row__text { fill: var(--board-dim); }
 .scheme-row__grip { fill: transparent; }
+.scheme-row:focus-visible .scheme-row__grip { stroke: var(--acento); stroke-width: 1.5; }
 .scheme-row[data-chosen] text tspan { fill: var(--contact); }
 .scheme-strand path { fill: none; stroke-linejoin: round; }
 .scheme-strand__grip { stroke: transparent; }
 .scheme-strand__line { pointer-events: none; }
 [data-fn="ground"] > .scheme-strand__line { stroke: var(--ground-line); }
-.scheme-strand:hover .scheme-strand__line { stroke-width: 3.2; }
+.scheme-strand:hover .scheme-strand__line, .scheme-strand:focus-visible .scheme-strand__line { stroke-width: 3.2; }
+.scheme-strand:focus-visible .scheme-strand__grip { stroke: color-mix(in srgb, var(--acento) 35%, transparent); }
 .scheme-resistor path, .bus-end path { fill: none; stroke: var(--board-dim); stroke-width: 1.1; stroke-linejoin: round; }
 .scheme-resistor text { fill: var(--board-dim); }
 .bus-end path { stroke: var(--paper-ink); stroke-width: 1.4; }

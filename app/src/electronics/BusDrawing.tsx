@@ -28,7 +28,7 @@ export function BusDrawing({ bus, looks, scale, focus }: { bus: CanBus; looks: L
     const d = `M${i === 0 ? END - 26 : middle(i) + joint} ${y}H${next < 0 ? width - END + 26 : middle(next) + joint}`
     const chosen = selection?.kind === 'net' && selection.id === net
     return (
-      <g key={i} className="scheme-strand" data-dim={!lit(net!) || undefined} data-chosen={chosen || undefined} data-fn="can" data-hace="electronics-bus-line" data-net={net} onClick={() => looks.select(chosen ? null : { kind: 'net', id: net! })}>
+      <g key={i} className="scheme-strand" data-dim={!lit(net!) || undefined} data-chosen={chosen || undefined} data-fn="can" data-hace="electronics-bus-line" data-net={net} role="button" tabIndex={-1} aria-pressed={chosen} aria-label={`${text} · ${net}`} data-rove onClick={() => looks.select(chosen ? null : { kind: 'net', id: net! })}>
         <title>{net}</title>
         <path className="scheme-strand__grip" d={d} strokeWidth={14} />
         <path className="scheme-strand__line" d={d} stroke={colour} strokeWidth={2.2} />
@@ -58,7 +58,7 @@ export function BusDrawing({ bus, looks, scale, focus }: { bus: CanBus; looks: L
               <path className="bus-stub" d={`M${x - 9} ${NODE.height}V${HIGH}M${x + 9} ${NODE.height}V${LOW}`} stroke={colour} />
               <circle className="bus-joint" cx={x - 9} cy={HIGH} r={2.4} fill={colour} />
               <circle className="bus-joint" cx={x + 9} cy={LOW} r={2.4} fill={colour} />
-              <g role="button" tabIndex={i === 0 ? 0 : -1} aria-pressed={chosen} data-rove data-hace="electronics-bus-node" aria-label={say(c.label)} onClick={() => looks.select(chosen ? null : { kind: 'component', id: c.id })}>
+              <g role="button" tabIndex={-1} data-entry={i === 0 || undefined} aria-pressed={chosen} data-rove data-hace="electronics-bus-node" aria-label={say(c.label)} onClick={() => looks.select(chosen ? null : { kind: 'component', id: c.id })}>
                 <rect className="scheme-block__body" x={x - NODE.width / 2} y={1} width={NODE.width} height={NODE.height - 1} rx={6} />
                 <text className="scheme-block__title" x={x} textAnchor="middle" y={[24, 18, 13][title.length - 1]} fontSize={10.5}>{title.map((s, j) => <tspan key={j} x={x} dy={j === 0 ? 0 : 12}>{s}</tspan>)}</text>
                 {n.canId !== null && <text className="scheme-block__sub" x={x} y={51} textAnchor="middle" fontSize={8.5}>ID {n.canId}</text>}

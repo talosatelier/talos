@@ -122,7 +122,7 @@ function PinDrawing({ p, left, edge, y, component, x, looks, entry }: { p: BankP
   const fit = (text: string) => ({ text: cut(text, 13), size: Math.min(FONT, (LABEL.width - 6) / (Math.min(text.length, 13) * LETTER)) })
   const also = p.also.map((a) => a.text).concat(p.more > 0 ? [t('electronics.pinout.more', { n: p.more })] : [])
   return (
-    <g className="pinout-pin" data-pin={pin.id} data-net={net?.id} data-dim={!lit || undefined} data-chosen={chosen || undefined} role="button" tabIndex={entry ? 0 : -1} aria-pressed={chosen} data-rove data-hace="electronics-pin"
+    <g className="pinout-pin" data-pin={pin.id} data-net={net?.id} data-dim={!lit || undefined} data-chosen={chosen || undefined} role="button" tabIndex={-1} data-entry={entry || undefined} aria-pressed={chosen} data-rove data-hace="electronics-pin"
       aria-label={t('electronics.pinout.pin', { name: pin.name, fn: functionName(pin.function), pin: pin.id, more: `${also.length > 0 ? t('electronics.pinout.pin.also', { alternates: also.join(', ') }) : ''}${net ? `; ${t('electronics.pinout.used')}` : ''}` })}
       onClick={() => looks.select(chosen ? null : { kind: 'pin', id: full })}>
       <path className="pinout-pin__wire" d={`M${edge - way * 10} ${y}H${edge + way * WIRE}`} style={net ? { stroke: FUNCTION_COLOURS[net.function], strokeWidth: 2.6 } : undefined} data-fn={net?.function} />

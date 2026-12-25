@@ -111,7 +111,7 @@ function BlockDrawing({ block: b, looks, entry, lines }: { block: Block; looks: 
     const middle = { x: x + width / 2, y: y + height / 2 }
     return (
       <g className="scheme-block" data-block={b.id} data-symbol={b.symbol} data-dim={!lit || undefined} data-chosen={chosen || undefined}>
-        <g role="button" tabIndex={entry ? 0 : -1} aria-pressed={chosen} data-rove data-hace="electronics-block" aria-label={t('electronics.scheme.block', { name: b.title.join(' '), part: b.sub })} onClick={choose}>
+        <g role="button" tabIndex={-1} data-entry={entry || undefined} aria-pressed={chosen} data-rove data-hace="electronics-block" aria-label={t('electronics.scheme.block', { name: b.title.join(' '), part: b.sub })} onClick={choose}>
           <title>{b.title.join(' ')}</title>
           {b.symbol === 'motor' ? <circle className="scheme-block__body" cx={middle.x} cy={middle.y} r={width / 2} /> : <rect className="scheme-block__body" x={x} y={y + 1} width={width} height={height - 2} rx={4} />}
           <text className="scheme-block__title" x={middle.x} y={middle.y} textAnchor="middle" dominantBaseline="central" fontSize={b.symbol === 'motor' ? SIZE.title : SIZE.chip}>{b.symbol === 'motor' ? 'M' : b.sub}</text>
@@ -122,7 +122,7 @@ function BlockDrawing({ block: b, looks, entry, lines }: { block: Block; looks: 
   }
   return (
     <g className="scheme-block" data-block={b.id} data-main={b.main || undefined} data-dim={!lit || undefined} data-chosen={chosen || undefined}>
-      <g {...(choose ? { role: 'button', tabIndex: entry ? 0 : -1, 'aria-pressed': b.target ? chosen : undefined, 'data-rove': true, 'data-hace': b.target ? 'electronics-block' : 'electronics-chip', 'aria-label': t('electronics.scheme.block', { name: b.title.join(' '), part: b.sub }), onClick: choose } : {})}>
+      <g {...(choose ? { role: 'button', tabIndex: -1, 'data-entry': entry || undefined, 'aria-pressed': b.target ? chosen : undefined, 'data-rove': true, 'data-hace': b.target ? 'electronics-block' : 'electronics-chip', 'aria-label': t('electronics.scheme.block', { name: b.title.join(' '), part: b.sub }), onClick: choose } : {})}>
         <rect className="scheme-block__body" x={x} y={y} width={width} height={height} rx={6} />
         <text className="scheme-block__title" x={x + 11} y={y + 15} fontSize={SIZE.title}>
           {b.title.map((s, i) => <tspan key={i} x={x + 11} dy={i === 0 ? 0 : 14}>{s}</tspan>)}
@@ -162,7 +162,10 @@ function RowDrawing({ row: q, at, looks, hidden: gone }: { row: Row; at: PlacedR
   const tx = left ? at.x + 9 : at.x - 9
   const n = Math.min(q.pins.length, 4)
   return (
-    <g className="scheme-row" data-dim={dim || undefined} data-chosen={same(target, looks.selection) || undefined} data-row={q.key} {...(target ? { 'data-hace': 'electronics-row', onClick: () => looks.select(same(target, looks.selection) ? null : target) } : {})}>
+    <g className="scheme-row" data-dim={dim || undefined} data-chosen={same(target, looks.selection) || undefined} data-row={q.key} {...(target ? {
+      role: 'button', tabIndex: -1, 'aria-pressed': same(target, looks.selection), 'aria-label': [`${q.strong} ${q.text}`.trim(), q.chip?.text, q.chip?.volts].filter(Boolean).join(', '),
+      'data-rove-row': at.side, 'data-hace': 'electronics-row', onClick: () => looks.select(same(target, looks.selection) ? null : target),
+    } : {})}>
       {target && <rect className="scheme-row__grip" x={left ? at.x : at.x - strong - 40} y={at.y - 9} width={strong + 40} height={18} />}
       <text x={tx} y={at.y} fontSize={SIZE.row} dominantBaseline="central" textAnchor={left ? 'start' : 'end'}>
         {q.strong !== '' && <tspan className="scheme-row__strong">{q.strong}</tspan>}

@@ -6,6 +6,7 @@ import type { DesignRef } from './bridge.ts'
 import { assumedIn, assumedTexts } from './facts.ts'
 import { mechanicsNote, type OpenAssembly } from './mechanics.ts'
 import { say } from './names.ts'
+import { takesFocus } from './roving.ts'
 import { SchematicView } from './SchematicView.tsx'
 import { SidePanel } from './SidePanel.tsx'
 import { Start } from './Start.tsx'
@@ -37,7 +38,12 @@ export function ElectronicsPage({ store, state, assembly, loading }: {
     return () => { if (main?.contains(document.activeElement)) (document.querySelector<HTMLElement>('[data-hace="electronics"]') ?? document.querySelector<HTMLElement>('[data-alternar="izquierda"]'))?.focus() }
   }, [])
   const showsStart = design === null || choosing
-  useEffect(() => { body.current?.focus({ preventScroll: true }) }, [showsStart])
+  const came = useRef(true)
+  useEffect(() => {
+    // A design takes a while to open: whoever has gone to write to the agent meanwhile goes on there.
+    if (takesFocus<Element>({ first: came.current, active: document.activeElement, page: all.current!, nowhere: document.body })) body.current?.focus({ preventScroll: true })
+    came.current = false
+  }, [showsStart])
   // What had the keyboard may go (the card of what is no longer chosen): it stays on the page.
   const last = useRef<Element | null>(null)
   useLayoutEffect(() => {
