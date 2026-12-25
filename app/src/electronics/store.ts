@@ -99,6 +99,8 @@ export class Electronics {
   private files = new Map<string, Promise<Uint8Array>>()
   /** What is to be chosen as soon as a design that has it is open: it was come in from its card in the assembly. */
   private wanted: string | null = null
+  /** «Open another» was asked for while one was opening: that one does not take the person away when it is done. */
+  private elsewhere = false
 
   constructor(bridge: ElectronicsBridge) {
     this.bridge = bridge
@@ -171,6 +173,7 @@ export class Electronics {
   }
 
   choose(choosing: boolean): void {
+    this.elsewhere = choosing && this.state.running !== null
     this.put({ choosing })
     if (choosing) void this.readList()
   }
@@ -181,6 +184,7 @@ export class Electronics {
     if (this.state.running) return
     const turn = ++this.turn
     this.confirmed = false
+    this.elsewhere = false
     const about: About = { do: 'open', design }
     // At once, without waiting for the app: a double click does not ask for two.
     this.put({ running: { ...about, phase: '' }, failure: null })
@@ -217,7 +221,7 @@ export class Electronics {
     const again = before !== null && sameDesign(before.ref, ref)
     const selection = again && this.state.selection && exists(found, this.state.selection) ? this.state.selection : null
     this.put({
-      reading: false, choosing: false, failure: null, design: { ref, turn, sha256, index: found }, selection, related: related(found, selection), finding: null,
+      reading: false, choosing: this.elsewhere, failure: null, design: { ref, turn, sha256, index: found }, selection, related: related(found, selection), finding: null,
       focus: again && this.state.focus !== null && found.components.has(this.state.focus) ? this.state.focus : null, ...(again ? {} : { hidden: NONE, explode: 0, zoom: 1 }),
     })
     this.findWanted()

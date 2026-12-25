@@ -120,6 +120,18 @@ test('the file of the project changes: it is said, and opening it again keeps wh
   assert.equal(changed(s.state), false)
 })
 
+test('«Open another», asked for while one is being opened again: what ends does not take one away from there', async () => {
+  const { s, open } = bench()
+  await open(MINE)
+  const before = s.state.design
+  void s.openDesign(MINE)
+  s.choose(true)
+  await until(() => s.state.design !== before, 'the design')
+  assert.equal(s.state.choosing, true)
+  await open()
+  assert.equal(s.state.choosing, false)
+})
+
 test('come in from the card of a component: it is chosen as soon as a design that has it is open', async () => {
   const { s, open } = bench()
   s.enter('knee_motor')

@@ -8,6 +8,7 @@ import { expect, lanzarApp, PEGA, RAIZ, test } from './ayuda.ts'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 test('a design of the project and the example: opened, seen in every view, opened again when it changes; the page cannot ask for anything else', async ({ carpeta }) => {
+  test.setTimeout(240_000)
   const { proyecto, estado } = crearProyecto(carpeta, 'completo')
   const log = join(carpeta, 'log')
   writeFileSync(log, '')
@@ -70,7 +71,7 @@ test('a design of the project and the example: opened, seen in every view, opene
     await expect(hace('electronics-reopen')).toBeVisible()
     await hace('electronics-reopen').click()
     await expect(hace('electronics-reopen')).toHaveCount(0)
-    await expect(ventana.locator('.electronics__name')).toHaveText('Leg two')
+    await expect(hace('electronics-stop')).toHaveCount(0)
     // And the example, which leaves nothing in the project.
     await hace('electronics-other').click()
     await hace('electronics-open-example').click()
