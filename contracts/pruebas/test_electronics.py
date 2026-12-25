@@ -16,12 +16,6 @@ TYPES = ROOT / "app" / "src" / "electronics" / "types.ts"
 LIBRARY = ROOT / "workers" / "talos_trabajadores" / "electronics" / "library"
 
 
-# Fields that a design or a part may bring and the page does not read yet: it leaves them out and draws the rest (`obj`, in read.ts). Only what
-# may be missing can be here. They go out of here when types.ts has them.
-NOT_IN_THE_PAGE = {"Figure": {"at"}, "Pin": {"at"}, "Link": {"one_way"}, "Part": {"own_switches", "shared_limits"}, "electrical": {"efficiency", "linear"},
-                   "sources": {"revision", "kind"}}
-
-
 def schema(name: str) -> dict:
     return json.loads((CONTRACTS / f"{name}.schema.json").read_text(encoding="utf-8"))
 
@@ -66,7 +60,8 @@ class SameAsTheTypes(unittest.TestCase):
         d, p, o = self.design, self.part, self.opened
         return {"Design": d, "Component": d["$defs"]["component"], "Net": d["$defs"]["net"], "Wire": d["$defs"]["wire"], "Part": p, "Figure": p["$defs"]["figure"],
                 "Pin": p["$defs"]["pin"], "Placed": p["$defs"]["placed"], "Connector": p["$defs"]["connector"], "Device": p["properties"]["devices"]["items"],
-                "Link": p["properties"]["links"]["items"], "Opened": o, "Check": o["$defs"]["check"], "Finding": o["$defs"]["check"]["properties"]["findings"]["items"]}
+                "Link": p["properties"]["links"]["items"], "Source": p["properties"]["sources"]["items"], "Opened": o,
+                "Check": o["$defs"]["check"], "Finding": o["$defs"]["check"]["properties"]["findings"]["items"]}
 
     def test_the_schemas_are_schemas(self):
         for s in (self.design, self.part, self.opened):
@@ -79,15 +74,9 @@ class SameAsTheTypes(unittest.TestCase):
     def test_the_same_fields_and_the_same_needed(self):
         for name, s in self.places().items():
             with self.subTest(name):
-                self.assertEqual(set(s["properties"]) - (NOT_IN_THE_PAGE.get(name, set()) - set(self.types[name])), set(self.types[name]))
+                self.assertEqual(set(s["properties"]), set(self.types[name]))
                 self.assertEqual(set(s["required"]), {f for f, (loose, _) in self.types[name].items() if not loose})
                 self.assertFalse(s["additionalProperties"])
-
-    def test_what_the_page_does_not_read_yet_may_be_missing(self):
-        part = self.part["properties"]
-        for name, s in {**self.places(), "electrical": part["electrical"], "sources": part["sources"]["items"]}.items():
-            with self.subTest(name):
-                self.assertLessEqual(NOT_IN_THE_PAGE.get(name, set()), set(s["properties"]) - set(s["required"]))
 
     def test_what_may_be_null_is_the_same(self):
         for name, s in self.places().items():
@@ -105,6 +94,7 @@ class SameAsTheTypes(unittest.TestCase):
         self.assertEqual(set(p["pin"]["properties"]["type"]["enum"]), words(t["PinType"]))
         self.assertEqual(set(self.part["properties"]["kind"]["enum"]), words(t["Part"]["kind"][1]))
         self.assertEqual(set(p["placed"]["properties"]["side"]["enum"]), words(t["Placed"]["side"][1]))
+        self.assertEqual(set(self.part["properties"]["sources"]["items"]["properties"]["kind"]["enum"]), words(t["Source"]["kind"][1]))
         self.assertEqual(set(o["findings"]["items"]["properties"]["level"]["enum"]), words(t["Level"]))
         self.assertEqual(set(o["findings"]["items"]["properties"]["at"]["items"]["properties"]["kind"]["enum"]), words(t["Selection"]))
         self.assertEqual({s["properties"]["kind"]["const"] for s in self.part["properties"]["shapes"]["items"]["oneOf"]}, words(t["Shape"]))
@@ -119,13 +109,14 @@ class SameAsTheTypes(unittest.TestCase):
                 flat = re.sub(r"\{[^{}]*\}", "·", flat, count=1)
             return set(re.findall(r"(\w+)\??:", flat)), set(re.findall(r"(\w+)\?:", flat))
         t, part = self.types, self.part["properties"]
+        shared, limits = part["shared_limits"]["items"], t["Part"]["shared_limits"]
         for place, kind in ((part["drawn"], t["Part"]["drawn"]), (body(part["board"]), t["Part"]["board"]), (part["banks"]["items"], t["Part"]["banks"]),
-                            (part["electrical"], t["Part"]["electrical"]), (part["sources"]["items"], t["Part"]["sources"]),
+                            (part["electrical"], t["Part"]["electrical"]), (part["own_switches"]["items"], t["Part"]["own_switches"]),
+                            (shared, limits), (shared["properties"]["raised"], ("", "{" + limits[1].split("{", 2)[2])),
                             (self.design["properties"]["cables"]["items"], t["Design"]["cables"]), (self.opened["properties"]["mechanics"]["items"], t["Opened"]["mechanics"])):
             with self.subTest(kind[1][:60]):
                 every, loose = names(kind[1])
-                waiting = NOT_IN_THE_PAGE["electrical"] | NOT_IN_THE_PAGE["sources"] if place in (part["electrical"], part["sources"]["items"]) else set()
-                self.assertEqual(set(place["properties"]) - (waiting - every), every)
+                self.assertEqual(set(place["properties"]), every)
                 self.assertEqual(set(place["required"]), every - loose)
 
     def test_shared_definitions_are_the_same(self):
