@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
+SIGNALS = ("gpio", "pwm", "i2c", "spi", "uart", "servo", "control")   # lines whose voltage is that of a 1
 PASSES = ("fuse", "switch", "estop", "distribution", "connector")  # what goes in comes out: its links join the way in with the way out
 EFFICIENCY = 0.85                                                   # of a regulator, where nobody says it: ours
 
@@ -127,19 +128,30 @@ class Circuit:
         """Whether voltage gets to it from something that has it, and not only from a fuse with nothing before it."""
         return any(not self.passes(p) for n in self._before(net) for p in self.feeders(n))
 
+    def _gives(self, pin: str) -> tuple | None:
+        """(least, most) this pin gives of itself."""
+        figures, level = self.part[pin.split(":")[0]]["electrical"], self.pin[pin]["level_v"]
+        both = (figures["supply_min_v"]["value"], figures["supply_max_v"]["value"]) if self.kind(pin) == "battery" else (level, level)
+        return None if None in both else both
+
+    def given(self, net: str) -> tuple[tuple | None, list]:
+        """((least, most) volts that what feeds this line gives it, whatever the design says; the pins that do). None if it is not known of all."""
+        function = self.nets[net]["function"]
+        if function == "ground":
+            return (0.0, 0.0), []
+        if function == "power":
+            by = [p for n in self._before(net) for p in self.feeders(n) if not self.passes(p)]
+        else:
+            by = [p for p in self.nets[net]["pins"] if function in SIGNALS and self.type[p] in ("out", "bidir", "open_drain", "power_out")]
+        ranges = [self._gives(p) for p in by]
+        return (min(r[0] for r in ranges), max(r[1] for r in ranges)) if ranges and None not in ranges else None, by
+
     def volts(self, net: str) -> tuple | None:
         """(least, most) this line may have: that of what feeds it, or what the design says if nobody does."""
         if net not in self._volts:
             ranges = []
             for n in self._before(net):
-                known = []
-                for p in self.feeders(n):
-                    figures, level = self.part[p.split(":")[0]]["electrical"], self.pin[p]["level_v"]
-                    if self.kind(p) == "battery" and not self.passes(p):
-                        known.append((figures["supply_min_v"]["value"], figures["supply_max_v"]["value"]))
-                    elif not self.passes(p) and level is not None:
-                        known.append((level, level))
-                known = [r for r in known if None not in r]
+                known = [r for p in self.feeders(n) if not self.passes(p) and (r := self._gives(p))]
                 said = self.nets[n]["voltage_v"]
                 if not known and said is not None and not any(self.passes(p) for p in self.feeders(n)):
                     known = [(said, said)]

@@ -148,6 +148,7 @@
                 "enum": [
                   "no_common_ground",
                   "output_against_output",
+                  "bus_lines_crossed",
                   "uart_not_crossed",
                   "i2c_address_twice",
                   "i2c_no_pullup",
@@ -158,6 +159,7 @@
                   "servo_id_twice",
                   "level_too_high",
                   "supply_out_of_range",
+                  "voltage_differs",
                   "no_supply",
                   "supplies_in_parallel",
                   "too_much_current",
@@ -216,6 +218,7 @@
             "enum": [
               "no_common_ground",
               "output_against_output",
+              "bus_lines_crossed",
               "uart_not_crossed",
               "i2c_address_twice",
               "i2c_no_pullup",
@@ -226,6 +229,7 @@
               "servo_id_twice",
               "level_too_high",
               "supply_out_of_range",
+              "voltage_differs",
               "no_supply",
               "supplies_in_parallel",
               "too_much_current",

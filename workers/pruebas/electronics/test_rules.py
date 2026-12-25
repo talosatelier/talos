@@ -37,7 +37,84 @@ class EachRule(unittest.TestCase):
 
     def test_no_common_ground(self):
         self.b.off("can_l:J2.4", "can_l:J1.3")
-        self.breaks("no_common_ground", "can_l", "can_h_l")
+        found = self.breaks("no_common_ground", "can_l", "can_h_l")
+        self.assertEqual(len(found), 1)
+        self.assertEqual({a["id"] for a in found[0]["at"] if a["kind"] == "component"}, {"can_l"})
+
+    def without_ground(self, *who):
+        self.b.off(*(p for p in self.b.nets["gnd"]["pins"] if p.split(":")[0] in who))
+
+    def test_no_common_ground_names_the_one_that_is_missing(self):
+        """And not the seven that are on its lines."""
+        self.without_ground("knee_l")
+        found, = self.breaks("no_common_ground")
+        self.assertIn("«Driver de rodilla izquierda» no comparte la masa con los demás", found["text"]["es"])
+        self.assertEqual({(a["kind"], a["id"]) for a in found["at"]}, {("component", "knee_l"), ("net", "can_h_l"), ("net", "can_l_l"), ("net", "motors_l_b")})
+
+    def test_no_common_ground_of_two_that_are_missing(self):
+        self.without_ground("knee_l", "imu")
+        found = self.breaks("no_common_ground")
+        self.assertEqual([{a["id"] for a in f["at"] if a["kind"] == "component"} for f in found], [{"imu"}, {"knee_l"}])
+        self.assertIn("«Sensor inercial» no comparte la masa con «Ordenador»", found[0]["text"]["es"])
+
+    def test_no_common_ground_of_two_alike_names_both(self):
+        self.b = Bench(empty=True)
+        self.b.put("computer", "raspberry-pi-5")
+        self.b.put("imu", "adafruit-4754-bno085")
+        self.b.net("sda", "i2c", "computer:J8.3", "imu:CONN3.3")
+        found, = self.breaks("no_common_ground", "computer", "imu", "sda")
+        self.assertIn("comparten", found["text"]["es"])
+        self.b.net("gnd", "ground", "computer:J8.9", "imu:CONN3.1")
+        self.assertFalse(self.b.of("no_common_ground"))
+
+    def cross(self, a, b, who):
+        """The pins of a component go on each other's line, with their wires."""
+        lines = [self.b.nets[x]["pins"] for x in (a, b)]
+        mine = [[p for p in pins if p.startswith(f"{who}:")] for pins in lines]
+        other = dict(zip(mine[0] + mine[1], mine[1] + mine[0]))
+        for pins in lines:
+            pins[:] = [other.get(p, p) for p in pins]
+        for w in self.b.design["wires"]:
+            if w["net"] in (a, b):
+                w["from"], w["to"] = other.get(w["from"], w["from"]), other.get(w["to"], w["to"])
+
+    def test_bus_lines_crossed(self):
+        self.cross("can_h_l", "can_l_l", "knee_l")
+        found, = self.breaks("bus_lines_crossed", "can_h_l", "can_l_l", "knee_l:CAN1.1", "knee_l:CAN_DBG1.2")
+        self.assertEqual({a["id"].split(":")[0] for a in found["at"] if a["kind"] == "pin"}, {"knee_l"})
+        self.assertIn("en «Driver de rodilla izquierda»: en «CAN_H», CAN_", found["text"]["es"])
+
+    def test_bus_lines_crossed_of_two_names_both(self):
+        for a, b, who, other in (("sda", "scl", "imu", "computer"), ("usb_m_l", "usb_p_l", "can_l", "computer")):
+            with self.subTest(a):
+                self.b = Bench()
+                self.cross(a, b, who)
+                found, = self.breaks("bus_lines_crossed", a, b)
+                self.assertEqual({x["id"].split(":")[0] for x in found["at"] if x["kind"] == "pin"}, {who, other})
+
+    def test_bus_lines_crossed_on_spi(self):
+        self.on_spi(24)
+        self.assertFalse(self.b.of("bus_lines_crossed"))
+        self.b.nets["sck"]["pins"][0] = "computer:J8.19"            # MOSI
+        self.breaks("bus_lines_crossed", "sck", "computer:J8.19", "spi_0:JP1.4")
+
+    def test_bus_lines_crossed_past_a_plug(self):
+        """Its pins do not say what they are: the line goes on through it."""
+        end = self.b.parts["can-terminator-ph3"]
+        self.b.parts["plug"] = {**end, "id": "plug", "pins": [{**p, "role": None} for p in end["pins"]],
+                                "links": [{"id": "A", "function": "i2c", "level_v": None, "pins": ["P1.1", "P1.2"]}]}
+        self.b.put("plug", "plug")
+        self.b.off("imu:CONN3.3", "imu:CONN3.4")
+        self.b.nets["sda"]["pins"].append("plug:P1.1")
+        self.b.net("after", "i2c", "plug:P1.2", "imu:CONN3.3")
+        self.assertFalse(self.b.of("bus_lines_crossed"))
+        self.b.nets["after"]["pins"][1] = "imu:CONN3.4"
+        self.breaks("bus_lines_crossed", "sda", "after")
+
+    def test_a_uart_that_is_crossed_is_right(self):
+        self.b.put("second", "raspberry-pi-zero-2-w")
+        self.b.net("line", "uart", "computer:J8.8", "second:J8.10")
+        self.assertFalse(self.b.of("bus_lines_crossed"))
 
     def test_output_against_output(self):
         self.b.put("second", "raspberry-pi-zero-2-w")
@@ -187,6 +264,42 @@ class EachRule(unittest.TestCase):
         self.b.parts["tattu-funfly-6s-1300"]["electrical"]["supply_max_v"]["value"] = 33.6
         found = self.breaks("supply_out_of_range")
         self.assertEqual(sorted(a["id"].split(":")[0] for f in found for a in f["at"] if a["kind"] == "pin"), ["logic_fuse", "main_fuse", "switch"])
+
+    def test_voltage_differs(self):
+        self.b.nets["5v"]["voltage_v"] = 12
+        found, = self.breaks("voltage_differs", "5v", "regulator:J1.1")
+        self.assertIn("«5V» dice 12 V, y lo que da «Regulador de 5 V» es 5 V", found["text"]["es"])
+
+    def test_voltage_differs_of_a_battery_also_after_its_fuse(self):
+        low, high = (self.b.parts["tattu-funfly-6s-1300"]["electrical"][k]["value"] for k in ("supply_min_v", "supply_max_v"))
+        for net in ("bat", "bat_motors", "logic_on", "motors_l_b"):
+            for volts, right in ((low, True), (high, True), (24, True), (60, False), (low - 0.2, False), (high + 0.2, False)):
+                with self.subTest(net, volts=volts):
+                    self.b.nets[net]["voltage_v"] = volts
+                    self.assertEqual(self.b.lit("voltage_differs"), set() if right else {net, "battery:XT60.1"})
+            self.b.nets[net]["voltage_v"] = None
+            self.assertFalse(self.b.of("voltage_differs"))
+
+    def test_voltage_differs_of_one_figure_is_within_5_percent(self):
+        for volts, right in ((4.75, True), (5.25, True), (4.7, False), (5.3, False)):
+            with self.subTest(volts):
+                self.b.nets["5v"]["voltage_v"] = volts
+                self.assertEqual(not self.b.of("voltage_differs"), right)
+
+    def test_voltage_differs_of_a_signal_and_a_ground(self):
+        self.b.put("second", "raspberry-pi-zero-2-w")
+        self.b.net("line", "uart", "computer:J8.8", "second:J8.10", volts=3.3)
+        self.assertFalse(self.b.of("voltage_differs"))
+        self.b.nets["line"]["voltage_v"] = 5
+        self.breaks("voltage_differs", "line", "computer:J8.8")
+        self.b.nets["line"]["voltage_v"], self.b.nets["gnd"]["voltage_v"] = 3.3, 5
+        self.breaks("voltage_differs", "gnd")
+
+    def test_not_checkable_when_what_feeds_does_not_say_its_voltage(self):
+        next(p for p in self.b.parts["pololu-4091-d36v50f5"]["pins"] if p["id"] == "J1.1")["level_v"] = None
+        self.b.nets["5v"]["voltage_v"] = 12
+        self.assertFalse(self.b.of("voltage_differs"))
+        self.assertTrue(any("only what the design says" in f["text"]["en"] for f in self.breaks("not_checkable", "5v", "sda", level="info")))
 
     def test_no_supply(self):
         self.b.off("logic_fuse:IN.1")

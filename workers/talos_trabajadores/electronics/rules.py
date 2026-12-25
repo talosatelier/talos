@@ -18,6 +18,8 @@ CAUTIOUS = {8: 44, 10: 33, 12: 25, 14: 19, 16: 13, 18: 9.2, 20: 6.5, 22: 4.5, 24
 SHORT_BUS_MM = 500                                                  # up to here a CAN bus works with one end terminated (docs of moteus)
 CONTACTS = ("switch", "estop")                                      # their `max_a` is what they break
 SOURCES = ("battery", "regulator", *PASSES)                          # their `max_a` is what they give or let through, not what they take
+BUSES = {"CAN": ("canh", "canl"), "I2C": ("sda", "scl"), "USB": ("dp", "dm"), "SPI": ("sck", "mosi", "miso", "cs")}     # the lines of each one
+CALLED = {"canh": "CAN_H", "canl": "CAN_L", "dp": "D+", "dm": "D-"}  # the others, in capitals
 ALL = []
 
 
@@ -62,21 +64,35 @@ def no_common_ground(c: Circuit):
         joined = {owner(p) for p in n["pins"] if c.pin[p]["function"] == "ground"}
         if joined:
             ground.join(sorted(joined))
-    apart = defaultdict(list)
+    size, near, mixed = defaultdict(int), Joined(), []
+    for x in has:
+        size[ground.of(x)] += 1
     for n in c.nets.values():
-        if n["function"] in ("ground", "phase"):
-            continue
-        groups = defaultdict(list)
-        for x in sorted({owner(p) for p in n["pins"]} & has):
-            groups[ground.of(x)].append(x)
+        groups = {ground.of(x) for x in {owner(p) for p in n["pins"]} & has} if n["function"] not in ("ground", "phase") else ()
         if len(groups) > 1:
-            apart[frozenset(groups)].append((n, [x for g in groups.values() for x in g]))
-    for lines in apart.values():
-        who = sorted({x for _, xs in lines for x in xs})
-        (en, es), names = both([c.name(x) for x in who]), ", ".join(n["name"] for n, _ in lines)
-        yield found(f"{en} share {names} and not the ground: without it, neither knows what voltage the other means. Join their GND pins.",
-                    f"{es} comparten {names} y no la masa: sin ella, ninguno sabe qué voltaje quiere decir el otro. Une sus patillas GND.",
-                    *(("net", n["id"]) for n, _ in lines), *(("component", x) for x in who))
+            near.join(sorted(groups))
+            mixed.append((n, groups))
+    for some in {near.of(g): 0 for _, groups in mixed for g in sorted(groups)}:
+        lines = [(n, groups) for n, groups in mixed if near.of(min(groups)) == some]
+        there = {g for _, groups in lines for g in groups}
+        most = max(size[g] for g in there)
+        main = [g for g in there if size[g] == most]                # the one that is missing is not in the biggest ground; if none is, all are said
+        for lone in [there] if len(main) > 1 else [{g} for g in sorted(there - set(main))]:
+            shared = [n for n, groups in lines if groups & lone]
+            on = sorted({owner(p) for n in shared for p in n["pins"]} & has)
+            who, others = [x for x in on if ground.of(x) in lone], [x for x in on if ground.of(x) not in lone]
+            (en, es), names = both([c.name(x) for x in who]), ", ".join(f"«{n['name']}»" for n in shared)
+            light = (*(("component", x) for x in who), *(("net", n["id"]) for n in shared))
+            if not others:
+                yield found(f"{en} share {names} and not the ground: without it, neither knows what voltage the other means. Join their GND pins.",
+                            f"{es} comparten {names} y no la masa: sin ella, ninguno sabe qué voltaje quiere decir el otro. Une sus patillas GND.", *light)
+                continue
+            rest, rest_es = both([c.name(x) for x in others]) if len(others) < 4 else ("the others", "los demás")
+            one = len(who) == 1
+            yield found(f"{en} {'does' if one else 'do'} not share the ground with {rest}, and they are together on {names}: without it, neither side knows "
+                        f"what voltage the other means. Join {'its GND pin' if one else 'their GND pins'} to the ground.",
+                        f"{es} no {'comparte' if one else 'comparten'} la masa con {rest_es}, y van juntos en {names}: sin ella, ninguno de los dos lados sabe "
+                        f"qué voltaje quiere decir el otro. Une {'su patilla' if one else 'sus patillas'} GND a la masa.", *light)
 
 
 @rule("error")
@@ -92,6 +108,36 @@ def output_against_output(c: Circuit):
                         + ("The TX of each one goes to the RX of the other." if tx else "Leave only one output on this line."),
                         f"Las salidas de {es} están unidas en «{c.nets[nets[0]]['name']}»: cuando una dice 1 y la otra 0, se pelean y se pueden quemar. "
                         + ("La TX de cada una va a la RX de la otra." if tx else "Deja una sola salida en esta línea."), *(("pin", p) for p in outs))
+
+
+@rule("error")
+def bus_lines_crossed(c: Circuit):
+    from .circuit import Joined
+    line = Joined()                                                 # a line goes on through the pins that do not say what they are, those of a plug
+    for pins in c.with_rail.values():
+        nets = [n for p in pins if c.pin[p]["role"] is None for n in c.on.get(p, ()) if c.nets[n]["function"] not in ("power", "ground")]
+        if nets:
+            line.join(nets)
+    one, crossed = defaultdict(list), defaultdict(list)
+    for n in c.nets:
+        one[line.of(n)].append(n)
+    for nets in one.values():
+        for bus, roles in BUSES.items():
+            pins = {r: [p for p, x in c.pins_of(nets) if x["role"] == r] for r in roles}
+            who = {r: {owner(p) for p in ps} for r, ps in pins.items() if ps}
+            if len(who) > 1:
+                most = max(len(xs) for xs in who.values())
+                kept = [r for r, xs in who.items() if len(xs) == most]
+                odd = [r for r in who if r not in kept] or kept     # one against one: nobody knows which of the two is wrong
+                crossed[bus, frozenset(x for r in odd for x in who[r])].append((nets, list(who), [p for r in odd for p in pins[r]]))
+    for (bus, who), lines in crossed.items():
+        en, es = both([c.name(x) for x in sorted(who)])
+        joined = [(c.nets[nets[0]]["name"], *([CALLED.get(r, r.upper()) for r in roles])) for nets, roles, _ in lines]
+        said = ", ".join(f"on «{name}», {' with '.join(roles)}" for name, *roles in joined)
+        said_es = ", ".join(f"en «{name}», {' con '.join(roles)}" for name, *roles in joined)
+        yield found(f"The {bus} lines are crossed at {en}: {said}. Each one goes only to its own.",
+                    f"Las líneas {bus} están cruzadas en {es}: {said_es}. Cada una va solo con la suya.",
+                    *(("pin", p) for _, _, pins in lines for p in pins), *(("net", n) for nets, _, _ in lines for n in nets))
 
 
 @rule("error")
@@ -273,6 +319,26 @@ def supply_out_of_range(c: Circuit):
             elif low is not None and volts[0] < low - 0.05:
                 yield found(f"{en} gets {gets} and needs at least {low:g} V: it would go off or not start.",
                             f"A {es} le llegan {gets_es} y necesita al menos {low:g} V: se apagaría o no arrancaría.", ("pin", p), ("net", n["id"]))
+
+
+@rule("error")
+def voltage_differs(c: Circuit):
+    for n in c.nets.values():
+        said, (gives, by) = n["voltage_v"], c.given(n["id"])
+        if said is None or gives is None:
+            continue
+        low, high = gives
+        loose = 0.05 * high if low == high else 0.05                # one figure is taken with 5 % (ours); the range of a battery, as it is
+        if low - loose - 1e-9 <= said <= high + loose + 1e-9:
+            continue
+        gives_en = f"{low:g} V" if low == high else f"{low:g} to {high:g} V"
+        light = (("net", n["id"]), *(("pin", p) for p in by))
+        if n["function"] == "ground":
+            yield found(f"«{n['name']}» is a ground and says {said:g} V: a ground is 0 V.", f"«{n['name']}» es una masa y dice {said:g} V: una masa es 0 V.", *light)
+            continue
+        en, es = both([c.name(x) for x in dict.fromkeys(owner(p) for p in by)])
+        yield found(f"«{n['name']}» says {said:g} V, and what {en} gives is {gives_en}. Write what it gives, or change what feeds it.",
+                    f"«{n['name']}» dice {said:g} V, y lo que da {es} es {gives_en.replace(' to ', ' a ')}. Escribe lo que da, o cambia lo que la alimenta.", *light)
 
 
 @rule("error")
@@ -459,6 +525,12 @@ def not_checkable(c: Circuit):
         yield found("The voltage of " + ", ".join(f"«{n['name']}»" for n in unfed) + " is not known: it has not been checked against what each one takes.",
                     "No se sabe el voltaje de " + ", ".join(f"«{n['name']}»" for n in unfed) + ": no se ha comprobado con lo que aguanta cada uno.",
                     *(("net", n["id"]) for n in unfed))
+    only_said = [n for n in c.nets.values() if n["voltage_v"] is not None and c.given(n["id"])[0] is None
+                 and (n["function"] != "power" or c.fed(n["id"]))]
+    if only_said:
+        yield found("The voltage of " + ", ".join(f"«{n['name']}»" for n in only_said) + " is only what the design says: that of what gives it is not known.",
+                    "El voltaje de " + ", ".join(f"«{n['name']}»" for n in only_said) + " es solo lo que dice el diseño: no se sabe el de lo que lo da.",
+                    *(("net", n["id"]) for n in only_said))
     tangled = [n for n in c.nets.values() if n["function"] == "power" and c.wires_of([n["id"]]) and c.fed(n["id"]) and not c.carried(n["id"])]
     if tangled:
         yield found("How much current each wire of " + ", ".join(f"«{n['name']}»" for n in tangled) + " carries has not been worked out: they close a ring, or more than one thing feeds it.",

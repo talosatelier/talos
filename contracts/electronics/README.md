@@ -84,12 +84,15 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 - **I2C**: `pullup_ohm`, those the board has. A part with `addresses: []` is the one that asks (a computer), and has none.
 - **`servo_id`** in the `settings` of a component: its identifier on a `servo` or `rs485` bus, from 0 to 253. That of a DYNAMIXEL goes up to 252 and leaves the
   factory as 1 ([ROBOTIS](https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/)): of servos that share a bus and do not say it, `not_checkable` does.
-- **`voltage_v`** of a line is what its author says. It is only used if what feeds the line does not say it.
+- **`voltage_v`** of a line is what its author says. It is only used if what feeds the line does not say it; if it does, the two have to agree
+  (`voltage_differs`): within its range, that of a battery; within 5 % (ours), that of one figure. That of a signal is that of its 1, and that of a ground, 0. Where it is not known what gives it, such as an I2C
+  line, whose voltage is that of its pull-ups, `not_checkable` says that it is only the word of its author.
 
 | Rule | What it finds |
 |---|---|
-| `no_common_ground` | two parts that share a line and not the ground |
+| `no_common_ground` | a part that shares a line with others and not their ground: the one, or ones, out of the biggest ground there is on its lines. If there is no biggest one, all |
 | `output_against_output` | two outputs on one line |
+| `bus_lines_crossed` | on one line, pins with a different `role` of the same bus: `canh` and `canl`, `sda` and `scl`, `dp` and `dm`, or two of `sck`, `mosi`, `miso` and `cs`. Pins without a `role`, such as those of an RS485, are not looked at |
 | `uart_not_crossed` | a line where all listen and nobody talks |
 | `i2c_address_twice`, `i2c_no_pullup` | two with the same address; a bus with no pull-up |
 | `spi_cs_shared`, `spi_no_cs` | two with the same chip select; one that nobody can choose |
@@ -98,6 +101,7 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 | `servo_id_twice` | two servos with the same `servo_id` on one `servo` or `rs485` bus |
 | `level_too_high` | a signal with more voltage than a pin takes |
 | `supply_out_of_range` | a supply under or over what a part takes; also over what a fuse or a contact can cut |
+| `voltage_differs` | a line whose `voltage_v` is not what feeds it gives |
 | `no_supply` | a supply line that nothing gives voltage to. Only the first of those that hang from it |
 | `supplies_in_parallel` | two that feed the same line |
 | `too_much_current` | a branch that may ask for more than what feeds it gives, or than a wire takes; a `warning` if it is over a cautious table |
