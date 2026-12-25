@@ -271,7 +271,7 @@ test('cutting it from a sheet is offered beside what stops a vise with no hold o
   const real = spacer()
   assert.equal(whyNoFiles(real), 'blocked')
   assert.equal(tabsWayOut(real), real.notices[0])
-  assert.match(tabsWayOut(real)!.text.es, /sácala de una plancha con puentes/)
+  assert.match(tabsWayOut(real)!.text.es, /Sácala de una plancha con puentes/)
   assert.equal(tabsWayOut(spacer((p) => { p.notices[0].code = 'short_grip' }))?.code, 'short_grip')
   // In two setups, once: under the last of them.
   const twice = spacer((p) => { p.notices.push({ ...p.notices[0] }) })
