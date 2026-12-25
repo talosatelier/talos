@@ -1,5 +1,6 @@
 // The plan on screen (src/machining/PlanView.tsx): its operations, the viewer, the values changed by hand, «Simulate» and «Export».
 import type { Page } from '@playwright/test'
+import { realSpacer } from '../machining-plan.mjs'
 import { expect, test, trasPrimeraImagen } from './ayuda.ts'
 import { comoElBoceto } from './como-el-boceto.ts'
 import { abrirContraMalo, borrarCarpeta, dormir, respuestasBase } from './malo.ts'
@@ -663,6 +664,163 @@ test('an error in what the plan says: no files, said once, and also if the progr
     plan.gcode.blocked = [grip.text]
   })
 })
+
+test('a round part in the vise gives no files: beside why, one press cuts it from a sheet with tabs, also with the keyboard', async ({ page, vigilancia }) => {
+  void vigilancia
+  const b = await respuestasBase()
+  const server = await putMachiningBridge(page)
+  const real = realSpacer()
+  server.plans.set(real.plan.id, real)
+  const a = await abrirContraMalo(page, { r: comoElBoceto(b.r) })
+  try {
+    await trasPrimeraImagen(page)
+    await hace(page, 'machining').click()
+    await page.locator(`[data-machining-plans] [data-plan="${real.plan.id}"]`).click()
+    await step(page, 'export').click()
+    await expect(page.locator('[data-plan-no-files="blocked"]')).toBeVisible()
+    const why = page.locator('[data-plan-danger="round_outline"]')
+    const way = hace(page, 'plan-cut-from-sheet')
+    await expect(way).toHaveCount(1)
+    await expect(way).toHaveText('Sacarla de una plancha con puentes')
+    await expect(way).toHaveAccessibleDescription(/^En el montaje 2 las mordazas casi no tocan caras planas/)
+    // Right under what it puts right, and over the safety list.
+    const [over, it, under] = await Promise.all([why, way, page.locator('[data-plan-safety]')].map(async (x) => (await x.boundingBox())!))
+    expect(it!.y).toBeGreaterThanOrEqual(over!.y + over!.height)
+    expect(it!.y - over!.y - over!.height).toBeLessThan(12)
+    expect(it!.y + it!.height).toBeLessThan(under!.y)
+    // Until it is pressed, nothing is asked for.
+    expect((await onMachining(page, (s) => s.asked)).filter((x) => x.do === 'plan')).toEqual([])
+    await dormir(500)
+    await way.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-plan-file]')).not.toHaveCount(0)
+    await expect(page.locator('[data-plan-no-files]')).toHaveCount(0)
+    await expect(way).toHaveCount(0)
+    await expect(page.locator('[data-machining="export"] .machining__body'), 'the keyboard stays in the step').toBeFocused()
+    const asked = (await onMachining(page, (s) => s.asked)).filter((x) => x.do === 'plan')
+    expect(asked.map((x) => [x.holding, x.material, x.machine.name, x.part.id])).toEqual([['tabs', 'pom', '3018', 'spacer.step']])
+    await step(page, 'tools').click()
+    await expect(page.getByRole('radio', { name: /Puentes/ })).toBeChecked()
+  } finally {
+    await a.cerrar()
+    borrarCarpeta(b.carpeta)
+  }
+})
+
+for (const lang of ['es', 'en'] as const) {
+  test.describe(`what the part comes from, ${lang}`, () => {
+    test.use({ locale: lang === 'es' ? 'es-ES' : 'en-US' })
+    const says = {
+      es: { sheet: 'Sale de una plancha de 86,5 × 66 × 14 mm, sujeta con puentes.', hold: 'Sujeta la plancha como dice el montaje 1.', block: 'Sujeta el bloque como dice el montaje 1.', others: [/^Bridas/, /^Mordaza/], tabs: /^Puentes/ },
+      en: { sheet: 'It comes from a sheet of 86.5 × 66 × 14 mm, held with tabs.', hold: 'Hold the sheet as setup 1 says.', block: 'Hold the block as setup 1 says.', others: [/^Clamps/, /^Vise/], tabs: /^Tabs/ },
+    }[lang]
+    test('held with tabs, «Export» says that it is a sheet and its size, before anything of the files; held otherwise, a block', async ({ page, vigilancia }) => {
+      void vigilancia
+      await withPlan(page, 'clean', async () => {
+        const line = page.locator('[data-plan-sheet]')
+        const first = page.locator('[data-plan-before]').first()
+        const heldBy = async (name: RegExp) => {
+          await step(page, 'tools').click()
+          await page.getByRole('radio', { name }).check()
+          await step(page, 'generate').click()
+          await expect(page.locator('[data-machining-bar="outdated"]')).toBeVisible()
+          await generate(page)
+          await expect(page.locator('[data-machining-bar="outdated"]')).toHaveCount(0)
+          await step(page, 'export').click()
+          await expect(first).toBeVisible()
+        }
+        await step(page, 'export').click()
+        await expect(first).toContainText(says.block)
+        await expect(line).toHaveCount(0)
+        await heldBy(says.tabs)
+        await expect(line).toHaveText(says.sheet)
+        await expect(first).toContainText(says.hold)
+        await expect(first).not.toContainText(says.block)
+        const [title, it, order] = await Promise.all([page.locator('.plan-export__what h3').first(), line, page.locator('[data-plan-changes-by]')].map(async (x) => (await x.boundingBox())!))
+        expect(it!.y).toBeGreaterThanOrEqual(title!.y + title!.height)
+        expect(it!.y + it!.height).toBeLessThanOrEqual(order!.y)
+        for (const other of says.others) {
+          await heldBy(other)
+          await expect(line).toHaveCount(0)
+          await expect(first).toContainText(says.block)
+        }
+      }, (plan) => { plan.setups[0].stock_mm = [86.5, 66, 14] })
+    })
+  })
+}
+
+test('a sheet that gives no files is not said to be where the part comes from', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    await step(page, 'export').click()
+    await expect(page.locator('[data-plan-no-files="blocked"]')).toBeVisible()
+    await expect(page.locator('.plan-export__what')).toContainText('Ninguno.')
+    await expect(page.locator('[data-plan-sheet]')).toHaveCount(0)
+  }, (plan) => {
+    plan.request.holding = 'tabs'
+    plan.gcode = { ...plan.gcode, blocked: [{ en: 'It does not fit.', es: 'No cabe.' }], files: [] }
+  })
+})
+
+test('cutting it from a sheet drops the values changed by hand, and says so first; with another holding put, it is not offered', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    await step(page, 'export').click()
+    const way = hace(page, 'plan-cut-from-sheet')
+    await expect(way).toBeVisible()
+    await expect(page.locator('[data-plan-drops]')).toHaveCount(0)
+    await step(page, 'generate').click()
+    await op(page, 's1-rough-1').click()
+    await page.locator('[data-campo="rpm"]').fill('14000')
+    await page.locator('[data-campo="rpm"]').press('Enter')
+    await step(page, 'export').click()
+    await expect(page.locator('[data-plan-drops]')).toHaveText('Al generar otra vez, los valores cambiados a mano se pierden.')
+    await expect(way).toHaveAccessibleDescription(/casi no tocan caras planas.* los valores cambiados a mano se pierden\.$/)
+    await step(page, 'tools').click()
+    await page.getByRole('radio', { name: /Bridas/ }).check()
+    await step(page, 'export').click()
+    await expect(page.locator('[data-machining-bar="outdated"]')).toBeVisible()
+    await expect(way).toHaveCount(0)
+  }, (plan) => {
+    const { plan: real } = realSpacer()
+    plan.notices.push(...real.notices)
+    plan.gcode.blocked = real.gcode.blocked
+  })
+})
+
+for (const width of [1440, 1100]) {
+  test.describe(`the last thing before each file, ${width}`, () => {
+    test.use({ viewport: { width, height: 900 } })
+    test('its number is level with the first line of the box of the Z', async ({ page, vigilancia }) => {
+      void vigilancia
+      await withPlan(page, 'clean', async () => {
+        await step(page, 'export').click()
+        await expect(page.locator('.plan-files__touch')).not.toHaveCount(0)
+        const levels = await page.locator('.plan-files__touch').evaluateAll((all) => all.map((li) => {
+          const box = li.querySelector('.plan-touch')!
+          // Where the number is written: an empty mark in its place takes its base line.
+          const mark = document.createElement('span')
+          mark.style.cssText = 'display:inline-block;width:0;height:0'
+          const line = box.querySelector('.plan-text')!
+          line.prepend(mark)
+          const text = mark.getBoundingClientRect().bottom
+          mark.remove()
+          const number = document.createElement('span')
+          number.textContent = '5. '
+          number.style.cssText = 'flex:none'
+          const base = document.createElement('span')
+          base.style.cssText = 'display:inline-block;width:0;height:0'
+          number.append(base)
+          li.prepend(number)
+          const own = base.getBoundingClientRect().bottom
+          number.remove()
+          return Math.abs(own - text)
+        }))
+        expect(Math.max(...levels), levels.join(' ')).toBeLessThan(1)
+      })
+    })
+  })
+}
 
 test('a number is the same in every box: «8.000» rpm is eight thousand; what is not clear is not guessed; the limits told are taken', async ({ page, vigilancia }) => {
   void vigilancia

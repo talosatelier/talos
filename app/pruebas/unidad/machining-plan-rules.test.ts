@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { readPlan } from '../../src/machining/read.ts'
-import { axisNumber, beforeCutting, beforeFile, begins, changeInto, checksInOrder, dryRunLift, dryRuns, dryZ, FAR_MM, fieldOf, inRuns, judge, limitsBehind, dangers, neighbour, runOrder, runs, saidApart, toneOf, toolChanges, toolsIn, touchOff, whyNoFiles, zToWrite } from '../../src/machining/plan-rules.ts'
+import { axisNumber, beforeCutting, beforeFile, begins, changeInto, checksInOrder, dryRunLift, dryRuns, dryZ, FAR_MM, fieldOf, inRuns, judge, limitsBehind, dangers, neighbour, runOrder, runs, saidApart, sheetOf, tabsWayOut, toneOf, toolChanges, toolsIn, touchOff, whyNoFiles, zToWrite } from '../../src/machining/plan-rules.ts'
 import { limitsShown } from '../../src/machining/wizard.ts'
 import type { Overrides, Plan } from '../../src/machining/types.ts'
-import { aRequest, planOf } from '../machining-plan.mjs'
+import { aRequest, planOf, realSpacer } from '../machining-plan.mjs'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const plan = (how: 'clean' | 'blocked' = 'clean', overrides: Overrides = {}, change: (p: any) => void = () => undefined): Plan => {
@@ -262,6 +262,26 @@ test('with an error in what the plan says there are no files, even if the progra
   assert.equal(whyNoFiles(plan('clean', {}, (p) => { p.operations[3].notices.push(said('dangerous_value', 'warning', 'x')) })), null)
 })
 
+test('cutting it from a sheet is offered beside what stops a vise with no hold of the part, and beside nothing else', () => {
+  const spacer = (change: (p: any) => void = () => undefined): Plan => {
+    const { plan: p } = realSpacer()
+    change(p)
+    return readPlan(p)
+  }
+  const real = spacer()
+  assert.equal(whyNoFiles(real), 'blocked')
+  assert.equal(tabsWayOut(real), real.notices[0])
+  assert.match(tabsWayOut(real)!.text.es, /sácala de una plancha con puentes/)
+  assert.equal(tabsWayOut(spacer((p) => { p.notices[0].code = 'short_grip' }))?.code, 'short_grip')
+  // In two setups, once: under the last of them.
+  const twice = spacer((p) => { p.notices.push({ ...p.notices[0] }) })
+  assert.equal(tabsWayOut(twice), twice.notices[1])
+  assert.equal(tabsWayOut(spacer((p) => { p.notices[0].level = 'warning' })), null, 'it stops nothing')
+  assert.equal(tabsWayOut(spacer((p) => { p.notices[0].code = 'low_grip' })), null, 'tabs are not what that one asks for')
+  assert.equal(tabsWayOut(spacer((p) => { p.request.holding = 'clamps' })), null, 'it is not held in a vise')
+  assert.equal(tabsWayOut(plan()), null)
+})
+
 test('the limits that are told are numbers that are taken: rounded inwards, never outwards', () => {
   assert.deepEqual(limitsShown(0.0512, 3.0163, 2), [0.06, 3.01])
   assert.deepEqual(limitsShown(0.05, 0.29, 2), [0.05, 0.29])
@@ -310,4 +330,11 @@ test('many findings of a kind are not a wall of text: the same words once, three
   })
   const { looks, more } = beforeCutting(p)
   assert.deepEqual([looks.filter((x) => x.code === 'leftover').map((x) => x.times), looks.filter((x) => x.code === 'over_power').length, looks.at(-1)!.code, more], [[3, 3, 3], 8, 'not_reached', 4])
+})
+
+test('what it is cut from is a sheet only when it is asked for with tabs: the one of the first setup', () => {
+  const held = (holding: string) => sheetOf(plan('clean', {}, (p) => { p.request.holding = holding; p.setups[0].stock_mm = [61, 61, 14] }))
+  assert.deepEqual(['tabs', 'vise', 'clamps', 'vacuum', 'fixture_plate'].map(held), [[61, 61, 14], null, null, null, null])
+  const tabs = plan('clean', {}, (p) => { p.request.holding = 'tabs' })
+  assert.equal(sheetOf({ ...tabs, setups: [] }), null)
 })

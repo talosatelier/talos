@@ -35,7 +35,11 @@ SAID = {k: M.Text(*v) for k, v in {                                 # those of `
                   "Esta pieza pide más memoria de la que TALOS usa, y se ha parado: no se ha guardado nada. Suelen ser las caras curvas, "
                   "que se calculan como miles de triángulos pequeños: simplifícalas en tu programa de CAD, o quita las que no necesites, "
                   "y prueba otra vez."),
-    "internal": ("TALOS has failed. The detail is in the log.", "TALOS ha fallado. El detalle está en el registro."),
+    # What it prints is not seen from the app: it says what whoever reads it can do.
+    "internal": ("Something has broken inside TALOS: the fault is ours, not yours. Your project is as it was. Try again; if it happens "
+                 "again, tell us at github.com/talosatelier/talos/issues which part it was and what you had chosen.",
+                 "Se ha roto algo dentro de TALOS: el fallo es nuestro, no tuyo. Tu proyecto está como estaba. Prueba otra vez; si vuelve a "
+                 "pasar, cuéntanos en github.com/talosatelier/talos/issues qué pieza era y qué habías elegido."),
 }.items()}
 
 

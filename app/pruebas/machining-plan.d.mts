@@ -10,4 +10,5 @@ export function inspectOf(part: any, now?: { sha256?: string; moved?: boolean })
 export function aRequest(more?: Record<string, unknown>): any
 export function planId(request: any): string
 export function planOf(request: any, how?: 'clean' | 'blocked' | 'big', from?: { solid?: string | null; sha256?: string; madeAt?: string; rules?: number | null }): { plan: any; files: Map<string, Buffer> }
+export function realSpacer(): { plan: any; files: Map<string, Buffer> }
 export function leftOf(files: Map<string, Uint8Array>): Buffer

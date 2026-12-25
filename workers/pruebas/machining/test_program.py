@@ -186,7 +186,8 @@ class Answers(unittest.TestCase):
         for e, name, en in ((own, "no_tool", "There is no mill."),
                             (D.Fallo("no_space", "There is no room left on the disk."), "no_space", "The disk is full."),
                             (MemoryError(), "no_memory", "This part needs more memory than TALOS uses"),
-                            (RuntimeError("x"), "internal", "TALOS has failed."), (OSError(5, "x"), "internal", "TALOS has failed.")):
+                            (RuntimeError("x"), "internal", "Something has broken inside TALOS"),
+                            (OSError(5, "x"), "internal", "Something has broken inside TALOS")):
             with self.subTest(name):
                 got, said = self.ask(ASK, pipeline=fails(e))
                 self.assertEqual((got, said[-1]["failure"]["code"]), (1, name))
@@ -194,6 +195,27 @@ class Answers(unittest.TestCase):
                 self.assertEqual(said[-1]["failure"]["text"], said[-1]["failure"]["texts"]["en"])
                 self.assertNotEqual(said[-1]["failure"]["texts"]["es"], said[-1]["failure"]["text"])
         self.assertFalse((self.project / "machining").exists())
+
+    def test_a_failure_of_ours_says_what_can_be_done_and_not_to_look_where_there_is_nothing(self):
+        """Nothing of what it prints can be seen from the app. And what it says of the project is true, also while it is being saved."""
+        from talos_trabajadores.machining import store
+        self.assertEqual(self.ask(ASK, pipeline=self.fake())[0], 0)
+        sheet = self.project / "machining/servo_plate-al6061/sheet.es.html"
+        sheet.write_text(sheet.read_text(encoding="utf-8") + "<!-- 11.98 measured -->", encoding="utf-8")
+        tree = lambda: {p.relative_to(self.project): p.is_file() and p.read_bytes() for p in self.project.rglob("*")}
+        before = tree()
+        for what, broken in (("sheet.html", mock.patch.object(store.sheet, "html", side_effect=RuntimeError("x"))),
+                             ("_sign", mock.patch.object(store, "_sign", side_effect=ValueError("x"))),
+                             ("rename", mock.patch.object(store.os, "rename", side_effect=OSError(5, "x")))):
+            with self.subTest(what), broken, mock.patch.object(D, "cambiar", return_value=False):
+                code, said = self.ask(ASK, pipeline=self.fake())
+                texts = said[-1]["failure"]["texts"]
+                self.assertEqual((code, said[-1]["failure"]["code"]), (1, "internal"))
+                for lang, log, kept in (("en", "log", "Your project is as it was"), ("es", "registro", "Tu proyecto está como estaba")):
+                    self.assertNotRegex(texts[lang], rf"\b{log}\b")
+                    self.assertIn(kept, texts[lang])
+                    self.assertIn("github.com/talosatelier/talos/issues", texts[lang])
+                self.assertEqual(tree(), before)
 
     def test_a_bad_request_is_code_2_and_loads_nothing(self):
         with mock.patch.object(P, "_pipeline", side_effect=AssertionError):
