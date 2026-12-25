@@ -69,6 +69,13 @@ export function pararGrupo(h: ChildProcess, plazo: number): Promise<void> {
   })
 }
 
+/**
+ * So that a program with the Python of TALOS sees its own libraries and no others (D-389). Python 3.10 puts before them those of
+ * `PYTHONPATH`, which ROS sets, and those of ~/.local/lib/python3.10: another version of one of ours there makes the program fail. In
+ * the environment, and not with `-s`, because it has to reach what that program launches too.
+ */
+export const OWN_LIBRARIES_ONLY = { PYTHONNOUSERSITE: '1', PYTHONPATH: undefined, PYTHONHOME: undefined } as const
+
 export interface Lanzable { programa: string; args: string[]; env: Record<string, string | undefined> }
 
 export interface DatosPrograma<P, H = never> {
@@ -160,7 +167,7 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
   }
 
   protected lanzar(d: Sitio, args: string[]): ChildProcess {
-    return this.arrancar({ programa: d.programa, args: ['-m', this.modulo, ...args], env: { ...this.d.env, PYTHONUNBUFFERED: '1' } }, d.carpeta)
+    return this.arrancar({ programa: d.programa, args: ['-m', this.modulo, ...args], env: { ...this.d.env, ...OWN_LIBRARIES_ONLY, PYTHONUNBUFFERED: '1' } }, d.carpeta)
   }
 
   protected arrancar(x: Lanzable, carpeta: string): ChildProcess {

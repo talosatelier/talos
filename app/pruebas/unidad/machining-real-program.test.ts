@@ -11,6 +11,7 @@ import { buscarTrabajadores } from '../../electron/programa-aparte.ts'
 import { buscarProgramas } from '../../electron/programas.ts'
 import { ponerIdioma } from '../../src/idioma/idioma.ts'
 import { readWhatCan } from '../../src/machining/read.ts'
+import { foreignLibraries } from '../foreign-libraries.ts'
 import { crearProyecto } from '../proyecto-sintetico.mjs'
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/, '')
@@ -19,6 +20,8 @@ const where = own ? { programa: own, carpeta: join(repo, 'workers') } : buscarTr
 const skip = 'motivo' in where ? 'the .venv is missing (bash workers/probar.sh --setup-only)' : false
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'talos-machining-real-')))
 after(() => rmSync(base, { recursive: true, force: true }))
+// With other people's libraries in front of its own, which are not to be seen (D-389).
+const foreign = 'motivo' in where ? {} : foreignLibraries(where.programa, join(base, 'foreign'), { inPath: 'numpy', atHome: 'manifold3d' })
 
 function bench(name: string) {
   mkdirSync(join(base, name))
@@ -26,7 +29,7 @@ function bench(name: string) {
   const seen: State[] = []
   const x = { pick: null as string | null }
   const m = new Machining({
-    donde: () => where, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' }, plazoPreguntar: 60_000, proyecto: () => proyecto, previewFolder: join(base, name, 'previews'),
+    donde: () => where, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', ...foreign }, plazoPreguntar: 60_000, proyecto: () => proyecto, previewFolder: join(base, name, 'previews'),
     // What the service says of the assembly, which is what its file says.
     parts: async (id) => new Map((JSON.parse(readFileSync(join(proyecto, `${id}.json`), 'utf8')) as { parts: { id: string; solid: string }[] }).parts.map((p) => [p.id, p.solid])),
     pickFile: async () => x.pick, show: () => undefined, print: async () => new Uint8Array(), avisar: (e) => seen.push(structuredClone(e)),
