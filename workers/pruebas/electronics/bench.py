@@ -13,9 +13,11 @@ def _biped():
 
 
 class Bench:
-    """A copy of the example that can be changed, and what the rules say of it."""
-    def __init__(self):
+    """A copy of the example that can be changed, or a design with nothing in it, and what the rules say of it."""
+    def __init__(self, empty=False):
         self.design, self.parts = copy.deepcopy(_biped()), copy.deepcopy(library.parts())
+        if empty:
+            self.design.update(components=[], nets=[], cables=[], wires=[])
         self.components = {c["id"]: c for c in self.design["components"]}
         self.nets = {n["id"]: n for n in self.design["nets"]}
 

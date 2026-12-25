@@ -44,6 +44,7 @@ class Circuit:
         for p, r in self.rail.items():
             self.with_rail[r].append(p)
         self.type = {p: x["type"] for p, x in self.pin.items()}
+        self.handed = set()                                         # supply pins that hand on what gets in by another one of their part
         self._through()
         for n in design["nets"]:                                    # a supply pin that goes both ways gives, unless something else does
             either = [p for p in n["pins"] if self.pin[p]["type"] == "bidir" and self.pin[p]["function"] == "power"]
@@ -60,18 +61,31 @@ class Circuit:
             self.buses[self.bus_of.of(n)].append(n)
 
     def _through(self):
-        """A fuse or the contact of a switch works both ways: the current gets into it from the side where there is voltage."""
-        loose = [p for p in self.pin if self.type[p] == "passive" and self.kind(p) in PASSES
-                 and any(self.nets[n]["function"] == "power" for n in self.on.get(p, ()))]
+        """A fuse or the contact of a switch works both ways: the current gets into it from the side where there is voltage. And so does a
+        chain, in which the supply gets into a part by one connector and goes on by another."""
+        lines = {p: {n for n in self.on.get(p, ()) if self.nets[n]["function"] == "power"} for p in self.pin}
+        loose = [p for p in self.pin if self.type[p] == "passive" and self.kind(p) in PASSES and lines[p]]
+        for pins in self.with_rail.values():
+            chain = [p for p in pins if self.kind(p) not in PASSES and self.pin[p]["function"] == "power"
+                     and self.type[p] in ("power_in", "bidir") and lines[p]]
+            if len({n for p in chain for n in lines[p]}) > 1:
+                loose += chain
         while True:
             given = {n for p, t in self.type.items() if t == "power_out" for n in self.on.get(p, ())}
-            way_in = next((p for p in loose if self.type[p] == "passive" and given.intersection(self.on[p])), None)
+            way_in = next((p for p in loose if given & lines[p]), None)
             if way_in is None:
                 return
-            for p in self.with_rail[self.rail[way_in]]:
-                if p in loose:
-                    self.type[p] = "power_out"
-            self.type[way_in] = "power_in"
+            same = [p for p in self.with_rail[self.rail[way_in]] if p in loose]
+            for p in same:
+                goes_on = p != way_in and (self.kind(p) in PASSES or not given & lines[p])
+                self.type[p] = "power_out" if goes_on else "power_in"
+                if goes_on:
+                    self.handed.add(p)
+            loose = [p for p in loose if p not in same]
+
+    def passes(self, pin: str) -> bool:
+        """Whether what this pin gives comes from another one of its part."""
+        return self.kind(pin) in PASSES or pin in self.handed
 
     def name(self, component: str) -> dict:
         return self.components[component]["label"]
@@ -94,7 +108,7 @@ class Circuit:
         """Whether voltage gets to it from something that has it, and not only from a fuse with nothing before it."""
         if net in seen:
             return False
-        return any(self.kind(p) not in PASSES or any(self.fed(n, (*seen, net)) for n in self._other_side(p, "power_in"))
+        return any(not self.passes(p) or any(self.fed(n, (*seen, net)) for n in self._other_side(p, "power_in"))
                    for p in self.feeders(net))
 
     def volts(self, net: str, seen=()) -> tuple | None:
@@ -104,7 +118,7 @@ class Circuit:
         ranges = []
         for p in self.feeders(net):
             part = self.part[p.split(":")[0]]
-            if part["kind"] in PASSES:
+            if self.passes(p):
                 ranges += [self.volts(n, (*seen, net)) for n in self._other_side(p, "power_in")]
             elif part["kind"] == "battery":
                 least, most = (part["electrical"][k]["value"] for k in ("supply_min_v", "supply_max_v"))
@@ -118,12 +132,21 @@ class Circuit:
         return None if said is None else (said, said)
 
     def asks(self, component: str, net: str, seen=()) -> tuple[float, set]:
-        """(amperes a component may take from this line, components of which it is not known)."""
+        """(amperes a component may take from this line, with what hangs from it further on, and components of which it is not known)."""
+        amps, unknown = self._own(component, net, seen)
+        if self.part[component]["kind"] not in PASSES:
+            for n in {n for p in self.nets[net]["pins"] if p.startswith(f"{component}:") and self.type[p] == "power_in"
+                      for q in self.with_rail[self.rail[p]] if q in self.handed for n in self.on[q]} - {net}:
+                more, blind = self.asked(n, (*seen, net))
+                amps, unknown = amps + more, unknown | blind
+        return amps, unknown
+
+    def _own(self, component: str, net: str, seen=()) -> tuple[float, set]:
         part, settings, volts = self.part[component], self.components[component]["settings"], self.volts(net)
         ways_in = [p for p in self.nets[net]["pins"] if p.startswith(f"{component}:") and self.type[p] == "power_in"]
         if part["kind"] in PASSES or part["kind"] == "regulator":
             out = {n for p in ways_in for n in self._other_side(p, "power_out")} if part["kind"] in PASSES else \
-                set(self.given_by(component))
+                {n for n, pins in self.given_by(component).items() if not self.handed.issuperset(pins)}
             total, unknown = 0.0, set()
             for n in out - {net}:
                 amps, more = self.asked(n, (*seen, net))

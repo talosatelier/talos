@@ -275,7 +275,7 @@ def supplies_in_parallel(c: Circuit):
     feed = defaultdict(list)
     for n in c.nets.values():
         if n["function"] == "power":
-            feed[one.of(n["id"])] += [(n["id"], p) for p in c.feeders(n["id"])]
+            feed[one.of(n["id"])] += [(n["id"], p) for p in c.feeders(n["id"]) if p not in c.handed]
     for givers in feed.values():
         if len({owner(p) for _, p in givers}) > 1:
             en, es = both([c.name(x) for x in sorted({owner(p) for _, p in givers})])
@@ -289,11 +289,13 @@ def too_much_current(c: Circuit):
     for x in c.components:
         if c.part[x]["kind"] in CONTACTS:
             continue                                                # `breaks_too_much` looks at them
-        lines, limits = c.given_by(x), []
+        lines, limits, together = c.given_by(x), [], defaultdict(dict)
         for n, pins in lines.items():
-            most = [c.pin[p]["max_a"] for p in pins if c.pin[p]["max_a"] is not None]
+            together[c.rail[pins[0]]][n] = pins                     # what is one line inside the part has one limit, though it goes out by several
+        for nets in together.values():
+            most = [c.pin[p]["max_a"] for pins in nets.values() for p in pins if c.pin[p]["max_a"] is not None]
             if most:
-                limits.append(([n], max(most)))
+                limits.append((list(nets), max(most)))
         whole = c.part[x]["electrical"]["max_a"]["value"]
         if whole is not None and lines and c.part[x]["kind"] in SOURCES:
             limits.append((list(lines), whole))
@@ -462,6 +464,7 @@ NOT_CHECKED = [
     Text("The voltage that is lost along the wires, and what the motors give back when they brake.",
          "El voltaje que se pierde por los hilos, y lo que devuelven los motores al frenar."),
     Text("The current of the ground wires: only that of the supply ones is added up.", "La corriente de los hilos de masa: solo se suma la de los de alimentación."),
+    Text("Whether the servos on one data wire have different identifiers.", "Si los servos que comparten hilo de datos tienen identificadores distintos."),
     Text("The software: that each device is set up as the design says.", "El software: que cada aparato esté configurado como dice el diseño."),
 ]
 
