@@ -184,6 +184,24 @@ class AtTheMachine(unittest.TestCase):
         self.assertTrue(self.ask(part=PartRef("imported", id="plate.step", sha256=seen))[0]["operations"])
 
 
+class RoundFloor(unittest.TestCase):
+    """A bowl: a normal part, that had no files."""
+    def test_a_bowl_with_a_hole_gets_its_files_and_comes_out_whole(self):
+        import cadquery as cq
+        with tempfile.TemporaryDirectory() as folder:
+            at = Path(folder) / "machining/imported/bowl.step"
+            at.parent.mkdir(parents=True)
+            bowl = cq.Workplane().box(50, 40, 12).cut(cq.Workplane(origin=(0, 0, 11)).sphere(8)).faces("<Z").workplane().hole(4.5)
+            cq.exporters.export(bowl, str(at))
+            machine = next(m["machine"] for m in json.loads((HERE / "machines.json").read_text(encoding="utf-8"))["machines"]
+                           if m["id"] == "altmill-4x4")
+            plan, _ = pipeline.run(Request(PartRef("imported", id="bowl.step"), "al6061", Machine(**machine), magazine()), Path(folder))
+        self.assertEqual(problems(plan), [])
+        self.assertTrue(plan["gcode"]["files"])
+        self.assertLess(plan["simulation"]["gouge_max_mm"], 0.02)
+        self.assertLess(plan["simulation"]["leftover_max_mm"], 0.1)
+
+
 class AnotherPart(unittest.TestCase):
     """The mesh is what the moves and the simulation are made from: if it is not the part, both agree and both are wrong."""
     def test_a_mesh_that_is_not_the_part_leaves_no_file(self):

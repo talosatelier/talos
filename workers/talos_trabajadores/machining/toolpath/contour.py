@@ -21,6 +21,7 @@ EDGE, EDGE_HIGH = 0.25, 0.5             # mm along the outline, and up it, betwe
 FRAME = 0.6                 # mm past the cut around the part, where a tab has to find the frame
 BEVEL = 1.0                 # mm behind the edge that it is looked at too: with a bevel, the part gets lower than its edge
 TAB_HOLD = 1.5              # mm of edge that is the least a tab holds the part by: ours, the same as in `planner`
+HEAVY = 7.0                 # times its width of cut that a finishing pass may find beside a sloped face: ours, under the 8 the simulator says
 BEVEL_PASS = 0.08           # of the diameter, sideways, that a pass of a bevelling tool takes off: the most that Haas publishes for them
 CHAMFER_TIP = (1.0, 0.6, 0.3, 0.15)     # mm the tip goes under the edge: what is nearer the tip cuts badly
 
@@ -95,12 +96,25 @@ def in_turn(w, lines: list):
         yield line
 
 
+def too_much(g, near, upright, z: float):
+    """Where the centre of the tool would find, beside a face that is not upright, more than a finishing pass takes: a strip too wide (how
+    far it is from the part does not count: in a sharp corner a sliver is far from both walls), or a circle so tight that what is around
+    is many times longer than its own way. What is a twentieth of its depth high, or less, is not counted."""
+    op, high = g.op, z + 0.05 * g.op.ap_mm
+    wide = op.leave_side_mm + HEAVY * (op.ae_mm or 0.1)
+    out = [opened(g.material(near.boundary.buffer(g.r), high), wide / 2).buffer(g.r)]
+    out += [ring.buffer(0.02) for ring in rings(near) if g.material(ring.buffer(g.r), high).area > wide * ring.length]
+    return unary_union(out).difference(upright.buffer(g.r + op.leave_side_mm + SLACK + 0.05, cap_style="flat"))
+
+
 def contour_finish(g, w, inside: bool) -> None:
-    """The walls, every `ap_mm` at most. A wall that ends between two levels is finished at its own height, after the lower level."""
+    """The walls, every `ap_mm` at most. A wall that ends between two levels is finished at its own height, after the lower level. Beside a
+    sloped or curved face the roughing leaves steps, or did not fit: where that is more than a finishing pass takes, it does not go."""
     op, (top, low) = g.op, limits(g)
     top = max(top, g.highest())
     n = max(1, math.ceil((top - low) / (op.ap_mm or top - low or 1) - 1e-6))
     outline = outlines(g.silhouette()).buffer(0.05) if inside else Polygon()
+    leaning = g.leaning(low, top)
     for k in range(1, n + 1):
         z0, z = top - (top - low) * (k - 1) / n, top - (top - low) * k / n
         deeper = None
@@ -109,12 +123,15 @@ def contour_finish(g, w, inside: bool) -> None:
             walls = g.part_above(h - op.leave_floor_mm).boundary.difference(outline) if inside else None
             # only while it touches a wall that is not the outline: beyond the end of a step there is nothing to finish
             along = walls.buffer(g.r + op.leave_side_mm + SLACK + 0.05, cap_style="flat") if inside else None
+            upright = g.walls(h - op.leave_floor_mm) if leaning else None
+            heavy = too_much(g, near, upright, h) if leaning else Polygon()
             lines = []
             for ring in rings(near):
                 if g.alone(ring, h).length < 0.05:
                     continue
                 part = ring if deeper is None else ring.difference(deeper.boundary.buffer(0.02))
                 part = part.intersection(along) if inside else part
+                part = part.difference(heavy)
                 kept = part.intersection(blocked)
                 if kept.length > 0.5:
                     left = polygons(g.remains(g.alone(kept.buffer(g.r).difference(g.part_above(h - op.leave_floor_mm)), h), h))
@@ -132,7 +149,8 @@ def contour_finish(g, w, inside: bool) -> None:
                     along_wall(g, w, line if side(g) > 0 else line.reverse(), at, forbidden)
             covered = near.buffer(-(g.r + op.leave_side_mm + SLACK))
             part = g.part_above(h - op.leave_floor_mm).buffer(op.leave_side_mm)
-            g.not_reached(g.alone(covered.difference(part), h), part, h, "warning")
+            stays = covered.difference(part)
+            g.not_reached(g.alone(stays.intersection(upright.buffer(g.r)) if leaning else stays, h), part, h, "warning")
             if h == z:
                 deeper = near
 
