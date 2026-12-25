@@ -67,6 +67,8 @@ export const ELECTRONICS: Traduccion<typeof ES> = {
   'electronics.assumed': 'Assumed, not checked: {what}.',
   'electronics.assumed.part': '{kind} “{part}” ({figures})',
   'electronics.assumed.pins': 'the order of its pins',
+  'electronics.assumed.onlyPins': 'the order of the pins of {parts}',
+  'electronics.quoted': '“{name}”',
   'electronics.notChecked.count': { one: '{n} thing not checked', other: '{n} things not checked' },
   'electronics.example': 'example',
 

@@ -44,6 +44,12 @@ export function assumedText(a: Assumed): string {
   const what = [...a.figures.map((f) => `${t(`electronics.figure.${f}`)}, ${written(f, a.part.electrical[f])}`), ...(a.pins ? [t('electronics.assumed.pins')] : [])]
   return t('electronics.assumed.part', { kind: t(`electronics.part.${a.part.kind}`), part: a.part.name, figures: what.join('; ') })
 }
+/** One after the other; those of which only the order of the pins is assumed, together. */
+export function assumedTexts(all: readonly Assumed[]): string[] {
+  const pins = all.filter((a) => a.figures.length === 0)
+  if (pins.length < 2) return all.map(assumedText)
+  return [...all.filter((a) => a.figures.length > 0).map(assumedText), t('electronics.assumed.onlyPins', { parts: pins.map((a) => t('electronics.quoted', { name: a.part.name })).join(', ') })]
+}
 
 /** What an alternate of a pin is for, by how makers name them: `TIM1_CH1`, `ADC2_IN3`, `LPUART1_TX`. What is not known is a digital pin. */
 export function functionOf(alternate: string): Function {

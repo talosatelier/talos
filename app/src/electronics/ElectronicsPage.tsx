@@ -3,7 +3,7 @@ import { Luego } from '../componentes/Apagado.tsx'
 import { Ficha, IconElectronics, IconoCodigo, IconoCubo, IconoRotulo, IconoVolver, IconSchematic, IconThermal } from '../componentes/iconos.tsx'
 import { t } from '../idioma/idioma.ts'
 import type { DesignRef } from './bridge.ts'
-import { assumedIn, assumedText, say } from './names.ts'
+import { assumedIn, assumedTexts, say } from './names.ts'
 import { SchematicView } from './SchematicView.tsx'
 import { SidePanel } from './SidePanel.tsx'
 import { Start } from './Start.tsx'
@@ -133,7 +133,7 @@ function OnPaper({ state, design }: { state: ElectronicsState; design: OpenDesig
     <div className="electronics-paper" data-built={built} data-view={state.view}>
       <p>
         {built ? t('electronics.built') : <><b className="insignia insignia--mirar">{t('electronics.unbuilt')}</b> {t('electronics.unbuilt.text')}</>}
-        {assumed.length > 0 && <> <span data-assumed>{t('electronics.assumed', { what: assumed.map(assumedText).join(' · ') })}</span></>}
+        {assumed.length > 0 && <> <span data-assumed>{t('electronics.assumed', { what: assumedTexts(assumed).join(' · ') })}</span></>}
       </p>
       <button type="button" className={`boton boton--contorno boton--peq${count('error') > 0 ? ' estado--falla' : ''}`} onClick={go} data-hace="electronics-to-findings">{counts}</button>
     </div>

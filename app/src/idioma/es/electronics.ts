@@ -64,6 +64,8 @@ export const ELECTRONICS = {
   'electronics.assumed': 'Supuesto, sin comprobar: {what}.',
   'electronics.assumed.part': '{kind} «{part}» ({figures})',
   'electronics.assumed.pins': 'el orden de sus pines',
+  'electronics.assumed.onlyPins': 'el orden de los pines de {parts}',
+  'electronics.quoted': '«{name}»',
   'electronics.notChecked.count': { one: '{n} cosa sin comprobar', other: '{n} cosas sin comprobar' },
   'electronics.example': 'ejemplo',
 
