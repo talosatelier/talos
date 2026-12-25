@@ -1,7 +1,7 @@
 // The rules of the wizard that need no screen: what is written in a number box, the filters of the library, what can be said of a
 // hole, and the tool magazine.
 
-import type { Annotation, Controller, Hole, LibraryPart, Material, Needs, Tool, Vec3 } from './types.ts'
+import type { Annotation, Controller, Hole, LibraryPart, Machine, Material, Needs, Text, Tool, Vec3, WhatCan } from './types.ts'
 
 /** «24.000», «1,500,000»: groups of three after a mark, always the same one. */
 const THOUSANDS = /^-?[1-9]\d{0,2}(?:(?:\.\d{3})+|(?:,\d{3})+)$/
@@ -127,6 +127,24 @@ export function newTool(all: readonly Tool[]): Tool {
     id: `tool-${n}`, number, kind: 'flat', d_mm: 6, flutes: 2, flute_length_mm: 18, stickout_mm: 25, shank_d_mm: 6, holder_d_mm: 0, material: 'carbide', coating: 'none', tip_angle_deg: null, corner_radius_mm: 0,
     thread: null,
   }
+}
+
+const still = (x: object, reference: object, supposed: Record<string, Text>): Record<string, Text> => {
+  const of = (o: object, k: string): string | undefined => JSON.stringify((o as Record<string, unknown>)[k])
+  return Object.fromEntries(Object.entries(supposed).filter(([k]) => of(x, k) !== undefined && of(x, k) === of(reference, k)))
+}
+/**
+ * Which figures of the machine are still those supposed of the reference one it was taken from, and why: what the person changes is
+ * theirs. Which one it was is not kept: it is the one with its name or, with another name, the one with its travel and its top speed.
+ */
+export function supposedOfMachine(x: Machine, all: WhatCan['machines']): Record<string, Text> {
+  const from = all.find((m) => m.machine.name === x.name) ?? all.find((m) => m.machine.rpm_max === x.rpm_max && String(m.machine.travel_mm) === String(x.travel_mm))
+  return from ? still(x, from.machine, from.supposed) : {}
+}
+/** The same of a tool. One that the person adds begins with figures of ours, supposed too. What is empty (no holder, no angle) is not a figure. */
+export function supposedOfTool(x: Tool, can: Pick<WhatCan, 'tools' | 'tools_supposed'>): Record<string, Text> {
+  const all = still(x, can.tools.find((y) => y.id === x.id) ?? newTool([]), can.tools_supposed)
+  return Object.fromEntries(Object.entries(all).filter(([k]) => (x as unknown as Record<string, unknown>)[k]))
 }
 
 /** With what only the other kind has left out. A tap has the diameter of its thread. */

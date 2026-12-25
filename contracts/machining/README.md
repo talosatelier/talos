@@ -18,8 +18,9 @@ One line, under 200 000 characters, without loading CadQuery (< 1 s):
   "rules": 1,
   "materials":   [{"id": "al6061", "name": {"en": "", "es": ""}, "coolant": {"preferred": [], "allowed": [], "forbidden": []}, "hazards": [{"en": "", "es": ""}]}],
   "controllers": [{"id": "grbl", "name": "grbl 1.1", "atc": false, "canned_cycles": false}],
-  "machines":    [{"id": "", "name": "", "machine": {}, "source": "https://…"}],
+  "machines":    [{"id": "", "name": "", "machine": {}, "source": "https://…", "supposed": {"spindle_w": {"en": "", "es": ""}}}],
   "tools":       [],
+  "tools_supposed": {"stickout_mm": {"en": "", "es": ""}},
   "threads":     ["M2", "M2.5", "M3"],
   "library":     [{"id": "servo_bracket", "name": {"en": "", "es": ""}, "subsystem": "servo_mounts", "description": {"en": "", "es": ""},
                    "params": [{"id": "thickness", "name": {"en": "", "es": ""}, "unit": "mm", "default": 4, "min": 3, "max": 12, "step": 0.5}],
@@ -32,6 +33,8 @@ One line, under 200 000 characters, without loading CadQuery (< 1 s):
 
 - `rules`: a whole number from 1, that goes up each time what stops a plan or how it is cut changes; each plan carries the one it was
   made with (`plan.rules`). `version` is only to be read by a person.
+- `supposed`: which fields of that `machine` do not come from its maker, each with the reason in one line; `tools_supposed`, the same of all the
+  reference `tools`, which are common ones with no data sheet. `source`: empty if there is no data sheet.
 - `machine`, `tools`: as `Machine` and `Tool`. `subsystem`: `structure`, `servo_mounts`, `motor_mounts`, `bearing_housings`,
   `plates`, `gears`, `pulleys`, `covers`. `unit` of a parameter: `"mm"`, or null if it is a count (teeth).
   `difficulty`: 1 to 3. `needs`: `router3`, `mill3` or `axis4`. `minutes`: with the reference machine and tools, or null. `holding`: how the part

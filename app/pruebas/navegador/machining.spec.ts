@@ -684,7 +684,58 @@ test('a reference machine whose figures have no source says so', async ({ page, 
     await hace(page, 'machining-next').click()
     await hace(page, 'machining-material').first().check()
     await hace(page, 'machining-next').click()
-    await expect(page.locator('.machining-radios .opcion__ayuda')).toHaveText(['Datos sin fuente: compruébalos en tu máquina.', 'Datos: example.org/mill'])
+    await expect(page.locator('.machining-radios .opcion__ayuda')).toHaveText(['Sin ficha de su fabricante: son valores típicos. Compruébalos en la tuya.', 'Datos: example.org/mill'])
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('what is supposed of the machine and of the tools is marked beside it, says why when pressed, and stops being so when it is changed', async ({ page, vigilancia }) => {
+  void vigilancia
+  const can = whatCan()
+  const why = (x: string) => ({ en: `${x} (en)`, es: x })
+  const machines = [{ ...can.machines[0], source: '', supposed: { spindle_w: why('Cuenta nuestra.'), rigidity: why('Valor nuestro.'), homing: why('Valor nuestro.'), coolant: why('Valor nuestro.') } }, can.machines[1]]
+  await putMachiningBridge(page, { can: { machining: { ...can, machines, tools_supposed: { flute_length_mm: why('Valor típico.') } }, why: null } })
+  const a = await open(page)
+  try {
+    await enter(page)
+    await hace(page, 'machining-assembly-part').first().click()
+    await hace(page, 'machining-next').click()
+    await hace(page, 'machining-material').first().check()
+    await hace(page, 'machining-next').click()
+    await hace(page, 'machining-machine').nth(1).check()
+    await expect(page.locator('[data-supposed]'), 'all of it from its maker').toHaveCount(0)
+    await hace(page, 'machining-machine').first().check()
+    await expect(page.locator('[data-supposed]')).toHaveCount(4)
+    const power = page.getByRole('button', { name: 'supuesto. Por qué es supuesto: Potencia que da el husillo' })
+    await expect(power).toHaveAccessibleDescription(/Cuenta nuestra\./)
+    await power.focus()
+    await page.keyboard.press('Enter')
+    await expect(power).toHaveAttribute('aria-expanded', 'true')
+    const text = page.locator('[data-supposed] .is-pinned [data-info-text]')
+    await expect(text).toBeVisible()
+    await expect(text).toContainText('Cuenta nuestra.')
+    // Esc closes the reason, not the section.
+    await page.keyboard.press('Escape')
+    await expect(text).toHaveCount(0)
+    await expect(page.locator('[data-machining="machine"]')).toBeVisible()
+    await box(page, 'Potencia que da el husillo').fill('500')
+    await box(page, 'Potencia que da el husillo').press('Enter')
+    await expect(power).toHaveCount(0)
+    await expect(page.locator('[data-supposed]')).toHaveCount(3)
+    // To press the mark of a box to tick does not tick it.
+    const homing = page.getByLabel('Finales de carrera (homing)', { exact: true })
+    const was = await homing.isChecked()
+    await page.getByRole('button', { name: /supuesto: Finales de carrera/ }).click()
+    expect(await homing.isChecked()).toBe(was)
+    await hace(page, 'machining-next').click()
+    await expect(page.locator('[data-tools-typical]')).toHaveText(/^Las de referencia son corrientes, sin marca ni ficha/)
+    await hace(page, 'machining-tool-edit').first().click()
+    await expect(page.locator('[data-supposed]')).toHaveCount(1)
+    await box(page, 'Largo de corte').fill('19,5')
+    await box(page, 'Largo de corte').press('Enter')
+    await expect(page.locator('[data-supposed]')).toHaveCount(0)
+    await expect(page.locator('[data-tools-typical]'), 'the others still are').toHaveCount(1)
   } finally {
     await a.cerrar()
   }

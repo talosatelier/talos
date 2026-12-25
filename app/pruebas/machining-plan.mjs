@@ -149,8 +149,8 @@ export const whatCan = (more = {}) => ({
     { id: 'grbl', name: 'grbl 1.1', atc: false, canned_cycles: false }, { id: 'grblhal', name: 'grblHAL', atc: true, canned_cycles: true },
     { id: 'fluidnc', name: 'FluidNC', atc: false, canned_cycles: false }, { id: 'linuxcnc', name: 'LinuxCNC', atc: true, canned_cycles: true },
   ],
-  machines: [{ id: 'router', name: 'Test router', machine: ROUTER, source: 'https://example.org/router' }, { id: 'mill', name: 'Test mill', machine: MILL, source: 'https://example.org/mill' }],
-  tools: TOOLS, threads: ['M2', 'M2.5', 'M3', 'M4', 'M5'],
+  machines: [{ id: 'router', name: 'Test router', machine: ROUTER, source: 'https://example.org/router', supposed: {} }, { id: 'mill', name: 'Test mill', machine: MILL, source: 'https://example.org/mill', supposed: {} }],
+  tools: TOOLS, tools_supposed: {}, threads: ['M2', 'M2.5', 'M3', 'M4', 'M5'],
   library: [
     part(0, 'servo_bracket', 'Servo plate', 'Placa de servo', 'servo_mounts', 'al6061', 1, 'router3', 21.4, {
       params: [param('thickness', 'Thickness', 'Espesor', 12, 6, 20, 0.5), param('bore', 'Bearing bore', 'Alojamiento del rodamiento', 22, 10, 30, 0.1)],

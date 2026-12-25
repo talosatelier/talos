@@ -260,13 +260,33 @@ class Real(unittest.TestCase):
         self.assertEqual(out.count("\n"), 1)
         self.assertLess(len(out), 200_000)
         x = json.loads(out)["machining"]
-        self.assertEqual(set(x), {"version", "rules", "materials", "controllers", "machines", "tools", "threads", "library", "programs"})
+        self.assertEqual(set(x), {"version", "rules", "materials", "controllers", "machines", "tools", "tools_supposed", "threads", "library", "programs"})
         self.assertEqual((x["version"], x["rules"]), (machining.VERSION, post.RULES))
         self.assertEqual([m["id"] for m in x["materials"]], list(M.MATERIALS))
         self.assertEqual({c["id"]: c["atc"] for c in x["controllers"]},
                          {"linuxcnc": True, "grbl": False, "grblhal": False, "fluidnc": False})
         self.assertEqual(len(x["library"]), 14)
         self.assertTrue(x["machines"] and all(isinstance(m["source"], str) for m in x["machines"]))
+
+    def test_what_is_supposed_goes_out_with_its_reason(self):
+        """Of each machine and of the tools: which of their figures do not come from a maker, and why, in one line."""
+        x = json.loads(self.run_it("options").communicate(timeout=60)[0])["machining"]
+        of = {m["id"]: m for m in x["machines"]}
+        for m in x["machines"]:
+            with self.subTest(m["id"]):
+                self.assertLessEqual(set(m["supposed"]), set(m["machine"]))
+                self.assertLessEqual({"rigidity", "homing", "probe", "coolant", "spinup_s"}, set(m["supposed"]))
+        for why in [*x["tools_supposed"].values(), *(w for m in x["machines"] for w in m["supposed"].values())]:
+            self.assertEqual(set(why), {"en", "es"})
+            self.assertTrue(all(0 < len(t) <= 150 and "\n" not in t for t in why.values()), why)
+        self.assertIn("700 W", of["longmill-mk2-30x30"]["supposed"]["spindle_w"]["en"])
+        self.assertNotIn("travel_mm", of["longmill-mk2-30x30"]["supposed"])
+        # Without a data sheet, nothing of it is said to be known: only what makes it that machine.
+        no_sheet = of["generic-3018"]
+        known = set(no_sheet["machine"]) - set(no_sheet["supposed"])
+        self.assertEqual((no_sheet["source"], known), ("", {"name", "controller", "kind", "atc", "rigid_tapping"}))
+        self.assertTrue(all("typical" in w["en"] for w in no_sheet["supposed"].values()))
+        self.assertEqual(set(x["tools_supposed"]), {"flute_length_mm", "stickout_mm", "shank_d_mm", "holder_d_mm", "tip_angle_deg"})
 
     def test_what_it_offers_is_what_it_accepts(self):
         """The magazine and the machines of the reference, sent back as they are: the first plan of whoever has touched nothing."""

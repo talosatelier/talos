@@ -1,8 +1,9 @@
 import { useId, type ReactElement } from 'react'
 import { t } from '../../idioma/idioma.ts'
-import { Check, Group, NumberBox, Radios, Select } from '../fields.tsx'
+import { Check, Group, NumberBox, Radios, Select, Supposed } from '../fields.tsx'
 import type { Machining, MachiningState } from '../store.ts'
 import { CONTROLLERS, MACHINE_COOLANTS, MACHINE_KINDS, RIGIDITIES, type Machine as MachineData, type Vec3 } from '../types.ts'
+import { supposedOfMachine } from '../wizard.ts'
 import { Asking } from './Part.tsx'
 
 const AXES = ['X', 'Y', 'Z'] as const
@@ -12,8 +13,9 @@ export function Machine({ store, state }: { store: Machining; state: MachiningSt
   const put = (x: Partial<MachineData>) => { if (machine) store.set({ machine: { ...machine, ...x } }) }
   const reference = can?.machines.find((m) => JSON.stringify(m.machine) === JSON.stringify(machine))?.id ?? null
   const nameId = useId()
+  const supposed = machine && can ? supposedOfMachine(machine, can.machines) : {}
   const number = (name: 'rpm_min' | 'rpm_max' | 'spindle_w' | 'feed_max_mm_min' | 'plunge_max_mm_min' | 'rapid_mm_min' | 'spinup_s', label: string, unit: string, min: number, max: number, help?: string) => (
-    <NumberBox label={label} value={machine![name]} min={min} max={max} decimals={name === 'spinup_s' ? 1 : 0} unit={unit} onChange={(x) => { if (x !== null) put({ [name]: x }) }} hace="machining-machine-number" help={help} />
+    <NumberBox label={label} value={machine![name]} min={min} max={max} decimals={name === 'spinup_s' ? 1 : 0} unit={unit} onChange={(x) => { if (x !== null) put({ [name]: x }) }} hace="machining-machine-number" help={help} supposed={supposed[name]} />
   )
   return (
     <div className="machining-columns">
@@ -32,11 +34,11 @@ export function Machine({ store, state }: { store: Machining; state: MachiningSt
               <label htmlFor={nameId} className="machining-field__label">{t('machining.machine.name')}</label>
               <input id={nameId} className="campo" type="text" maxLength={100} value={machine.name} onChange={(e) => put({ name: e.target.value })} data-hace="machining-machine-name" />
             </div>
-            <Select label={t('machining.machine.controller')} value={machine.controller} options={CONTROLLERS.map((c) => [c, can?.controllers.find((x) => x.id === c)?.name ?? c] as const)} onChange={(controller) => put({ controller })} hace="machining-machine-pick" />
+            <Select label={t('machining.machine.controller')} value={machine.controller} options={CONTROLLERS.map((c) => [c, can?.controllers.find((x) => x.id === c)?.name ?? c] as const)} onChange={(controller) => put({ controller })} hace="machining-machine-pick" supposed={supposed.controller} />
             <Select label={t('machining.machine.kind')} value={machine.kind} options={MACHINE_KINDS.map((k) => [k, t(`machining.machine.kind.${k}`)] as const)} onChange={(kind) => put({ kind })} hace="machining-machine-pick" />
-            <Select label={t('machining.machine.rigidity')} value={machine.rigidity} options={RIGIDITIES.map((r) => [r, t(`machining.machine.rigidity.${r}`)] as const)} onChange={(rigidity) => put({ rigidity })} hace="machining-machine-pick" />
+            <Select label={t('machining.machine.rigidity')} value={machine.rigidity} options={RIGIDITIES.map((r) => [r, t(`machining.machine.rigidity.${r}`)] as const)} onChange={(rigidity) => put({ rigidity })} hace="machining-machine-pick" supposed={supposed.rigidity} />
           </div>
-          <h4 className="rotulo-gris">{t('machining.machine.travel')}</h4>
+          <div className="machining-field__head"><h4 className="rotulo-gris">{t('machining.machine.travel')}</h4><Supposed what={t('machining.machine.travel')} why={supposed.travel_mm} /></div>
           <div className="machining-fields">
             {AXES.map((axis, i) => (
               <NumberBox
@@ -60,12 +62,12 @@ export function Machine({ store, state }: { store: Machining; state: MachiningSt
           </div>
           <h4 className="rotulo-gris">{t('machining.machine.has')}</h4>
           <div className="machining-checks">
-            <Check label={t('machining.machine.atc')} value={machine.atc} onChange={(atc) => put({ atc })} hace="machining-machine-has" />
-            <Check label={t('machining.machine.homing')} value={machine.homing} onChange={(homing) => put({ homing })} hace="machining-machine-has" />
-            <Check label={t('machining.machine.probe')} value={machine.probe} onChange={(probe) => put({ probe })} hace="machining-machine-has" />
-            <Check label={t('machining.machine.rigidTapping')} value={machine.rigid_tapping} onChange={(rigid_tapping) => put({ rigid_tapping })} hace="machining-machine-has" />
+            <Check label={t('machining.machine.atc')} value={machine.atc} onChange={(atc) => put({ atc })} hace="machining-machine-has" supposed={supposed.atc} />
+            <Check label={t('machining.machine.homing')} value={machine.homing} onChange={(homing) => put({ homing })} hace="machining-machine-has" supposed={supposed.homing} />
+            <Check label={t('machining.machine.probe')} value={machine.probe} onChange={(probe) => put({ probe })} hace="machining-machine-has" supposed={supposed.probe} />
+            <Check label={t('machining.machine.rigidTapping')} value={machine.rigid_tapping} onChange={(rigid_tapping) => put({ rigid_tapping })} hace="machining-machine-has" supposed={supposed.rigid_tapping} />
           </div>
-          <h4 className="rotulo-gris">{t('machining.machine.coolant')}</h4>
+          <div className="machining-field__head"><h4 className="rotulo-gris">{t('machining.machine.coolant')}</h4><Supposed what={t('machining.machine.coolant')} why={supposed.coolant} /></div>
           <div className="machining-checks">
             {MACHINE_COOLANTS.map((c) => (
               <Check key={c} label={t(`machining.machine.coolant.${c}`)} value={machine.coolant.includes(c)} onChange={(on) => put({ coolant: MACHINE_COOLANTS.filter((x) => (x === c ? on : machine.coolant.includes(x))) })} hace="machining-machine-has" />

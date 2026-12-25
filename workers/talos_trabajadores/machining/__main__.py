@@ -215,9 +215,11 @@ def what_can_be_done() -> dict:
                       for k, m in known["cutting_data"]["materials"].items()],
         "controllers": [{"id": k, "name": d["name"], "atc": k == "linuxcnc", "canned_cycles": bool(d["canned_cycles"])}
                         for k, d in known["dialects"]["dialects"].items()],
-        "machines": [{"id": m["id"], "name": m["name"], "machine": m["machine"], "source": m["source"] or ""}
+        "machines": [{"id": m["id"], "name": m["name"], "machine": m["machine"], "source": m["source"] or "",
+                      "supposed": {k: m["why"].get(k) or m["why"].get("*") or known["machines"]["why"] for k in m["assumed"]}}
                      for m in known["machines"]["machines"]],
         "tools": [{k: v for k, v in t.items() if k in fields} for t in known["tools"]["tools"]],
+        "tools_supposed": {k: known["tools"]["why"] for k in known["tools"]["assumed"]},
         "threads": [t["id"] for t in known["cutting_data"]["threads"]],
         "library": library.entries(),
         "programs": {"camotics": camotics.available(), "freecad": freecad.available()}}

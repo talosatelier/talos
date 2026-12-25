@@ -216,6 +216,8 @@ A finishing pass is let deeper: 3 x D is published for it. What is lowered (dept
 
 - A power or a torque curve of a Makita router, of the spindle of an AltMill or of a 3018.
 - The highest speed that each tool stands.
+- A data sheet of the Sienci machines: their travel, speeds and feeds are the settings their maker ships in gSender. Nor one of a generic 3018.
+- The starter tools are of no maker: their lengths, shank, holder and point angle are typical values, supposed. The app marks them.
 - Sienci's own feeds and speeds: its site answers 403. In its place, the spindle speeds of the LongMill page in Easel. The OpenBuilds
   chart could not be opened either.
 - Surfacing aluminium with a wide bit on a router.

@@ -53,6 +53,12 @@
 .machining-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--esp-2) var(--esp-3); align-items: start; }
 .machining-field { display: flex; flex-direction: column; gap: var(--esp-05); min-width: 0; }
 .machining-field__label { font-size: var(--letra-peq); color: var(--tinta-3); }
+.machining-field__head { display: flex; align-items: center; gap: var(--esp-2); min-width: 0; }
+/* The mark of what is supposed. Its text goes under its line, as wide as the group: beside the mark it would go out of a narrow window. */
+.machining-group { position: relative; }
+.machining-supposed { flex: 0 0 auto; font-size: var(--letra-mini); color: var(--tinta-3); }
+.machining-supposed .info__button { vertical-align: top; }
+.machining-supposed .info__text { top: auto; bottom: auto; margin-top: var(--esp-1); line-height: var(--interlineado-peq); }
 .machining-field__box { position: relative; display: flex; }
 .machining-field__unit { position: absolute; right: var(--esp-2); top: 50%; transform: translateY(-50%); pointer-events: none; font-size: var(--letra-mini); color: var(--tinta-3); }
 .machining-field__box .campo:has(+ .machining-field__unit) { padding-right: 3.25rem; }

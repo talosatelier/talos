@@ -132,7 +132,9 @@ TALOS is a **beta**. Before you try it:
 - **Simulations are demos.** Stress fields are shown to help you look, never as proof. The proof is the receipt.
 - **Machining plans have only been simulated.** The simulation sees the material, the tool and what holds the part, not
   forces: bending, vibration or a part that slips are not in it. Start slowly, over the block first, with a hand on the
-  emergency stop. TALOS sends nothing to the machine. 3 axes only.
+  emergency stop. TALOS sends nothing to the machine. 3 axes only. Speeds and feeds are the starting values that
+  makers publish, some of them read in the copy of a distributor. The power of the Sienci machines and the lengths of
+  the starter tools come from no data sheet: they are supposed, and marked so in the app.
 - **Strength is calculated, not confirmed by breaking parts.** With the material figures TALOS brings, `holds` says
   *to check* at best, not *pass*.
 
