@@ -165,6 +165,24 @@ test('a capacitor has its minus on the right and its plus on the left, and a dio
   assert.throws(() => middleOf(tantalum, '#cfd1d4'), 'a second band, of a diode')
 })
 
+// Where the end that is told apart looks to on the real board, in the axes of the library. Pololu 4091: photo of its product page (the pins along its left
+// are our -Y): the minus of its two cans and the tab of its transistor. OpenRB-150: silkscreens of its gerbers, rev. B: the «+» of TC1 and the bar of D1, D3
+// and D4. `packages.ts` puts, before turning them, the plus, the cathode and the tab where KiCad does.
+const REAL_ENDS: [string, string, Vec2, Vec2][] = [ // part, reference, where that end is with rotation 0, where it is on the real board
+  ['pololu-4091-d36v50f5', 'C1', [1, 0], [1, 0]], ['pololu-4091-d36v50f5', 'C2', [1, 0], [0, 1]], ['pololu-4091-d36v50f5', 'Q1', [0, 1], [-1, 0]],
+  ['openrb-150', 'TC1', [-1, 0], [1, 0]], ['openrb-150', 'D1', [-1, 0], [1, 0]], ['openrb-150', 'D3', [-1, 0], [0, 1]], ['openrb-150', 'D4', [-1, 0], [0, 1]],
+]
+test('the parts with polarity of the library are turned as on the real board', { todo: 'their `rotation` in the library is still to be corrected: all but C1' }, () => {
+  const wrong = REAL_ENDS.flatMap(([id, ref, [x, y], real]) => {
+    const p = libraryPart(id).board!.placed.find((q) => q.ref === ref)!
+    const [c, n] = [Math.cos(THREE.MathUtils.degToRad(p.rotation)), Math.sin(THREE.MathUtils.degToRad(p.rotation))]
+    const flip = p.side === 'bottom' ? -1 : 1
+    const drawn: Vec2 = [x * c - y * flip * n, x * n + y * flip * c]
+    return drawn[0] * real[0] + drawn[1] * real[1] > 0.99 ? [] : [`${id} ${ref}: ${p.rotation}`]
+  })
+  assert.deepEqual(wrong, [])
+})
+
 test('a light whose value says nothing is a light all the same', () => {
   for (const value of ['', ' ', '\n', 'LED']) assert.equal(put('LED0603', [1.6, 0.8, 0.6], value).pads.length, 2)
 })
