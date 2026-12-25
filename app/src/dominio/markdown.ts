@@ -165,9 +165,10 @@ const fenceOf = (line: string): { indent: number; mark: string } | null => {
 const isHeading = (line: string): boolean => /^ {0,3}#{1,6} +\S/.test(line)
 const isQuote = (line: string): boolean => /^ {0,3}>/.test(line)
 
-/** The cells of a row, split at the bars that are not escaped. */
-function cellsOf(line: string): string[] {
+/** The cells of a row, split at the bars that are not escaped; with `code`, neither at those inside code. */
+function cellsOf(line: string, code = false): string[] {
   const s = line.trim()
+  const closes = code ? codeSpans(s) : null
   const cells: string[] = []
   let cell = ''
   for (let i = s.startsWith('|') ? 1 : 0; i < s.length; i++) {
@@ -177,10 +178,26 @@ function cellsOf(line: string): string[] {
     } else if (s[i] === '|') {
       cells.push(cell.trim())
       cell = ''
+    } else if (closes && s[i] === '`') {
+      let n = 1
+      while (s[i + n] === '`') n++
+      const end = (closes.get(i) ?? i) + n
+      cell += s.slice(i, end).replaceAll('\\|', '|')
+      i = end - 1
     } else cell += s[i]
   }
   if (cell !== '') cells.push(cell.trim())
   return cells
+}
+/** A row under a head of so many columns. With cells left over, a bar was usually inside code (`fits|holds`); what is still left over
+    goes in the last cell, with its bars: cut, as in GitHub, it would hide a result. */
+function rowOf(line: string, columns: number): string[] {
+  let cells = cellsOf(line)
+  if (cells.length <= columns) return cells
+  const whole = cellsOf(line, true)
+  if (whole.length >= columns) cells = whole
+  while (cells.length > columns && cells.at(-1) === '') cells.pop()
+  return [...cells.slice(0, columns - 1), cells.slice(columns - 1).join(' | ')]
 }
 /** The columns, if these two lines are the head of a table and the line under it. */
 function columnsOf(line: string, under: string | undefined): { head: string[]; align: Align[] } | null {
@@ -279,7 +296,7 @@ function readBlocks(lines: readonly string[], depth: number): Block[] {
     if (columns) {
       const rows: Inline[][][] = []
       for (i += 2; i < lines.length && !blank(lines[i]!) && lines[i]!.includes('|') && !fenceOf(lines[i]!); i++) {
-        const cells = cellsOf(lines[i]!)
+        const cells = rowOf(lines[i]!, columns.head.length)
         rows.push(columns.head.map((_, k) => readInline(cells[k] ?? '')))
       }
       out.push({ kind: 'table', align: columns.align, head: columns.head.map(readInline), rows })
