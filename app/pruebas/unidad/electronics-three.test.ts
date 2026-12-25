@@ -145,7 +145,44 @@ test('no letter steps on a part, on a pad, on another letter or out of the board
     }
   }
   assert.ok(letters > 100, `${letters}`)
-  assert.equal(placeLabel('U1', [0, 0, 1, 1], [1], () => false), null)
+  assert.equal(placeLabel('U1', [0, 0, 1, 1], [1], [0.34], () => false), null)
+})
+
+test('a name is beside what it names, and no part stands before it for who reads it', () => {
+  let read = 0
+  for (const part of PARTS.filter((p) => p.board)) {
+    for (const f of drawn.get(part.id)!.faces) {
+      const flip = f.side === 'top' ? 1 : -1
+      const placed = part.board!.placed.filter((p) => p.side === f.side)
+      const boxes = placed.map((p) => {
+        const [c, n] = [Math.abs(Math.cos(THREE.MathUtils.degToRad(p.rotation))), Math.abs(Math.sin(THREE.MathUtils.degToRad(p.rotation)))]
+        const [w, h] = [(p.size_mm[0] * c + p.size_mm[1] * n) / 2, (p.size_mm[0] * n + p.size_mm[1] * c) / 2]
+        const [x, y] = [p.at[0], p.at[1] * flip]
+        return { ref: p.ref, rect: [x - w, y - h, x + w, y + h] as [number, number, number, number], high: p.size_mm[2] }
+      })
+      if (f.side === 'top') for (const s of part.shapes) if (s.kind === 'box' && s.at[2] + s.size_mm[2] / 2 > 0.1) boxes.push({ ref: 'a shape', rect: [s.at[0] - s.size_mm[0] / 2, s.at[1] - s.size_mm[1] / 2, s.at[0] + s.size_mm[0] / 2, s.at[1] + s.size_mm[1] / 2], high: s.at[2] + s.size_mm[2] / 2 })
+      for (const l of f.labels) {
+        const say = `${part.id} ${f.side} ${l.text}`
+        // From its front and 36 degrees over the board: a millimetre of height hides 1.37 behind it.
+        for (const b of boxes) {
+          const [x0, y0, x1, y1] = b.rect
+          assert.ok(!meet(l.rect, [x0, y0, x1, y1 + b.high * 1.37]), `${say} behind ${b.ref}`)
+        }
+        const mine = boxes.find((b) => b.ref === l.text)
+        const k = part.connectors.find((q) => q.id === l.text)
+        const far = (r: readonly number[]): number => Math.hypot(Math.max(0, r[0]! - l.rect[2], l.rect[0] - r[2]!), Math.max(0, r[1]! - l.rect[3], l.rect[1] - r[3]!))
+        if (mine) assert.ok(far(mine.rect) < 3, `${say} is ${far(mine.rect)} mm from its part`)
+        else if (k && /^(pads|header)/.test(k.family)) { // rows of contacts, that may have no body: their names went off to the middle of the board
+          const pins = Array.from({ length: k.ways }, (_, i) => new THREE.Vector3(...wayAt(k, i + 1)).applyMatrix4(mouthOf(k)))
+          const [xs, ys] = [pins.map((p) => p.x), pins.map((p) => p.y * flip)]
+          const row = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+          assert.ok(far(row) < 5, `${say} is ${far(row)} mm from its row`)
+          read++
+        }
+      }
+    }
+  }
+  assert.ok(read >= 5, `${read}`)
 })
 
 test('the lower side is the same board turned over: its parts hang from it, and it is read from below', () => {
