@@ -1,0 +1,401 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-electronics/1",
+  "title": "The electronics of a robot, by TALOS",
+  "description": "What an agent, a person or an example writes: the components, the lines between their pins and the wires, in the frame of the assembly (mm, Z up). In a project, `electronics/<id>.json`. It is read whole and strictly: a field that is not here stops it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "id",
+    "name",
+    "description",
+    "built",
+    "assembly",
+    "components",
+    "nets",
+    "cables",
+    "wires"
+  ],
+  "properties": {
+    "format": {
+      "const": "talos-electronics/1"
+    },
+    "id": {
+      "description": "That of its file.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+    },
+    "name": {
+      "$ref": "#/$defs/text"
+    },
+    "description": {
+      "$ref": "#/$defs/text"
+    },
+    "built": {
+      "description": "Whether somebody has built it. If not, the page says so.",
+      "type": "boolean"
+    },
+    "assembly": {
+      "description": "The assembly of the project whose parts are seen through.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "components": {
+      "description": "With no two with the same `id`.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/component"
+      },
+      "maxItems": 500
+    },
+    "nets": {
+      "description": "With no two with the same `id`.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/net"
+      },
+      "maxItems": 2000
+    },
+    "cables": {
+      "description": "With no two with the same `id`.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "function",
+          "twisted"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_+.-]{0,63}$"
+          },
+          "name": {
+            "$ref": "#/$defs/text"
+          },
+          "function": {
+            "$ref": "#/$defs/function"
+          },
+          "twisted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "maxItems": 1000
+    },
+    "wires": {
+      "description": "With no two with the same `id`. Without any, it is a scheme that has not been wired yet.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/wire"
+      },
+      "maxItems": 2000
+    }
+  },
+  "$defs": {
+    "text": {
+      "description": "In the two languages of the app.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "en",
+        "es"
+      ],
+      "properties": {
+        "en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "es": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      }
+    },
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": -100000,
+        "maximum": 100000
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "function": {
+      "description": "What a line does. It decides its colour.",
+      "enum": [
+        "power",
+        "ground",
+        "gpio",
+        "analog",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart",
+        "usb",
+        "can",
+        "rs485",
+        "servo",
+        "phase",
+        "control"
+      ]
+    },
+    "pin": {
+      "description": "component:pin",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_+.-]{0,63}:[^\\s:]{1,60}$",
+      "maxLength": 130
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "part",
+        "label",
+        "position_mm",
+        "rotation",
+        "body",
+        "settings"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_+.-]{0,63}$"
+        },
+        "part": {
+          "description": "The id of a part of the library.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "label": {
+          "$ref": "#/$defs/text"
+        },
+        "position_mm": {
+          "$ref": "#/$defs/vec3"
+        },
+        "rotation": {
+          "description": "Rows of the rotation: assembly = rotation · part + position.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/vec3"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "body": {
+          "description": "The part of the assembly it goes with when a joint moves.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "settings": {
+          "$ref": "#/$defs/settings"
+        }
+      }
+    },
+    "settings": {
+      "description": "How it is set up. Any other one can be there, and it is shown.",
+      "type": "object",
+      "maxProperties": 50,
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_+.-]{0,63}$"
+      },
+      "properties": {
+        "can_id": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 536870911
+        },
+        "i2c_address": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 119
+        },
+        "can_termination": {
+          "description": "Whether its termination is on.",
+          "type": "boolean"
+        },
+        "baud": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000000.0
+        },
+        "max_power_w": {
+          "description": "What it is told to take at most.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000.0
+        },
+        "max_a": {
+          "description": "What it is told to take at most.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10000.0
+        }
+      },
+      "additionalProperties": {
+        "type": [
+          "number",
+          "boolean",
+          "string"
+        ],
+        "minimum": -1000000000.0,
+        "maximum": 1000000000.0,
+        "maxLength": 200
+      }
+    },
+    "net": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "function",
+        "voltage_v",
+        "pins"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_+.-]{0,63}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "function": {
+          "$ref": "#/$defs/function"
+        },
+        "voltage_v": {
+          "description": "Between this line and ground. What is worked out from what feeds it goes first.",
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pin"
+          },
+          "maxItems": 1000,
+          "uniqueItems": true
+        }
+      }
+    },
+    "wire": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "net",
+        "from",
+        "to",
+        "cable",
+        "awg",
+        "colour",
+        "d_mm",
+        "path_mm"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_+.-]{0,63}$"
+        },
+        "net": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "from": {
+          "$ref": "#/$defs/pin"
+        },
+        "to": {
+          "$ref": "#/$defs/pin"
+        },
+        "cable": {
+          "description": "The cable it goes in.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "awg": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "colour": {
+          "description": "Its insulation: that of its function if null.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "d_mm": {
+          "description": "Its outside, with the insulation.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "path_mm": {
+          "description": "From one end to the other.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/vec3"
+          },
+          "minItems": 2,
+          "maxItems": 5000
+        }
+      }
+    }
+  }
+}
