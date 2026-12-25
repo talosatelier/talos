@@ -34,9 +34,9 @@ PACKAGES = {
     "SOIC-8_3.9x4.9mm_P1.27mm": ("SOIC-8", 1.6), "DSE0006A": ("DFN-6", 0.75), "TLP3317": ("SMD-4", 1.4),
     "WSL2512_SHUNT": ("R2512", 0.65), "TRANS_PSMN3R7-100BSEJ": ("D2PAK", 4.5), "SOP50P490X110-10N": ("MSOP-10", 1.1),
     "SOT-89-3": ("SOT-89", 1.5), "SW_G-107-0513": ("SLIDE-SWITCH", 10.0)}
-# The body of those whose drawing says nothing, or takes in more than the body.
-BODY = {"DSE0006A": (1.5, 1.5), "TLP3317": (2.0, 1.45), "WSL2512_SHUNT": (6.35, 3.2), "TRANS_PSMN3R7-100BSEJ": (10.0, 15.3),
-        "TO-277A": (6.5, 4.6), "SOP50P490X110-10N": (3.0, 3.0), "SW_G-107-0513": (12.8, 7.7)}
+# The body of those whose drawing says nothing, or takes in more than the body: along X and along Y of its footprint.
+BODY = {"DSE0006A": (1.5, 1.5), "TLP3317": (2.0, 1.45), "WSL2512_SHUNT": (6.35, 3.2), "TRANS_PSMN3R7-100BSEJ": (15.3, 10.0),
+        "TO-277A": (4.6, 6.5), "SOP50P490X110-10N": (3.0, 3.0), "SW_G-107-0513": (12.8, 7.7)}
 NO_PART = ("NetTie", "TestPoint", "MOUNT", "PinHeader", "POWER_", "JST_", "AMASS", "XT30", "USB4110", "B6B-ZR")
 TYPES = {"input": "in", "output": "out", "bidirectional": "bidir", "tri_state": "bidir", "passive": "passive", "free": "passive",
          "unspecified": "passive", "power_in": "power_in", "power_out": "power_out", "open_collector": "open_drain",

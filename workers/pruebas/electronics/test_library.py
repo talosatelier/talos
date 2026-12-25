@@ -92,6 +92,12 @@ class Library(unittest.TestCase):
                         self.assertTrue(min(xs) <= q["at"][0] <= max(xs) and min(ys) <= q["at"][1] <= max(ys), q["ref"])
                     self.assertEqual(len(p["board"]["placed"]), len({q["ref"] for q in p["board"]["placed"]}))
 
+    def test_the_long_side_of_what_has_legs_goes_from_the_legs_to_the_tab(self):
+        """In the footprints of mjpower-ss the legs of the D2PAK are at X = -6.4 and its tab at 3.8; those of the TO-277A, at Y = 2.75 and -1."""
+        placed = library.parts()["mjpower-ss"]["board"]["placed"]
+        sizes = {package: {tuple(q["size_mm"][:2]) for q in placed if q["package"] == package} for package in ("D2PAK", "TO-277A")}
+        self.assertEqual(sizes, {"D2PAK": {(15.3, 10)}, "TO-277A": {(4.6, 6.5)}})
+
     def test_a_model_is_there_with_its_notice(self):
         notice = (library.HERE / "models" / "README.md").read_text(encoding="utf-8")
         for p in library.parts().values():
