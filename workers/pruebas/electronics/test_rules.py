@@ -249,6 +249,25 @@ class EachRule(unittest.TestCase):
         self.b.nets["pull"]["pins"] = ["computer:J8.11", "regulator:J2.1"]
         self.breaks("level_too_high", "computer:J8.11")
 
+    def test_level_too_high_of_what_the_design_says(self):
+        """The voltage of a battery, to be measured by a pin that takes 3.3 V: nobody knows what gives it, but the line says 7.2 V."""
+        self.b.net("sense", "analog", "regulator:J1.5", "computer:J8.11", volts=7.2)
+        found, = self.breaks("level_too_high", "computer:J8.11", "sense")
+        self.assertIn("«SENSE» dice 7,2 V", found["text"]["es"])
+        self.b.nets["sense"]["voltage_v"] = 3.3
+        self.assertFalse(self.b.of("level_too_high"))
+        self.b.nets["sense"]["voltage_v"] = None
+        self.assertFalse(self.b.of("level_too_high"))
+
+    def test_level_too_high_of_what_feeds_it_from_inside(self):
+        """The same with a pin that is the supply inside its part: up to what the battery gives when full, whatever the line says."""
+        self.b.parts["pololu-4091-d36v50f5"]["links"].append({"id": "SENSE", "function": "power", "level_v": None, "pins": ["J1.4", "J1.5"]})
+        for volts in (None, 3.3):
+            self.b.off("regulator:J1.5", "computer:J8.11")
+            self.b.net(f"sense{volts}", "analog", "regulator:J1.5", "computer:J8.11", volts=volts)
+            found, = self.breaks("level_too_high", "computer:J8.11", "regulator:J1.5")
+            self.assertIn(f"pone {self.b.parts['tattu-funfly-6s-1300']['electrical']['supply_max_v']['value']:g} V".replace(".", ","), found["text"]["es"])
+
     def test_supply_out_of_range(self):
         self.b.off("computer:USBC.1")
         self.b.nets["logic_on"]["pins"].append("computer:USBC.1")
@@ -313,6 +332,11 @@ class EachRule(unittest.TestCase):
         self.b.nets["5v"]["pins"].append("second:J1.1")
         self.breaks("supplies_in_parallel", "regulator:J1.1", "second:J1.1")
 
+    def test_supplies_in_parallel_past_a_fuse(self):
+        self.b.put("second", "tattu-funfly-6s-1300")
+        self.b.nets["bat_logic"]["pins"].append("second:XT60.1")
+        self.breaks("supplies_in_parallel", "battery:XT60.1", "second:XT60.1")
+
     def test_too_much_current(self):
         for c in self.b.components.values():
             if "max_power_w" in c["settings"]:
@@ -324,6 +348,27 @@ class EachRule(unittest.TestCase):
     def test_too_much_current_in_a_thin_wire(self):
         self.b.wire("power_yaw_l_1")["awg"] = 28
         self.assertIn("power_yaw_l_1", {a["id"] for f in self.b.of("too_much_current") if f["level"] == "error" for a in f["at"]})
+
+    def test_too_much_current_of_several_wires_is_said_once(self):
+        thin = {f"power_{x}_{s}_1" for x in ("yaw", "pitch", "ankle") for s in "lr"}
+        for w in thin:
+            self.b.wire(w)["awg"] = 28
+        found, = [f for f in self.b.of("too_much_current") if f["level"] == "error"]
+        self.assertEqual({a["id"] for a in found["at"]}, thin)
+        self.assertIn("6 hilos pueden llevar más de lo que aguantan al aire", found["text"]["es"])
+        self.assertIn("y 2 más", found["text"]["es"])
+
+    def test_a_gauge_between_two_of_the_table_is_that_of_the_thinner_one(self):
+        for awg, used, table in ((21, 22, rules.AMPACITY), (20, 20, rules.AMPACITY), (19, 20, rules.CAUTIOUS)):
+            self.assertEqual(rules.takes(table, awg), (table[used], used))
+        for awg in (None, 7, 31):                                   # neither thicker nor thinner than all of them
+            self.assertIsNone(rules.takes(rules.AMPACITY, awg))
+        self.b.wire("power_yaw_l_1")["awg"] = 21
+        said = next(f for f in self.b.of("not_checkable") if "AWG 21" in f["text"]["es"])
+        self.assertIn("lo del AWG 22", said["text"]["es"])
+        self.assertEqual([a["id"] for a in said["at"]], ["power_yaw_l_1"])
+        self.b.components["hip_yaw_l"]["settings"]["max_power_w"] = 250
+        self.assertTrue(any("AWG 21 (no está en la tabla: el dato del 22)" in f["text"]["es"] for f in self.b.of("too_much_current")))
 
     def test_breaks_too_much(self):
         """The mushroom, in the line of the motors."""
@@ -350,15 +395,37 @@ class EachRule(unittest.TestCase):
         self.b.wire("imu_3")["to"] = "imu:CONN3.4"
         self.breaks("wire_off_its_net", "imu_3", "imu:CONN3.4")
 
+    def test_wire_off_its_net_of_two_is_said_once(self):
+        self.b.wire("imu_3")["to"], self.b.wire("imu_4")["to"] = "imu:CONN3.4", "imu:CONN3.3"
+        found, = self.breaks("wire_off_its_net", "imu_3", "imu_4", "imu:CONN3.4", "imu:CONN3.3")
+        for w in ("«imu_3»", "«imu_4»"):
+            self.assertIn(w, found["text"]["es"])
+
     def test_net_not_wired(self):
         self.b.design["wires"].remove(self.b.wire("imu_4"))
         self.breaks("net_not_wired", "scl")
+
+    def test_net_not_wired_of_two_is_said_once(self):
+        for w in ("imu_3", "imu_4"):
+            self.b.design["wires"].remove(self.b.wire(w))
+        found, = self.breaks("net_not_wired", "scl", "sda", "computer:J8.3", "computer:J8.5")
+        self.assertIn("A 2 líneas les faltan hilos", found["text"]["es"])
 
     def test_bend_too_tight(self):
         w = self.b.wire("stop_a")
         w["path_mm"] = [w["path_mm"][0], [0, 0, 0], w["path_mm"][-1]]
         w["path_mm"][1] = [w["path_mm"][0][0] + 0.5, w["path_mm"][0][1] + 3, w["path_mm"][0][2]]
         self.breaks("bend_too_tight", "stop_a", level="warning")
+
+    def test_bend_too_tight_of_many_is_said_once_with_the_worst(self):
+        """The worst is the one farthest under its own limit, and not the one with the least radius."""
+        for ident, side, d in (("stop_a", 6.0, 1.0), ("imu_1", 6.0, 3.0), ("imu_2", 6.0, 1.5)):
+            self.b.wire(ident).update(d_mm=d, path_mm=[[0, 0, 0], [side, 0, 0], [side, side, 0]])
+        found, = self.breaks("bend_too_tight", "stop_a", "imu_1", "imu_2", level="warning")
+        self.assertEqual(len(found["at"]), 3)
+        radii = self.b.check()["wires"]
+        worst = min(("stop_a", 1.0), ("imu_1", 3.0), ("imu_2", 1.5), key=lambda a: radii[a[0]]["min_radius_mm"] / a[1])[0]
+        self.assertIn(f"3 hilos se doblan demasiado. El peor: «{worst}» se dobla a", found["text"]["es"])
 
     def test_not_checkable(self):
         del self.b.components["knee_l"]["settings"]["max_power_w"]
@@ -418,6 +485,81 @@ class ThroughFusesAndContacts(unittest.TestCase):
         b.components["computer"]["settings"]["max_a"] = 60
         self.assertLessEqual({"logic_fuse", "regulator"}, b.lit("too_much_current"))
         self.assertLessEqual({"estop"}, b.lit("breaks_too_much"))
+
+
+class OneNameOrSeveral(unittest.TestCase):
+    """A line may go on being «5 V» past a plug or a box of splices, or be another one there. What goes through them is the same."""
+    PARTS = {"plug": ("connector", 3, ["A.1", "B.1"]), "box": ("distribution", None, ["IN.1", "X.1", "Y.1", "Z.1"]), "fuse": ("fuse", 8, ["IN.1", "OUT.1"])}
+
+    def robot(self, one_name, *, amps=1.0, third=2.0, rest=(), wires=True):
+        """A regulator, a plug, a box and, from it: a chain of three servos, and by another plug and a fuse, a computer."""
+        b = Bench(empty=True)
+        loose = b.parts["fuse-ato-5a"]["pins"][0]
+        for ident, (kind, most, pins) in self.PARTS.items():
+            made = {**b.parts["can-terminator-ph3"], "id": ident, "kind": kind, "banks": [],
+                    "pins": [{**loose, "id": p, "type": "passive", "max_v": None, "max_a": most} for p in pins],
+                    "links": [{"id": "V", "function": "power", "level_v": None, "pins": pins}]}
+            made["electrical"] = {**made["electrical"], "can_termination": None}
+            b.parts[ident] = made
+        for ident, part in (("battery", "tattu-funfly-6s-1300"), ("reg", "pololu-4091-d36v50f5"), ("main", "plug"), ("box", "box"), ("branch", "plug"), ("fuse", "fuse")):
+            b.put(ident, part)
+        b.put("pc", "raspberry-pi-zero-2-w", max_a=third)
+        for i in (1, 2, 3):
+            b.put(f"s{i}", "xl330-m288-t", max_a=amps, servo_id=i)
+        b.net("bat", "power", "battery:XT60.1", "reg:J1.4")
+        b.net("gnd", "ground", "battery:XT60.2", "reg:J1.2", "pc:J8.6", *(f"s{i}:TTL-A.1" for i in (1, 2, 3)))
+        pairs = [("reg:J1.1", "main:A.1"), ("main:B.1", "box:IN.1"), ("box:X.1", "s1:TTL-A.2"), ("s1:TTL-B.2", "s2:TTL-A.2"), ("s2:TTL-B.2", "s3:TTL-A.2"),
+                 ("box:Y.1", "branch:B.1"), ("branch:A.1", "fuse:OUT.1"), ("fuse:IN.1", "pc:J8.2"), *rest]
+        for i, pair in enumerate(pairs):
+            if one_name and i:
+                b.nets["v0"]["pins"] += [p for p in pair if p not in b.nets["v0"]["pins"]]
+            else:
+                b.net(f"v{i}", "power", *pair, volts=5)
+                b.nets[f"v{i}"]["name"] = "5V"
+        if wires:
+            b.design["wires"] = [{"id": f"w{i}", "net": "v0" if one_name else f"v{i}", "from": p, "to": q, "awg": 24, "color": "red", "d_mm": 1.4,
+                                  "path_mm": [[0, 0, 0], [50, 0, 0]], "label": None, "cable": None} for i, (p, q) in enumerate(pairs)]
+        return b
+
+    def said(self, b):
+        """Without the lines, that are others."""
+        return {(f["code"], f["level"], f["text"]["es"], frozenset(a["id"] for a in f["at"] if a["kind"] != "net")) for f in b.check()["findings"]}
+
+    def test_the_two_say_the_same(self):
+        self.maxDiff = None
+        for amps, third in ((0.1, 0.1), (1.0, 2.0), (0.5, 3.5), (2.0, 9.0), (4.0, 0.1)):
+            with self.subTest(amps, third=third):
+                one, several = (self.robot(x, amps=amps, third=third) for x in (True, False))
+                self.assertEqual(self.said(one), self.said(several))
+
+    def test_a_plug_carries_what_hangs_from_it(self):
+        """The servos ask for 3 A and the computer for 2: the first plug, of 3 A, does not let the 5 through, and the one of the computer does."""
+        b = self.robot(True)
+        found = [f for f in b.of("too_much_current") if any(a["kind"] == "component" for a in f["at"])]
+        self.assertEqual([{a["id"] for a in f["at"]} for f in found], [{"main", "v0"}])
+        self.assertIn("5.0 A at once", found[0]["text"]["en"])
+        self.assertFalse(any("ring" in f["text"]["en"] for f in b.of("not_checkable")))
+
+    def test_what_it_lights_up_is_of_the_design(self):
+        b = self.robot(True, amps=4.0)
+        nets = {a["id"] for f in b.check()["findings"] for a in f["at"] if a["kind"] == "net"}
+        self.assertLessEqual(nets, set(b.nets))
+
+    def test_a_ring_is_still_said(self):
+        for one_name in (True, False):
+            with self.subTest(one_name):
+                b = self.robot(one_name, rest=[("box:Z.1", "s3:TTL-B.2")])
+                self.assertTrue(any("close a ring" in f["text"]["en"] for f in b.of("not_checkable")))
+
+    def test_a_wire_that_goes_round_a_fuse_closes_a_ring(self):
+        b = self.robot(True, rest=[("fuse:IN.1", "branch:A.1")])
+        self.assertTrue(any("close a ring" in f["text"]["en"] for f in b.of("not_checkable")))
+
+    def test_without_its_wires_it_says_that_it_does_not_know(self):
+        b = self.robot(True, wires=False)
+        said = [f for f in b.of("not_checkable") if "How much current goes through" in f["text"]["en"]]
+        self.assertEqual({a["id"] for f in said for a in f["at"]}, {"main", "box", "branch", "fuse", "v0"})
+        self.assertFalse({"main", "box", "branch", "fuse"} & b.lit("too_much_current"))
 
 
 class WhatItSays(unittest.TestCase):

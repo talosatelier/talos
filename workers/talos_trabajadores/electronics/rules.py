@@ -8,7 +8,7 @@ from collections import defaultdict
 
 from . import RULES
 from .circuit import PASSES, Circuit
-from .harness import TIGHTEST, measure
+from .harness import TIGHTEST
 from .reading import Text
 
 # What a wire takes by its gauge, in amperes (contracts/electronics/README.md says from where): alone and in the open, and what a cautious
@@ -44,6 +44,29 @@ def both(names: list) -> tuple[str, str]:
     return listed("en", "and"), listed("es", "y")
 
 
+def some(lines: list, most: int = 4) -> tuple[str, str]:
+    """The first of some things that are said in the two languages, and how many more there are."""
+    more = len(lines) - most
+    return ("; ".join(en for en, _ in lines[:most]) + (f"; and {more} more" if more > 0 else ""),
+            "; ".join(es for _, es in lines[:most]) + (f"; y {more} más" if more > 0 else ""))
+
+
+def takes(table: dict, awg: int | None) -> tuple[float, int] | None:
+    """(what a table gives a gauge, the gauge it is of): of one that falls between two of the table, that of the thinner one."""
+    if awg is None or awg < min(table):
+        return None
+    used = min((a for a in table if a >= awg), default=None)
+    return None if used is None else (table[used], used)
+
+
+def gauge_en(awg: int, used: int) -> str:
+    return f"{awg} AWG" + ("" if awg == used else f" (not in the table: that of {used})")
+
+
+def gauge_es(awg: int, used: int) -> str:
+    return f"AWG {awg}" + ("" if awg == used else f" (no está en la tabla: el dato del {used})")
+
+
 def owner(pin: str) -> str:
     return pin.split(":")[0]
 
@@ -67,7 +90,7 @@ def no_common_ground(c: Circuit):
     size, near, mixed = defaultdict(int), Joined(), []
     for x in has:
         size[ground.of(x)] += 1
-    for n in c.nets.values():
+    for n in c.whole.values():
         groups = {ground.of(x) for x in {owner(p) for p in n["pins"]} & has} if n["function"] not in ("ground", "phase") else ()
         if len(groups) > 1:
             near.join(sorted(groups))
@@ -212,7 +235,7 @@ def can_termination(c: Circuit):
         kinds = {x: c.part[x]["electrical"]["can_termination"] for x in who}
         on = [x for x in who if kinds[x] == "fixed" or (kinds[x] == "selectable" and c.components[x]["settings"].get("can_termination") is True)]
         wires = c.wires_of(nets)
-        long = sum(measure(w)["length_mm"] for w in wires)
+        long = sum(c.measured[w["id"]]["length_mm"] for w in wires)
         light = [("net", n) for n in nets] + [("component", x) for x in on]
         if len(on) != 2:
             short = len(on) == 1 and wires and long < SHORT_BUS_MM
@@ -283,15 +306,29 @@ def servo_id_twice(c: Circuit):
 def level_too_high(c: Circuit):
     for nets in c.buses.values():
         pins = [(p, x) for p, x in c.pins_of(nets) if x["function"] not in ("ground", "phase")]
-        drive = [(p, x["level_v"]) for p, x in pins if x["type"] in ("out", "bidir", "open_drain", "power_out") and x["level_v"] is not None]
+        drive = [(x["level_v"], p) for p, x in pins if x["type"] in ("out", "bidir", "open_drain", "power_out") and x["level_v"] is not None]
+        for n in nets:                                              # what gets there past a plug or a fuse, or by a pin that is a supply inside its part
+            gives, by = c.behind(n) if c.nets[n]["function"] != "power" else c.given(n)
+            if gives:
+                drive += [(gives[1], p) for p in by]
+        said = max(((c.nets[n]["voltage_v"], n) for n in nets if c.nets[n]["voltage_v"] is not None and c.nets[n]["function"] != "ground"), default=None)
         for p, x in pins:
-            above = [(q, v) for q, v in drive if owner(q) != owner(p) and x["max_v"] is not None and v > x["max_v"] + 0.05]
-            if above and x["type"] in ("in", "bidir", "open_drain", "passive") and x["function"] != "power":
-                q, v = max(above, key=lambda a: a[1])
-                (en, es), (en2, es2) = both([c.name(owner(q))]), both([c.name(owner(p))])
-                yield found(f"{en} puts {v:g} V on «{x['name']}» of {en2}, which takes up to {x['max_v']:g} V: it may be damaged. Put a level shifter in between.",
-                            f"{es} pone {v:g} V en «{x['name']}» de {es2}, que aguanta hasta {x['max_v']:g} V: se puede estropear. Pon un adaptador de niveles.",
-                            ("pin", p), ("pin", q))
+            if x["type"] not in ("in", "bidir", "open_drain", "passive") or x["function"] == "power" or x["max_v"] is None:
+                continue
+            (en2, es2), most = both([c.name(owner(p))]), x["max_v"]
+            cure = ("Put a divider, or a level shifter, in between.", "Pon un divisor o un adaptador de niveles.") if x["function"] == "analog" else \
+                ("Put a level shifter in between.", "Pon un adaptador de niveles.")
+            above = [(v, q) for v, q in drive if owner(q) != owner(p) and v > most + 0.05]
+            if above:
+                v, q = max(above, key=lambda a: a[0])
+                en, es = both([c.name(owner(q))])
+                yield found(f"{en} puts {v:g} V on «{x['name']}» of {en2}, which takes up to {most:g} V: it may be damaged. {cure[0]}",
+                            f"{es} pone {v:g} V en «{x['name']}» de {es2}, que aguanta hasta {most:g} V: se puede estropear. {cure[1]}", ("pin", p), ("pin", q))
+            elif said and said[0] > most + 0.05:
+                name = c.nets[said[1]]["name"]
+                yield found(f"«{name}» says {said[0]:g} V and gets to «{x['name']}» of {en2}, which takes up to {most:g} V: it may be damaged. {cure[0]}",
+                            f"«{name}» dice {said[0]:g} V y llega a «{x['name']}» de {es2}, que aguanta hasta {most:g} V: se puede estropear. {cure[1]}",
+                            ("pin", p), ("net", said[1]))
 
 
 @rule("error")
@@ -359,21 +396,28 @@ def no_supply(c: Circuit):
 @rule("error")
 def supplies_in_parallel(c: Circuit):
     from .circuit import Joined
-    one = Joined()                                                  # lines that are the same one through a part that is not a fuse or a switch
-    for pins in c.with_rail.values():
-        nets = [n for p in pins for n in c.on.get(p, ()) if c.nets[n]["function"] == "power"]
-        if nets and c.kind(pins[0]) not in PASSES:
-            one.join(nets)
-    feed = defaultdict(list)
-    for n in c.nets.values():
-        if n["function"] == "power":
-            feed[one.of(n["id"])] += [(n["id"], p) for p in c.feeders(n["id"]) if p not in c.handed]
-    for givers in feed.values():
-        if len({owner(p) for _, p in givers}) > 1:
-            en, es = both([c.name(x) for x in sorted({owner(p) for _, p in givers})])
-            yield found(f"{en} feed the same line: the one with more voltage pushes current into the other. Leave one, or put a diode in each.",
-                        f"{es} alimentan la misma línea: la que tiene más voltaje mete corriente en la otra. Deja una, o pon un diodo en cada una.",
-                        *(("pin", p) for _, p in givers), *(("net", n) for n in {n: 0 for n, _ in givers}))
+
+    def fed(apart: tuple, passing) -> list:
+        """What feeds each line, with those that a part joins as one, unless it is of these kinds, and without the pins that only hand on."""
+        one, feed = Joined(), defaultdict(list)
+        for pins in c.with_rail.values():
+            nets = [n for p in pins for n in c.on.get(p, ()) if c.nets[n]["function"] == "power"]
+            if nets and c.kind(pins[0]) not in apart:
+                one.join(nets)
+        for n in c.nets.values():
+            if n["function"] == "power":
+                feed[one.of(n["id"])] += [(n["id"], p) for p in c.feeders(n["id"]) if not passing(p)]
+        return [givers for givers in feed.values() if len({owner(p) for _, p in givers}) > 1]
+    said = set()
+    # Past a fuse or a plug it is still the same line; past a switch, not always. And the way out of a distribution is not a way in
+    for givers in fed(CONTACTS, c.passes) + fed(PASSES, c.handed.__contains__):
+        if said & {n for n, _ in givers}:
+            continue
+        said |= {n for n, _ in givers}
+        en, es = both([c.name(x) for x in sorted({owner(p) for _, p in givers})])
+        yield found(f"{en} feed the same line: the one with more voltage pushes current into the other. Leave one, or put a diode in each.",
+                    f"{es} alimentan la misma línea: la que tiene más voltaje mete corriente en la otra. Deja una, o pon un diodo en cada una.",
+                    *(("pin", p) for _, p in givers), *(("net", n) for n in {n: 0 for n, _ in givers}))
 
 
 @rule("error")
@@ -394,25 +438,36 @@ def too_much_current(c: Circuit):
         for nets, most in limits:
             amps = sum(c.asked(n)[0] for n in nets)
             if amps > most * 1.001:
-                (en, es), names = both([c.name(x)]), ", ".join(f"«{c.nets[n]['name']}»" for n in nets)
+                (en, es), names = both([c.name(x)]), c.called(nets)
                 yield found(f"What is on {names} may ask for {amps:.1f} A at once and {en} gives {most:g} A. Lower the limits, or change it.",
                             f"Lo que hay en {names} puede pedir {amps:.1f} A a la vez y {es} da {most:g} A. Baja los límites, o cámbialo.",
                             ("component", x), *(("net", n) for n in nets))
                 break
+    over, warm, place = [], [], {w["id"]: i for i, w in enumerate(c.design["wires"])}
     for n in c.nets.values():
-        if n["function"] != "power":
+        carried = c.carried(n["id"]) if n["function"] == "power" else {}
+        for w in c.wires_of([n["id"]]) if carried else ():
+            amps, most, careful = carried.get(w["id"], 0), takes(AMPACITY, w["awg"]), takes(CAUTIOUS, w["awg"])
+            if most and amps > most[0]:
+                over.append((amps / most[0], w, amps, *most))
+            elif careful and amps > careful[0]:
+                warm.append((amps / careful[0], w, amps, *careful))
+    for wires, level, (en, es), (table, table_es), (cure, cure_es) in (
+            (over, None, ("may carry more than what they take in the open", "pueden llevar más de lo que aguantan al aire"),
+             ("about {} A is what it takes in the open", "al aire aguanta unos {} A"), ("Use a thicker one.", "Pon uno más grueso.")),
+            (warm, "warning", ("may get hot: they may carry more than what a cautious table gives", "pueden calentarse: pueden llevar más de lo que da una tabla prudente"),
+             ("a cautious table gives it {} A", "una tabla prudente le da {} A"), ("It may get hot. Use a thicker one, or measure it.", "Puede calentarse. Pon uno más grueso, o mídelo."))):
+        if not wires:
             continue
-        carried = c.carried(n["id"])
-        for w in c.wires_of([n["id"]]):
-            most, careful, amps = AMPACITY.get(w["awg"]), CAUTIOUS.get(w["awg"]), carried.get(w["id"], 0)
-            if careful is not None and careful < amps <= most:
-                yield found(f"The wire «{w['id']}» may carry {amps:.1f} A, and a cautious table gives {careful:g} A to {w['awg']} AWG: it may get hot. Use a thicker one, or measure it.",
-                            f"El hilo «{w['id']}» puede llevar {amps:.1f} A, y una tabla prudente le da {careful:g} A al AWG {w['awg']}: puede calentarse. Pon uno más grueso, o mídelo.",
-                            ("wire", w["id"]), level="warning")
-            if most is not None and amps > most:
-                yield found(f"The wire «{w['id']}» may carry {carried[w['id']]:.1f} A and, with {w['awg']} AWG, about {most:g} A is what it takes in the open. Use a thicker one.",
-                            f"El hilo «{w['id']}» puede llevar {carried[w['id']]:.1f} A y, con AWG {w['awg']}, al aire aguanta unos {most:g} A. Pon uno más grueso.",
-                            ("wire", w["id"]))
+        wires.sort(key=lambda a: (-round(a[0], 6), place[a[1]["id"]]))
+        lines = [(f"«{w['id']}» may carry {amps:.1f} A and, with {gauge_en(w['awg'], used)}, {table.format(f'{most:g}')}",
+                  f"«{w['id']}» puede llevar {amps:.1f} A y, con {gauge_es(w['awg'], used)}, {table_es.format(f'{most:g}')}") for _, w, amps, most, used in wires]
+        if len(wires) == 1:
+            yield found(f"The wire {lines[0][0]}. {cure}", f"El hilo {lines[0][1]}. {cure_es}", ("wire", wires[0][1]["id"]), level=level)
+        else:
+            said, said_es = some(lines)
+            yield found(f"{len(wires)} wires {en}. The worst first: {said}.", f"{len(wires)} hilos {es}. El peor, primero: {said_es}.",
+                        *(("wire", w["id"]) for _, w, *_ in wires), level=level)
 
 
 @rule("error")
@@ -452,12 +507,18 @@ def pin_in_two_nets(c: Circuit):
 
 @rule("error")
 def wire_off_its_net(c: Circuit):
-    for w in c.design["wires"]:
-        off = [p for p in (w["from"], w["to"]) if p not in c.nets[w["net"]]["pins"]]
-        if off:
-            name, pins = c.nets[w["net"]]["name"], ", ".join(off)
-            yield found(f"The wire «{w['id']}» says that it is of «{name}» and goes to {pins}, which is not on that line.",
-                        f"El hilo «{w['id']}» dice que es de «{name}» y va a {pins}, que no está en esa línea.", ("wire", w["id"]), *(("pin", p) for p in off))
+    off = [(w, [p for p in (w["from"], w["to"]) if p not in c.whole[w["net"]]["pins"]]) for w in c.design["wires"]]
+    off = [(w, pins) for w, pins in off if pins]
+    light = [("wire", w["id"]) for w, _ in off] + [("pin", p) for _, pins in off for p in pins]
+    if len(off) == 1:
+        (w, pins), = off
+        name, pins = c.whole[w["net"]]["name"], ", ".join(pins)
+        yield found(f"The wire «{w['id']}» says that it is of «{name}» and goes to {pins}, which is not on that line.",
+                    f"El hilo «{w['id']}» dice que es de «{name}» y va a {pins}, que no está en esa línea.", *light)
+    elif off:
+        en, es = some([(f"«{w['id']}», of «{c.whole[w['net']]['name']}», to {', '.join(pins)}", f"«{w['id']}», de «{c.whole[w['net']]['name']}», a {', '.join(pins)}")
+                       for w, pins in off])
+        yield found(f"{len(off)} wires go to pins that are not on their line: {en}.", f"{len(off)} hilos van a patillas que no están en su línea: {es}.", *light)
 
 
 @rule("error")
@@ -465,28 +526,41 @@ def net_not_wired(c: Circuit):
     from .circuit import Joined
     if not c.design["wires"]:
         return                                                      # a scheme without wires yet: `not_checkable` says so
-    for n in c.nets.values():
+    wires = defaultdict(list)
+    for w in c.design["wires"]:
+        wires[w["net"]].append(w)
+    missing = []
+    for n in c.whole.values():
         joined = Joined()
-        for w in c.wires_of([n["id"]]):
+        for w in wires[n["id"]]:
             joined.join((c.rail[w["from"]], c.rail[w["to"]]))
         pieces = defaultdict(list)
         for p in n["pins"]:
             pieces[joined.of(c.rail[p])].append(p)
         if len(pieces) > 1:
             lone = [p for ps in sorted(pieces.values(), key=len)[:-1] for p in ps]
-            pins = ", ".join(lone[:6]) + ("…" if len(lone) > 6 else "")
-            yield found(f"«{n['name']}» is missing wires: none gets to {pins}.", f"A «{n['name']}» le faltan hilos: ninguno llega a {pins}.",
-                        ("net", n["id"]), *(("pin", p) for p in lone))
+            missing.append((n, lone, ", ".join(lone[:6]) + ("…" if len(lone) > 6 else "")))
+    light = [("net", n["id"]) for n, _, _ in missing] + [("pin", p) for _, lone, _ in missing for p in lone]
+    if len(missing) == 1:
+        (n, _, pins), = missing
+        yield found(f"«{n['name']}» is missing wires: none gets to {pins}.", f"A «{n['name']}» le faltan hilos: ninguno llega a {pins}.", *light)
+    elif missing:
+        en, es = some([(f"«{n['name']}», to {pins}", f"«{n['name']}», a {pins}") for n, _, pins in missing])
+        yield found(f"{len(missing)} lines are missing wires, that would get: {en}.", f"A {len(missing)} líneas les faltan hilos, que llegarían: {es}.", *light)
 
 
 @rule("warning")
 def bend_too_tight(c: Circuit):
-    for w in c.design["wires"]:
-        radius = measure(w)["min_radius_mm"]
-        if radius is not None and radius < TIGHTEST * w["d_mm"]:
-            yield found(f"The wire «{w['id']}» bends to {radius:g} mm, and with {w['d_mm']:g} mm of outside it should not go under {TIGHTEST * w['d_mm']:g} mm.",
-                        f"El hilo «{w['id']}» se dobla a {radius:g} mm, y con {w['d_mm']:g} mm de grueso no debería bajar de {TIGHTEST * w['d_mm']:g} mm.",
-                        ("wire", w["id"]))
+    tight = [(radius / (TIGHTEST * w["d_mm"]), radius, w) for w in c.design["wires"] if (radius := c.measured[w["id"]]["min_radius_mm"]) is not None
+             and radius < TIGHTEST * w["d_mm"]]
+    if not tight:
+        return
+    _, radius, w = min(tight, key=lambda a: a[0])
+    en = f"«{w['id']}» bends to {radius:g} mm, and with {w['d_mm']:g} mm of outside it should not go under {TIGHTEST * w['d_mm']:g} mm."
+    es = f"«{w['id']}» se dobla a {radius:g} mm, y con {w['d_mm']:g} mm de grueso no debería bajar de {TIGHTEST * w['d_mm']:g} mm."
+    several = len(tight) > 1
+    yield found(f"{len(tight)} wires bend too tight. The worst: {en}" if several else f"The wire {en}",
+                f"{len(tight)} hilos se doblan demasiado. El peor: {es}" if several else f"El hilo {es}", *(("wire", w["id"]) for _, _, w in tight))
 
 
 @rule("info")
@@ -513,7 +587,7 @@ def not_checkable(c: Circuit):
                  and all(c.pin[p]["max_a"] is None for p in pins)] for x in c.components}
     for x, nets in blind.items():
         if nets:
-            (en, es), names = both([c.name(x)]), ", ".join(f"«{c.nets[n]['name']}»" for n in nets)
+            (en, es), names = both([c.name(x)]), c.called(nets)
             yield found(f"How much current {en} gives on {names} is not published: whether it is enough has not been checked.",
                         f"No está publicado cuánta corriente da {es} en {names}: no se ha comprobado si basta.", ("component", x), *(("net", n) for n in nets))
     for x, part in c.part.items():
@@ -522,20 +596,26 @@ def not_checkable(c: Circuit):
             yield found(f"How much current {en} breaks is not known: whether it can cut its line has not been checked.",
                         f"No se sabe cuánta corriente corta {es}: no se ha comprobado si puede cortar su línea.", ("component", x))
     if unfed:
-        yield found("The voltage of " + ", ".join(f"«{n['name']}»" for n in unfed) + " is not known: it has not been checked against what each one takes.",
-                    "No se sabe el voltaje de " + ", ".join(f"«{n['name']}»" for n in unfed) + ": no se ha comprobado con lo que aguanta cada uno.",
+        yield found("The voltage of " + c.called(n["id"] for n in unfed) + " is not known: it has not been checked against what each one takes.",
+                    "No se sabe el voltaje de " + c.called(n["id"] for n in unfed) + ": no se ha comprobado con lo que aguanta cada uno.",
                     *(("net", n["id"]) for n in unfed))
     only_said = [n for n in c.nets.values() if n["voltage_v"] is not None and c.given(n["id"])[0] is None
                  and (n["function"] != "power" or c.fed(n["id"]))]
     if only_said:
-        yield found("The voltage of " + ", ".join(f"«{n['name']}»" for n in only_said) + " is only what the design says: that of what gives it is not known.",
-                    "El voltaje de " + ", ".join(f"«{n['name']}»" for n in only_said) + " es solo lo que dice el diseño: no se sabe el de lo que lo da.",
+        yield found("The voltage of " + c.called(n["id"] for n in only_said) + " is only what the design says: that of what gives it is not known.",
+                    "El voltaje de " + c.called(n["id"] for n in only_said) + " es solo lo que dice el diseño: no se sabe el de lo que lo da.",
                     *(("net", n["id"]) for n in only_said))
     tangled = [n for n in c.nets.values() if n["function"] == "power" and c.wires_of([n["id"]]) and c.fed(n["id"]) and not c.carried(n["id"])]
     if tangled:
-        yield found("How much current each wire of " + ", ".join(f"«{n['name']}»" for n in tangled) + " carries has not been worked out: they close a ring, or more than one thing feeds it.",
-                    "No se ha calculado cuánta corriente lleva cada hilo de " + ", ".join(f"«{n['name']}»" for n in tangled) + ": cierran un anillo, o lo alimenta más de una cosa.",
+        yield found("How much current each wire of " + c.called(n["id"] for n in tangled) + " carries has not been worked out: they close a ring, or more than one thing feeds it.",
+                    "No se ha calculado cuánta corriente lleva cada hilo de " + c.called(n["id"] for n in tangled) + ": cierran un anillo, o lo alimenta más de una cosa.",
                     *(("net", n["id"]) for n in tangled))
+    for net, parts in c.blind.items():
+        if parts:
+            en, es = both([c.name(x) for x in parts])
+            yield found(f"How much current goes through {en} is not known: «{c.nets[net]['name']}» is on both sides, and it lacks the wires that say what hangs from each one.",
+                        f"No se sabe cuánta corriente pasa por {es}: «{c.nets[net]['name']}» está a los dos lados, y le faltan los hilos que dicen qué cuelga de cada uno.",
+                        *(("component", x) for x in parts), ("net", net))
     for _, pins in role(c, "canh"):
         who = sorted({owner(p) for p in pins})
         blind = [x for x in who if c.part[x]["kind"] == "foc_driver" and "can_id" not in c.components[x]["settings"]]
@@ -552,11 +632,20 @@ def not_checkable(c: Circuit):
             yield found(f"The identifier of {en} on its bus is not said: whether two have the same one has not been checked. Say it in the settings (`servo_id`).",
                         f"No se dice el identificador de {es} en su bus: no se ha comprobado si hay dos con el mismo. Dilo en los ajustes (`servo_id`).",
                         *(("component", x) for x in blind))
-    gauges = [w["id"] for w in c.design["wires"] if w["awg"] is None or (w["awg"] not in AMPACITY and c.nets[w["net"]]["function"] == "power")]
+    gauges = [w["id"] for w in c.design["wires"] if w["awg"] is None or (not takes(AMPACITY, w["awg"]) and c.whole[w["net"]]["function"] == "power")]
     if gauges:
         yield found(f"The gauge of {len(gauges)} wires is not known, or not how much it takes: neither their resistance nor whether they are thick enough has been checked.",
                     f"De {len(gauges)} hilos no se sabe el calibre, o cuánto aguanta: no se ha mirado su resistencia ni si son bastante gruesos.",
                     *(("wire", w) for w in gauges))
+    between = {}
+    for w in c.design["wires"]:
+        most = takes(AMPACITY, w["awg"]) if c.whole[w["net"]]["function"] == "power" else None
+        if most and most[1] != w["awg"]:
+            between.setdefault((w["awg"], most[1]), []).append(w["id"])
+    for (awg, used), wires in between.items():
+        yield found(f"What {awg} AWG takes is not in the table: for the {len(wires)} supply wires of that gauge, what {used} AWG takes has been used, which is thinner.",
+                    f"Lo que aguanta el AWG {awg} no está en la tabla: para los {len(wires)} hilos de alimentación de ese calibre se ha usado lo del AWG {used}, que es más fino.",
+                    *(("wire", w) for w in wires))
 
 
 NOT_CHECKED = [
@@ -580,10 +669,12 @@ NOT_CHECKED = [
 
 
 def check(design: dict, parts: dict) -> dict:
-    c, findings = Circuit(design, parts), []
+    c, said = Circuit(design, parts), {}
     for code, level, look in ALL:
-        for f in look(c):
-            findings.append({"code": code, "level": f["level"] or level, "text": f["text"], "at": f["at"]})
+        for f in look(c):                                           # the same thing of two stretches of a line is said once
+            at = tuple(dict.fromkeys((a["kind"], c.line(a["id"]) if a["kind"] == "net" else a["id"]) for a in f["at"]))
+            said.setdefault((code, f["text"]["en"], at), {"code": code, "level": f["level"] or level, "text": f["text"], "at": [{"kind": k, "id": i} for k, i in at]})
+    findings = list(said.values())
     findings.sort(key=lambda f: ("error", "warning", "info").index(f["level"]))
     return {"format": "talos-electronics-check/1", "rules": RULES, "findings": findings, "checked": [code for code, _, _ in ALL],
-            "not_checked": NOT_CHECKED, "wires": {w["id"]: measure(w) for w in design["wires"]}}
+            "not_checked": NOT_CHECKED, "wires": c.measured}

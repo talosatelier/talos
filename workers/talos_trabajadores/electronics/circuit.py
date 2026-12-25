@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections import defaultdict
 
+from .harness import measure
+
 SIGNALS = ("gpio", "pwm", "i2c", "spi", "uart", "servo", "control")   # lines whose voltage is that of a 1
 PASSES = ("fuse", "switch", "estop", "distribution", "connector")  # what goes in comes out: its links join the way in with the way out
 EFFICIENCY = 0.85                                                   # of a regulator, where nobody says it: ours
@@ -15,8 +17,8 @@ class Joined:
         self.up: dict = {}
 
     def of(self, x):
-        while self.up.setdefault(x, x) != x:
-            x = self.up[x]
+        while (above := self.up.setdefault(x, x)) != x:
+            self.up[x] = x = self.up[above]                         # halfway up each time: long chains stay short
         return x
 
     def join(self, items):
@@ -31,10 +33,6 @@ class Circuit:
         self.components = {c["id"]: c for c in design["components"]}
         self.part = {c["id"]: parts[c["part"]] for c in design["components"]}
         self.pin = {f"{c}:{p['id']}": p for c, part in self.part.items() for p in part["pins"]}
-        self.on = defaultdict(list)                                 # pin → its nets
-        for n in design["nets"]:
-            for p in n["pins"]:
-                self.on[p].append(n["id"])
         inside, self.bus_of = Joined(), Joined()
         for c, part in self.part.items():
             ours = {p["id"] for p in part["pins"]}
@@ -45,45 +43,152 @@ class Circuit:
         for p, r in self.rail.items():
             self.with_rail[r].append(p)
         self.type = {p: x["type"] for p, x in self.pin.items()}
+        self.whole, self.nets, self.wires, self.blind = self.nets, {}, defaultdict(list), {}
+        for n in self.whole.values():
+            self._stretches(n)
+        self.on = defaultdict(list)                                 # pin → its nets
+        for n in self.nets.values():
+            for p in n["pins"]:
+                self.on[p].append(n["id"])
         self.handed = set()                                         # supply pins that hand on what gets in by another one of their part
-        self._through()
-        for n in design["nets"]:                                    # a supply pin that goes both ways gives, unless something else does
-            either = [p for p in n["pins"] if self.pin[p]["type"] == "bidir" and self.pin[p]["function"] == "power"]
-            given = any(self.type[p] == "power_out" for p in n["pins"])
-            for i, p in enumerate(either):
-                self.type[p] = "power_in" if given or i else "power_out"
         self._through()
         for pins in self.with_rail.values():                        # lines that a part joins, such as a bus that goes in and out of it
             nets = [n for p in pins for n in self.on.get(p, ()) if self.nets[n]["function"] not in ("power", "ground")]
             if nets:
                 self.bus_of.join(nets)
+        self.measured = {w["id"]: measure(w) for w in design["wires"]}
         self._volts, self._takes = {}, {}                           # worked out once
+        self.ringed = self._rings()
         self.buses = defaultdict(list)
         for n in self.nets:
             self.buses[self.bus_of.of(n)].append(n)
 
+    def _stretches(self, net: dict):
+        """A supply line that keeps its name past a plug, a fuse or a servo of a chain is one line for each stretch, as if its author had given
+        them different names: what goes through a part is what hangs from it. Its wires say where each one ends. Without all of them nobody
+        knows (`blind`: the parts it cannot be said of), and the line is left whole."""
+        wires = [w for w in self.design["wires"] if w["net"] == net["id"]]
+        ways = defaultdict(list)                                    # those that are one line inside their part
+        for p in net["pins"] if net["function"] == "power" else ():
+            ways[self.rail[p]].append(p)
+        between, whole = Joined(), Joined()
+        for w in wires:
+            if w["from"] in self.pin and w["to"] in self.pin:
+                between.join((w["from"], w["to"]))
+                whole.join((w["from"], w["to"]))
+        parted = set()
+        for pins in ways.values():
+            whole.join(pins)
+            through = self.kind(pins[0]) in PASSES or all(self.type[p] in ("power_in", "bidir") for p in pins)
+            plugs = defaultdict(list)
+            for p in pins:
+                plugs[p.rsplit(".", 1)[0] if through else ""].append(p)
+            for one in plugs.values():
+                between.join(one)
+            if len(plugs) > 1:
+                parted.add(pins[0].split(":")[0])
+        if parted and len({whole.of(p) for p in net["pins"]}) > 1:
+            self.blind[net["id"]] = sorted(c for c in parted if self.part[c]["kind"] in PASSES)
+            parted = set()
+        if not parted:
+            self.nets[net["id"]] = net
+            self.wires[net["id"]] = wires
+            return
+        names = {}                                                  # no id of a design has a space
+        for p in net["pins"]:
+            ident = names.setdefault(between.of(p), f"{net['id']} {len(names)}")
+            self.nets.setdefault(ident, {**net, "id": ident, "pins": []})["pins"].append(p)
+        for w in wires:
+            ident = names.get(between.of(w["from"]), names.get(between.of(w["to"])))
+            if ident:
+                self.wires[ident].append(w)
+
     def _through(self):
-        """A fuse or the contact of a switch works both ways: the current gets into it from the side where there is voltage. And so does a
-        chain, in which the supply gets into a part by one connector and goes on by another."""
+        """What gives voltage to each line. A fuse or the contact of a switch works both ways: the current gets into it from the side where there
+        is voltage. And so does a chain, in which the supply gets into a part by one connector and goes on by another. A supply pin that goes
+        both ways gives, unless something else does."""
         lines = {p: {n for n in self.on.get(p, ()) if self.nets[n]["function"] == "power"} for p in self.pin}
-        loose = [p for p in self.pin if self.type[p] == "passive" and self.kind(p) in PASSES and lines[p]]
-        for pins in self.with_rail.values():
-            chain = [p for p in pins if self.kind(p) not in PASSES and self.pin[p]["function"] == "power"
-                     and self.type[p] in ("power_in", "bidir") and lines[p]]
-            if len({n for p in chain for n in lines[p]}) > 1:
-                loose += chain
-        while True:
-            given = {n for p, t in self.type.items() if t == "power_out" for n in self.on.get(p, ())}
-            way_in = next((p for p in loose if given & lines[p]), None)
-            if way_in is None:
-                return
-            same = [p for p in self.with_rail[self.rail[way_in]] if p in loose]
-            for p in same:
-                goes_on = p != way_in and (self.kind(p) in PASSES or not given & lines[p])
-                self.type[p] = "power_out" if goes_on else "power_in"
-                if goes_on:
-                    self.handed.add(p)
-            loose = [p for p in loose if p not in same]
+        given, seen = {n for p, t in self.type.items() if t == "power_out" for n in self.on.get(p, ())}, set()
+
+        def goes_on(start):
+            left = list(start)
+            while left:
+                for p in self.nets[left.pop(0)]["pins"]:
+                    if self.rail[p] in seen or not lines[p]:
+                        continue
+                    if self.kind(p) in PASSES:
+                        same = [q for q in self.with_rail[self.rail[p]] if self.type[q] == "passive" and lines[q]]
+                    else:
+                        same = [q for q in self.with_rail[self.rail[p]] if self.pin[q]["function"] == "power" and self.type[q] in ("power_in", "bidir") and lines[q]]
+                        if len({n for q in same for n in lines[q]}) < 2:
+                            continue
+                    if p not in same:
+                        continue
+                    seen.add(self.rail[p])
+                    for q in same:
+                        out = q != p and not lines[q] & lines[p] and (self.kind(q) in PASSES or not given & lines[q])
+                        self.type[q] = "power_out" if out else "power_in"
+                        if out:
+                            self.handed.add(q)
+                    for n in {n: 0 for q in same if q in self.handed for n in sorted(lines[q])}:
+                        if n not in given:
+                            given.add(n)
+                            left.append(n)
+        goes_on([n for n in self.nets if n in given])
+        for n in self.nets.values():
+            either = [p for p in n["pins"] if self.type[p] == "bidir" and self.pin[p]["function"] == "power"]
+            gives = any(self.type[p] == "power_out" for p in n["pins"])
+            for i, p in enumerate(either):
+                self.type[p] = "power_in" if gives or i else "power_out"
+            if either and not gives and n["id"] not in given:
+                given.add(n["id"])
+                goes_on([n["id"]])
+
+    def _rings(self) -> set:
+        """The lines with wires that close a ring, also if it goes through plugs or servos and its stretches have different names."""
+        between = defaultdict(set)                                  # the two ends of a wire → the lines it is of
+        for ident, n in self.nets.items():
+            for w in self.wires.get(ident, ()) if n["function"] == "power" else ():
+                if w["from"] in self.rail and w["to"] in self.rail and self.rail[w["from"]] != self.rail[w["to"]]:
+                    between[frozenset((self.rail[w["from"]], self.rail[w["to"]]))].add(ident)
+        near = defaultdict(list)
+        for a, b in between:
+            near[a].append(b)
+            near[b].append(a)
+        back, depth = {}, {}                                        # a tree that gets everywhere: any wire out of it closes a ring
+        for start in near:
+            if start not in depth:
+                depth[start], order = 0, [start]
+                for node in order:                                  # it grows as it is gone through
+                    for other in near[node]:
+                        if other not in depth:
+                            back[other], depth[other] = node, depth[node] + 1
+                            order.append(other)
+        closed, top = set(), Joined()                               # what is already in a ring is gone past in one step
+        for ident, n in self.nets.items():                          # and a line on both sides of a plug, joined also without it, is another one
+            sides = {(self.rail[p], p.rsplit(".", 1)[0]) for p in n["pins"] if n["function"] == "power" and self.kind(p) in PASSES}
+            if len({r for r, _ in sides}) < len(sides) and self.wires.get(ident) and self.line(ident) not in self.blind:
+                closed.add(ident)
+        for a, b in between:
+            if back.get(a) == b or back.get(b) == a:
+                continue
+            closed |= between[frozenset((a, b))]
+            a, b = top.of(a), top.of(b)
+            while a != b:
+                if depth[a] < depth[b]:
+                    a, b = b, a
+                closed |= between[frozenset((a, back[a]))]
+                top.up[a] = top.of(back[a])
+                a = top.of(a)
+        return closed
+
+    def line(self, net: str) -> str:
+        """The line of the design that this one is, or is a stretch of."""
+        return net if net in self.whole else net.rsplit(" ", 1)[0]
+
+    def called(self, nets) -> str:
+        """The names of some lines, each one once."""
+        return ", ".join(dict.fromkeys(f"«{self.nets[n]['name']}»" for n in nets))
 
     def passes(self, pin: str) -> bool:
         """Whether what this pin gives comes from another one of its part."""
@@ -134,6 +239,18 @@ class Circuit:
         both = (figures["supply_min_v"]["value"], figures["supply_max_v"]["value"]) if self.kind(pin) == "battery" else (level, level)
         return None if None in both else both
 
+    def behind(self, net: str) -> tuple[tuple | None, list]:
+        """The same as `given`, of a line that is not of supply and gets its voltage by a passive pin that is one inside its part."""
+        ranges, by = [], []
+        for p in self.nets[net]["pins"]:
+            if self.type[p] == "passive":
+                lines = {n for q in self.with_rail[self.rail[p]] for n in self.on.get(q, ()) if self.nets[n]["function"] == "power"}
+                known = [gives for n in sorted(lines) if (gives := self.given(n)[0])]
+                if known:
+                    ranges += known
+                    by.append(p)
+        return (min(r[0] for r in ranges), max(r[1] for r in ranges)) if ranges else None, by
+
     def given(self, net: str) -> tuple[tuple | None, list]:
         """((least, most) volts that what feeds this line gives it, whatever the design says; the pins that do). None if it is not known of all."""
         function = self.nets[net]["function"]
@@ -143,6 +260,8 @@ class Circuit:
             by = [p for n in self._before(net) for p in self.feeders(n) if not self.passes(p)]
         else:
             by = [p for p in self.nets[net]["pins"] if function in SIGNALS and self.type[p] in ("out", "bidir", "open_drain", "power_out")]
+            if not by:
+                return self.behind(net)
         ranges = [self._gives(p) for p in by]
         return (min(r[0] for r in ranges), max(r[1] for r in ranges)) if ranges and None not in ranges else None, by
 
@@ -221,14 +340,13 @@ class Circuit:
         return sorted({p.split(":")[0] for p in self.nets[net]["pins"] if self.type[p] == "power_in" and self.pin[p]["function"] != "ground"})
 
     def wires_of(self, nets) -> list:
-        nets = set(nets)
-        return [w for w in self.design["wires"] if w["net"] in nets]
+        return [w for n in dict.fromkeys(nets) for w in self.wires.get(n, ())]
 
     def carried(self, net: str) -> dict:
         """wire → amperes it may carry, where its wires go from what feeds the line without closing a ring. Several between the same two ends
         share it out."""
         roots = {self.rail[p] for p in self.feeders(net)}
-        if len(roots) != 1:
+        if len(roots) != 1 or net in self.ringed:
             return {}
         between = defaultdict(list)
         for w in self.wires_of([net]):
@@ -242,8 +360,6 @@ class Circuit:
         order, back = [root := roots.pop()], {}
         for node in order:                                          # it grows as it is gone through
             for other in near[node] - {back.get(node)}:
-                if other in back or other == root:
-                    return {}
                 back[other] = node
                 order.append(other)
         total, out = defaultdict(float), {}

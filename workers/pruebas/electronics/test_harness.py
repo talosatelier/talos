@@ -19,7 +19,7 @@ class Harness(unittest.TestCase):
         self.assertAlmostEqual(H.section_mm2(24), 0.205, 3)
 
     def test_the_resistance_of_a_metre(self):
-        wire = {"awg": 24, "path_mm": [[0, 0, 0], [1000, 0, 0]]}
+        wire = {"awg": 24, "d_mm": 1.4, "path_mm": [[0, 0, 0], [1000, 0, 0]]}
         self.assertAlmostEqual(H.measure(wire)["resistance_ohm"], 0.0842, 4)    # 84.2 mΩ/m
         self.assertIsNone(H.measure({**wire, "awg": None})["resistance_ohm"])
 
@@ -28,11 +28,60 @@ class Harness(unittest.TestCase):
             self.assertAlmostEqual(H.tightest(arc(r)), r, delta=0.01 * r)
 
     def test_a_straight_one_has_no_radius(self):
-        self.assertIsNone(H.measure({"awg": 24, "path_mm": [[0, 0, 0], [1, 0, 0], [2, 0, 0], [2, 0, 0], [3, 0, 0]]})["min_radius_mm"])
+        self.assertIsNone(H.measure({"awg": 24, "d_mm": 1.4, "path_mm": [[0, 0, 0], [1, 0, 0], [2, 0, 0], [2, 0, 0], [3, 0, 0]]})["min_radius_mm"])
 
     def test_a_corner_is_as_tight_as_its_sides_let(self):
         self.assertAlmostEqual(H.tightest([[0, 0, 0], [10, 0, 0], [10, 4, 0]]), 2)
         self.assertAlmostEqual(H.tightest([[0, 0, 0], [10, 0, 0], [0, 0, 0]]), 0, 3)    # back on itself
+
+
+def along(path, step):
+    """The same path with a point every so many millimetres, and its two ends."""
+    whole = H.length(path)
+    n, out, done, i = round(whole / step), [], 0.0, 0
+    for k in range(n + 1):
+        x = whole * k / n
+        while i < len(path) - 2 and done + math.dist(path[i], path[i + 1]) < x:
+            done += math.dist(path[i], path[i + 1])
+            i += 1
+        t = (x - done) / math.dist(path[i], path[i + 1])
+        out.append([a + (b - a) * t for a, b in zip(path[i], path[i + 1])])
+    return out
+
+
+def hook(radius):
+    """Straight, half a turn of this radius and straight again."""
+    turn = [[radius * math.sin(a * math.pi / 2000), radius * (1 - math.cos(a * math.pi / 2000)), 0] for a in range(2001)]
+    return [[-30, 0, 0], *turn, [-30, 2 * radius, 0]]
+
+
+class Bend(unittest.TestCase):
+    """How tight a wire bends does not depend on how many points its path is drawn with."""
+    def test_an_arc_is_as_tight_as_it_is(self):
+        for radius in (4, 7, 20):
+            for step in (0.2, 0.5, 1):
+                with self.subTest(radius, step=step):
+                    self.assertAlmostEqual(H.bend(along(hook(radius), step), 1.4), radius, delta=0.05 * radius)
+
+    def test_the_noise_of_the_drawing_is_not_a_bend(self):
+        """Points every 0.6 mm, that are 0.05 mm to one side and to the other."""
+        path = [[p[0], p[1], 0.05 * (-1) ** i] for i, p in enumerate(along(hook(10), 0.6))]
+        self.assertLess(H.tightest(path), 2)
+        self.assertAlmostEqual(H.bend(path, 1.4), 10, delta=0.5)
+
+    def test_a_kink_is_seen_however_it_is_drawn(self):
+        for name, path in (("corner", [[0, 0, 0], [30, 0, 0], [30, 30, 0]]), ("back on itself", [[0, 0, 0], [30, 0, 0], [0, 0.01, 0]])):
+            for step in (0.2, 0.5, 1, 30):
+                with self.subTest(name, step=step):
+                    self.assertLess(H.bend(along(path, step), 1.4), 0.5 * H.TIGHTEST * 1.4)
+
+    def test_a_kink_close_to_an_end_is_seen(self):
+        for step in (0.2, 0.5, 1):
+            self.assertLess(H.bend(along([[0, 0, 0], [3, 0, 0], [3, 30, 0]], step), 1.4), 0.5 * H.TIGHTEST * 1.4)
+
+    def test_two_points_or_the_same_one_twice(self):
+        self.assertIsNone(H.bend([[0, 0, 0], [10, 0, 0]], 1.4))
+        self.assertIsNone(H.bend([[0, 0, 0], [0, 0, 0]], 1.4))
 
 
 class Ways(unittest.TestCase):
