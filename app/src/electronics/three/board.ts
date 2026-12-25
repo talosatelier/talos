@@ -32,8 +32,8 @@ export interface Face {
 
 export interface BoardDrawn { solid: Solid; faces: Face[]; thickness: number; colour: string }
 
-const FIBRE = ink('#cdbf8d', 0.72)
-const FIBRE_DARK = ink('#a89a68', 0.78)
+const FIBRE = ink('#ded3a6', 0.66)
+const FIBRE_DARK = ink('#d6ca9b', 0.7)
 const PLATED = ink('#e3bd62', 0.35, 1)
 
 /** Takes the frame of a side to that of the board: the upper one is the board's own. */
@@ -106,16 +106,25 @@ function drawSide(solid: Solid, part: Part, board: Board, side: 'top' | 'bottom'
   const inside = (r: Rect): boolean => corners(r).every((p) => within(face.outline, p, 0.35))
   // First the big ones: they are what is looked for.
   for (const w of wanted.sort((a, b) => b.size - a.size)) {
-    const label = placeLabel(w.text, w.near, w.size > 2.4 ? [1.05, 0.85, 0.7] : [0.75, 0.62], (r) => inside(r) && !taken.some((t) => meet(t, r)))
+    const label = placeLabel(w.text, w.near, w.size > 2.4 ? [1.05, 0.9] : [0.8, 0.7], (r) => inside(r) && !taken.some((t) => meet(t, r)) && !face.labels.some((l) => meet(l.rect, wider(r, l.height * 0.7))))
     if (!label) continue
     taken.push(label.rect)
     face.labels.push(label)
   }
-  // A mark that a part, a pad or a letter is on is not printed.
-  face.marks = face.marks.filter((m) => m.line.every((p) => within(face.outline, p, 0.2)) && !face.pads.some((p) => m.line.some((q) => meet(around(p.x, p.y, p.w + 0.1, p.h + 0.1, p.turn ?? 0), [q[0], q[1], q[0], q[1]]))))
   face.patch = side === 'top' ? placePatch(part.name, face.outline, (r) => inside(r) && !taken.some((t) => meet(t, r))) : null
+  // A mark that a pad or a letter is on is not printed.
+  const printed = [...face.labels, ...(face.patch ? [face.patch] : [])].map((l) => wider(l.rect, 0.12))
+  face.marks = face.marks.filter((m) => m.line.every((p) => within(face.outline, p, 0.2)) && !printed.some((r) => crosses(m.line, r)) && !face.pads.some((p) => m.line.some((q) => meet(around(p.x, p.y, p.w + 0.1, p.h + 0.1, p.turn ?? 0), [q[0], q[1], q[0], q[1]]))))
   return face
 }
+
+/** If a line of points goes into a rectangle: looked at every fifth of a millimetre. */
+const crosses = (line: readonly Vec2[], r: Rect): boolean => line.slice(1).some((q, i) => {
+  const p = line[i]!
+  const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.2))
+  return Array.from({ length: n + 1 }, (_, j) => [p[0] + ((q[0] - p[0]) * j) / n, p[1] + ((q[1] - p[1]) * j) / n]).some(([x, y]) => x! > r[0] && x! < r[2] && y! > r[1] && y! < r[3])
+})
+const wider = (r: Rect, by: number): Rect => [r[0] - by, r[1] - by, r[2] + by, r[3] + by]
 
 /** The names of the contacts of a row of pads, beside each one, as in the boards that are soldered by hand. */
 function namesOf(part: Part, k: Connector, pads: readonly Pad[]): { text: string; near: Rect; size: number }[] {
@@ -154,7 +163,7 @@ export function placeLabel(text: string, near: Rect, heights: readonly number[],
   for (const height of heights) {
     const long = textLength(text) * height + STROKE * height
     const tall = height * (1 + STROKE)
-    const gap = 0.24
+    const gap = 0.34
     for (const turn of [0, 90] as const) {
       const [w, h] = turn ? [tall, long] : [long, tall]
       const slide = (from: number, to: number, size: number): number[] => (to - from > size * 1.2 ? [0, -1, 1].map((k) => (k * (to - from - size)) / 2) : [0, (from - to) / 2 + size / 2, (to - from) / 2 - size / 2])

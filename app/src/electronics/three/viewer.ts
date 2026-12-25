@@ -8,10 +8,10 @@ import { leerStlBinario, type MallaLeida } from '../../dominio/stl.ts'
 import type { Component, Function, Opened, Part, Selection, Vec3 } from '../types.ts'
 import { drawBoard, faceGeometry, paintFace, printOf } from './board.ts'
 import { drawCables, pinPlace, type CablesDrawn } from './cables.ts'
-import { FUNCTION_COLOURS } from './colours.ts'
+import { colourOf, own } from './colours.ts'
 import { gripOf } from './connectors.ts'
 import { Ghost, ORDER } from './ghost.ts'
-import { drawShape, readModel } from './model.ts'
+import { CAN_OHMS, drawResistor, drawShape, isResistor, readModel } from './model.ts'
 import { cableNumbers, cablePaint, cableShadow, facePaint, gripNumbers, numberPaint, ROWS, Shared, solidPaint } from './paint.ts'
 import { frameOf, mouthOf, splitPin } from './places.ts'
 import { Solid } from './solid.ts'
@@ -50,6 +50,10 @@ const APART = 0.75
 /** The way of a connector is pointed at only if it is at least this wide on the screen: from far, it is the whole board. */
 const GRIP_PX = 7
 const PICK = 9
+/** Half of the 24 px that something to be pressed has to have. */
+const NEAR_PX = 12
+const GLIDE_MS = 420
+interface Pose { target: THREE.Vector3; away: THREE.Vector3 }
 
 interface Drawn {
   c: Component
@@ -107,7 +111,11 @@ export class WiringViewer {
   private pointer: { x: number; y: number } | null = null
   private down: { x: number; y: number } | null = null
   private running = false
+  /** Nobody has moved the camera since the design was opened: it is framed again if something more comes, or if its place changes. */
+  private untouched = false
+  private trip: { a: Pose; b: Pose; since: number } | null = null
   private turn = 0
+  private bodiesTurn = 0
   private asked = 0
   private last = 0
   private stale = { shadow: true, floor: true, grips: true }
@@ -142,6 +150,7 @@ export class WiringViewer {
     this.controls.zoomToCursor = true
     this.controls.rotateSpeed = 0.9
     this.controls.addEventListener('change', this.moved)
+    this.controls.addEventListener('start', () => { this.trip = null; this.untouched = false }) // whoever takes it, has it
 
     this.canvas.addEventListener('pointermove', this.onMove)
     this.canvas.addEventListener('pointerleave', this.onLeave)
@@ -187,31 +196,44 @@ export class WiringViewer {
     this.clear()
     this.opened = opened
     for (const c of opened.design.components) {
-      const part = opened.parts[c.part]
+      const part = own(opened.parts, c.part)
       if (part) this.addComponent(c, part, models.get(part.id) ?? null)
     }
     this.addCables(opened)
     this.addGrips()
     this.refresh()
-    if (first) this.view('iso')
+    if (first) this.untouched = true
+    this.reframe()
+    const bodies = ++this.bodiesTurn
     for (const m of opened.mechanics) {
       const mesh = await read(m.file, leerStlBinario)
-      if (this.closed || turn !== this.turn) return { failed }
+      if (this.closed || bodies !== this.bodiesTurn) return { failed }
       if (mesh) this.ghosts.add(m.id, mesh, null)
       await breath()
-      if (this.closed || turn !== this.turn) return { failed }
+      if (this.closed || bodies !== this.bodiesTurn) return { failed }
     }
     this.placeBodies()
-    if (first) this.view('iso')
+    this.reframe()
     return { failed }
   }
 
-  /** The mechanics of the open assembly, in place of that of the preview. */
-  mechanics(bodies: Body[]): void {
+  /**
+   * The mechanics of the open assembly, in place of that of the preview. It is done when all of it is drawn: a body is some milliseconds of
+   * work, and the page answers between them. After `open`, that begins from nothing.
+   */
+  async mechanics(bodies: Body[]): Promise<void> {
+    const turn = ++this.bodiesTurn
     this.ghosts.clear()
-    for (const b of bodies) this.ghosts.add(b.id, b.mesh, b.placement ? new THREE.Matrix4().fromArray(matrizColocacion(b.placement)) : null)
+    let since = performance.now()
+    for (const b of bodies) {
+      this.ghosts.add(b.id, b.mesh, b.placement ? new THREE.Matrix4().fromArray(matrizColocacion(b.placement)) : null)
+      if (performance.now() - since < 12) continue
+      await breath()
+      if (this.closed || turn !== this.bodiesTurn) return
+      since = performance.now()
+    }
     this.placeBodies()
-    this.draw()
+    this.reframe()
   }
 
   /** What is chosen, in full colour with what goes with it; the rest is dimmed, and is still seen. */
@@ -250,17 +272,99 @@ export class WiringViewer {
   // ---------------------------------------------------------------- camera
 
   view(v: View): void {
-    const s = this.sphereOf()
-    if (s) this.lookAt(s.center, s.radius, new THREE.Vector3(...VIEWS[v]))
+    this.glide(() => { this.frame(new THREE.Vector3(...VIEWS[v])) })
+  }
+
+  private reframe(): void {
+    if (this.untouched && this.host.clientWidth > 1) this.frame(new THREE.Vector3(...VIEWS.iso))
+  }
+
+  /** Goes to where `put` leaves the camera, without a jump: one sees where one is going. With «reduce motion», at once. */
+  private glide(put: () => void): void {
+    this.arrive()
+    this.untouched = false
+    const pose = (): Pose => ({ target: this.controls.target.clone(), away: this.camera.position.clone().sub(this.controls.target) })
+    const a = pose()
+    put()
+    const b = pose()
+    if (this.calm.matches || (a.target.distanceTo(b.target) < 0.01 && a.away.distanceTo(b.away) < 0.01)) return
+    this.trip = { a, b, since: -1 }
+    this.pose(a)
+  }
+
+  private pose(p: Pose): void {
+    this.controls.target.copy(p.target)
+    this.camera.position.copy(p.target).add(p.away)
+    this.controls.update()
+    this.moved()
+  }
+
+  /** The camera, on its way. */
+  private step(now: number): void {
+    const trip = this.trip
+    if (!trip) return
+    if (trip.since < 0) trip.since = now
+    const t = (now - trip.since) / GLIDE_MS
+    if (t >= 1) return this.arrive()
+    const k = t * t * (3 - 2 * t)
+    const [from, to] = [trip.a.away.length(), trip.b.away.length()]
+    const away = trip.a.away.clone().divideScalar(from).lerp(trip.b.away.clone().divideScalar(to), k)
+    if (away.lengthSq() < 1e-4) return this.arrive() // just the opposite side: there is no way that is shorter
+    this.pose({ target: trip.a.target.clone().lerp(trip.b.target, k), away: away.normalize().multiplyScalar(from ** (1 - k) * to ** k) })
+  }
+
+  private arrive(): void {
+    const trip = this.trip
+    this.trip = null
+    if (trip) this.pose(trip.b)
+  }
+
+  /** Everything, as big as it fits: its box, and not a ball around it, which would leave something tall small. */
+  private frame(from: THREE.Vector3): void {
+    const box = this.boxOf()
+    if (box.isEmpty()) return
+    this.lookAt(box.getCenter(new THREE.Vector3()), 1, from)
+    this.camera.updateMatrixWorld()
+    const [right, up, back] = [0, 1, 2].map((i) => new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, i)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3]
+    const v = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * 0.93
+    const h = v * this.camera.aspect
+    // The corners of each thing, seen from there: how far to each side they go, to put them in the middle, and from how far they fit.
+    const corners = [...this.drawn.values()].filter((d) => d.group.visible).map((d) => d.group as THREE.Object3D)
+      .concat(this.shown.mechanics ? this.ghosts.group.children : []).map((o) => new THREE.Box3().setFromObject(o)).filter((b) => !b.isEmpty())
+      .flatMap((b) => Array.from({ length: 8 }, (_, i) => new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).sub(this.controls.target)))
+    let far = 0
+    for (let again = 0; again < 3; again++) {
+      const seen = { x: [Infinity, -Infinity], y: [Infinity, -Infinity] } as { x: [number, number]; y: [number, number] }
+      far = 0
+      for (const p of corners) far = Math.max(far, p.dot(back) + Math.max(Math.abs(p.dot(right)) / h, Math.abs(p.dot(up)) / v))
+      for (const p of corners) {
+        const near = far - p.dot(back)
+        const [x, y] = [p.dot(right) / near, p.dot(up) / near]
+        seen.x = [Math.min(seen.x[0], x), Math.max(seen.x[1], x)]
+        seen.y = [Math.min(seen.y[0], y), Math.max(seen.y[1], y)]
+      }
+      const move = right.clone().multiplyScalar(((seen.x[0] + seen.x[1]) / 2) * far).addScaledVector(up, ((seen.y[0] + seen.y[1]) / 2) * far)
+      this.controls.target.add(move)
+      for (const p of corners) p.sub(move)
+    }
+    for (const p of corners) far = Math.max(far, p.dot(back) + Math.max(Math.abs(p.dot(right)) / h, Math.abs(p.dot(up)) / v))
+    this.camera.position.copy(this.controls.target).addScaledVector(back, far)
+    this.controls.update()
+    this.moved()
   }
 
   /** Everything, or what is said. */
   fit(target?: Selection): void {
+    this.glide(() => { this.goTo(target) })
+  }
+
+  private goTo(target?: Selection): void {
+    const from = this.camera.position.clone().sub(this.controls.target).normalize()
+    if (!target) return this.frame(from)
     const s = this.sphereOf(target)
     if (!s) return
-    const from = this.camera.position.clone().sub(this.controls.target).normalize()
     // A board is looked at from the side of its parts.
-    const id = target?.kind === 'component' ? target.id : target?.kind === 'pin' ? splitPin(target.id)[0] : null
+    const id = target.kind === 'component' ? target.id : target.kind === 'pin' ? splitPin(target.id)[0] : null
     const d = id === null ? undefined : this.drawn.get(id)
     if (d?.part.board) {
       const face = new THREE.Vector3(0, 0, 1).transformDirection(frameOf(d.c))
@@ -276,8 +380,7 @@ export class WiringViewer {
 
   private sphereOf(target?: Selection): THREE.Sphere | null {
     if (!target && this.whole) return this.whole
-    const box = new THREE.Box3()
-    const grow = (d: Drawn): void => { box.union(new THREE.Box3().setFromCenterAndSize(d.sphere.center.clone().add(d.group.position), new THREE.Vector3(1, 1, 1).multiplyScalar(d.sphere.radius * 1.5))) }
+    const box = target ? new THREE.Box3() : this.boxOf()
     if (target?.kind === 'component') {
       const d = this.drawn.get(target.id)
       if (!d) return null
@@ -292,13 +395,15 @@ export class WiringViewer {
       for (const w of wires) for (const p of w.path_mm) box.expandByPoint(new THREE.Vector3(...p))
       return box.isEmpty() ? null : box.getBoundingSphere(new THREE.Sphere())
     }
-    for (const d of this.drawn.values()) grow(d)
-    if (this.shown.mechanics && this.ghosts.group.children.length > 0) box.union(new THREE.Box3().setFromObject(this.ghosts.group))
     if (box.isEmpty()) return null
-    const s = box.getBoundingSphere(new THREE.Sphere())
-    s.radius *= 0.93
-    this.whole = s
-    return s
+    this.whole = box.getBoundingSphere(new THREE.Sphere())
+    return this.whole
+  }
+
+  private boxOf(): THREE.Box3 {
+    const box = new THREE.Box3().setFromObject(this.things)
+    if (this.shown.mechanics && this.ghosts.group.children.length > 0) box.union(new THREE.Box3().setFromObject(this.ghosts.group))
+    return box
   }
 
   private lookAt(centre: THREE.Vector3, radius: number, from: THREE.Vector3): void {
@@ -317,6 +422,7 @@ export class WiringViewer {
 
   /** Draws now and waits for the graphics card: what a whole frame costs, in ms. */
   drawNow(): number {
+    this.arrive()
     const t0 = performance.now()
     this.render(t0)
     const gl = this.renderer.getContext()
@@ -325,10 +431,15 @@ export class WiringViewer {
   }
 
   /** What there is under a point of the canvas (px of the page). */
-  at(x: number, y: number): Selection | null { return this.pick(x, y) }
+  at(x: number, y: number): Selection | null {
+    this.arrive()
+    return this.pick(x, y)
+  }
 
   /** Where something is on the canvas (px of the page), or null if it is behind who looks. */
   whereIs(id: string): { x: number; y: number } | null {
+    this.arrive()
+    this.camera.updateMatrixWorld()
     const p = id.includes(':') ? this.pinAt(id) : this.drawn.get(id)?.sphere.center.clone().add(this.drawn.get(id)!.group.position)
     if (!p) return null
     p.project(this.camera)
@@ -424,7 +535,11 @@ export class WiringViewer {
           faces.push({ geometry: faceGeometry(f, b.thickness), texture, area: printOf(f), colour: b.colour })
         }
       }
-      for (const s of part.shapes) drawShape(solid, s)
+      const ends = part.kind === 'connector' && part.electrical.can_termination === 'fixed'
+      for (const s of part.shapes) {
+        if (ends && isResistor(s)) drawResistor(solid, s, CAN_OHMS)
+        else drawShape(solid, s)
+      }
     }
     const geometry = solid.geometry()
     geometry.computeBoundingSphere()
@@ -572,7 +687,8 @@ export class WiringViewer {
 
   /** Puts in the table and in the materials what is chosen, what is under the pointer and the layers. */
   private refresh(): void {
-    const { related, what } = this.chosen
+    const { what } = this.chosen
+    const related = this.chosen.related ?? this.itself(what)
     const some = what !== null && related !== null
     const over = this.over
     for (const d of this.drawn.values()) {
@@ -593,7 +709,7 @@ export class WiringViewer {
         const seen = (!functions || functions.has(does)) && (!voltages || voltages.has(net?.voltage_v ?? null))
         const lit = !some || related.wires.has(w.id) || related.nets.has(w.net)
         states.set(w.id, { lit, seen })
-        colour.set((colours !== 'function' && w.colour) || FUNCTION_COLOURS[does])
+        colour.set((colours !== 'function' && w.colour) || colourOf(does))
         data.set([colour.r, colour.g, colour.b, 1], i * 4)
         data.set([lit ? 1 : 0, seen ? 1 : 0, this.running && BUSES.has(does) && lit ? 1 : 0, over === `wire ${w.id}` ? 1 : 0], (n + i) * 4)
       })
@@ -609,6 +725,13 @@ export class WiringViewer {
     this.draw()
   }
 
+  /** What goes with what is chosen, if nobody has said it: itself, and no more. */
+  private itself(what: Selection | null): Related | null {
+    if (!what) return null
+    const only = (kind: Selection['kind']): ReadonlySet<string> => new Set(what.kind === kind ? [what.id] : [])
+    return { components: what.kind === 'pin' ? new Set([splitPin(what.id)[0]]) : only('component'), pins: only('pin'), nets: only('net'), wires: only('wire') }
+  }
+
   /** A ring on each pin that is lit, in the colour of its function, seen through everything. */
   private markPins(): void {
     const { related, what } = this.chosen
@@ -622,7 +745,7 @@ export class WiringViewer {
       const part = this.drawn.get(component)!.part
       const does = (part.pins.find((x) => x.id === pin) ?? part.devices.flatMap((d) => d.pins).find((x) => x.id === pin))?.function ?? 'gpio'
       at.push(p.x, p.y, p.z)
-      c.set(FUNCTION_COLOURS[does])
+      c.set(colourOf(does))
       // Those that are almost black are not seen on a black board.
       if (does === 'ground') c.set('#9aa3b0')
       ink.push(c.r, c.g, c.b)
@@ -672,7 +795,29 @@ export class WiringViewer {
         if (n > 0 && far < best) [best, id] = [far, n]
       }
     }
-    return this.numbered(id)
+    return this.small(x, y, this.numbered(id))
+  }
+
+  /**
+   * Something small, seen from far, is pointed at from a little further: whoever is within a finger's width of its middle means it, unless
+   * what is under the pointer is a wire or a pin, or is in front of it.
+   */
+  private small(x: number, y: number, under: Selection | null): Selection | null {
+    if (under && under.kind !== 'component') return under
+    const [w, h] = [this.host.clientWidth, this.host.clientHeight]
+    const scale = h / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)
+    const eye = this.camera.position
+    const reach = (d: Drawn): number => d.sphere.center.clone().add(d.group.position).distanceTo(eye)
+    const front = under ? reach(this.drawn.get(under.id)!) : Infinity
+    let [best, id] = [NEAR_PX, null as string | null]
+    for (const [key, d] of this.drawn) {
+      const far = reach(d)
+      if ((d.sphere.radius * scale) / far > NEAR_PX || far > front) continue
+      const p = d.sphere.center.clone().add(d.group.position).project(this.camera)
+      const off = Math.hypot(((p.x + 1) / 2) * w - x, ((1 - p.y) / 2) * h - y)
+      if (p.z < 1 && off < best) [best, id] = [off, key]
+    }
+    return id === null ? under : { kind: 'component', id }
   }
 
   private numbered(id: number): Selection | null {
@@ -760,6 +905,7 @@ export class WiringViewer {
     this.canvas.style.height = `${h}px`
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
+    this.reframe()
     this.stale.grips = true
     this.draw()
   }
@@ -782,15 +928,16 @@ export class WiringViewer {
     if (this.closed) return
     const passed = Math.min(0.1, Math.max(0, (now - this.last) / 1000))
     this.last = now
+    this.step(now)
     if (this.running && !this.calm.matches) this.shared.time.value = (this.shared.time.value + passed * PULSE_MM_S) % 13000
     const far = this.camera.position.distanceTo(this.controls.target)
     this.camera.near = Math.max(0.3, far / 60)
     this.camera.far = far * 12 + 3000
     this.camera.updateProjectionMatrix()
     this.camera.updateMatrixWorld()
-    this.studio.follow(this.camera, this.controls.target)
     // What is seen, more or less: a ball around what is looked at.
     const seen = far * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * Math.max(1, Math.min(this.camera.aspect, 1.4))
+    this.studio.follow(this.camera, this.controls.target, seen)
     const all = this.sphereOf()
     const whole = all && all.radius * 1.1 < seen * 1.2
     if (all && this.studio.aim(whole ? all.center : this.controls.target, Math.min(seen * 1.15, all.radius * 1.25))) this.stale.shadow = true

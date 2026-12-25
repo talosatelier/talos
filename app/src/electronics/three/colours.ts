@@ -37,3 +37,9 @@ export const inkOn = (colour: string): '#14171c' | '#ffffff' => {
   const l = luminance(colour)
   return (l + 0.05) / (luminance('#14171c') + 0.05) >= 1.05 / (l + 0.05) ? '#14171c' : '#ffffff'
 }
+
+/** What a table says of a name, or nothing: a name comes from a file, and «constructor» or «toString» are in every object without being in it. */
+export const own = <T>(table: Readonly<Record<string, T>>, name: string): T | undefined => (Object.hasOwn(table, name) ? table[name] : undefined)
+
+/** The colour of a function; one that is not known is painted as a plain signal. */
+export const colourOf = (f: string): string => own<string>(FUNCTION_COLOURS, f) ?? FUNCTION_COLOURS.gpio

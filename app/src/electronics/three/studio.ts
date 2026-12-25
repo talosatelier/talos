@@ -6,18 +6,25 @@ import { HorizontalBlurShader } from 'three/addons/shaders/HorizontalBlurShader.
 import { VerticalBlurShader } from 'three/addons/shaders/VerticalBlurShader.js'
 import { ORDER } from './ghost.ts'
 
-interface Look { sky: [string, string, string]; faded: string; walls: number; window: number; sun: number; fill: number; ambient: number; env: number; shade: number }
-const DARK: Look = { sky: ['#1b1e27', '#2f333e', '#1f252d'], faded: '#2a2e38', walls: 0.075, window: 11, sun: 2.3, fill: 0.9, ambient: 0.35, env: 1, shade: 0.75 }
-const LIGHT: Look = { sky: ['#e9ecf1', '#f7f8fa', '#dfe3ea'], faded: '#eceef2', walls: 0.75, window: 6, sun: 1.9, fill: 0.7, ambient: 0.55, env: 0.8, shade: 0.4 }
+interface Look { sky: [string, string, string]; faded: string; walls: number; floor: number; window: number; sun: number; lamp: number; fill: number; ambient: number; env: number; shade: number; grid: string; lines: number }
+const DARK: Look = { sky: ['#1b1e27', '#2f333e', '#1f252d'], faded: '#2a2e38', walls: 0.085, floor: 0.07, window: 4.6, sun: 1.25, lamp: 1.25, fill: 0.7, ambient: 1.05, env: 0.95, shade: 0.95, grid: '#6f8296', lines: 0.34 }
+const LIGHT: Look = { sky: ['#e9ecf1', '#f7f8fa', '#dfe3ea'], faded: '#eceef2', walls: 0.6, floor: 0.6, window: 3.6, sun: 1.15, lamp: 0.75, fill: 0.6, ambient: 0.8, env: 0.8, shade: 0.5, grid: '#8d99ab', lines: 0.4 }
+
+/** Where the sun is: above, in front (-Y) and to the left, as in the pictures: what looks at us is lit, and the shadows go away from us. */
+const SUN = new THREE.Vector3(-0.38, -0.55, 1).normalize()
 
 export class Studio {
   readonly group = new THREE.Group()
-  readonly sun = new THREE.DirectionalLight(0xfff4e6, 1)
+  readonly sun = new THREE.DirectionalLight(0xfffaf3, 1)
   /** It goes with the camera, so that no side is left in the dark. */
   readonly fill = new THREE.DirectionalLight(0xdfe8ff, 1)
+  /** A lamp near what is looked at: there is a pool of light on it, and it goes darker away from it. */
+  readonly lamp = new THREE.PointLight(0xfff8ee, 1, 0, 2)
   private readonly ambient = new THREE.HemisphereLight(0xffffff, 0x8890a0, 0.4)
   private readonly sky: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private readonly floor: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
+  /** The lines of the bench, that fade away from what stands on it. */
+  private readonly bench: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
   private readonly under = new THREE.OrthographicCamera()
   private readonly shade: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]
   private readonly dark = new THREE.ShaderMaterial({
@@ -55,11 +62,31 @@ export class Studio {
     }))
     this.floor.renderOrder = ORDER.floor
     this.floor.visible = false
+    this.bench = new THREE.Mesh(this.floor.geometry, new THREE.ShaderMaterial({
+      uniforms: { uCell: { value: 10 }, uInk: { value: new THREE.Color() }, uStrength: { value: 0.3 }, uReach: { value: 100 } },
+      vertexShader: 'varying vec2 vAt; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vAt = p.xy - modelMatrix[3].xy; gl_Position = projectionMatrix * viewMatrix * p; }',
+      // Each line, a pixel wide wherever it is; where they would be closer than a few pixels, they go out instead of shimmering.
+      fragmentShader: `uniform float uCell; uniform vec3 uInk; uniform float uStrength; uniform float uReach; varying vec2 vAt;
+        float lines(vec2 at, float cell) {
+          vec2 q = at / cell;
+          vec2 w = max(fwidth(q), vec2(1e-6));
+          vec2 near = abs(fract(q - 0.5) - 0.5) / w;
+          vec2 on = (1.0 - smoothstep(0.35, 1.25, near)) * (1.0 - smoothstep(0.12, 0.4, w));
+          return max(on.x, on.y);
+        }
+        void main() {
+          float far = 1.0 - smoothstep(0.12, 1.0, length(vAt) / uReach);
+          gl_FragColor = vec4(uInk, max(lines(vAt, uCell * 5.0), 0.4 * lines(vAt, uCell)) * far * far * uStrength);
+        }`,
+      transparent: true, depthWrite: false,
+    }))
+    this.bench.renderOrder = ORDER.floor
+    this.bench.visible = false
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.radius = 2.4
-    this.group.add(this.sky, this.floor, this.sun, this.sun.target, this.fill, this.fill.target, this.ambient)
-    this.toDispose.push(all, this.sky.material, this.floor.geometry, this.floor.material, this.dark, ...this.shade)
+    this.group.add(this.sky, this.floor, this.bench, this.sun, this.sun.target, this.fill, this.fill.target, this.lamp, this.ambient)
+    this.toDispose.push(all, this.sky.material, this.floor.geometry, this.floor.material, this.bench.material, this.dark, ...this.shade)
   }
 
   /** The colour that what is not chosen fades to, in linear. */
@@ -74,13 +101,15 @@ export class Studio {
     this.fill.intensity = this.look.fill
     this.ambient.intensity = this.look.ambient
     this.floor.material.uniforms.uStrength!.value = this.look.shade
+    this.bench.material.uniforms.uInk!.value = raw(this.look.grid)
+    this.bench.material.uniforms.uStrength!.value = this.look.lines
     this.scene.environmentIntensity = this.look.env
     this.light()
   }
 
   /** What the metals reflect. It is drawn into a texture, that is lost with the WebGL context: it is then drawn again. */
   light(): void {
-    const { walls, window: glass } = this.look
+    const { walls, floor, window: glass } = this.look
     const room = new THREE.Scene()
     const made: { dispose(): void }[] = []
     const add = (g: THREE.BufferGeometry, colour: THREE.Color, side: THREE.Side, at?: [number, number, number], look = false): void => {
@@ -90,9 +119,9 @@ export class Studio {
       made.push(g, m.material)
       room.add(m)
     }
-    add(new THREE.BoxGeometry(20, 20, 14), new THREE.Color(0.86, 0.93, 1.1).multiplyScalar(walls), THREE.BackSide)
-    add(new THREE.PlaneGeometry(20, 20), new THREE.Color(0.9, 0.95, 1).multiplyScalar(walls * 0.7), THREE.DoubleSide, [0, 0, -6.9])
-    const pane = (w: number, h: number, at: [number, number, number], k: number, warm = 0): void => add(new THREE.PlaneGeometry(w, h), new THREE.Color(1 + warm * 0.1, 1, 1 - warm * 0.16).multiplyScalar(glass * k), THREE.DoubleSide, at, true)
+    add(new THREE.BoxGeometry(20, 20, 14), new THREE.Color(0.96, 0.99, 1.04).multiplyScalar(walls), THREE.BackSide)
+    add(new THREE.PlaneGeometry(20, 20), new THREE.Color(0.96, 0.98, 1).multiplyScalar(floor), THREE.DoubleSide, [0, 0, -6.9])
+    const pane = (w: number, h: number, at: [number, number, number], k: number, warm = 0): void => add(new THREE.PlaneGeometry(w, h), new THREE.Color(1 + warm * 0.04, 1, 1 - warm * 0.08).multiplyScalar(glass * k), THREE.DoubleSide, at, true)
     pane(7, 4.5, [1.5, 3.5, 6.6], 1, 1) // the window: above and behind
     pane(1.6, 9, [-8.5, -2, 3.5], 0.55) // a tall one at each side: the lines of light on the cans and on the cables
     pane(1.2, 8, [8.8, -4, 2.5], 0.6, 1)
@@ -111,7 +140,7 @@ export class Studio {
     if (had > r * 0.99 && had < r * 1.7 && this.sun.target.position.distanceTo(centre) < had - r * 0.99 + 1e-6) return false
     const wide = r * 1.3
     this.sun.target.position.copy(centre)
-    this.sun.position.copy(centre).addScaledVector(new THREE.Vector3(0.42, 0.5, 1).normalize(), wide * 4)
+    this.sun.position.copy(centre).addScaledVector(SUN, wide * 4)
     c.left = c.bottom = -wide
     c.right = c.top = wide
     c.near = wide * 0.5
@@ -122,22 +151,32 @@ export class Studio {
     return true
   }
 
-  /** The light that goes with the camera, from its upper left. */
-  follow(camera: THREE.Camera, target: THREE.Vector3): void {
+  /** The light that goes with the camera, from its upper left; and the lamp, over what it looks at and towards it. `seen`: how much is seen around. */
+  follow(camera: THREE.Camera, target: THREE.Vector3, seen: number): void {
     const d = camera.position.distanceTo(target)
+    const high = seen * 1.05
+    this.lamp.position.copy(camera.position).sub(target).normalize().multiplyScalar(high * 0.55).add(target)
+    this.lamp.position.z += high * 0.75
+    this.lamp.position.x -= high * 0.18
+    this.lamp.intensity = this.look.lamp * this.lamp.position.distanceToSquared(target)
     this.fill.target.position.copy(target)
     this.fill.position.copy(new THREE.Vector3(-0.5, 0.6, 0).applyQuaternion(camera.quaternion).multiplyScalar(d)).add(camera.position)
   }
 
   /** The shadow on the floor, of what is within a tenth of the height from it: drawn from below, and blurred. */
   stand(box: THREE.Box3, things: THREE.Object3D[]): void {
-    this.floor.visible = !box.isEmpty()
+    this.floor.visible = this.bench.visible = !box.isEmpty()
     if (box.isEmpty()) return
     const [size, centre] = [box.getSize(new THREE.Vector3()), box.getCenter(new THREE.Vector3())]
     const wide = Math.max(size.x, size.y) * 1.9 + 20
     const tall = Math.max(6, size.z * 0.14)
     this.floor.position.set(centre.x, centre.y, box.min.z - Math.max(0.15, size.z * 0.002))
     this.floor.scale.set(wide, wide, 1)
+    const reach = Math.max(size.x, size.y, size.z) * 1.5 + 60
+    this.bench.position.copy(this.floor.position)
+    this.bench.scale.set(reach * 2, reach * 2, 1)
+    this.bench.material.uniforms.uReach!.value = reach
+    this.bench.material.uniforms.uCell!.value = size.length() > 260 ? 20 : 5
     const c = this.under
     c.left = c.bottom = -wide / 2
     c.right = c.top = wide / 2

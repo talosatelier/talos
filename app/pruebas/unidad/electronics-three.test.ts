@@ -7,12 +7,14 @@ import test from 'node:test'
 import * as THREE from 'three'
 import { drawBoard, faceGeometry, meet, placeLabel, sideFrame, within, type BoardDrawn } from '../../src/electronics/three/board.ts'
 import { drawCables, drawTube, framesOf, smoothed, straightRun, turnsOf, twisted } from '../../src/electronics/three/cables.ts'
-import { FUNCTION_COLOURS, FUNCTIONS, inkOn } from '../../src/electronics/three/colours.ts'
+import { colourOf, FUNCTION_COLOURS, FUNCTIONS, inkOn, own } from '../../src/electronics/three/colours.ts'
 import { creased } from '../../src/electronics/three/crease.ts'
 import { GHOST_MAX, GHOST_MIN, ORDER, skinOpacity } from '../../src/electronics/three/ghost.ts'
+import { drawPlug, drawSocket } from '../../src/electronics/three/connectors.ts'
+import { bandsOf, drawResistor, isResistor } from '../../src/electronics/three/model.ts'
 import { drawPackage } from '../../src/electronics/three/packages.ts'
 import { frameOf, mouthOf, wayAt } from '../../src/electronics/three/places.ts'
-import { circle, ink, plate, rounded, Solid } from '../../src/electronics/three/solid.ts'
+import { circle, ink, plate, rounded, soften, Solid } from '../../src/electronics/three/solid.ts'
 import { textLength, textStrokes } from '../../src/electronics/three/strokes.ts'
 import type { Connector, Design, Part, Vec2, Vec3 } from '../../src/electronics/types.ts'
 
@@ -131,6 +133,12 @@ test('no letter steps on a part, on a pad, on another letter or out of the board
       all.forEach((l, i) => {
         const say = `${id} ${f.side} ${l.text}`
         for (const m of all.slice(i + 1)) assert.ok(!meet(l.rect, m.rect), `${say} on ${m.text}`)
+        // Two names side by side would be read as one: there is room between them.
+        const [x0, y0, x1, y1] = l.rect
+        if (l !== f.patch) for (const m of f.labels.slice(i + 1)) assert.ok(!meet([x0 - 0.4, y0 - 0.4, x1 + 0.4, y1 + 0.4], m.rect), `${say} next to ${m.text}`)
+        // Nor on the parts, that are seen from above as big as they are.
+        for (const q of f.shades) assert.ok(!meet(l.rect, [q.x - 0.4, q.y - 0.4, q.x + 0.4, q.y + 0.4]), `${say} on a part`)
+        for (const mark of f.marks) for (const p of mark.line) assert.ok(!(p[0] > x0 && p[0] < x1 && p[1] > y0 && p[1] < y1), `${say} on a line`)
         for (const p of f.pads) assert.ok(!(p.x > l.rect[0] && p.x < l.rect[2] && p.y > l.rect[1] && p.y < l.rect[3]), `${say} on a pad`)
         for (const c of [[l.rect[0], l.rect[1]], [l.rect[2], l.rect[3]], [l.rect[0], l.rect[3]], [l.rect[2], l.rect[1]]] as Vec2[]) assert.ok(within(f.outline, c, 0), `${say} out of the board`)
       })
@@ -285,4 +293,68 @@ test('each function has its colour, and an ink that is read on it', () => {
   assert.equal(FUNCTIONS.length, 14)
   assert.equal(inkOn(FUNCTION_COLOURS.ground), '#ffffff')
   assert.equal(inkOn(FUNCTION_COLOURS.pwm), '#14171c')
+})
+
+// What every object has without anybody having put it there: a part of a project may bring any text as a name.
+test('a family, a package, a part or a function called as something of every object is one that is not known', () => {
+  for (const name of [...Object.getOwnPropertyNames(Object.prototype), 'constructor', '', ' ', 'JST', 'xt30']) {
+    const say = `«${name}»`
+    const plain = new Solid()
+    drawPackage(plain, { package: 'ZIP-99', size_mm: [4, 3, 2], value: '' })
+    const s = new Solid()
+    drawPackage(s, { package: name, size_mm: [4, 3, 2], value: '' })
+    assert.deepEqual(s.position, plain.position, say)
+    for (const lying of [true, false]) {
+      const k: Connector = { ...pads, family: name, ways: 3 }
+      const both = new Solid()
+      drawSocket(both, k, 2, lying, false)
+      drawPlug(both, k, [1, 2, 3].map((way) => ({ way, d: 1.3, awg: 26, owner: way, straight: 6 })), 0, 2)
+      assert.ok([...both.position, ...both.normal].every(Number.isFinite), say)
+      const board: Part = { ...small, connectors: [{ ...k, out: lying ? [1, 0, 0] : [0, 0, 1], along: [0, 1, 0] }], board: { ...small.board!, placed: [{ ...small.board!.placed[0]!, package: name }] } }
+      const b = drawBoard(board, board.board!)
+      assert.ok([...b.solid.position, ...b.solid.normal].every(Number.isFinite) && b.faces.every((f) => f.pads.every((p) => Number.isFinite(p.x + p.y + p.w + p.h))), say)
+    }
+    const d = design(false)
+    d.components[1]!.part = name
+    assert.ok(drawCables(d, { small: { ...small, connectors: [{ ...pads, family: name }] } }).solid.position.every(Number.isFinite), say)
+    assert.equal(colourOf(name), FUNCTION_COLOURS.gpio)
+    assert.equal(own({ a: 1 }, name), undefined)
+  }
+})
+
+test('each family of connector is drawn whole, lying and standing up, with its plug inside its housing', () => {
+  for (const [family, pitch] of [['JST-PH', 2], ['JST-EH', 2.5], ['JST-XH', 2.5], ['JST-ZH', 1.5], ['JST-GH', 1.25], ['JST-SH', 1], ['XT30', 5], ['XT60', 7.2], ['XT90', 10.9]] as const) {
+    for (const ways of family.startsWith('XT') ? [2] : [2, 3, 4, 7]) {
+      for (const lying of [true, false]) {
+        const k: Connector = { ...pads, family, ways, pitch_mm: pitch, at: [0, 0, 2.6], out: lying ? [0, -1, 0] : [0, 0, 1], along: [1, 0, 0] }
+        const [half, plug] = [new Solid(), new Solid()]
+        const feet = drawSocket(half, k, lying ? 2.6 : 6, lying, false)
+        drawPlug(plug, k, Array.from({ length: ways }, (_, i) => ({ way: i + 1, d: 1, awg: 26, owner: i, straight: 6 })), 0, lying ? null : 6)
+        const say = `${family} ${ways} ${lying ? 'lying' : 'standing'}`
+        assert.ok(feet.length >= ways, say)
+        for (const s of [half, plug]) assert.ok(s.triangles > 0 && s.position.every(Number.isFinite) && look(s).wrong === 0, `${say}: ${look(s).wrong} triangles look inwards`)
+        const wide = (s: Solid): number => s.position.reduce((m, v, i) => (i % 3 === 0 ? Math.max(m, Math.abs(v)) : m), 0)
+        if (family.startsWith('JST')) assert.ok(wide(plug) < wide(half), `${say}: its plug is wider than it`)
+        assert.ok(look(half).volume > 0, say)
+      }
+    }
+  }
+})
+
+test('the resistor at the end of a bus says what it is worth in its rings', () => {
+  const [brown, red, black, yellow] = ['#7a4a21', '#d2322d', '#17181b', '#f2cf2a']
+  assert.deepEqual(bandsOf(120), [brown, red, black, black, brown])
+  assert.deepEqual(bandsOf(4700).slice(0, 4), [yellow, '#8a4fc0', black, brown])
+  const body: Parameters<typeof drawResistor>[1] = { kind: 'cylinder', at: [10, 0, 0], axis: [1, 0, 0], d_mm: 3.4, length_mm: 5.5, colour: '#3a7bbf', metal: false }
+  assert.ok(isResistor(body) && !isResistor({ ...body, metal: true }) && !isResistor({ ...body, length_mm: 40 }))
+  const s = new Solid()
+  drawResistor(s, body, 120)
+  assert.equal(look(s).wrong, 0)
+  assert.ok(s.position.filter((_, i) => i % 3 === 0).every((x) => x > 4 && x < 15))
+})
+
+test('corners turned into arcs stay inside the outline they come from', () => {
+  const soft = soften([[-2, -1], [2, -1], [2, 1], [-2, 1]], 0.3)
+  assert.equal(soft.length, 16)
+  assert.ok(soft.every(([x, y]) => Math.abs(x) <= 2 && Math.abs(y) <= 1 && !(Math.abs(x) > 1.999 && Math.abs(y) > 0.999)))
 })

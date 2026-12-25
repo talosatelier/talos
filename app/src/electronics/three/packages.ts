@@ -1,6 +1,7 @@
 // What is soldered on a board, drawn from its package and its size: its body, its legs and the pads they stand on. Each one in its own frame:
 // its middle in the origin, the board at z = 0, seen from the side it is on, and turned as in IPC-7351 (pin 1, upper left).
 
+import { own } from './colours.ts'
 import { Matrix4 } from 'three'
 import type { Placed, Vec2, Vec3 } from '../types.ts'
 import { ink, plate, rounded, type Ink, type Solid } from './solid.ts'
@@ -140,10 +141,8 @@ function aluminium(s: Solid, [l, w, h]: Vec3): Pad[] {
     [c * 0.93, foot], [c, foot + lip], [c, foot + lip * 2.4], [c * 0.93, foot + lip * 3.2], [c * 0.93, foot + lip * 3.8], [c, foot + lip * 4.6],
     [c, h - c * 0.13], [c * 0.985, h - c * 0.07], [c * 0.94, h - c * 0.02], [c * 0.87, h], [c * 0.84, h - 0.03], [0, h - 0.03],
   ], 48, CAN)
-  // The sector of the minus side, printed on the flat of the top.
-  const a = 0.62
-  const edge = Array.from({ length: 9 }, (_, i): Vec2 => [-c * 0.8 * Math.cos(-a + (2 * a * i) / 8), -c * 0.8 * Math.sin(-a + (2 * a * i) / 8)])
-  s.prism(edge, h - 0.03, h - 0.015, 0, BLACK)
+  // The mark of the minus side, printed near the edge of its top.
+  s.block([-c * 0.8, -c * 0.24, h - 0.04], [-c * 0.42, c * 0.24, h - 0.012], 0, BLACK)
   for (const x of [-1, 1]) s.box([x * (l / 2 + 0.12), 0, 0.12], [l * 0.16, l * 0.13, 0.2], 0.03, TIN)
   return [-1, 1].map((x) => ({ x: x * l * 0.42, y: 0, w: l * 0.42, h: l * 0.2 }))
 }
@@ -341,7 +340,7 @@ export const PACKAGES = Object.keys(NAMED)
 /** Draws a package and says the pads it stands on. One that is not known is a block of its size. */
 export function drawPackage(s: Solid, p: Pick<Placed, 'package' | 'size_mm' | 'value'>): Pad[] {
   const name = p.package.toUpperCase()
-  const named = NAMED[name]
+  const named = own(NAMED, name)
   if (named) return named(s, p.size_mm, p.value)
   const count = Number(/(\d+)$/.exec(name)?.[1] ?? 0)
   const family = FAMILIES.find(([say]) => say.test(name))?.[1]

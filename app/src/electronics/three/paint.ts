@@ -83,9 +83,9 @@ export function facePaint(shared: Shared, lit: { value: number }, hot: { value: 
         float inked = smoothstep(0.5 - soft, 0.5 + soft, print.r);
         float metal = smoothstep(0.5 - soft, 0.5 + soft, print.g);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.81, 0.80), inked);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.55, 0.20), metal);`,
-      '#include <roughnessmap_fragment>': 'float roughnessFactor = mix(mix(0.44, 0.8, inked), 0.3, metal);',
-      '#include <metalnessmap_fragment>': 'float metalnessFactor = metal;',
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.53, 0.24), metal);`,
+      '#include <roughnessmap_fragment>': 'float roughnessFactor = mix(mix(0.56, 0.8, inked), 0.4, metal);',
+      '#include <metalnessmap_fragment>': 'float metalnessFactor = 0.45 * metal;',
       '#include <opaque_fragment>': `outgoingLight *= mix(0.12, 1.0, print.b);\n#include <opaque_fragment>\ngl_FragColor.rgb *= 1.0 + 0.5 * uHot;\n${FADE.replace('LIT', 'uLit')}`,
     })
   }

@@ -33,6 +33,12 @@ export class Solid {
   get vertices(): number { return this.position.length / 3 }
   get triangles(): number { return this.index.length / 3 }
 
+  /** Paints again what has been drawn from a vertex on. */
+  repaint(from: number, k: Ink): void {
+    for (let v = from; v < this.vertices; v++) [k.c[0], k.c[1], k.c[2]].forEach((c, i) => { this.colour[v * 3 + i] = c })
+    for (let v = from; v < this.vertices; v++) [k.rough, k.metal, k.tint].forEach((c, i) => { this.finish[v * 3 + i] = c })
+  }
+
   /** Runs `draw` with what it draws taken to its place by a rigid motion. */
   placed(m: THREE.Matrix4, draw: () => void): void {
     this.stack.push(this.at)
@@ -147,21 +153,22 @@ export class Solid {
   /** An outline, counter-clockwise from above, between two heights. `bevel` rounds its upper edge; `holes` go through. */
   prism(outline: readonly Vec2[], z0: number, z1: number, bevel: number, k: Ink, holes: readonly (readonly Vec2[])[] = [], side: Ink = k): void {
     const top = bevel > 0 ? inset(outline, bevel) : outline
-    const caps = (z: number, up: boolean, ring: readonly Vec2[], paint: Ink) => {
-      const contour = ring.map((p) => new THREE.Vector2(...p))
-      const cuts = holes.map((h) => h.map((p) => new THREE.Vector2(...p)))
-      const first = [...ring, ...holes.flat()].map(([x, y]) => this.vertex(x, y, z, 0, 0, up ? 1 : -1, paint))[0]!
-      for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(contour, cuts) as [number, number, number][]) {
-        const turned = cross2(at2(ring, holes, a), at2(ring, holes, b), at2(ring, holes, c)) > 0
-        if (turned === up) this.tri(first + a, first + b, first + c)
-        else this.tri(first + a, first + c, first + b)
-      }
-    }
-    caps(z1, true, top, k)
-    caps(z0, false, outline, k)
+    this.lid(top, z1, true, k, holes)
+    this.lid(outline, z0, false, k, holes)
     this.wall(outline, z0, z1 - bevel, side)
     if (bevel > 0) this.skirt(outline, z1 - bevel, top, z1, k)
     for (const h of holes) this.wall([...h].reverse(), z0, z1, side)
+  }
+
+  /** A flat with that outline, that looks up or down. */
+  lid(ring: readonly Vec2[], z: number, up: boolean, k: Ink, holes: readonly (readonly Vec2[])[] = []): void {
+    const points = (r: readonly Vec2[]): THREE.Vector2[] => r.map((p) => new THREE.Vector2(...p))
+    const first = [...ring, ...holes.flat()].map(([x, y]) => this.vertex(x, y, z, 0, 0, up ? 1 : -1, k))[0]!
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(points(ring), holes.map(points)) as [number, number, number][]) {
+      const turned = cross2(at2(ring, holes, a), at2(ring, holes, b), at2(ring, holes, c)) > 0
+      if (turned === up) this.tri(first + a, first + b, first + c)
+      else this.tri(first + a, first + c, first + b)
+    }
   }
 
   /** The wall that stands on an outline, counter-clockwise from above. */
@@ -307,4 +314,15 @@ export function rounded(w: number, h: number, r: number, steps = 5): Vec2[] {
     const t = (Math.PI / 2) * (k + i / steps)
     return [sx! * (w / 2 - q) + q * Math.cos(t), sy! * (h / 2 - q) + q * Math.sin(t)]
   })))
+}
+
+/** An outline with its corners turned into small arcs, that go in `by` from each corner. */
+export function soften(outline: readonly Vec2[], by: number, steps = 3): Vec2[] {
+  const n = outline.length
+  return outline.flatMap((p, i) => {
+    const [a, b] = [outline[(i + n - 1) % n]!, outline[(i + 1) % n]!]
+    const near = (q: Vec2): Vec2 => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); const k = Math.min(by, l * 0.45) / l; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k] }
+    const [from, to] = [near(a), near(b)]
+    return Array.from({ length: steps + 1 }, (_, j): Vec2 => { const t = j / steps; return [0, 1].map((e) => (1 - t) ** 2 * from[e]! + 2 * t * (1 - t) * p[e]! + t * t * to[e]!) as Vec2 })
+  })
 }

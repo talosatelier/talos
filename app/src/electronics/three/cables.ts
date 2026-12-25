@@ -2,6 +2,7 @@
 // (which are seen, which are lit, where their ends have moved to) is in a small table, a column for each wire and each plug.
 
 import type { Connector, Design, Part, Vec2, Vec3, Wire } from '../types.ts'
+import { own } from './colours.ts'
 import { drawPlug, type End } from './connectors.ts'
 import { frameOf, mouthOf, splitPin, wayAt, wayOf } from './places.ts'
 import { ink, Solid } from './solid.ts'
@@ -220,7 +221,7 @@ export function drawCables(design: Design, parts: Record<string, Part>): CablesD
   const components = new Map(design.components.map((c) => [c.id, c]))
   const connectorOf = (id: string): { k: Connector; part: Part } | null => {
     const [component, pin] = splitPin(id)
-    const part = parts[components.get(component)?.part ?? '']
+    const part = own(parts, components.get(component)?.part ?? '')
     const way = wayOf(pin)
     const k = way && part?.connectors.find((x) => x.id === way[0])
     return k && part ? { k, part } : null
