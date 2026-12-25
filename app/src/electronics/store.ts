@@ -5,7 +5,7 @@
 import { t, idioma } from '../idioma/idioma.ts'
 import type { About, DesignList, DesignRef, Done, ElectronicsBridge, Failure, Running, WhatCan } from './bridge.ts'
 import { readList, readOpened, readState, readWhatCan, splitPin, Unreadable } from './read.ts'
-import { exists, index, related, type Indexed } from './related.ts'
+import { exists, index, related, together, type Indexed } from './related.ts'
 import type { Related, View as From } from './three/viewer.ts'
 import type { Function, Selection, Text } from './types.ts'
 
@@ -24,7 +24,7 @@ export interface OpenDesign {
   ref: DesignRef
   /** Goes up with each one opened: whoever draws it knows that it is another one. */
   turn: number
-  /** Of the file of the project it was opened from. */
+  /** Of the design of the project it was opened from, with its parts. */
   sha256: string | null
   index: Indexed
 }
@@ -46,7 +46,10 @@ export interface ElectronicsState {
   /** With a design open, the page of the designs is on screen to change it. */
   choosing: boolean
   selection: Selection | null
+  /** What is lit: what goes with what is chosen, or all that one finding is about. */
   related: Related | null
+  /** The finding whose places are lit, by its place in the list; with it, nothing is chosen. */
+  finding: number | null
   /** The board the schematic shows with its neighbours and what is inside it; null, all of them. */
   focus: string | null
   /** What is not seen: functions and voltages (null: not known). */
@@ -59,6 +62,8 @@ export interface ElectronicsState {
   byFunction: boolean
   /** From where the 3D was last asked to be seen. */
   from: { view: From; n: number }
+  /** Goes up each time what is chosen has to be brought into view, and not only lit. */
+  pointed: number
   /** How big the schematic is drawn: 1, as wide as its place. */
   zoom: number
 }
@@ -69,8 +74,8 @@ export const sameDesign = (a: DesignRef, b: DesignRef): boolean => a.source === 
 
 const NONE = { functions: new Set<Function>(), voltages: new Set<number | null>() } as const
 const quiet = (): ElectronicsState => ({
-  open: false, view: 'wiring', can: null, cannot: null, running: null, failure: null, list: null, listTrouble: null, design: null, reading: false, choosing: false, selection: null, related: null, focus: null,
-  hidden: NONE, mechanics: true, ghost: GHOST.start, explode: 0, flow: false, byFunction: false, from: { view: 'iso', n: 0 }, zoom: 1,
+  open: false, view: 'wiring', can: null, cannot: null, running: null, failure: null, list: null, listTrouble: null, design: null, reading: false, choosing: false, selection: null, related: null, finding: null, focus: null,
+  hidden: NONE, mechanics: true, ghost: GHOST.start, explode: 0, flow: false, byFunction: false, from: { view: 'iso', n: 0 }, pointed: 0, zoom: 1,
 })
 
 /** The file of the design it was opened from is no longer that one. Null: it is not known. */
@@ -212,7 +217,7 @@ export class Electronics {
     const again = before !== null && sameDesign(before.ref, ref)
     const selection = again && this.state.selection && exists(found, this.state.selection) ? this.state.selection : null
     this.put({
-      reading: false, choosing: false, failure: null, design: { ref, turn, sha256, index: found }, selection, related: related(found, selection),
+      reading: false, choosing: false, failure: null, design: { ref, turn, sha256, index: found }, selection, related: related(found, selection), finding: null,
       focus: again && this.state.focus !== null && found.components.has(this.state.focus) ? this.state.focus : null, ...(again ? {} : { hidden: NONE, explode: 0, zoom: 1 }),
     })
     this.findWanted()
@@ -257,7 +262,22 @@ export class Electronics {
     let board = focus
     if (selection?.kind === 'component') board = selection.id
     else if (selection?.kind === 'pin' && (focus === null || !lit!.components.has(focus))) board = splitPin(selection.id).component
-    this.put({ selection, related: lit, focus: board })
+    this.put({ selection, related: lit, finding: null, focus: board })
+  }
+
+  /** All that a finding is about, lit at once: one of a hundred wires is one thing that is wrong. Again, and it is put out. */
+  light(finding: number): void {
+    const { design, finding: now, pointed } = this.state
+    const f = design?.index.opened.check.findings[finding]
+    if (!design || !f || f.at.length === 0) return
+    if (now === finding) this.put({ finding: null, related: null })
+    else this.put({ finding, selection: null, related: together(f.at.map((s) => related(design.index, s))), focus: null, pointed: pointed + 1 })
+  }
+
+  /** Chosen from a list or a finding: it may be out of sight, so it is brought into view. */
+  point(selection: Selection): void {
+    this.select(selection)
+    this.put({ pointed: this.state.pointed + 1 })
   }
 
   /** `null`: all the boards. What is chosen stays. */

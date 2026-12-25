@@ -1,0 +1,48 @@
+// «Electronics» with the real program instead of the stand-in, and the example that comes with TALOS: from opening it to a pin of a chip.
+// It only runs when it is given a Python:
+//   TALOS_REAL_PYTHON=<python> [TALOS_SCREENSHOTS=<folder>] npx playwright test --config pruebas/electron/playwright.config.ts electronics-real
+import { join } from 'node:path'
+import { crearProyecto } from '../proyecto-sintetico.mjs'
+import { expect, lanzarApp, PEGA, RAIZ, test } from './ayuda.ts'
+
+const python = process.env.TALOS_REAL_PYTHON
+const out = process.env.TALOS_SCREENSHOTS
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+test('the example that comes with TALOS: opened by the real program, in 3D, its schematic and the pins of a chip', async ({ carpeta }) => {
+  test.skip(!python, 'only with TALOS_REAL_PYTHON=<python>')
+  test.setTimeout(6 * 60_000)
+  const { proyecto, estado } = crearProyecto(carpeta, 'completo')
+  const { app, ventana, errores } = await lanzarApp(['--project', proyecto, '--state', estado, '--server', PEGA], {
+    TALOS_PYTHON: python!, TALOS_WORKERS: join(RAIZ, '..', 'workers'), DBUS_SESSION_BUS_ADDRESS: 'disabled:',
+  })
+  const hace = (x: string) => ventana.locator(`[data-hace="${x}"]`)
+  const photo = async (what: string) => { if (out) await ventana.screenshot({ path: `${out}/real_${what}.png` }) }
+  try {
+    await expect(ventana.locator('[data-servicio="conectado"]')).toBeVisible({ timeout: 30_000 })
+    await hace('electronics').click()
+    await expect(hace('electronics-open-example')).toBeEnabled({ timeout: 60_000 })
+    await photo('1_start')
+    await hace('electronics-open-example').click()
+    await expect(ventana.locator('[data-wiring="ready"]')).toBeVisible({ timeout: 4 * 60_000 })
+    await expect(ventana.locator('[data-wiring-failed]')).toHaveCount(0)
+    const drawn = await ventana.evaluate(() => (window as any).__wiringViewer.state() as { components: number; wires: number })
+    expect(drawn.components).toBeGreaterThan(30)
+    expect(drawn.wires).toBeGreaterThan(100)
+    await expect(ventana.locator('.electronics-paper .insignia--mirar')).toBeVisible()
+    await photo('2_wiring')
+    await ventana.locator('.electronics__head [data-view="schematic"]').click()
+    await expect(ventana.locator('[data-bus]')).not.toHaveCount(0)
+    await photo('3_schematic')
+    await ventana.locator('[data-component="knee_l"]').click()
+    await expect(ventana.locator('[data-inside] [data-main]')).toBeVisible()
+    await photo('4_board')
+    await ventana.locator('.pinout__which [role="radio"]').nth(1).click()
+    await ventana.locator('.pinout [data-pin]').first().click()
+    await expect(ventana.locator('[data-card^="pin:knee_l:"]')).toBeVisible()
+    await photo('5_pin')
+    expect(errores).toEqual([])
+  } finally {
+    await app.close().catch(() => undefined)
+  }
+})

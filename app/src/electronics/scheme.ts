@@ -28,52 +28,65 @@ export interface Block {
   main: boolean
   /** It has the 120 Ω of the end of a CAN bus, and they are on. */
   terminated: boolean
+  /** Drawn as a motor is drawn in a schematic, and not as a board: a circle beside whoever drives it. */
+  motor: boolean
   rows: Row[]
   place: PlacedBlock
 }
 export interface Line { id: string; strands: Strand[]; place: PlacedEdge }
 export interface Scheme { width: number; height: number; blocks: Block[]; lines: Line[] }
 
-/** Widths of the letters: those of JetBrains Mono are all the same; those of the names are a little over what is measured. */
+/** Widths of the letters, for a letter of 1: those of JetBrains Mono are all the same; those of the names are a little over what is measured. */
 export const MONO = 0.6
 export const SIZE = { row: 10, title: 12, sub: 9.5, chip: 8.5 } as const
-const SANS = 0.56
+const SANS: [RegExp, number][] = [[/[MWmw@%]/u, 0.9], [/\p{Lu}/u, 0.72], [/[0-9+_=]/u, 0.64], [/[iljtfr.,:;'| ()\-/]/u, 0.38]]
+export const sansWidth = (s: string): number => [...s].reduce((n, c) => n + (SANS.find(([of]) => of.test(c))?.[1] ?? 0.58), 0)
 const MARGIN = 46
-const cut = (s: string, most: number): string => (s.length > most ? `${s.slice(0, Math.max(1, most - 1))}…` : s)
+/** The symbol of a motor. */
+const MOTOR = 30
+const cut = (s: string, most: number, wide: (s: string) => number = (x) => x.length): string => {
+  if (wide(s) <= most) return s
+  let n = s.length - 1
+  while (n > 1 && wide(`${s.slice(0, n)}…`) > most) n--
+  return `${s.slice(0, n)}…`
+}
 
-/** In at most two lines of that many letters. */
-export function wrap(s: string, most: number): string[] {
-  if (s.length <= most) return [s]
+/** In at most that many lines (two), each of that many letters, or as wide as that. */
+export function wrap(s: string, most: number, lines = 2, wide: (s: string) => number = (x) => x.length): string[] {
+  if (wide(s) <= most || lines <= 1) return [cut(s, most, wide)]
   const words = s.split(' ')
   let first = words.shift()!
-  while (words.length > 0 && first.length + 1 + words[0]!.length <= most) first += ` ${words.shift()!}`
-  return words.length === 0 ? [cut(first, most)] : [cut(first, most), cut(words.join(' '), most)]
+  while (words.length > 0 && wide(`${first} ${words[0]!}`) <= most) first += ` ${words.shift()!}`
+  return words.length === 0 ? [cut(first, most, wide)] : [cut(first, most, wide), ...wrap(words.join(' '), most, lines - 1, wide)]
 }
 
 /** `fn`: the few letters of a function that go in a label. */
 export interface Words { say: (x: Text) => string; fn: (f: Function) => string }
-interface Draft { id: string; column: number; name: string; sub: string; target: Selection | null; main: boolean; terminated: boolean; rows: Row[] }
+interface Draft { id: string; column: number; name: string; sub: string; target: Selection | null; main: boolean; terminated: boolean; motor?: boolean; rows: Row[] }
 
 /** Puts names, widths and places to the blocks of any of the three. */
-function draw(drafts: Draft[], edges: (EdgeIn & { strands: Strand[] })[], gap: number, chips: boolean): Scheme {
+function draw(drafts: Draft[], edges: (EdgeIn & { strands: Strand[] })[], widest: number): Scheme {
   const blocks = new Map<string, { draft: Draft; title: string[]; block: BlockIn }>()
   for (const d of drafts) {
     const long = (r: Row) => (r.strong.length + r.text.length + (r.strong && r.text ? 1 : 0)) * SIZE.row * MONO
     const most = (side: Side) => Math.max(0, ...d.rows.filter((r) => r.side === side).map(long))
     const both = most('left') + most('right') + (most('left') > 0 && most('right') > 0 ? 18 : 0) + 24
-    const width = Math.ceil(Math.min(260, Math.max(112, both, Math.min(168, d.name.length * SIZE.title * SANS + 24), d.sub.length * SIZE.sub * MONO + 24 + (d.terminated ? 44 : 0))))
-    const title = wrap(d.name, Math.floor((width - 20) / (SIZE.title * SANS)))
+    const width = d.motor ? MOTOR : Math.ceil(Math.min(260, Math.max(100, both, Math.min(widest, sansWidth(d.name) * SIZE.title + 24), d.sub.length * SIZE.sub * MONO + 24 + (d.terminated ? 44 : 0))))
+    const title = d.motor ? [d.name] : wrap(d.name, (width - 22) / SIZE.title, 2, sansWidth)
     blocks.set(d.id, {
       draft: d, title,
-      block: { id: d.id, column: d.column, width, head: title.length > 1 ? 3 : 2, left: d.rows.filter((r) => r.side === 'left').map((r) => r.key), right: d.rows.filter((r) => r.side === 'right').map((r) => r.key) },
+      block: { id: d.id, column: d.column, width, head: d.motor ? 1 : title.length > 1 ? 3 : 2, left: d.rows.filter((r) => r.side === 'left').map((r) => r.key), right: d.rows.filter((r) => r.side === 'right').map((r) => r.key) },
     })
   }
-  const p = layout([...blocks.values()].map((b) => b.block), edges, { margin: chips ? MARGIN : 24, gap })
+  // Where there are no labels, no room is kept for them.
+  const labelled = new Set(drafts.flatMap((d) => d.rows.flatMap((r) => (r.chip ? [`${d.column}:${r.side}`] : []))))
+  const bare = new Set(drafts.flatMap((d) => (['left', 'right'] as const).map((s) => `${d.column}:${s}`)).filter((k) => !labelled.has(k)))
+  const p = layout([...blocks.values()].map((b) => b.block), edges, { margin: MARGIN, gap: 1, bare })
   const at = new Map(p.blocks.map((b) => [b.id, b]))
   const lines = new Map(p.edges.map((e) => [e.id, e]))
   return {
     width: p.width, height: p.height,
-    blocks: [...blocks.values()].map(({ draft: { name: _, column: __, ...d }, title }) => ({ ...d, title, place: at.get(d.id)! })),
+    blocks: [...blocks.values()].map(({ draft: { name: _, column: __, ...d }, title }) => ({ ...d, motor: d.motor === true, title, place: at.get(d.id)! })),
     lines: edges.map((e) => ({ id: e.id, strands: e.strands, place: lines.get(e.id)! })),
   }
 }
@@ -82,7 +95,7 @@ function draw(drafts: Draft[], edges: (EdgeIn & { strands: Strand[] })[], gap: n
 
 /** The energy to the left, the computers in the middle and the boards of the motors to the right. */
 const COLUMN: Record<Part['kind'], number> = {
-  battery: 0, fuse: 0, switch: 0, estop: 0, distribution: 1, regulator: 1, sbc: 2, mcu_board: 2, imu: 2, can_transceiver: 2, encoder: 2, foc_driver: 3, servo_bus: 3, motor: 4, connector: 4,
+  battery: 0, fuse: 0, switch: 0, estop: 0, distribution: 1, regulator: 1, sbc: 2, mcu_board: 2, imu: 2, can_transceiver: 2, encoder: 2, foc_driver: 3, servo_bus: 3, motor: 4, connector: 3,
 }
 
 /** A wire, or what stands for it in a line that has not been wired yet: each pin to the next one of its line. */
@@ -125,9 +138,12 @@ export function overview(x: Indexed, words: Words): Scheme {
     const p = partOf(x, c.id)
     if (p.kind !== 'connector') return COLUMN[p.kind]
     const others = joined.flatMap((h) => { const [a, b] = [splitPin(h.from).component, splitPin(h.to).component]; return a === c.id ? [b] : b === c.id ? [a] : [] })
-    return others.some((o) => drives.has(o)) ? 4 : 2
+    return others.some((o) => drives.has(o)) ? 3 : 2
   }
   const columns = new Map(components.map((c) => [c.id, columnOf(c)]))
+  /** A motor that only hangs from its board. */
+  const hangs = (c: Component): boolean => partOf(x, c.id).kind === 'motor' && new Set(joined.flatMap((h) => { const [a, b] = [splitPin(h.from).component, splitPin(h.to).component]; return a === c.id ? [b] : b === c.id ? [a] : [] })).size === 1
+  const motors = new Set(components.filter(hangs).map((c) => c.id))
   const last = [...new Set(columns.values())].sort((a, b) => a - b).at(-1) ?? 0
   const several = new Set(columns.values()).size > 1
   const ribbons = new Map<string, Hop[]>()
@@ -149,9 +165,12 @@ export function overview(x: Indexed, words: Words): Scheme {
       const own = pins.map((p) => splitPin(p).pin)
       const connectors = [...new Set(own.map((p) => p.slice(0, p.lastIndexOf('.'))))]
       const names = pins.map((p) => pinAt(x, p)!.name)
+      // Here, the connector: its pins, one by one, are in the drawing of each board. Unless they fit.
+      const text = names.join(' ')
+      const isMotor = motors.has(me)
       rows.get(me)!.push({
-        key, side: several ? sideTowards(columns.get(me)!, columns.get(other)!, last) : 'left', pins, chip,
-        strong: connectors.length === 1 ? cut(connectors[0]!, 8) : '', text: cut(names.join(' '), connectors.length === 1 ? 15 : 20),
+        key, side: several ? sideTowards(columns.get(me)!, columns.get(other)!, last) : 'left', pins, chip: isMotor || motors.has(other) ? null : chip,
+        strong: isMotor || connectors.length !== 1 ? '' : cut(connectors[0]!, 8), text: isMotor ? '' : connectors.length === 1 ? (text.length <= 8 ? text : '') : cut(text, 14),
       })
     }
     end(from, to)
@@ -159,8 +178,8 @@ export function overview(x: Indexed, words: Words): Scheme {
     return { id: key, strands: all.map(strandOf), from: { block: from, row: key }, to: { block: to, row: key } }
   })
   return draw(components.map((c) => ({
-    id: c.id, column: columns.get(c.id)!, ...nameOf(x, c, words), target: { kind: 'component', id: c.id }, main: false, terminated: terminated(x, c), rows: rows.get(c.id)!,
-  })), edges, 1, true)
+    id: c.id, column: columns.get(c.id)!, ...nameOf(x, c, words), target: { kind: 'component', id: c.id }, main: false, terminated: terminated(x, c), motor: motors.has(c.id), rows: rows.get(c.id)!,
+  })), edges, 146)
 }
 
 /** One board and those it is joined to, wire by wire. */
@@ -193,7 +212,7 @@ export function neighbours(x: Indexed, id: string, words: Words): Scheme {
   const draft = (c: Component, column: number): Draft => ({
     id: c.id, column, ...nameOf(x, c, words), target: { kind: 'component', id: c.id }, main: c.id === id, terminated: terminated(x, c), rows: rows.get(c.id)!,
   })
-  return draw([...others.filter((c) => side.get(c.id) === 'left').map((c) => draft(c, 0)), draft(x.components.get(id)!, 1), ...others.filter((c) => side.get(c.id) === 'right').map((c) => draft(c, 2))], edges, 1, true)
+  return draw([...others.filter((c) => side.get(c.id) === 'left').map((c) => draft(c, 0)), draft(x.components.get(id)!, 1), ...others.filter((c) => side.get(c.id) === 'right').map((c) => draft(c, 2))], edges, 168)
 }
 
 // ------------------------------------------------------------------------------------------------ inside a board
@@ -226,7 +245,8 @@ export function inside(x: Indexed, id: string, words: Words): Scheme | null {
     if (rows.get(block)!.some((r) => r.key === l.id && r.side === side)) return
     rows.get(block)!.push({
       key: l.id, side, pins: pins.map((q) => `${id}:${q}`), strong: cut(pins.map((q) => names.get(q)!).join(' '), 16), text: '',
-      chip: { text: cut(voltsLabel(l.level_v) ?? words.fn(l.function), 6), fn: l.function },
+      // Of a bus between chips, the voltage it works at; of the rest, what it is for.
+      chip: { text: cut((['spi', 'i2c', 'uart'].includes(l.function) ? voltsLabel(l.level_v) : null) ?? words.fn(l.function), 6), fn: l.function },
     })
   }
   for (const l of signals) {
@@ -254,7 +274,7 @@ export function inside(x: Indexed, id: string, words: Words): Scheme | null {
       const its = pins.map((q) => names.get(q)!)
       const c = column.get(block)!
       rows.get(block)!.push({
-        key: `=${l.id}`, side: c >= 3 ? 'right' : 'left', pins: pins.map((q) => `${id}:${q}`), strong: cut(its.length > 2 ? `${its[0]!} +${its.length - 1}` : its.join(' '), 16), text: '',
+        key: `=${l.id}`, side: c >= 3 ? 'right' : 'left', pins: pins.map((q) => `${id}:${q}`), strong: cut(its.length > 2 ? `${its[0]!} ×${its.length}` : its.join(' '), 16), text: '',
         chip: { text: cut(voltsLabel(comes, battery) ?? l.id.toUpperCase(), 6), fn: l.function },
       })
     }
@@ -262,5 +282,5 @@ export function inside(x: Indexed, id: string, words: Words): Scheme | null {
   return draw([
     ...p.devices.map((d): Draft => ({ id: d.id, column: column.get(d.id)!, name: d.name, sub: d.id, target: null, main: d === hub, terminated: false, rows: rows.get(d.id)! })),
     ...connectors.map(({ id: b, c }): Draft => ({ id: b, column: column.get(b)!, name: c.id, sub: c.family, target: null, main: false, terminated: false, rows: rows.get(b)! })),
-  ].filter((d) => d.rows.length > 0), edges, 1, true)
+  ].filter((d) => d.rows.length > 0), edges, 168)
 }

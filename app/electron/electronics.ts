@@ -12,19 +12,22 @@ import { idioma, t as tr } from '../src/idioma/idioma.ts'
 import type { About, DesignEntry, DesignList, WhatCan } from '../src/electronics/bridge.ts'
 import { isDesignId, nameIn, readDesignRef, readWhatCan, sizeLimit } from '../src/electronics/read.ts'
 
-/** The folder of the project where its designs are. */
+/** The folder of the project where its designs are, and in it that of the parts it brings. */
 const FOLDER = 'electronics'
+const PARTS = 'parts'
 /** What the program answers when it has left the design in the folder it was given (contract). */
 const PREVIEW = 'preview'
 /** The most a design of the project may take (contract). */
 const MAX_DESIGN = 16 << 20
+/** And one of its parts (contract). */
+const MAX_PART = 1 << 20
 const MAX_DESIGNS = 200
 /** How long a disk is waited for. */
 const DISK_MS = 20_000
 
 export type Request = About
 export interface Finished extends About {
-  /** Of the file of the project it was opened from, as it was just before; null in an example, or if it could not be read. */
+  /** Of the design of the project it was opened from and of the parts it brings, as they were just before; null in an example, or if it could not be read. */
   sha256: string | null
   /** Goes up each time one is opened: the same one opened again is another. */
   turn: number
@@ -80,7 +83,30 @@ async function readNormal(folder: string, file: string, max: number): Promise<Bu
   }
 }
 
-const hashOf = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex')
+const hashOf = (b: Uint8Array | string): string => createHash('sha256').update(b).digest('hex')
+
+/** The parts written beside the designs, by their id. */
+async function partsIn(folder: string): Promise<Set<string>> {
+  const names = await within(readdir(join(folder, PARTS))) ?? []
+  return new Set(names.flatMap((x) => (x.endsWith('.json') && isDesignId(x.slice(0, -5)) ? [x.slice(0, -5)] : [])))
+}
+
+/** Of a design and of those parts of the project it names: any of them changes, and it is another one. `read`: those already read. */
+async function fingerprint(folder: string, design: Buffer, parts: ReadonlySet<string>, read = new Map<string, Promise<string>>()): Promise<string> {
+  const own = hashOf(design)
+  if (parts.size === 0) return own
+  let named: string[] = []
+  try {
+    const all = objeto(JSON.parse(design.toString('utf8')))?.components
+    if (Array.isArray(all)) named = [...new Set(all.map((c) => objeto(c)?.part).filter((p) => typeof p === 'string'))].filter((p) => parts.has(p)).sort()
+  } catch { /* the program is the one that says what is wrong in it */ }
+  if (named.length === 0) return own
+  const each = await Promise.all(named.map((p) => {
+    if (!read.has(p)) read.set(p, readNormal(folder, join(PARTS, `${p}.json`), MAX_PART).then(hashOf, () => 'unread'))
+    return read.get(p)!.then((h) => `${p} ${h}`)
+  }))
+  return hashOf([own, ...each].join('\n'))
+}
 
 export class Electronics extends ProgramaAparte<Request, CanDo, ElectronicsData, Finished> {
   protected readonly modulo = 'talos_trabajadores.electronics'
@@ -148,7 +174,7 @@ export class Electronics extends ProgramaAparte<Request, CanDo, ElectronicsData,
 
   private async prepare(p: Request, project: string): Promise<{ folder: string; sha256: string | null }> {
     // Read before the program does: if somebody writes it in between, it is said that it has changed, and never the other way round.
-    const sha256 = p.design.source === 'project' ? await within(this.designs(project).then((f) => readNormal(f, `${p.design.id}.json`, MAX_DESIGN)).then(hashOf)) : null
+    const sha256 = p.design.source === 'project' ? await within(this.designs(project).then(async (f) => fingerprint(f, await readNormal(f, `${p.design.id}.json`, MAX_DESIGN), await partsIn(f)))) : null
     // A new folder each time: whoever is reading the one before does not find half of each.
     await mkdir(this.d.previewFolder, { recursive: true })
     return { folder: await mkdtemp(join(this.d.previewFolder, 'design-')), sha256 }
@@ -195,7 +221,7 @@ export class Electronics extends ProgramaAparte<Request, CanDo, ElectronicsData,
     return b ? { ok: true, bytes: new Uint8Array(b) } : (no('no_esta', tr('electronics.program.fileGone', { file })) as Refused)
   }
 
-  /** The designs of the open project, by their name. One that cannot be read is said, never left out. */
+  /** The designs of the open project, by their name. One that cannot be read is said, never left out. What is in the folder of its parts is not a design. */
   async list(): Promise<DesignList> {
     const project = this.d.proyecto()
     const folder = project && await within(this.designs(project))
@@ -203,13 +229,15 @@ export class Electronics extends ProgramaAparte<Request, CanDo, ElectronicsData,
     const names = (await within(readdir(folder)) ?? []).flatMap((x) => (x.endsWith('.json') && isDesignId(x.slice(0, -5)) ? [x.slice(0, -5)] : [])).sort()
     const more = names.splice(MAX_DESIGNS).length
     const designs: DesignEntry[] = []
+    const parts = await partsIn(folder)
+    const read = new Map<string, Promise<string>>()
     for (const id of names) {
       const b = await within(readNormal(folder, `${id}.json`, MAX_DESIGN))
       let name: DesignEntry['name'] = null
       try {
         if (b) name = nameIn(JSON.parse(b.toString('utf8')))
       } catch { /* half written, or not a design: its row says that it cannot be read */ }
-      designs.push({ id, name, sha256: b && hashOf(b) })
+      designs.push({ id, name, sha256: b && await within(fingerprint(folder, b, parts, read)) })
     }
     return { designs, more }
   }

@@ -48,6 +48,10 @@ export const IconoNotas = (p: P) => <Base {...p}><path d="M3 6v4M5.5 4v8M8 6.5v3
 export const IconoFotos = (p: P) => <Base {...p}><rect x="2.5" y="3.5" width="11" height="9" rx="1" /><path d="M2.5 10.5l3-3 3 3 2-2 3 3" /><circle cx="10.5" cy="6" r=".9" /></Base>
 /** Machining: an end mill over the block it is cutting. */
 export const IconMachining = (p: P) => <Base {...p}><path d="M6 1.75h4v3.5H6zM6.75 5.25v4M9.25 5.25v4M6.75 7.5l2.5-1.5M6.75 9.25h2.5" /><path d="M2.5 8.5h2.25v3h6.5v-3h2.25v5.25h-11z" /></Base>
+/** Electronics: a chip with its legs, and one of them goes on as a wire. */
+export const IconElectronics = (p: P) => <Base {...p}><rect x="4.5" y="4.5" width="7" height="7" rx="1" /><path d="M6.5 4.5V2M9.5 4.5V2M6.5 14v-2.5M9.5 11.5v2.5h4.25M4.5 6.5H2M4.5 9.5H2M11.5 8H14" /><circle cx="6.4" cy="6.4" r=".5" fill="currentColor" /></Base>
+export const IconSchematic = (p: P) => <Base {...p}><rect x="1.75" y="5.75" width="4.5" height="4.5" rx=".5" /><rect x="10.25" y="2" width="4" height="4" rx=".5" /><rect x="10.25" y="10" width="4" height="4" rx=".5" /><path d="M6.25 7h2V4h2M6.25 9h2v3h2" /></Base>
+export const IconThermal = (p: P) => <Base {...p}><path d="M6.5 9.2V3.5a1.5 1.5 0 0 1 3 0v5.7a2.75 2.75 0 1 1-3 0z" /><path d="M8 6v5M11.75 4h2M11.75 6.5h2" /></Base>
 export const IconoPapelera = (p: P) => <Base {...p}><path d="M2.75 4.25h10.5M6.25 4.25V2.75h3.5v1.5M4 4.25l.6 9h6.8l.6-9M6.75 6.75v4M9.25 6.75v4" /></Base>
 export const IconoAmpliar = (p: P) => <Base {...p}><path d="M9.75 2.25h4v4M14 2l-4.75 4.75M6.25 13.75h-4v-4M2 14l4.75-4.75" /></Base>
 export const IconoPanelIzq = (p: P) => <Base {...p}><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M6 3v10" /></Base>

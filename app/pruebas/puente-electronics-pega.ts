@@ -32,6 +32,8 @@ export type ElectronicsServer = Server & {
   /** What the examples open as. */
   example: Opened
   files: Map<string, Buffer>
+  /** What opening one leaves in the preview folder. */
+  leaves: (opened: Opened) => Map<string, Buffer>
 }
 
 export function electronicsServer(example: Opened = openedOf()): ElectronicsServer {
@@ -44,12 +46,12 @@ export function electronicsServer(example: Opened = openedOf()): ElectronicsServ
     if (what === 'open') {
       const own = x.source === 'project' ? s.designs.get(x.id) : undefined
       if (x.source === 'project' && !own) return { fails: { codigo: 'no_design', texto: `No hay ningún diseño «${x.id}».` } }
-      s.files = filesOf(own?.opened ?? s.example)
+      s.files = s.leaves(own?.opened ?? s.example)
       return { sha256: own?.sha256 ?? null }
     }
     if (what === 'read') return s.files.get(x)?.toString('base64') ?? null
     return { designs: [...s.designs].map(([id, { opened, sha256 }]) => ({ id, name: opened.design.name, sha256 })), more: 0 }
-  }, { designs: new Map<string, { opened: Opened; sha256: string }>(), example, files: new Map<string, Buffer>() })
+  }, { designs: new Map<string, { opened: Opened; sha256: string }>(), example, files: new Map<string, Buffer>(), leaves: (o: Opened) => filesOf(o) })
   return s
 }
 

@@ -202,6 +202,8 @@ export const AJUSTES = {
   'atajo.cerrarExportar.donde': 'con su panel abierto; lo que se esté exportando sigue',
   'atajo.closeMachining': 'Salir de «Mecanizado»',
   'atajo.closeMachining.donde': 'lo que has puesto se queda; lo que se esté generando sigue',
+  'atajo.closeElectronics': 'Salir de «Electrónica»',
+  'atajo.closeElectronics.donde': 'lo que esté abierto y elegido se queda',
   'atajo.cerrarSupuestos': 'Cerrar los supuestos de la simulación',
   'atajo.cerrarSupuestos.donde': 'con los supuestos de la simulación abiertos en el visor',
   'atajo.cerrarSimulacion': 'Cerrar la simulación abierta',

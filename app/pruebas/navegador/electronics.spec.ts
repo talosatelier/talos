@@ -1,0 +1,441 @@
+// «Electronics» in the browser: getting in and out, one selection for its views, the schematic and the pinout, and what it says that nobody
+// has checked, with a stand-in for its bridge (pruebas/puente-electronics-pega.ts). What the app does underneath is in
+// pruebas/unidad/electronics-*.test.ts and pruebas/electron/electronics.spec.ts; the 3D, in the tests of src/electronics/three.
+import type { Page } from '@playwright/test'
+import { openedOf } from '../electronics-design.mjs'
+import { expect, test, trasPrimeraImagen } from './ayuda.ts'
+import { enumerar } from './inventario.ts'
+import { abrirContraMalo, borrarCarpeta, respuestasBase, type Respuestas } from './malo.ts'
+import { ponerPuenteFalso } from './puente-ajustes.ts'
+import { onElectronics, putElectronicsBridge } from './puente-electronics.ts'
+
+let base: Respuestas
+let folder = ''
+test.beforeAll(async () => {
+  const b = await respuestasBase()
+  base = b.r
+  folder = b.carpeta
+})
+test.afterAll(() => borrarCarpeta(folder))
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const open = (page: Page) => abrirContraMalo(page, { r: Object.assign(structuredClone({ ...base, mallas: {}, datos: {} }), { mallas: base.mallas, datos: base.datos }) as Respuestas })
+const hace = (page: Page, x: string) => page.locator(`[data-hace="${x}"]`)
+const page_ = (page: Page) => page.locator('main.electronics')
+const card = (page: Page) => page.locator('[data-card]')
+const tab = (page: Page, v: string) => page.locator(`.electronics__head [data-view="${v}"]`)
+const block = (page: Page, id: string) => page.locator(`.schematic .electronics-block:first-child [data-block="${id}"]`)
+const lit = (page: Page) => page.evaluate(() => (window as any).__wiringViewer.state().lit as { components: number; wires: number; pins: number })
+
+async function enter(page: Page): Promise<void> {
+  await trasPrimeraImagen(page)
+  await hace(page, 'electronics').click()
+  await expect(page_(page)).toBeVisible()
+}
+async function openExample(page: Page, view: 'wiring' | 'schematic' = 'schematic'): Promise<void> {
+  await enter(page)
+  await hace(page, 'electronics-open-example').click()
+  await expect(page.locator('[data-wiring="ready"]')).toBeAttached({ timeout: 60_000 })
+  await tab(page, view).click()
+}
+
+test('the first time: what it is for, the example said to be one, how to have one’s own; and the keyboard starts there', async ({ page, vigilancia }) => {
+  void vigilancia
+  await putElectronicsBridge(page)
+  const a = await open(page)
+  try {
+    await enter(page)
+    await expect(page_(page)).toHaveAttribute('data-electronics', 'start')
+    await expect(page.locator('.panel--derecha')).toHaveCount(0)
+    await expect(page.locator('.zona-der [data-todavia]', { has: page.getByLabel('Ocultar la columna derecha') }).locator('.todavia__globo')).toHaveText('Ahora no se puede: «Electrónica» ocupa también esa columna.')
+    await expect(hace(page, 'electronics')).toHaveAttribute('aria-current', 'true')
+    await expect(page.locator('[data-no-designs]')).toHaveText('Este proyecto aún no tiene ningún diseño de electrónica.')
+    await expect(page.locator('[data-example="leg"] .insignia')).toHaveText('ejemplo')
+    await expect(page.locator('.electronics-start__sample')).toContainText('talos-electronics/1')
+    await expect(page.locator('.electronics__body')).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(hace(page, 'electronics-open-example')).toBeFocused()
+    expect(await onElectronics(page, (s) => s.asked), 'nothing is opened on its own').toEqual([])
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('with a design open it is said in sight that nobody has built it, what is assumed and what nobody has checked', async ({ page, vigilancia }) => {
+  void vigilancia
+  await putElectronicsBridge(page)
+  const a = await open(page)
+  try {
+    await openExample(page, 'wiring')
+    const paper = page.locator('.electronics-paper')
+    for (const view of ['wiring', 'schematic']) {
+      await tab(page, view).click()
+      await expect(paper).toContainText('Nadie lo ha construido')
+      await expect(paper.locator('[data-assumed]')).toContainText('motor «Brushless motor, 60 mm» (corriente máxima, 20 A; el orden de sus pines)')
+      await expect(paper.locator('[data-assumed]')).toContainText('ordenador de placa única «Raspberry Pi 5» (voltaje mínimo, 4,75 V; voltaje máximo, 5,25 V)')
+      await expect(hace(page, 'electronics-to-findings')).toHaveText('1 error · 1 aviso · 3 cosas sin comprobar')
+    }
+    await expect(page.locator('.electronics__head .insignia--ejemplo')).toHaveText('ejemplo')
+    await hace(page, 'electronics-to-findings').click()
+    await expect(page.locator('#electronics-findings')).toBeFocused()
+    await expect(page.locator('[data-not-checked] li')).toHaveText(['Cuánto se calientan los hilos.', 'Si los hilos atraviesan las piezas.'])
+    await expect(page.locator('[data-not-checked]')).toBeInViewport()
+    // A rule of a later TALOS: with its text, and first, because it is an error.
+    await expect(page.locator('[data-finding]').first()).toContainText('Algo que solo sabe mirar un TALOS posterior.')
+    await expect(page.locator('[data-finding="a_rule_of_tomorrow"] .insignia')).toHaveText('Error')
+    // What is assumed carries its mark in the card.
+    await page.locator('[data-component="hip_motor"]').click()
+    await expect(card(page).locator('[data-origin="assumed"]')).toHaveText('supuesto')
+    await expect(card(page)).toContainText('No es un motor a la venta')
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('one selection for all the views; leaving and coming back loses nothing; Esc goes back to the 3D', async ({ page, vigilancia }) => {
+  void vigilancia
+  await putElectronicsBridge(page)
+  const a = await open(page)
+  try {
+    await openExample(page)
+    await expect(tab(page, 'schematic')).toHaveAttribute('aria-selected', 'true')
+    await block(page, 'knee').locator('[data-rove]').click()
+    await expect(page.locator('[data-schematic="knee"]')).toBeVisible()
+    await expect(card(page)).toHaveAttribute('data-card', 'component:knee')
+    await page.locator('[data-pin="CAN1.1"]').click()
+    await expect(card(page)).toHaveAttribute('data-card', 'pin:knee:CAN1.1')
+    await expect(card(page).locator('h2')).toHaveText('CAN_H')
+    // Its line is what is lit in the schematic, on the bus and in 3D.
+    await expect(page.locator('[data-bus="can_h"] .scheme-strand').first()).not.toHaveAttribute('data-dim')
+    await expect(page.locator('[data-bus="can_h"] .scheme-strand').nth(1)).toHaveAttribute('data-dim', 'true')
+    expect((await lit(page)).wires).toBe(3)
+    await tab(page, 'wiring').click()
+    await expect(page.locator('.wiring .visor-lienzo')).toBeVisible()
+    await expect(card(page)).toHaveAttribute('data-card', 'pin:knee:CAN1.1')
+    await page.keyboard.press('Escape')
+    await expect(page_(page)).toHaveCount(0)
+    await expect(hace(page, 'electronics'), 'the keyboard is back where it came in').toBeFocused()
+    await trasPrimeraImagen(page)
+    await hace(page, 'electronics').click()
+    await expect(page_(page)).toHaveAttribute('data-electronics', 'wiring')
+    await expect(card(page)).toHaveAttribute('data-card', 'pin:knee:CAN1.1')
+    await expect(page.locator('[data-wiring="ready"]')).toBeVisible({ timeout: 60_000 })
+    await expect.poll(async () => (await lit(page)).wires).toBe(3)
+    expect((await onElectronics(page, (s) => s.asked)).length, 'the design is not opened again').toBe(1)
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('in 3D: what is clicked is chosen, and its card says from where to where a wire goes', async ({ page, vigilancia }) => {
+  void vigilancia
+  await putElectronicsBridge(page)
+  const a = await open(page)
+  try {
+    await openExample(page, 'wiring')
+    await page.locator('[data-component="computer"]').click()
+    await expect(card(page)).toHaveAttribute('data-card', 'component:computer')
+    const at = await page.evaluate(() => (window as any).__wiringViewer.whereIs('computer') as { x: number; y: number })
+    await hace(page, 'electronics-clear').click()
+    await expect(card(page)).toHaveCount(0)
+    await page.mouse.click(at.x, at.y)
+    await expect(card(page)).toHaveAttribute('data-card', /^(component:computer|pin:computer:)/)
+    await page.locator('[data-finding="too_much_current"] [data-hace="electronics-point"]').click()
+    await expect(card(page)).toHaveAttribute('data-card', 'wire:bat_plus')
+    for (const x of ['Batería · XT60.1 +', 'Fusible principal · IN.1 IN', 'VBAT · 22,2 V', 'AWG 12', 'Cable de la batería', 'calculado, no medido']) await expect(card(page)).toContainText(x)
+    // The end of the wire, from its card.
+    await card(page).locator('[data-to="pin:fuse:IN.1"]').click()
+    await expect(card(page)).toHaveAttribute('data-card', 'pin:fuse:IN.1')
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('the layers: what is hidden is in none of the views, and it is brought back in one go', async ({ page, vigilancia }) => {
+  void vigilancia
+  await putElectronicsBridge(page)
+  const a = await open(page)
+  try {
+    await openExample(page)
+    const strands = (fn: string) => page.locator(`.scheme-strand[data-fn="${fn}"]`)
+    await expect(strands('phase')).toHaveCount(6)
+    const before = (await page.evaluate(() => (window as any).__wiringViewer.state().seen)) as number
+    await page.locator('[data-hace="electronics-layer"][data-layer="phase"]').click()
+    await expect(page.locator('[data-layer="phase"]')).toHaveAttribute('aria-pressed', 'false')
+    await expect(strands('phase')).toHaveCount(0)
+    await expect.poll(() => page.evaluate(() => (window as any).__wiringViewer.state().seen)).toBe(before - 6)
+    await page.locator('[data-hace="electronics-volts"][data-layer="22.2"]').click()
+    await expect(page.locator('.scheme-strand[data-target="wire:bat_plus"]')).toHaveCount(0)
+    await hace(page, 'electronics-show-all').click()
+    await expect(strands('phase')).toHaveCount(6)
+    await expect(hace(page, 'electronics-show-all')).toHaveCount(0)
+    await tab(page, 'wiring').click()
+    await expect(hace(page, 'electronics-ghost')).toHaveAttribute('min', '0.05')
+    await expect(hace(page, 'electronics-ghost')).toHaveAttribute('max', '0.25')
+    await hace(page, 'electronics-explode').fill('0.5')
+    await expect.poll(() => page.evaluate(() => (window as any).__wiringViewer.state().apart)).toBeCloseTo(0.5)
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('inside a motor board: its microcontroller and its driver with their SPI at 3V3; and the pins of the chip, said to be logical', async ({ page, vigilancia }) => {
+  void vigilancia
+  await putElectronicsBridge(page)
+  const a = await open(page)
+  try {
+    await openExample(page)
+    await page.locator('[data-component="knee"]').click()
+    const inside = page.locator('[data-inside]')
+    await expect(inside.locator('[data-main] .scheme-block__title')).toContainText('STM32')
+    for (const x of ['DRV_CS', 'DRV_SCK', 'DRV_MOSI', 'DRV_MISO']) {
+      await expect(inside.locator(`[data-line^="${x}/"]`), x).toHaveCount(1)
+      await expect(inside.locator(`[data-main] [data-row="${x}"] .drawing-chip`)).toHaveText('3V3')
+    }
+    // The 120 Ω are where the bus ends, and nowhere else.
+    await expect(page.locator('[data-bus] .bus-end')).toHaveCount(2)
+    expect((await page.locator('[data-bus] .bus-end').evaluateAll((es) => es.map((e) => e.getAttribute('data-end')))).sort()).toEqual(['can', 'end'])
+    await expect(page.locator('[data-bus]')).toContainText('120 Ω')
+    await expect(page.locator('.pinout__notice'), 'the order of its connectors is the real one').toHaveCount(0)
+    await page.getByRole('radio', { name: /STM32/ }).click()
+    await expect(page.locator('.pinout__notice')).toHaveText('Pines lógicos · su sitio real no está comprobado')
+    await expect(page.locator('.pinout-bank figcaption').first()).toHaveText('Banco lógico 1')
+    await expect(page.locator('.pinout-hole')).toHaveCount(4 * (await page.locator('.pinout-bank').count()))
+    // Out of the chip, a pin of its SPI lights up what is at the other end of it inside the board.
+    await inside.locator('[data-line^="DRV_SCK/"] .scheme-strand__grip').click({ position: { x: 4, y: 1 }, force: true })
+    await expect(card(page)).toHaveAttribute('data-card', /^pin:knee:U3\./)
+    await expect(inside.locator('[data-line^="DRV_SCK/"] .scheme-strand')).toHaveAttribute('data-chosen', 'true')
+    await expect(inside.locator('[data-line^="DRV_CS/"] .scheme-strand')).toHaveAttribute('data-dim', 'true')
+    await hace(page, 'electronics-all-boards').click()
+    await expect(page.locator('[data-schematic=""]')).toBeVisible()
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('one finding of many wires: pressed, all of them are lit in every view; a very long one is cut in sight, and is all there when asked', async ({ page, vigilancia }) => {
+  void vigilancia
+  const wires = openedOf().design.wires.filter((w) => w.net.startsWith('phase') || w.net === 'can_h').map((w) => ({ kind: 'wire' as const, id: w.id }))
+  expect(wires.length).toBeGreaterThan(6)
+  const long = 'Un hilo que se dobla demasiado. '.repeat(400)
+  await putElectronicsBridge(page, {}, openedOf({}, { findings: [
+    { code: 'bend_too_tight', level: 'warning', text: { en: 'Many wires', es: 'Muchos hilos se doblan demasiado.' }, at: wires },
+    { code: 'not_checkable', level: 'info', text: { en: long, es: long }, at: [] },
+  ] }))
+  const a = await open(page)
+  try {
+    await openExample(page)
+    await block(page, 'knee').locator('[data-rove]').click()
+    const row = page.locator('[data-finding="bend_too_tight"]')
+    await expect(row.locator('[data-hace="electronics-point"]')).toHaveCount(4)
+    await row.locator('[data-hace="electronics-light"]').click()
+    await expect(row.locator('[data-hace="electronics-light"]')).toHaveAttribute('aria-pressed', 'true')
+    await expect(card(page), 'nothing is chosen: it is many things').toHaveCount(0)
+    await expect(page.locator('[data-schematic=""]'), 'they are of several boards').toBeVisible()
+    const lit = page.locator('.schematic .electronics-block:first-child .scheme-strand:not([data-dim])')
+    await expect(lit).toHaveCount(wires.length)
+    await expect.poll(() => page.evaluate(() => (window as any).__wiringViewer.state().lit.wires)).toBe(wires.length)
+    await row.locator('[data-hace="electronics-all-places"]').click()
+    await expect(row.locator('[data-hace="electronics-point"]')).toHaveCount(wires.length)
+    // One of them is chosen: only that one. And the finding is no longer what is lit.
+    await row.locator('[data-hace="electronics-point"]').last().click()
+    await expect(lit).toHaveCount(1)
+    await expect(row.locator('[data-hace="electronics-light"]')).toHaveAttribute('aria-pressed', 'false')
+    const said = page.locator('[data-finding="not_checkable"] .electronics-finding__text')
+    expect((await said.innerText()).length).toBeLessThan(500)
+    await said.locator('[data-hace="electronics-whole-text"]').click()
+    expect((await said.innerText()).length).toBeGreaterThan(3900)
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('with the keyboard alone: the arrows go from one board to another, Enter chooses, and one gets to a pin', async ({ page, vigilancia }) => {
+  void vigilancia
+  await putElectronicsBridge(page)
+  const a = await open(page)
+  try {
+    await openExample(page)
+    const now = () => page.evaluate(() => document.activeElement?.closest('[data-block]')?.getAttribute('data-block') ?? document.activeElement?.getAttribute('data-pin') ?? null)
+    await block(page, 'battery').locator('[data-rove]').focus()
+    const seen = [await now()]
+    for (let i = 0; i < 6 && !['hip', 'knee'].includes(seen.at(-1)!); i++) {
+      await page.keyboard.press('ArrowRight')
+      seen.push(await now())
+    }
+    expect(new Set(seen).size, seen.join(' ')).toBe(seen.length)
+    expect(['hip', 'knee']).toContain(seen.at(-1))
+    await page.keyboard.press('Enter')
+    await expect(page.locator(`[data-schematic="${seen.at(-1)}"]`)).toBeVisible()
+    await expect(card(page)).toHaveAttribute('data-card', `component:${seen.at(-1)}`)
+    // One stop of Tab for each drawing: the pins of a computer are not forty.
+    await expect(page.locator('.pinout [data-rove][tabindex="0"]')).toHaveCount(1)
+    await page.locator('.pinout [data-rove][tabindex="0"]').focus()
+    const first = await now()
+    await page.keyboard.press('ArrowDown')
+    const second = await now()
+    expect(second).not.toBe(first)
+    await page.keyboard.press('Space')
+    await expect(card(page)).toHaveAttribute('data-card', `pin:${seen.at(-1)}:${second}`)
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('from the card of a component of the assembly: it goes in with it, and it is chosen if the design has it', async ({ page, vigilancia }) => {
+  void vigilancia
+  const renamed = openedOf()
+  for (const c of renamed.design.components) if (c.id === 'imu') c.id = 'motor'
+  const swap = (p: string) => p.replace(/^imu:/, 'motor:')
+  for (const n of renamed.design.nets) n.pins = n.pins.map(swap)
+  for (const w of renamed.design.wires) Object.assign(w, { from: swap(w.from), to: swap(w.to) })
+  await putElectronicsBridge(page, {}, renamed)
+  const a = await open(page)
+  try {
+    await trasPrimeraImagen(page)
+    if (!(await page.locator('[data-cuerpo="motor"]').isVisible())) await page.locator('.lista-cuerpos__cabecera').click()
+    await page.locator('[data-cuerpo="motor"]').click()
+    await hace(page, 'component-electronics').click()
+    await hace(page, 'electronics-open-example').click()
+    await expect(card(page)).toHaveAttribute('data-card', 'component:motor')
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('the designs of the project: one that changes says so and is opened again; one that cannot be read says why', async ({ page, vigilancia }) => {
+  void vigilancia
+  const server = await putElectronicsBridge(page)
+  server.designs.set('mine', { opened: openedOf({ id: 'mine', name: { en: 'Mine', es: 'El mío' } }), sha256: 'a'.repeat(64) })
+  const a = await open(page)
+  try {
+    await enter(page)
+    await page.locator('[data-design="mine"]').click()
+    await expect(page.locator('.electronics__name')).toHaveText('El mío')
+    await expect(page.locator('.electronics__head .insignia--ejemplo')).toHaveCount(0)
+    server.designs.set('mine', { opened: openedOf({ id: 'mine', name: { en: 'Mine, two', es: 'El mío, dos' } }), sha256: 'b'.repeat(64) })
+    await page.keyboard.press('Escape')
+    await trasPrimeraImagen(page)
+    await hace(page, 'electronics').click()
+    await expect(page.locator('.electronics-bar')).toContainText('Este diseño, o una de sus piezas, ha cambiado desde que lo abriste.')
+    await hace(page, 'electronics-reopen').click()
+    await expect(page.locator('.electronics__name')).toHaveText('El mío, dos')
+    await expect(page.locator('.electronics-bar')).toHaveCount(0)
+    // One that is no longer there: it is said, and what was open stays.
+    await hace(page, 'electronics-other').click()
+    await onElectronics(page, (s) => { s.options.refuses = undefined })
+    server.designs.delete('mine')
+    await page.locator('[data-design="mine"]').click()
+    await expect(page.locator('.electronics-bar[role="alert"]')).toContainText('No hay ningún diseño «mine».')
+    await hace(page, 'electronics-back-to-design').click()
+    await expect(page.locator('.electronics__name')).toHaveText('El mío, dos')
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('while it opens: its phase in words and «Stop»; if the program cannot be used it says why, and it is asked again', async ({ page, vigilancia }) => {
+  void vigilancia
+  await putElectronicsBridge(page, { waits: true })
+  const a = await open(page)
+  try {
+    await enter(page)
+    await hace(page, 'electronics-open-example').click()
+    await expect(page.locator('.electronics-bar')).toContainText('Abriendo «Una pierna»: Leyendo el diseño')
+    await expect(hace(page, 'electronics-open-example')).toBeDisabled()
+    await onElectronics(page, (s) => s.put({ estado: { do: 'open', design: { source: 'example', id: 'leg' }, fase: 'checking' } }))
+    await expect(page.locator('.electronics-bar')).toContainText('Repasando las conexiones')
+    await hace(page, 'electronics-stop').click()
+    await expect(page.locator('.electronics-bar')).toHaveCount(0)
+    expect(await onElectronics(page, (s) => s.stopped)).toBe(1)
+    await page.keyboard.press('Escape')
+    await onElectronics(page, (s) => { s.options.can = { electronics: null, why: 'este TALOS aún no sabe abrir diseños de electrónica.' } })
+    await trasPrimeraImagen(page)
+    await hace(page, 'electronics').click()
+    await expect(page.locator('.electronics-bar[role="alert"]')).toContainText('Ahora no se puede abrir ningún diseño: este TALOS aún no sabe abrir diseños de electrónica.')
+    await onElectronics(page, (s) => { delete s.options.can })
+    await hace(page, 'electronics-ask-again').click()
+    await expect(page.locator('.electronics-bar')).toHaveCount(0)
+    await expect(hace(page, 'electronics-open-example')).toBeEnabled()
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('without its bridge it is off, and says why; and it and «Machining» are never both in the same place', async ({ page, vigilancia }) => {
+  void vigilancia
+  const a = await open(page)
+  try {
+    await trasPrimeraImagen(page)
+    await expect(page.locator('[data-todavia]', { hasText: 'Electrónica' }).locator('.todavia__globo')).toHaveText('Ahora no se puede: la aplicación no da «Electrónica».')
+    await expect(hace(page, 'electronics')).toHaveCount(0)
+  } finally {
+    await a.cerrar()
+  }
+})
+
+for (const [style, theme, width, height, lang] of [['hoy', 'claro', 1280, 800, 'en'], ['hoy', 'oscuro', 1600, 1000, 'es'], ['marco', 'oscuro', 1280, 800, 'es'], ['mesa', 'claro', 1100, 800, 'en']] as const) {
+  test.describe(`${style} ${theme} ${width} ${lang}`, () => {
+    test.use({ viewport: { width, height }, locale: lang === 'es' ? 'es-ES' : 'en-US' })
+    test('nothing sticks out or is cut, no label of a drawing is wider than its box, every control does something or says why not, and nothing is green', async ({ page, vigilancia }) => {
+      void vigilancia
+      test.setTimeout(240_000)
+      await ponerPuenteFalso(page, { ajustes: { ajustes: { tema: theme, estilo: style, acento: 'indigo', letra: 'normal' }, aviso: null } })
+      await putElectronicsBridge(page)
+      const a = await open(page)
+      const look = async (where: string) => {
+        const out = await page_(page).evaluate((m) => {
+          const c = m.getBoundingClientRect()
+          return [...m.querySelectorAll('*')].filter((e) => {
+            const r = e.getBoundingClientRect()
+            return r.width > 1 && e.checkVisibility() && !e.closest('.todavia__globo, svg, .visor-host, .schematic') && (r.left < c.left - 1 || r.right > c.right + 1)
+          }).map((e) => `${e.tagName} ${e.className}`)
+        })
+        expect(out, `${where}: sticks out`).toEqual([])
+        const cut = await page_(page).evaluate((m) => [...m.querySelectorAll('button, label, h1, h2, h3, dt, .pestana')].filter((e) => e.checkVisibility() && !e.matches('.fila') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => (e as HTMLElement).innerText))
+        expect(cut, `${where}: cut`).toEqual([])
+        // Of the drawings: what is written in a label or in a board fits in it.
+        const wide = await page_(page).evaluate((m) => [
+          ...[...m.querySelectorAll('.drawing-chip')].filter((e) => e.querySelector('text')!.getBoundingClientRect().width > e.querySelector('rect')!.getBoundingClientRect().width),
+          ...[...m.querySelectorAll('.scheme-block')].filter((e) => { const r = e.querySelector('.scheme-block__body')!.getBoundingClientRect(); return [...e.querySelectorAll('.scheme-block__title, .scheme-block__sub, .scheme-row > text')].some((x) => { const q = x.getBoundingClientRect(); return q.left < r.left - 0.5 || q.right > r.right + 0.5 }) }),
+        ].map((e) => e.textContent))
+        expect(wide, `${where}: does not fit`).toEqual([])
+        const dead = (await enumerar(page)).filter((v) => !v.hace && !v.todavia && !v.fila && v.como === 'control' && !v.clave.startsWith('canvas')).map((v) => v.clave)
+        expect(dead, where).toEqual([])
+        const green = await page_(page).evaluate((m) => {
+          const probe = document.createElement('i')
+          probe.style.color = 'var(--bien)'
+          m.append(probe)
+          const bien = getComputedStyle(probe).color
+          probe.remove()
+          return [...m.querySelectorAll('*')].filter((e) => { const s = getComputedStyle(e); return s.color === bien || s.backgroundColor === bien || s.fill === bien || s.stroke === bien }).length
+        })
+        expect(green, `${where}: green`).toBe(0)
+      }
+      try {
+        await enter(page)
+        await expect(hace(page, 'electronics-open-example')).toBeVisible()
+        await look('start')
+        await hace(page, 'electronics-open-example').click()
+        await expect(page.locator('[data-wiring="ready"]')).toBeVisible({ timeout: 60_000 })
+        await look('wiring')
+        await tab(page, 'schematic').click()
+        await look('all the boards')
+        for (const id of ['computer', 'knee', 'imu', 'power', 'end', 'hip_motor']) {
+          await page.locator(`[data-component="${id}"]`).click()
+          await expect(page.locator(`[data-schematic="${id}"]`)).toBeVisible()
+          await look(id)
+        }
+        await page.locator('[data-component="knee"]').click()
+        for (const r of await page.locator('.pinout__which [role="radio"]').all()) {
+          await r.click()
+          await look(`pins of ${await r.innerText()}`)
+        }
+        await page.locator('[data-pin]').first().click()
+        await look('a pin')
+      } finally {
+        await a.cerrar()
+      }
+    })
+  })
+}

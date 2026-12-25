@@ -10,6 +10,8 @@
 export const ROW = 20
 /** What it counts that two lines go one over the other: more than all the crossings there may be. */
 const OVER = 10_000
+/** What is kept beside the blocks where there are no labels. */
+const BARE = 14
 /** From one track of a channel to the next: a ribbon is up to 10 wide. */
 const TRACK = 15
 export type Side = 'left' | 'right'
@@ -34,6 +36,8 @@ export interface EdgeIn {
 export interface LayoutOptions {
   /** What is kept beside the blocks for the labels, on each side of a channel that has any line. */
   margin: number
+  /** Beside those with no labels on that side (`<column>:<side>`), less. */
+  bare?: ReadonlySet<string>
   /** Rows between two blocks with nothing in between. */
   gap: number
 }
@@ -61,7 +65,7 @@ export function layout(blocks: readonly BlockIn[], edges: readonly EdgeIn[], o: 
 }
 
 /** `lower`: how much lower the odd columns go, in rows. Null: with that, two lines would go one over the other. */
-function attempt(blocks: readonly BlockIn[], edges: readonly EdgeIn[], { margin, gap }: LayoutOptions, lower: number): Placed | null {
+function attempt(blocks: readonly BlockIn[], edges: readonly EdgeIn[], { margin, gap, bare }: LayoutOptions, lower: number): Placed | null {
   const used = [...new Set(blocks.map((b) => b.column))].sort((a, b) => a - b)
   const columns: Block[][] = used.map(() => [])
   const known = new Map<string, Block>()
@@ -283,18 +287,23 @@ function attempt(blocks: readonly BlockIn[], edges: readonly EdgeIn[], { margin,
   const widths = columns.map((column) => Math.max(...column.map((b) => b.width)))
   const xOf: number[] = []
   const channelAt: number[] = []
+  /** To the right of the blocks of a column, or to its left. */
+  const beside = (column: number, side: Side): number => (bare?.has(`${used[column]}:${side}`) ? BARE : margin)
   let x = 0
   for (let c = 0; c <= columns.length; c++) {
     channelAt.push(x)
+    const [before, after] = [c > 0 ? beside(c - 1, 'right') : 0, c < columns.length ? beside(c, 'left') : 0]
     const outside = c === 0 || c === columns.length
     // Outside there is something at one side only.
-    x += tracks[c] === 0 ? (outside ? 0 : margin) : (tracks[c]! - 1) * TRACK + margin * (outside ? 1 : 2) + (outside ? TRACK / 2 : 0)
+    // Outside and with no line, only the labels there are.
+    const alone = outside ? (bare && before + after !== BARE ? margin : 0) : Math.max(before, after)
+    x += tracks[c] === 0 ? alone : (tracks[c]! - 1) * TRACK + before + after + (outside ? TRACK / 2 : 0)
     if (c < columns.length) {
       xOf.push(x)
       x += widths[c]!
     }
   }
-  const trackX = (c: number, track: number): number => channelAt[c]! + (c === 0 ? TRACK / 2 : margin) + track * TRACK
+  const trackX = (c: number, track: number): number => channelAt[c]! + (c === 0 ? TRACK / 2 : beside(c - 1, 'right')) + track * TRACK
   const heights = [...known.values()].flatMap((b) => [b.at + shift(b.column), b.at + b.size + shift(b.column)]).concat(lines.flatMap((e) => e.lanes.flatMap((l) => [l.y - 0.5, l.y + 0.5])))
   const top = Math.min(...heights)
   const yOf = (row: number): number => (row - top) * ROW

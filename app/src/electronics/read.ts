@@ -104,12 +104,16 @@ const design: Read<Design> = obj<Design>({
   cables: list(obj<Design['cables'][number]>({ id, name: text, function: fn, twisted: bool }), 1000),
   wires: list(obj<Wire>({ id, net: id, from: name, to: name, cable: maybe(id), awg: maybe(num(0, 50)), colour: maybe(matching(COLOUR)), d_mm: above0, path_mm: list(vec3) }), 2000),
 })
+/** What the program says of a design, however long: what is wrong in it is not hidden because it takes many words to say it. */
+const SAID = 4000
+const cutAt = (s: string): string => (s.length > SAID ? `${s.slice(0, SAID - 1)}…` : s)
+const said: Read<Text> = (x, at) => { const { en, es } = obj<Text>({ en: str(Infinity), es: str(Infinity) })(x, at); return { en: cutAt(en), es: cutAt(es) } }
 const finding: Read<Finding> = obj<Finding>({
   // Any code: one that this page does not know goes by its level and its text.
-  code: matching(/^[a-z][a-z0-9_]{0,63}$/), level: oneOf(['error', 'warning', 'info']), text, at: list(obj<{ kind: Selection['kind']; id: string }>({ kind: oneOf(['component', 'pin', 'net', 'wire']), id: name }) as Read<Selection>),
+  code: matching(/^[a-z][a-z0-9_]{0,63}$/), level: oneOf(['error', 'warning', 'info']), text: said, at: list(obj<{ kind: Selection['kind']; id: string }>({ kind: oneOf(['component', 'pin', 'net', 'wire']), id: name }) as Read<Selection>),
 })
 const check: Read<Check> = obj<Check>({
-  format: oneOf(['talos-electronics-check/1']), rules: int(1), findings: list(finding), checked: list(name), not_checked: list(text),
+  format: oneOf(['talos-electronics-check/1']), rules: int(1), findings: list(finding), checked: list(name), not_checked: list(said),
   wires: map(obj<Check['wires'][string]>({ length_mm: num(0), min_radius_mm: maybe(num(0)), resistance_ohm: maybe(num(0)) })),
 })
 const opened: Read<Opened> = obj<Opened>({

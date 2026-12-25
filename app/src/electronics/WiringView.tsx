@@ -1,0 +1,117 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { IconoEncuadrar } from '../componentes/iconos.tsx'
+import { t, type ClaveSimple } from '../idioma/idioma.ts'
+import { modoPruebas } from '../conexion.ts'
+import { selectionName } from './names.ts'
+import type { Electronics, ElectronicsState, OpenDesign } from './store.ts'
+import { WiringViewer, type Body, type View } from './three/viewer.ts'
+import type { Function, Selection } from './types.ts'
+
+declare global {
+  interface Window {
+    /** Only if the app was started for tests: the viewer of the wiring on screen. */
+    __wiringViewer?: WiringViewer
+  }
+}
+const VIEWS: [View, ClaveSimple][] = [['front', 'visor.vista.frente'], ['side', 'visor.vista.lado'], ['top', 'visor.vista.planta'], ['iso', 'visor.vista.iso']]
+const bufferOf = (b: Uint8Array): ArrayBuffer => (b.byteOffset === 0 && b.byteLength === b.buffer.byteLength ? b.buffer : b.slice().buffer) as ArrayBuffer
+
+/** «3D wiring»: the viewer of three/viewer.ts and its tools. It stays made while the other views are on screen: its camera is not lost. */
+export function WiringView({ store, state, design, bodies, shown }: {
+  store: Electronics; state: ElectronicsState; design: OpenDesign
+  /** The mechanics of the assembly that is open, if the design is of it. */
+  bodies: Body[] | null
+  shown: boolean
+}): ReactElement {
+  const host = useRef<HTMLDivElement>(null)
+  const viewer = useRef<WiringViewer | null>(null)
+  const [none, setNone] = useState(false)
+  const [drawing, setDrawing] = useState(true)
+  const [failed, setFailed] = useState<string[]>([])
+  const [under, setUnder] = useState<Selection | null>(null)
+  const { selection, related, finding, hidden, mechanics, ghost, explode, flow, byFunction, from, pointed } = state
+  const { opened } = design.index
+
+  useLayoutEffect(() => {
+    try {
+      const v = new WiringViewer(host.current!, { label: t('electronics.wiring.canvas') })
+      viewer.current = v
+      v.onPick = (what) => store.select(what)
+      v.onHover = setUnder
+      const tests = modoPruebas(window.talos)
+      if (tests) window.__wiringViewer = v
+      return () => {
+        v.destroy()
+        viewer.current = null
+        if (tests) delete window.__wiringViewer
+      }
+    } catch {
+      setNone(true)
+      return undefined
+    }
+  }, [store])
+
+  useEffect(() => {
+    const v = viewer.current
+    if (!v) return undefined
+    let stale = false
+    setDrawing(true)
+    setFailed([])
+    // The parts of the project are already in the app: those the program leaves are only of the examples.
+    v.open(bodies ? { ...opened, mechanics: [] } : opened, (file) => store.file(file).then(bufferOf)).then((r) => {
+      if (stale) return
+      if (bodies) v.mechanics(bodies)
+      setFailed(r.failed)
+      setDrawing(false)
+    }).catch(() => { if (!stale) { setFailed(['design.json']); setDrawing(false) } })
+    return () => { stale = true }
+  }, [store, opened, bodies])
+
+  const layers = useMemo(() => {
+    const { nets } = opened.design
+    const seen = <T,>(all: T[], off: ReadonlySet<T>) => (off.size === 0 ? null : new Set(all.filter((x) => !off.has(x))))
+    return { functions: seen<Function>(nets.map((n) => n.function), hidden.functions), voltages: seen(nets.map((n) => n.voltage_v), hidden.voltages), mechanics, colours: byFunction ? 'function' as const : 'insulation' as const }
+  }, [opened, hidden, mechanics, byFunction])
+  useEffect(() => { viewer.current?.layers(layers) }, [layers])
+  /** What the 3D is told that is chosen: with a finding, the first thing it is about; the rest goes in what is lit. */
+  const what = selection ?? (finding === null ? null : opened.check.findings[finding]?.at[0] ?? null)
+  // A wire at a time: the viewer lights up all those of a line that it is given, and here only some of them may be lit.
+  useEffect(() => { viewer.current?.select(what, related && { ...related, nets: new Set() }) }, [opened, what, related])
+  useEffect(() => { viewer.current?.ghost(ghost) }, [ghost])
+  useEffect(() => { viewer.current?.explode(explode) }, [explode])
+  useEffect(() => { viewer.current?.flow(flow && shown) }, [flow, shown])
+  const seenFrom = useRef(from)
+  useEffect(() => {
+    if (seenFrom.current !== from) viewer.current?.view(from.view)
+    seenFrom.current = from
+  }, [from])
+  const lastPointed = useRef(pointed)
+  useEffect(() => {
+    // Not until it is on screen: with nowhere to draw, there is nothing to fit it to.
+    if (!shown || drawing || lastPointed.current === pointed) return
+    lastPointed.current = pointed
+    if (selection) viewer.current?.fit(selection)
+    else viewer.current?.fit(finding !== null && opened.check.findings[finding]!.at.length === 1 ? what! : undefined)
+  }, [pointed, shown, drawing, selection, finding, opened, what])
+
+  const named = under ?? selection
+  return (
+    <div className="visor wiring" hidden={!shown} role="group" aria-label={t('electronics.view.wiring')} data-wiring={drawing ? 'drawing' : 'ready'}>
+      <div className="visor__lienzo">
+        <div ref={host} className="visor-host" data-wiring-host />
+        {none && <p className="flotante wiring__note" role="alert" data-wiring-none>{t('electronics.wiring.none')}</p>}
+        {!none && drawing && <p className="flotante wiring__note" role="status">{t('electronics.wiring.drawing')}</p>}
+        {failed.length > 0 && <p className="flotante wiring__note" role="alert" data-wiring-failed>{t('electronics.wiring.failed', { files: failed.join(', ') })}</p>}
+        {!none && named && <p className="flotante wiring__under recortar" data-wiring-under>{selectionName(design.index, named)}</p>}
+      </div>
+      <footer className="visor__pie visor-herramientas" role="group" aria-label={t('visor.herramientas')}>
+        <span className="grupo-herr" role="group" aria-label={t('visor.vistas')}>
+          <span className="segmentado">
+            {VIEWS.map(([v, name]) => <button key={v} type="button" className="segmentado__opcion" disabled={none} onClick={() => store.seeFrom(v)} data-hace="electronics-from" data-from={v}>{t(name)}</button>)}
+          </span>
+          <button type="button" className="boton-icono" disabled={none} title={t(selection ? 'electronics.wiring.fit' : 'electronics.wiring.fitAll')} aria-label={t(selection ? 'electronics.wiring.fit' : 'electronics.wiring.fitAll')} onClick={() => viewer.current?.fit(selection ?? undefined)} data-hace="electronics-frame"><IconoEncuadrar /></button>
+        </span>
+      </footer>
+    </div>
+  )
+}

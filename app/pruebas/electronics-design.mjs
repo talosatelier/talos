@@ -73,9 +73,10 @@ export const FINDINGS = [
   { code: 'not_checkable', level: 'info', text: both('How much the motors ask for is not known.', 'No se sabe cuánto piden los motores.'), at: [{ kind: 'component', id: 'hip_motor' }, { kind: 'component', id: 'knee_motor' }] },
 ]
 /** `design.json` of the preview folder. `changes`: to the design; `check`: to its check. */
-export function openedOf(changes = {}, check = {}) {
+/** `own`: the parts the project brings, by their id. */
+export function openedOf(changes = {}, check = {}, own = {}) {
   const design = designOf(changes)
-  const parts = Object.fromEntries([...new Set(design.components.map((c) => c.part))].sort().map((id) => [id, partOf(id)]))
+  const parts = Object.fromEntries([...new Set(design.components.map((c) => c.part))].sort().map((id) => [id, own[id] ?? partOf(id)]))
   return {
     format: 'talos-electronics-opened/1', design, parts,
     check: {

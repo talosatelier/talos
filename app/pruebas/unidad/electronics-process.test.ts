@@ -10,7 +10,7 @@ import test, { after } from 'node:test'
 import { Electronics, type State } from '../../electron/electronics.ts'
 import { ponerIdioma } from '../../src/idioma/idioma.ts'
 import { readOpened } from '../../src/electronics/read.ts'
-import { designOf } from '../electronics-design.mjs'
+import { designOf, partOf } from '../electronics-design.mjs'
 
 const STAND_IN = resolve(import.meta.dirname, '..', 'electronics-pega.mjs')
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'talos-electronics-')))
@@ -94,6 +94,35 @@ test('a design of the project: it carries the fingerprint of its file, and the l
   const before = hash()
   save('mine', designOf({ id: 'mine', built: true }))
   assert.notEqual((await e.list()).designs[1]!.sha256, before)
+})
+
+test('the parts a project brings: they are not designs, and a design is another one when any that it names changes, comes or goes', async () => {
+  const { e, ended, save, project } = bench('good')
+  const design = designOf({ id: 'mine' })
+  design.components[0]!.part = 'my-board'
+  save('mine', design)
+  save('other', designOf({ id: 'other' }))
+  const parts = join(project, 'electronics', 'parts')
+  const now = async () => Object.fromEntries((await e.list()).designs.map((d) => [d.id, d.sha256]))
+  const without = await now()
+  mkdirSync(parts)
+  writeFileSync(join(parts, 'my-board.json'), JSON.stringify(partOf('moteus-c1')))
+  writeFileSync(join(parts, 'spare.json'), '{}')
+  const first = await now()
+  assert.deepEqual(Object.keys(first), ['mine', 'other'], 'what is in the folder of the parts is not a design')
+  assert.notEqual(first.mine, without.mine)
+  assert.equal(first.other, without.other, 'one that does not name it is the same')
+  await e.do(OWN)
+  await ended()
+  assert.equal(e.ahora().hecho!.sha256, first.mine, 'opened and listed, the same fingerprint')
+  writeFileSync(join(parts, 'spare.json'), '{ }')
+  assert.deepEqual(await now(), first)
+  writeFileSync(join(parts, 'my-board.json'), `${JSON.stringify(partOf('moteus-c1'))} `)
+  assert.notEqual((await now()).mine, first.mine)
+  // A part that cannot be read does not hide its design, nor hang the list.
+  rmSync(join(parts, 'my-board.json'))
+  symlinkSync('/dev/zero', join(parts, 'my-board.json'))
+  assert.match((await now()).mine!, /^[0-9a-f]{64}$/)
 })
 
 test('what the program does not manage is said with its words, in the language of the window', async () => {

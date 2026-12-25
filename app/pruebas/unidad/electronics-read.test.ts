@@ -29,6 +29,15 @@ test('a rule nobody knows here yet is read just the same: it is shown with its t
   assert.equal(readOpened(o).check.findings.at(-1)!.code, 'yet_another_rule')
 })
 
+test('what takes too long to say does not hide the design: it is cut, and said to be', () => {
+  const o = structuredClone(openedOf())
+  const long = 'wire '.repeat(20_000)
+  o.check.findings.push({ code: 'not_checkable', level: 'info', text: { en: long, es: 'corto' }, at: [] })
+  o.check.not_checked.push({ en: long, es: long })
+  const { findings, not_checked } = readOpened(o).check
+  assert.deepEqual([findings.at(-1)!.text.en.length, findings.at(-1)!.text.en.at(-1), findings.at(-1)!.text.es, not_checked.at(-1)!.es.length], [4000, '…', 'corto', 4000])
+})
+
 test('what is not understood is said with its place', () => {
   assert.match(broken((o) => { o.design.wires[3].awg = 'thick' }), /wires\[3\]\.awg/)
   assert.match(broken((o) => { o.design.components[0].position_mm = [0, 0] }), /components\[0\]\.position_mm/)

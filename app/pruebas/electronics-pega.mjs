@@ -4,7 +4,7 @@
 // said by PEGA_ELECTRONICS: good (the usual) · fails · garbage · quiet (ends well saying nothing) · odd (answers with an id that is a path) ·
 // slow · mute · no_module · other (what it can do is of another version). PEGA_TARDA: how long each phase takes. Each start leaves its line
 // in PEGA_REGISTRO.
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { filesOf, openedOf, whatCan } from './electronics-design.mjs'
 
@@ -58,7 +58,9 @@ if (order === 'options') {
     } catch {
       fails('no_design', `There is no design “${design.id}”.`, `No hay ningún diseño «${design.id}».`)
     }
-    opened = openedOf(own)
+    const parts = join(value('--project'), 'electronics', 'parts')
+    const brought = existsSync(parts) ? readdirSync(parts).filter((x) => x.endsWith('.json')).map((x) => [x.slice(0, -5), { ...JSON.parse(readFileSync(join(parts, x), 'utf8')), id: x.slice(0, -5) }]) : []
+    opened = openedOf(own, {}, Object.fromEntries(brought))
   } else if (design.id !== 'leg') fails('no_design', `There is no example “${design.id}”.`, `No hay ningún ejemplo «${design.id}».`)
   mkdirSync(preview, { recursive: true })
   for (const [name, bytes] of filesOf(opened)) writeFileSync(join(preview, name), bytes)

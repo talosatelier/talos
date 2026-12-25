@@ -1,0 +1,78 @@
+// Pictures of «Electronics», in both languages, light and dark, wide and narrow, to look at them. Only when asked for; they compare nothing:
+//   TALOS_SCREENSHOTS=<folder> npx playwright test --config pruebas/navegador/playwright.config.ts capturas-electronics.spec
+// With TALOS_ELECTRONICS_PREVIEW=<folder>, what the real program left there instead of the made-up leg; its board to look at, TALOS_ELECTRONICS_BOARD.
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test, trasPrimeraImagen } from './ayuda.ts'
+import { comoElBoceto, dosAgentes } from './como-el-boceto.ts'
+import { abrirContraMalo, borrarCarpeta, dormir, respuestasBase } from './malo.ts'
+import { ponerPuenteAgentes } from './puente-agentes.ts'
+import { ponerPuenteFalso } from './puente-ajustes.ts'
+import { putElectronicsBridge } from './puente-electronics.ts'
+import type { Opened } from '../../src/electronics/types.ts'
+
+const out = process.env.TALOS_SCREENSHOTS
+const preview = process.env.TALOS_ELECTRONICS_PREVIEW
+const board = process.env.TALOS_ELECTRONICS_BOARD ?? 'knee'
+const only = process.env.TALOS_ELECTRONICS_ONLY
+const CASES = (['es', 'en'] as const).flatMap((lang) => (['claro', 'oscuro'] as const).flatMap((theme) => [[1600, 1000], [1280, 800]].map(([width, height]) => ({ lang, theme, width: width!, height: height! }))))
+for (const { lang, theme, width, height } of CASES) {
+  const tail = `${lang}_${theme}_${width}`
+  test.describe(tail, () => {
+    test.skip(!out || (only !== undefined && !only.split(',').includes(tail)), 'only when pictures are asked for (TALOS_SCREENSHOTS=<folder>)')
+    test.use({ locale: lang === 'es' ? 'es-ES' : 'en-US', viewport: { width, height } })
+    test('«Electronics», view by view', async ({ page, vigilancia }) => {
+      void vigilancia
+      test.setTimeout(240_000)
+      page.setDefaultTimeout(30_000)
+      const b = await respuestasBase()
+      await ponerPuenteFalso(page, { ajustes: { ajustes: { tema: theme, estilo: 'hoy', acento: 'indigo', letra: 'normal' }, aviso: null } })
+      await ponerPuenteAgentes(page, dosAgentes())
+      const example = preview ? JSON.parse(readFileSync(join(preview, 'design.json'), 'utf8')) as Opened : undefined
+      const server = await putElectronicsBridge(page, {}, example)
+      if (preview) server.leaves = () => new Map(readdirSync(preview).map((f) => [f, readFileSync(join(preview, f))]))
+      const a = await abrirContraMalo(page, { r: comoElBoceto(b.r) })
+      const photo = async (what: string) => {
+        await page.mouse.move(2, height - 200)
+        await dormir(300)
+        await page.screenshot({ path: `${out}/${what}_${tail}.png` })
+      }
+      const hace = (x: string) => page.locator(`[data-hace="${x}"]`)
+      const scroll = (to: string) => page.locator(to).first().evaluate((el) => el.scrollIntoView({ block: 'start' }))
+      try {
+        await trasPrimeraImagen(page)
+        await hace('electronics').click()
+        await expect(hace('electronics-open-example')).toBeVisible()
+        await photo('01_start')
+        await hace('electronics-open-example').click()
+        await expect(page.locator('[data-wiring="ready"]')).toBeVisible({ timeout: 90_000 })
+        await photo('02_wiring')
+        await page.locator('[data-view="schematic"]').click()
+        await expect(page.locator('[data-schematic]')).toBeVisible()
+        await photo('03_schematic_all')
+        await page.locator('.schematic').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+        await photo('03b_schematic_all_end')
+        await page.locator(`[data-block="${board}"] [data-rove]`).first().click()
+        await expect(page.locator(`[data-schematic="${board}"]`)).toBeVisible()
+        await photo('04_schematic_board')
+        await scroll('[data-inside]')
+        await photo('05_inside')
+        await scroll('.pinout')
+        await photo('06_pinout')
+        await page.locator('.pinout__which [role="radio"]').nth(1).click()
+        await scroll('.pinout')
+        await photo('07_pinout_chip')
+        await page.locator('[data-pin]').nth(3).click()
+        await photo('08_pin')
+        await page.locator('[data-view="wiring"]').first().click()
+        await dormir(400)
+        await photo('09_wiring_pin')
+        await hace('electronics-to-findings').click()
+        await photo('10_findings')
+      } finally {
+        await a.cerrar()
+        borrarCarpeta(b.carpeta)
+      }
+    })
+  })
+}

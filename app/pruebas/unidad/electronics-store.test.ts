@@ -69,6 +69,28 @@ test('what is chosen takes the schematic to its board, unless it is already in s
   assert.deepEqual([s.state.selection, s.state.related], [null, null])
 })
 
+test('a finding of many places lights them all, and nothing else; again, or on choosing something, it is put out', async () => {
+  const { s, open } = bench()
+  await open()
+  const { wires } = s.state.design!.index.opened.design
+  const at = wires.slice(0, 9).map((w) => ({ kind: 'wire' as const, id: w.id }))
+  s.state.design!.index.opened.check.findings.push({ code: 'bend_too_tight', level: 'warning', text: { en: 'x', es: 'x' }, at }, { code: 'not_checkable', level: 'info', text: { en: 'y', es: 'y' }, at: [] })
+  const n = s.state.design!.index.opened.check.findings.length - 2
+  s.select({ kind: 'component', id: 'knee' })
+  const { pointed } = s.state
+  s.light(n)
+  assert.deepEqual([s.state.finding, s.state.selection, s.state.focus, s.state.pointed], [n, null, null, pointed + 1])
+  assert.deepEqual([...s.state.related!.wires].sort(), at.map((w) => w.id).sort())
+  s.light(n)
+  assert.deepEqual([s.state.finding, s.state.related], [null, null])
+  s.light(n)
+  s.select({ kind: 'wire', id: wires[0]!.id })
+  assert.deepEqual([s.state.finding, s.state.related!.wires.size], [null, 1])
+  s.light(n + 1)
+  s.light(99)
+  assert.equal(s.state.selection!.id, wires[0]!.id, 'what is about nothing in particular lights nothing up')
+})
+
 test('the limits: the parts are always seen through, and the sliders do not go over', async () => {
   const { s } = bench()
   s.set({ ghost: 1, explode: 7, zoom: 90 })

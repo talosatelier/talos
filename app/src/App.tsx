@@ -16,11 +16,13 @@ import { useFotos, useRecogerFotos, VentanaFotos } from './componentes/VentanaFo
 import { enfocarNota, PanelNotas, useNotas } from './componentes/PanelNotas.tsx'
 import { miles, PanelVisor, textoReintento, type RememberedView } from './componentes/PanelVisor.tsx'
 import {
-  Ficha, IconMachining, IconoAbajo, IconoAgente, IconoAviso, IconoCarpeta, IconoEncargo, IconoEnviar, IconoFotos, IconoLlave, IconoMas,
+  Ficha, IconElectronics, IconMachining, IconoAbajo, IconoAgente, IconoAviso, IconoCarpeta, IconoEncargo, IconoEnviar, IconoFotos, IconoLlave, IconoMas,
   IconoMicro, IconoNotas, IconoPanelDer, IconoPanelIzq, IconoRotulo, IconoServicio,
 } from './componentes/iconos.tsx'
 import { MachiningPage, useMachining } from './machining/MachiningPage.tsx'
 import type { Machining } from './machining/store.ts'
+import { ElectronicsPage, useElectronics, type OpenAssembly } from './electronics/ElectronicsPage.tsx'
+import type { Electronics } from './electronics/store.ts'
 import { ApartadoSimulaciones } from './componentes/ApartadoSimulaciones.tsx'
 import { BotonExportar } from './componentes/Exportar.tsx'
 import type { CargaSimulacion } from './componentes/Simulaciones.tsx'
@@ -180,8 +182,9 @@ function CuantasFotos({ agentes }: { agentes: Agentes }): ReactElement | null {
   return n > 0 ? <span className="texto-mini texto-3">{n}</span> : null
 }
 
-function ColumnaIzquierda({ agentes, notas, alAbrirFotos, alApuntar, machining, alVolver }: { agentes: Agentes | null; notas: Notas; alAbrirFotos: () => void; alApuntar: () => void; machining: Machining | null; /** Leaves «Machining»: the box of the agents is in the place it takes. */ alVolver: () => void }): ReactElement {
+function ColumnaIzquierda({ agentes, notas, alAbrirFotos, alApuntar, machining, electronics, alVolver }: { agentes: Agentes | null; notas: Notas; alAbrirFotos: () => void; alApuntar: () => void; machining: Machining | null; electronics: Electronics | null; /** Leaves «Machining» and «Electronics»: the box of the agents is in the place they take. */ alVolver: () => void }): ReactElement {
   const mecanizado = useMachining(machining)
+  const wiring = useElectronics(electronics)
   const cuantas = useNotas(notas).notas.filter((n) => n.texto.trim() !== '').length
   const apagada = (Icono: (p: object) => ReactElement, texto: string, sec: string, porQue = sinAgentes()) => (
     <Apagado texto={porQue} bloque>
@@ -209,8 +212,11 @@ function ColumnaIzquierda({ agentes, notas, alAbrirFotos, alApuntar, machining, 
           {activa(IconoNotas, t('app.notas'), 'notas', 'notas', alApuntar, <>{cuantas > 0 && <span className="texto-mini texto-3">{cuantas}</span>}<span className="tecla">Ctrl N</span></>)}
           {agentes ? activa(IconoFotos, t('app.fotosMensaje'), 'abrir-fotos', 'fotos', alAbrirFotos, <CuantasFotos agentes={agentes} />) : apagada(IconoFotos, t('app.fotosMensaje'), 'fotos')}
           {machining && mecanizado
-            ? activa(IconMachining, t('machining.title'), 'machining', 'encargo', () => machining.enter(), mecanizado.running?.do === 'plan' ? <span className="punto punto--trabajando" role="img" aria-label={t('machining.row.running')} /> : undefined, mecanizado.open)
+            ? activa(IconMachining, t('machining.title'), 'machining', 'encargo', () => { electronics?.leave(); machining.enter() }, mecanizado.running?.do === 'plan' ? <span className="punto punto--trabajando" role="img" aria-label={t('machining.row.running')} /> : undefined, mecanizado.open)
             : apagada(IconMachining, t('machining.title'), 'encargo', t('sim.ahoraNo', { motivo: t('machining.noBridge') }))}
+          {electronics && wiring
+            ? activa(IconElectronics, t('electronics.title'), 'electronics', 'encargo', () => { machining?.leave(); electronics.enter() }, wiring.running ? <span className="punto punto--trabajando" role="img" aria-label={t('electronics.row.running')} /> : undefined, wiring.open)
+            : apagada(IconElectronics, t('electronics.title'), 'encargo', t('sim.ahoraNo', { motivo: t('electronics.noBridge') }))}
         </div>
         {agentes ? (
           <Limite zona="los agentes" clave={agentes} accion={{ texto: t('limite.reintentar') }}>
@@ -335,8 +341,9 @@ function PantallaArrancando(): ReactElement {
 
 const NADA = () => () => undefined
 
-export function App({ arranque, datos, agentes, notas, simulador, exportador, machining, guardado, pruebas }: { arranque: Arranque; datos: Datos | null; agentes: Agentes | null; notas: Notas; simulador: Simulador | null; exportador: Exportador | null; machining: Machining | null; guardado: Guardado; pruebas: boolean }): ReactElement {
+export function App({ arranque, datos, agentes, notas, simulador, exportador, machining, electronics, guardado, pruebas }: { arranque: Arranque; datos: Datos | null; agentes: Agentes | null; notas: Notas; simulador: Simulador | null; exportador: Exportador | null; machining: Machining | null; electronics: Electronics | null; guardado: Guardado; pruebas: boolean }): ReactElement {
   const mecanizado = useMachining(machining)
+  const wiring = useElectronics(electronics)
   const suscribir = useMemo(() => datos?.suscribir ?? (() => () => undefined), [datos])
   const d = useSyncExternalStore(suscribir, () => datos?.estado ?? null)
   const generador = useSyncExternalStore(simulador?.suscribir ?? NADA, () => simulador?.estado ?? sinGenerador())
@@ -531,8 +538,8 @@ export function App({ arranque, datos, agentes, notas, simulador, exportador, ma
     conjunto: d?.conjuntoId ?? null, elegido: elegido && { tipo: elegido.tipo, id: elegido.id },
     simulacion: sim ? { id: sim.id, titulo: sim.titulo } : null,
   }
-  /** Out of «Machining», already painted: whoever calls goes on with what is under it. */
-  const volverAl3D = () => { if (machining?.state.open) flushSync(() => machining.leave()) }
+  /** Out of «Machining» or «Electronics», already painted: whoever calls goes on with what is under it. */
+  const volverAl3D = () => { if (machining?.state.open || electronics?.state.open) flushSync(() => { machining?.leave(); electronics?.leave() }) }
   /** Una nota en blanco, mirando lo que se mire: el botón, la columna izquierda y Ctrl N. Si la columna está escondida, sale. */
   const apuntar = () => {
     volverAl3D()
@@ -557,15 +564,21 @@ export function App({ arranque, datos, agentes, notas, simulador, exportador, ma
       // Con la hoja de ajustes abierta, Esc es suyo (lo coge antes, en captura); aquí, por si acaso, nada.
       if (e.key !== 'Escape' || hojaAbierta.current) return
       if (machining?.state.open) machining.leave()
+      else if (electronics?.state.open) electronics.leave()
       else if (simId) setSimId(null)
       else if (abierto) setAbierto(null)
       else setElegido(null)
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [abierto, simId, machining])
+  }, [abierto, simId, machining, electronics])
 
   const c = d?.conjunto
+  // Only while it is looked at: what «Electronics» sees through, if the design is of this assembly.
+  const seeThrough = wiring?.open === true
+  const openAssembly = useMemo((): OpenAssembly | null => (seeThrough && c && d?.conjuntoId ? {
+    id: d.conjuntoId, bodies: c.piezas.flatMap((p) => { const mesh = p.malla.disponible ? d.mallas.get(p.malla.id) : undefined; return p.id !== null && mesh ? [{ id: p.id, mesh, placement: c.conjunto.piezas.find((q) => q.id === p.id)?.colocacion ?? null }] : [] }),
+  } : null), [seeThrough, c, d?.conjuntoId, d?.mallas])
   const decl = elegido?.tipo === 'pieza' ? c?.conjunto.piezas.find((p) => p.id === elegido.id) : undefined
   const rutaSolido = decl?.solido ?? null
   let queEs: string | null = null
@@ -629,16 +642,20 @@ export function App({ arranque, datos, agentes, notas, simulador, exportador, ma
     />
   )
   const reintentar = () => datos?.reintentarYa()
-  const columnas: Columnas = { izq, der, alternarIzq: () => setIzq(!izq), alternarDer: () => setDer(!der), sinDer: mecanizado?.open ? t('sim.ahoraNo', { motivo: t('machining.takesColumn') }) : null }
+  const columnas: Columnas = { izq, der, alternarIzq: () => setIzq(!izq), alternarDer: () => setDer(!der), sinDer: mecanizado?.open ? t('sim.ahoraNo', { motivo: t('machining.takesColumn') }) : wiring?.open ? t('sim.ahoraNo', { motivo: t('electronics.takesColumn') }) : null }
 
   return (
     <div className="ventana" data-sin-izq={izq ? undefined : ''} data-sin-der={der ? undefined : ''} inert={hoja.abierta}>
       <BarraTitulo d={d} columnas={columnas} exportar={exportar} alAbrirAjustes={hoja.abrir} alElegirConjunto={(id) => { setElegido(null); setAbierto(null); setSimId(null); setCamara(null); datos?.elegirConjunto(id) }} />
       <div className="cuerpo">
-        {izq && <ColumnaIzquierda agentes={agentes} notas={notas} alAbrirFotos={abrirFotos} alApuntar={apuntar} machining={machining} alVolver={volverAl3D} />}
+        {izq && <ColumnaIzquierda agentes={agentes} notas={notas} alAbrirFotos={abrirFotos} alApuntar={apuntar} machining={machining} electronics={electronics} alVolver={volverAl3D} />}
         {machining && mecanizado?.open ? (
           <Limite zona="machining" clave={`${mecanizado.step}:${mecanizado.plan?.made_at ?? ''}`} accion={{ texto: t('machining.back'), alVolver: volverAl3D }}>
             <MachiningPage store={machining} state={mecanizado} assembly={c && d?.conjuntoId ? { id: d.conjuntoId, parts: c.conjunto.piezas.flatMap((p) => (p.id === null ? [] : [p.id])) } : null} />
+          </Limite>
+        ) : electronics && wiring?.open ? (
+          <Limite zona="electronics" clave={`${wiring.view}:${wiring.design?.turn ?? 0}`} accion={{ texto: t('electronics.back'), alVolver: volverAl3D }}>
+            <ElectronicsPage store={electronics} state={wiring} assembly={openAssembly} />
           </Limite>
         ) : (<>
         <main className="centro">
@@ -682,6 +699,7 @@ export function App({ arranque, datos, agentes, notas, simulador, exportador, ma
                   alAbrir={(r) => setAbierto(abierto && mismoResultado(abierto, r) ? null : r)}
                   alSoltar={() => setElegido(null)}
                   cargando={d?.cargando ?? false}
+                  alElectronics={electronics && elegido?.tipo === 'componente' ? () => electronics.enter(elegido.id) : null}
                   alMecanizar={machining && piezaElegida !== null && d?.conjuntoId ? () => machining.enter({ source: 'assembly', assembly: d.conjuntoId, id: piezaElegida, params: {}, thickness_mm: null }) : null}
                 />
               )}

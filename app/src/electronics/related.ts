@@ -101,3 +101,10 @@ export function related(x: Indexed, s: Selection | null): Related | null {
   for (const p of pins) components.add(splitPin(p).component)
   return { components, pins, nets, wires }
 }
+
+/** What lights up with several things at once. */
+export function together(all: readonly (Related | null)[]): Related {
+  const out = { components: new Set<string>(), pins: new Set<string>(), nets: new Set<string>(), wires: new Set<string>() }
+  for (const r of all) for (const k of ['components', 'pins', 'nets', 'wires'] as const) for (const x of r?.[k] ?? []) out[k].add(x)
+  return out
+}

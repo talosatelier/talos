@@ -37,6 +37,7 @@ export const ATAJOS_TECLADO: readonly Atajo[] = [
   { hace: 'atajo-cerrar-hoja', que: 'atajo.cerrarHoja', tecla: 'Esc', donde: 'atajo.cerrarHoja.donde' },
   { hace: 'atajo-cerrar-exportar', que: 'atajo.cerrarExportar', tecla: 'Esc', donde: 'atajo.cerrarExportar.donde' },
   { hace: 'atajo-close-machining', que: 'atajo.closeMachining', tecla: 'Esc', donde: 'atajo.closeMachining.donde' },
+  { hace: 'atajo-close-electronics', que: 'atajo.closeElectronics', tecla: 'Esc', donde: 'atajo.closeElectronics.donde' },
   { hace: 'atajo-cerrar-supuestos', que: 'atajo.cerrarSupuestos', tecla: 'Esc', donde: 'atajo.cerrarSupuestos.donde' },
   { hace: 'atajo-cerrar-simulacion', que: 'atajo.cerrarSimulacion', tecla: 'Esc', donde: 'atajo.cerrarSimulacion.donde' },
   { hace: 'atajo-cerrar-resultado', que: 'atajo.cerrarResultado', tecla: 'Esc', donde: 'atajo.cerrarResultado.donde' },
