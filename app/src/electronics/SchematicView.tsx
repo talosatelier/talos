@@ -51,13 +51,16 @@ export function SchematicView({ store, state, design }: { store: Electronics; st
   const naming = (s: Strand): string => t('electronics.scheme.line', { name: s.net ?? s.target.id, from: pinName(x, s.pins[0]!), to: pinName(x, s.pins.at(-1)!) })
   const drawing = (s: Scheme, l: Looks, name: string) => <SchemeDrawing scheme={s} looks={l} scale={scaleFor(s.width + 20)} label={t('electronics.scheme.drawing', { name })} naming={naming} />
   const name = focus === null ? null : componentName(x, focus)
+  // Wider than its place: how big it would have to be to be seen whole.
+  const fits = room / (scheme.width + 20)
+  const whole = room > 0 && scaleFor(scheme.width + 20) > fits * 1.02 ? (fits / scaleFor(scheme.width + 20)) * zoom : null
   return (
     <div ref={box} className="schematic" data-schematic={focus ?? ''}>
       <section className="electronics-block" aria-label={t('electronics.scheme.all')}>
         <header className="electronics-block__head">
           {name !== null && <button type="button" className="boton boton--fantasma boton--peq" onClick={() => store.look(null)} data-hace="electronics-all-boards"><IconoVolver className="icono--peq" />{t('electronics.scheme.allBoards')}</button>}
           <h2>{name === null ? t('electronics.scheme.all') : t('electronics.scheme.one', { name })}</h2>
-          <Zoom store={store} zoom={zoom} />
+          <Zoom store={store} zoom={zoom} whole={whole} />
         </header>
         {scheme.blocks.length === 0 ? <Empty>{t('electronics.scheme.empty')}</Empty> : <>{drawing(scheme, looks, name ?? t('electronics.scheme.allBoards'))}{focus !== null && scheme.lines.length === 0 && <Empty>{t('electronics.scheme.none')}</Empty>}</>}
       </section>
@@ -83,9 +86,11 @@ export function SchematicView({ store, state, design }: { store: Electronics; st
 
 const Empty = ({ children }: { children: ReactNode }): ReactElement => <p className="electronics-block__text">{children}</p>
 
-function Zoom({ store, zoom }: { store: Electronics; zoom: number }): ReactElement {
+/** `whole`: the zoom it is seen whole with, if it is not. */
+function Zoom({ store, zoom, whole }: { store: Electronics; zoom: number; whole: number | null }): ReactElement {
   return (
     <span className="electronics-zoom">
+      {whole !== null && <button type="button" className="boton boton--peq" onClick={() => store.set({ zoom: whole })} data-hace="electronics-whole">{t('electronics.scheme.whole')}</button>}
       <button type="button" className="boton-icono" aria-label={t('electronics.scheme.further')} title={t('electronics.scheme.further')} onClick={() => store.set({ zoom: zoom / 1.2 })} data-hace="electronics-further">−</button>
       <button type="button" className="boton boton--fantasma boton--peq" title={t('electronics.scheme.fit')} aria-label={t('electronics.scheme.fit')} onClick={() => store.set({ zoom: 1 })} data-hace="electronics-fit">{t('electronics.look.percent', { n: Math.round(zoom * 100) })}</button>
       <button type="button" className="boton-icono" aria-label={t('electronics.scheme.closer')} title={t('electronics.scheme.closer')} onClick={() => store.set({ zoom: zoom * 1.2 })} data-hace="electronics-closer">+</button>

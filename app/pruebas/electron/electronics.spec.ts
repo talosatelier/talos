@@ -2,7 +2,7 @@
 // project and the folder of the preview. What the page looks like is in pruebas/navegador/electronics.spec.ts.
 import { mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { designOf } from '../electronics-design.mjs'
+import { designOf, partOf } from '../electronics-design.mjs'
 import { crearProyecto } from '../proyecto-sintetico.mjs'
 import { expect, lanzarApp, PEGA, RAIZ, test } from './ayuda.ts'
 
@@ -15,6 +15,10 @@ test('a design of the project and the example: opened, seen in every view, opene
   mkdirSync(own)
   const put = (name: string) => writeFileSync(join(own, 'mine.json'), JSON.stringify(designOf({ id: 'mine', name: { en: name, es: name } })))
   put('Leg one')
+  // A part the project brings: it is not a design, and the design is another one when it changes.
+  const part = join(own, 'parts', 'moteus-c1.json')
+  mkdirSync(join(own, 'parts'))
+  writeFileSync(part, JSON.stringify({ ...partOf('moteus-c1'), maker: 'mine' }))
   const { app, ventana, errores } = await lanzarApp(['--project', proyecto, '--state', estado, '--server', PEGA], {
     TALOS_PYTHON: join(RAIZ, 'pruebas', 'electronics-pega.mjs'), TALOS_WORKERS: carpeta, PEGA_REGISTRO: log, DBUS_SESSION_BUS_ADDRESS: 'disabled:',
   })
@@ -23,6 +27,8 @@ test('a design of the project and the example: opened, seen in every view, opene
   try {
     await expect(ventana.locator('[data-servicio="conectado"]')).toBeVisible({ timeout: 30_000 })
     await hace('electronics').click()
+    await expect(ventana.locator('[data-design="mine"]')).toBeVisible()
+    await expect(ventana.locator('[data-design]')).toHaveCount(1)
     await ventana.locator('[data-design="mine"]').click()
     await expect(ventana.locator('.electronics__name')).toHaveText('Leg one')
     await expect(ventana.locator('[data-wiring="ready"]')).toBeVisible({ timeout: 60_000 })
@@ -58,11 +64,18 @@ test('a design of the project and the example: opened, seen in every view, opene
     await hace('electronics-reopen').click()
     await expect(ventana.locator('.electronics__name')).toHaveText('Leg two')
     await expect(ventana.locator('[data-schematic="knee"]')).toBeVisible()
+    writeFileSync(part, JSON.stringify({ ...partOf('moteus-c1'), maker: 'mine, again' }))
+    await hace('electronics-leave').click()
+    await hace('electronics').click()
+    await expect(hace('electronics-reopen')).toBeVisible()
+    await hace('electronics-reopen').click()
+    await expect(hace('electronics-reopen')).toHaveCount(0)
+    await expect(ventana.locator('.electronics__name')).toHaveText('Leg two')
     // And the example, which leaves nothing in the project.
     await hace('electronics-other').click()
     await hace('electronics-open-example').click()
     await expect(ventana.locator('.electronics__head .insignia--ejemplo')).toBeVisible()
-    expect(readdirSync(own)).toEqual(['mine.json'])
+    expect(readdirSync(own).sort()).toEqual(['mine.json', 'parts'])
     expect(errores).toEqual([])
   } finally {
     await app.close().catch(() => undefined)

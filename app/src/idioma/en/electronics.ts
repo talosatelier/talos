@@ -256,7 +256,8 @@ export const ELECTRONICS: Traduccion<typeof ES> = {
   'electronics.scheme.line': '{name}: from {from} to {to}',
   'electronics.scheme.closer': 'Zoom in',
   'electronics.scheme.further': 'Zoom out',
-  'electronics.scheme.fit': 'Fit to width',
+  'electronics.scheme.fit': 'Normal size',
+  'electronics.scheme.whole': 'See it whole',
   'electronics.scheme.empty': 'This design has no boards.',
   'electronics.scheme.none': "It isn't connected to anything.",
 

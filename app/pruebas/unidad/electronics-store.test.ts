@@ -96,7 +96,7 @@ test('the limits: the parts are always seen through, and the sliders do not go o
   s.set({ ghost: 1, explode: 7, zoom: 90 })
   assert.deepEqual([s.state.ghost, s.state.explode, s.state.zoom], [GHOST.max, 1, 3])
   s.set({ ghost: 0, explode: -1, zoom: 0 })
-  assert.deepEqual([s.state.ghost, s.state.explode, s.state.zoom], [GHOST.min, 0, 0.5])
+  assert.deepEqual([s.state.ghost, s.state.explode, s.state.zoom], [GHOST.min, 0, 0.4])
 })
 
 test('the file of the project changes: it is said, and opening it again keeps what was chosen if it is still there', async () => {

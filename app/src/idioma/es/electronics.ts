@@ -253,7 +253,8 @@ export const ELECTRONICS = {
   'electronics.scheme.line': '{name}: de {from} a {to}',
   'electronics.scheme.closer': 'Acercar',
   'electronics.scheme.further': 'Alejar',
-  'electronics.scheme.fit': 'Ajustar al ancho',
+  'electronics.scheme.fit': 'Tamaño normal',
+  'electronics.scheme.whole': 'Ver entero',
   'electronics.scheme.empty': 'Este diseño no tiene ninguna placa.',
   'electronics.scheme.none': 'No está conectada a nada.',
 

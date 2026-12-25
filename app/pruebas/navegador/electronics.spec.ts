@@ -250,6 +250,26 @@ test('one finding of many wires: pressed, all of them are lit in every view; a v
   }
 })
 
+test('a schematic wider than its place says so, and is seen whole with one button', async ({ page, vigilancia }) => {
+  void vigilancia
+  await page.setViewportSize({ width: 1060, height: 700 })
+  await putElectronicsBridge(page)
+  const a = await open(page)
+  try {
+    await openExample(page)
+    const paper = page.locator('.schematic')
+    const over = () => paper.evaluate((el) => el.scrollWidth - el.clientWidth)
+    expect(await over()).toBeGreaterThan(20)
+    await hace(page, 'electronics-whole').click()
+    await expect.poll(over).toBeLessThanOrEqual(0)
+    await expect(hace(page, 'electronics-whole')).toHaveCount(0)
+    await hace(page, 'electronics-fit').click()
+    await expect(hace(page, 'electronics-whole')).toBeVisible()
+  } finally {
+    await a.cerrar()
+  }
+})
+
 test('with the keyboard alone: the arrows go from one board to another, Enter chooses, and one gets to a pin', async ({ page, vigilancia }) => {
   void vigilancia
   await putElectronicsBridge(page)

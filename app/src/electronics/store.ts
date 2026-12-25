@@ -306,7 +306,7 @@ export class Electronics {
   set(x: Partial<Pick<ElectronicsState, 'mechanics' | 'ghost' | 'explode' | 'flow' | 'byFunction' | 'zoom'>>): void {
     const within = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
     this.put({
-      ...x, ...(x.ghost === undefined ? {} : { ghost: within(x.ghost, GHOST.min, GHOST.max) }), ...(x.explode === undefined ? {} : { explode: within(x.explode, 0, 1) }), ...(x.zoom === undefined ? {} : { zoom: within(x.zoom, 0.5, 3) }),
+      ...x, ...(x.ghost === undefined ? {} : { ghost: within(x.ghost, GHOST.min, GHOST.max) }), ...(x.explode === undefined ? {} : { explode: within(x.explode, 0, 1) }), ...(x.zoom === undefined ? {} : { zoom: within(x.zoom, 0.4, 3) }),
     })
   }
 
