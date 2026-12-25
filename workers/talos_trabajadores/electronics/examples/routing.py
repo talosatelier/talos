@@ -8,6 +8,10 @@ import math
 from .. import harness
 from ..library import way_at
 
+class TooTight(ValueError):
+    """A cable that cannot go through its points without bending too much."""
+
+
 STEP = 3.0                                                          # mm between the points of a wire
 
 
@@ -136,7 +140,8 @@ def bends(line: list) -> list:
 
 def through(points: list, first: list, last: list, radius: float) -> list:
     """A smooth line from the first point to the last one, close to those in between: as close as it can without bending under `radius`.
-    Where it would bend more, the points around let go of it little by little."""
+    Where it would bend more, the points around let go of it little by little. If it does not get there, the line that bends the least: whoever
+    uses it has to measure it, as `bundle` does."""
     via, best = points[1:-1], (0.0, points)
     holds = [10.0] * len(via)
     line = points
@@ -171,17 +176,17 @@ def smooth(u: float) -> float:
 def bundle(starts: list, finishes: list, via: list, d: float, radius: float, pitch: float | None = None, gap: float = 1.25,
            keep: float = 0.0) -> list:
     """The path of each wire of a cable. `starts` and `finishes`: (point, direction out) of each one. `via`: the points the cable goes through.
-    `radius`: the least a wire may bend; the line of the cable bends a bit less, until they all do. `pitch`: how long each turn is, if it is
+    `radius`: the least a wire of this `d` may bend, measured as the rules do; the line of the cable bends a bit less, until they all do. If
+    there is no way, it is said (`TooTight`), and nothing is drawn. `pitch`: how long each turn is, if it is
     twisted. `keep`: how long the wires stay as far from each other as the pins they come from."""
-    best = (0.0, [])
+    best = 0.0
     for more in (1.05, 1.1, 1.2, 1.35, 1.5, 1.8):
-        paths = wires(starts, finishes, via, d, radius * more, pitch, gap, keep)
-        bend = min(harness.tightest(p) or math.inf for p in paths)
-        if bend > best[0]:
-            best = bend, paths
+        paths = [[[round(c, 2) for c in p] for p in path] for path in wires(starts, finishes, via, d, radius * more, pitch, gap, keep)]
+        bend = min(harness.bend(p, d) or math.inf for p in paths)
         if bend >= radius:
-            break
-    return [[[round(c, 2) for c in p] for p in path] for path in best[1]]
+            return paths
+        best = max(best, bend)
+    raise TooTight(f"it bends to {best:.1f} mm, and it may only to {radius:g} mm: move the points it goes through")
 
 
 def levels(a: list, b: list) -> list:

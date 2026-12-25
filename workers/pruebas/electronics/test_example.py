@@ -1,4 +1,6 @@
-"""The biped, looked at as something somebody would build: no error, each wire from its contact to the other, and nothing through anything."""
+"""The biped, looked at as something somebody would build: no error and each wire from its contact to the other. No wire goes through another one, a
+board, a motor or a shell; no part goes through another one or a shell, and no shell through another one. It is not looked at whether a wire goes through
+what is neither a board nor a motor: the battery, the switches, the fuses or what is soldered on a board."""
 import collections
 import json
 import struct
@@ -70,6 +72,70 @@ def showing(p, thick, shells):
     return out
 
 
+def solids(part):
+    """The boxes and cylinders a part is drawn with, in its frame: (what it is, middle, turn, half of its size or (radius, half of its length))."""
+    out = []
+    for i, s in enumerate(part["shapes"]):
+        if s["kind"] == "box":
+            out.append((f"shape {i}", np.array(s["at"], float), np.eye(3), np.array(s["size_mm"]) / 2))
+        else:
+            z = np.array(s["axis"], float)
+            x = np.cross(z, [0.31, 0.47, 0.83])
+            x /= np.linalg.norm(x)
+            out.append((f"shape {i}", np.array(s["at"], float), np.array([x, np.cross(z, x), z]).T, (s["d_mm"] / 2, s["length_mm"] / 2)))
+    if board := part["board"]:
+        thick, low, high = board["thickness_mm"], np.min(board["outline"], 0), np.max(board["outline"], 0)
+        out.append(("board", np.array([*(low + high) / 2, -thick / 2]), np.eye(3), np.array([*(high - low) / 2, thick / 2])))
+        for q in board["placed"]:
+            c, n, half = np.cos(np.radians(q["rotation"])), np.sin(np.radians(q["rotation"])), np.array(q["size_mm"]) / 2
+            z = half[2] if q["side"] == "top" else -thick - half[2]
+            out.append((q["ref"], np.array([*q["at"], z]), np.array([[c, -n, 0], [n, c, 0], [0, 0, 1]]), half))
+    return out
+
+
+def outside(p, solid):
+    """How far each point is from a box or a cylinder; under zero, how deep inside."""
+    _, middle, turn, half = solid
+    q = (p - middle) @ turn
+    d = np.abs(q) - half if len(half) == 3 else np.stack([np.hypot(q[:, 0], q[:, 1]) - half[0], np.abs(q[:, 2]) - half[1]], 1)
+    return np.linalg.norm(np.maximum(d, 0), axis=1) + np.minimum(d.max(1), 0)
+
+
+def surface(solid, step=1.0):
+    """Points over a box or a cylinder, one or more each `step`, and the one in its middle."""
+    _, middle, turn, half = solid
+    if len(half) == 3:
+        rows = [np.linspace(-h, h, max(2, int(np.ceil(2 * h / step)) + 1)) for h in half]
+        p = np.stack(np.meshgrid(*rows, indexing="ij"), -1).reshape(-1, 3)
+        p = p[(np.abs(np.abs(p) - half) < 1e-9).any(1)]
+    else:
+        r, long = half
+        turns = np.linspace(0, 2 * np.pi, max(12, int(2 * np.pi * r / step)), endpoint=False)
+        side = [(r, z) for z in np.linspace(-long, long, max(2, int(np.ceil(2 * long / step)) + 1))]
+        ends = [(q, z) for q in np.linspace(0, r, max(2, int(np.ceil(r / step)) + 1))[:-1] for z in (-long, long)]
+        p = np.concatenate([np.stack([q * np.cos(turns), q * np.sin(turns), np.full(len(turns), z)], 1) for q, z in side + ends])
+    return np.concatenate([p, [[0, 0, 0]]]) @ turn.T + middle
+
+
+def within(p, triangles):
+    """Whether each point is in the stuff of a closed surface: a line up from it crosses it an odd number of times."""
+    a, b, c = (triangles[:, i] for i in range(3))
+    (ux, uy), (vx, vy) = (b - a)[:, :2].T, (c - a)[:, :2].T
+    area, out = ux * vy - uy * vx, np.zeros(len(p), bool)
+    flat = np.abs(area) > 1e-12
+    a, ux, uy, vx, vy, area, b, c = a[flat], ux[flat], uy[flat], vx[flat], vy[flat], area[flat], b[flat], c[flat]
+    for i, (x, y, z) in enumerate(p + [1.3e-5, 2.7e-5, 0]):         # not over an edge
+        dx, dy = x - a[:, 0], y - a[:, 1]
+        u, v = (dx * vy - dy * vx) / area, (ux * dy - uy * dx) / area
+        over = (u >= 0) & (v >= 0) & (u + v <= 1)
+        out[i] = np.count_nonzero((a[over, 2] + u[over] * (b - a)[over, 2] + v[over] * (c - a)[over, 2]) > z) % 2
+    return out
+
+
+TOUCH = 0.15                                                        # mm that two things may share: the STL has chords of 0.12
+BELL = "shape 1"                                                    # of `bldc-60`: what turns
+
+
 class Biped(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -98,6 +164,27 @@ class Biped(unittest.TestCase):
         self.assertEqual([f["text"]["en"] for f in found if f["level"] == "error"], [])
         self.assertEqual({f["code"] for f in found if f["level"] == "warning"}, {"too_much_current"})
         self.assertEqual({a["id"] for f in found if f["level"] == "warning" for a in f["at"]}, {"battery_plus", "motors_plus"})
+
+    def test_the_ground_goes_by_a_single_path(self):
+        """As the maker of the drivers asks: with two, the current of the motors goes back also by the thin wires of a signal."""
+        up = {}
+
+        def root(x):
+            while up.setdefault(x, x) != x:
+                x = up[x]
+            return x
+        for w in self.design["wires"]:
+            if w["net"] == "gnd":
+                a, b = root(w["from"].split(":")[0]), root(w["to"].split(":")[0])
+                self.assertNotEqual(a, b, f"{w['id']} closes a ring")
+                up[a] = b
+        self.assertEqual(len({root(x) for x in up}), 1)
+
+    def test_it_says_what_whoever_copies_it_has_to_know(self):
+        for lang, words in (("en", ("30 A fuse does not protect", "18 AWG", "single path", "26 and 28 AWG", "small switch")),
+                            ("es", ("fusible de 30 A no protege", "AWG 18", "un solo camino", "AWG 26 y 28", "interruptor pequeño"))):
+            for w in words:
+                self.assertIn(w, " ".join(self.design["description"][lang].split()))
 
     def test_the_emergency_stop_does_not_take_the_supply_from_the_computer(self):
         """Without the lines that hang from the power board, the computer goes on having its own."""
@@ -203,6 +290,73 @@ class Biped(unittest.TestCase):
                     q = (p - c["position_mm"]) @ np.array(c["rotation"]) - s["at"]
                     out = np.maximum(np.hypot(q[:, 0], q[:, 1]) - s["d_mm"] / 2, np.abs(q[:, 2]) - s["length_mm"] / 2)
                     self.assertGreater(out.min(), w["d_mm"] / 2, f"{w['id']} through {c['id']}")
+
+    def placed(self):
+        """component → (it, its solids, and the points over each one, in the assembly)."""
+        for c in self.design["components"]:
+            made = solids(self.parts[c["part"]])
+            yield c, made, [surface(s) @ np.array(c["rotation"]).T + c["position_mm"] for s in made]
+
+    def into_shells(self, c, made, over):
+        """(what of a component, which shell, mm) where a shell goes into it, or where it is wholly in the stuff of one."""
+        out = []
+        for ident, (points, triangles) in self.shells.items():
+            low, high = points.min(0), points.max(0)
+            for s, p in zip(made, over):
+                if (p.max(0) < low).any() or (p.min(0) > high).any():
+                    continue
+                near = points[((points > p.min(0)) & (points < p.max(0))).all(1)]
+                deep = outside((near - c["position_mm"]) @ np.array(c["rotation"]), s).min() if len(near) else 0.0
+                if deep < -TOUCH:
+                    out.append((c["id"], s[0], ident, round(float(deep), 2)))
+                elif within(p[-1:], triangles)[0]:
+                    out.append((c["id"], s[0], ident, "in its stuff"))
+        return out
+
+    def test_no_part_goes_into_a_shell(self):
+        self.assertEqual([x for c, made, over in self.placed() for x in self.into_shells(c, made, over)], [], "component, what of it, shell, mm")
+
+    def test_the_measure_sees_a_part_in_a_shell(self):
+        """The one that was: a hip roll motor 5.5 mm forward, with its front in the wall."""
+        c, made, over = next(x for x in self.placed() if x[0]["id"] == "hip_roll_l_motor")
+        moved = {**c, "position_mm": [c["position_mm"][0] + 5.5, *c["position_mm"][1:]]}
+        self.assertIn("hip_yaw_l", {x[2] for x in self.into_shells(moved, made, [p + [5.5, 0, 0] for p in over])})
+        wall = self.shells["torso"][1]                              # and something small that is all in a wall
+        self.assertEqual(within(np.array([[5, 86.8, wall[:, :, 2].min() + 60], [5, 80, wall[:, :, 2].min() + 60]]), wall).tolist(), [True, False])
+
+    def test_what_turns_of_a_motor_has_room(self):
+        """1 mm all around to any shell. The fixed face it is held by touches its wall."""
+        tight = []
+        for c, made, _ in self.placed():
+            if self.parts[c["part"]]["kind"] == "motor":
+                bell, = (s for s in made if s[0] == BELL)
+                for ident, (points, _) in self.shells.items():
+                    near = points[np.linalg.norm(points - c["position_mm"], axis=1) < 60]
+                    if len(near) and (room := outside((near - c["position_mm"]) @ np.array(c["rotation"]), bell).min()) < 1 - TOUCH:
+                        tight.append((c["id"], ident, round(float(room), 2)))
+        self.assertEqual(tight, [], "motor, shell, mm")
+
+    def test_no_part_goes_through_another(self):
+        each = [(c, s, p, p.min(0), p.max(0)) for c, made, over in self.placed() for s, p in zip(made, over)]
+        low, high, through = np.array([x[3] for x in each]), np.array([x[4] for x in each]), []
+        for c, s, _, mine, most in each:
+            for i in np.flatnonzero((low < most).all(1) & (high > mine).all(1)):
+                other, what, p, *_ = each[i]
+                if other is not c and (deep := outside((p - c["position_mm"]) @ np.array(c["rotation"]), s).min()) < -TOUCH:
+                    through.append((c["id"], s[0], other["id"], what[0], round(float(deep), 2)))
+        self.assertEqual(through, [], "what goes into what, and mm")
+
+    def test_no_shell_goes_through_another(self):
+        """What moves against another has 1 mm between, as it is drawn."""
+        near, names = [], list(self.shells)
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                p, q = self.shells[a][0], self.shells[b][0]
+                low, high = np.maximum(p.min(0), q.min(0)) - 2, np.minimum(p.max(0), q.max(0)) + 2
+                p, q = (x[((x > low) & (x < high)).all(1)] for x in (p, q))
+                if len(p) and len(q) and (gap := cKDTree(q).query(p)[0].min()) < 1 - TOUCH:
+                    near.append((a, b, round(float(gap), 2)))
+        self.assertEqual(near, [])
 
 
 if __name__ == "__main__":

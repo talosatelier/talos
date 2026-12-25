@@ -12,14 +12,21 @@ ALL = {
                   Text("Ten joints with a driver on each motor, two CAN-FD buses, a Raspberry Pi and an inertial sensor. The emergency stop does not cut "
                        "the current of the motors: it tells the power board to do it, and leaves the computer on. The small switch of that board has "
                        "to stay off, or the emergency stop does nothing. It is an example: nobody has built it. The motors are not a real model, "
-                       "the limit of 50 W on each one is ours, and its shells are a drawing: whether they hold, come apart or print has not been looked at. "
+                       "the limits of 50 W and 9 A in each one are ours, and its shells are a drawing: whether they hold, come apart or print has not been "
+                       "looked at. The 30 A fuse does not protect the 18 AWG wires that go to the motors: with a fault that asks for 25 A it does not blow, "
+                       "and they carry almost three times what a cautious table gives them. The ground goes by a single path, that of the supply, as the "
+                       "maker of the drivers asks: the CAN cables carry none, and the USB ones do, since it is the only ground of the CAN adapters. How thick "
+                       "the wires are comes from a datasheet, but for the 26 and 28 AWG ones, which is assumed. "
                        "The wires go inside the shells as it is drawn, standing. With the knee and the hip moved nothing is checked: neither whether "
                        "they have enough length, nor whether they rub.",
                        "Diez articulaciones con un driver en cada motor, dos buses CAN-FD, una Raspberry Pi y un sensor inercial. La seta de emergencia no "
                        "corta la corriente de los motores: le dice a la placa de potencia que lo haga, y deja encendido el ordenador. El interruptor "
                        "pequeño de esa placa tiene que quedarse apagado, o la seta no hace nada. Es un ejemplo: nadie lo ha construido. Los motores no "
-                       "son un modelo real, el límite de 50 W en cada uno es nuestro, y sus carcasas son un dibujo: no se ha mirado si aguantan, si se "
-                       "desmontan ni si se imprimen. Los hilos van por dentro de las carcasas en la postura dibujada, de pie. Con la rodilla y la "
+                       "son un modelo real, los límites de 50 W y 9 A en cada uno son nuestros, y sus carcasas son un dibujo: no se ha mirado si aguantan, si "
+                       "se desmontan ni si se imprimen. El fusible de 30 A no protege los hilos de AWG 18 que van a los motores: con una avería que pida 25 A "
+                       "no salta, y llevan casi el triple de lo que les da una tabla prudente. La masa va por un solo camino, el de la alimentación, como "
+                       "pide el fabricante de los drivers: los cables CAN no la llevan, y los USB sí, porque es la única masa de los adaptadores CAN. El "
+                       "grueso de los hilos sale de una hoja de datos, menos el de los de AWG 26 y 28, que es supuesto. Los hilos van por dentro de las carcasas en la postura dibujada, de pie. Con la rodilla y la "
                        "cadera movidas no se comprueba nada: ni si les llega el largo, ni si rozan.")),
 }
 

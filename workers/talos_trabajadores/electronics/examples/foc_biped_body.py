@@ -63,6 +63,8 @@ def link(upper, lower, after) -> cq.Workplane:
     for a in range(4):                                              # its screws
         t = math.radians(45 + 90 * a)
         shell = shell.cut(disc((lower[0] + 21 * math.cos(t), lower[1] + 21 * math.sin(t)), 1.7, INSIDE - 1, INSIDE + 4))
+    if not after:                                                   # and clear of the thigh, which comes in there
+        shell = shell.cut(capsule(upper, ROUND + 2, towards(upper, UP, 112), 46, INSIDE - 1.5, OUTSIDE + 1))
     if after:
         shell = shell.cut(way_out(lower, after, (2 * lower[0] - upper[0], 2 * lower[1] - upper[1])))
     # On the inner side: from the shaft of the joint above to the wall of the housing, clear of the disc of the link below
@@ -93,14 +95,14 @@ def hip_roll() -> cq.Workplane:
     """Between the shaft of the roll motor and the pitch motor: a cup round this one, flat on top and behind, where it would hit the others."""
     def cup(less, y0, y1):
         d = disc(UP, ROUND - less, y0, y1)
-        return d.intersect(box(-13.5 + less, 100, 0, 200, -100, 31 - less))
+        return d.intersect(box(-15 + less, 100, 0, 200, -100, 34 - less))
     shell = cup(0, INSIDE, OUTSIDE).edges("|Y").fillet(5).faces(">Y").edges().fillet(7)
     shell = shell.cut(cup(WALL, INSIDE + 3, OUTSIDE - WALL).edges("|Y").fillet(3))
     shell = shell.cut(disc(UP, 14, INSIDE - 1, INSIDE + 4))
     shell = shell.cut(way_out(UP, KNEE, (UP[0], 0)))
     shell = shell.cut(box(-20, 55, 97, OUTSIDE - WALL - 1, 20, 40)).cut(box(-20, 0, 108, OUTSIDE - WALL - 1, 6, 40))    # for the cables from the hip
-    flange = cq.Workplane("YZ").center(SIDE, HIP).circle(18.5).extrude(3.5).translate((-15.5, 0, 0))
-    return shell.union(flange).cut(cq.Workplane("YZ").center(SIDE, HIP).polarArray(14, 0, 360, 6).circle(1.7).extrude(10).translate((-20, 0, 0)))
+    flange = cq.Workplane("YZ").center(SIDE, HIP).circle(18.5).extrude(3.5).translate((-17, 0, 0))
+    return shell.union(flange).cut(cq.Workplane("YZ").center(SIDE, HIP).polarArray(14, 0, 360, 6).circle(1.7).extrude(10).translate((-22, 0, 0)))
 
 
 def hip_yaw() -> cq.Workplane:
@@ -109,16 +111,17 @@ def hip_yaw() -> cq.Workplane:
         r = 37 - less
         low = cq.Workplane("YZ").center(SIDE, HIP - 26).rect(2 * (24 - less), 2 * (24 - less)).extrude(x1 - x0).edges("|X").fillet(12 - less).translate((x0, 0, 0))
         return cq.Workplane("YZ").center(SIDE, HIP).circle(r).extrude(x1 - x0).translate((x0, 0, 0)).union(low)
-    shell = tube(0, -74, -17).faces("<X").edges().fillet(8)
-    shell = shell.cut(tube(WALL, -74 + WALL, -20).faces("<X").edges().fillet(5.5))
-    shell = shell.cut(cq.Workplane("YZ").center(SIDE, HIP).circle(14).extrude(10).translate((-22, 0, 0)))
-    shell = shell.cut(box(-69, -49, SIDE - 21, SIDE + 13, 20, 60))                              # the cables come in from above
+    shell = tube(0, -79.5, -18.5).faces("<X").edges().fillet(8)
     # And the CAN bus goes on to the pitch motor, on the outer side, under a cover that ends where the next housing starts
-    shell = shell.union(box(-72.5, -17, SIDE + 15, OUTSIDE, -6.5, 29.5).edges("|X and >Y").fillet(9).faces("<X").edges(">Y").fillet(6))
-    shell = shell.cut(box(-70, -30, SIDE - 21, OUTSIDE - WALL, -4, 27).edges("|X and >Y").fillet(6.5))
-    shell = shell.cut(box(-31, -16, 112, OUTSIDE - WALL, -4, 27).edges("|X and >Y").fillet(6.5))
-    plate = upright(0, SIDE, 28, 33, 41).union(box(-40, 0, SIDE - 22, SIDE + 22, 33, 41)).edges("|Z").fillet(6).faces(">Z").edges().fillet(1.5)
-    return shell.union(plate).cut(screws(0, SIDE, 13, 3.4, 6, 30, 45)).cut(box(-69, -49, SIDE - 21, SIDE + 13, 30, 60))
+    shell = shell.union(box(-78, -18.5, SIDE + 15, OUTSIDE, -6.5, 29.5).edges("|X and >Y").fillet(9).faces("<X").edges(">Y").fillet(6))
+    shell = shell.cut(box(-75.5, -21.5, SIDE - 21, OUTSIDE - WALL, -4, 27).edges("|X and >Y").fillet(6.5))
+    shell = shell.cut(box(-31, -17, 112, OUTSIDE - WALL, -4, 27).edges("|X and >Y").fillet(6.5))
+    plate = upright(0, SIDE, 28, 35.5, 40).union(box(-40, 0, SIDE - 22, SIDE + 22, 35.5, 40)).edges("|Z").fillet(6).faces(">Z").edges().fillet(1.5)
+    shell = shell.union(plate).union(box(-38, -18.5, SIDE - 20, SIDE + 20, 28, 38))             # what joins the plate to the housing
+    # Its inside goes last: whatever was put over it does not stay in the place of the motor
+    shell = shell.cut(tube(WALL, -79.5 + WALL, -21.5).faces("<X").edges().fillet(5.5))
+    shell = shell.cut(cq.Workplane("YZ").center(SIDE, HIP).circle(14).extrude(10).translate((-24, 0, 0)))
+    return shell.cut(screws(0, SIDE, 13, 3.4, 6, 30, 45)).cut(box(-74.5, -54.5, SIDE - 21, SIDE + 13, 20, 60))        # the cables come in from above
 
 
 def foot() -> cq.Workplane:
@@ -147,13 +150,13 @@ def pelvis() -> cq.Workplane:
     def shape(less):
         half = [(56, 0), (62, 34), (62, 94), (44, 128), (-38, 128), (-69, 98), (-69, 34), (-52, 0)]
         pts = half + [(x, -y) for x, y in reversed(half) if y]
-        c = cq.Workplane("XY").polyline(pts).close().offset2D(-less or 1e-3).extrude(62 - less).edges("|Z").fillet(18)
-        return (c.faces(">Z").edges().fillet(12) if not less else c.faces(">Z").edges().fillet(9)).translate((0, 0, HIP + 43))
+        c = cq.Workplane("XY").polyline(pts).close().offset2D(-less or 1e-3).extrude(63.5 - less).edges("|Z").fillet(18)
+        return (c.faces(">Z").edges().fillet(12) if not less else c.faces(">Z").edges().fillet(9)).translate((0, 0, HIP + 41.5))
     outer = shape(0)
-    inner = shape(WALL).translate((0, 0, WALL)).intersect(box(-100, 100, -200, 200, 46, 105 - WALL))
+    inner = shape(WALL).translate((0, 0, WALL)).intersect(box(-100, 100, -200, 200, 44, 105 - WALL))
     out = outer.cut(inner).cut(mirrored(upright(0, SIDE, 14, 40, 50)))
     out = out.cut(mirrored(screws(0, SIDE, 21, 3.4, 4, 40, 50)))
-    out = out.cut(mirrored(box(-66, -34, SIDE - 21, SIDE + 13, 40, 50).edges("|Z").fillet(6)))                 # to the roll motors
+    out = out.cut(mirrored(box(-66, -40, SIDE - 21, SIDE + 13, 40, 50).edges("|Z").fillet(6)))                 # to the roll motors
     out = out.cut(mirrored(box(8, 54, 100, 128 - WALL, 40, 50).edges("|Z").fillet(6)))                         # to the thighs
     return out.cut(box(-34, 58, -37, 37, 95, 110).edges("|Z").fillet(10)).cut(mirrored(box(40, 58, 52, 82, 95, 110).edges("|Z").fillet(6)))
 

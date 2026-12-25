@@ -11,18 +11,19 @@ from pathlib import Path
 
 from .. import library
 from ..harness import TIGHTEST
-from .routing import Frame, bundle, ends
+from .routing import Frame, TooTight, bundle, ends
 
 LINK = 170.0                                                        # from hip to knee and from knee to ankle
 CROUCH = math.radians(25)
 ANKLE = 66.0                                                        # over the ground
 HIP = ANKLE + 2 * LINK * math.cos(CROUCH)
 SIDE = 80.0                                                         # from the middle to each leg
-PITCH_X, ROLL_X, YAW_Z = 19.0, -46.0, 74.0                          # hip pitch axis, back of the roll motor, back of the yaw motor
+PITCH_X, ROLL_X, YAW_Z = 19.0, -51.5, 74.0                          # hip pitch axis, back of the roll motor, back of the yaw motor
 OUTER = 95.0                                                        # back of the motors of hip pitch, knee and ankle
 BOARD = 6.6                                                         # from the back of a motor to the top face of its driver
-WATTS = 50                                                          # the limit set on each driver
-OUTSIDE = {12: 4.5, 18: 2.3, 20: 1.8, 24: 1.5, 26: 1.3, 28: 1.0}    # mm of a silicone wire of each gauge; taken as usual, not measured
+WATTS, PHASE = 50, 9                                                # the limits set on each driver, and the amperes of one of its phases
+OUTSIDE = {12: 4.4, 18: 2.6, 20: 2.2, 24: 1.8, 26: 1.3, 28: 1.0}    # mm of a silicone wire of each gauge, of the HELUKABEL SiFF sheet
+#                                                                     (docs/electronics/components.md); 26 and 28 are not in it, and are assumed
 
 RED, BLACK, YELLOW, GREEN, WHITE, BLUE = "#e5383b", "#24272c", "#ffc83d", "#21b573", "#e9edf2", "#3a86ff"
 ORANGE, VIOLET, TEAL = "#ff7f2a", "#9b5de5", "#16b8c4"
@@ -70,7 +71,10 @@ class Harness:
                     self.nets[net]["pins"].append(pin)
             tips.append([ends(self.components[c], self.parts[self.components[c]["part"]], p) for c, p in (t.split(":") for t in (start, finish))])
         thick = max(OUTSIDE[w[3]] for w in wires)
-        paths = bundle([t[0] for t in tips], [t[1] for t in tips], [list(p) for p in via], thick, TIGHTEST * thick, pitch, gap, keep)
+        try:
+            paths = bundle([t[0] for t in tips], [t[1] for t in tips], [list(p) for p in via], thick, TIGHTEST * thick, pitch, gap, keep)
+        except TooTight as e:
+            raise TooTight(f"{ident}: {e}") from None
         for i, ((net, start, finish, awg, colour), path) in enumerate(zip(wires, paths), 1):
             self.wires.append({"id": ident if len(wires) == 1 else f"{ident}_{i}", "net": net, "from": start, "to": finish,
                                "cable": ident if en else None, "awg": awg, "colour": colour, "d_mm": OUTSIDE[awg], "path_mm": path})
@@ -82,8 +86,8 @@ def torso(h: Harness):
     h.put("battery", "tattu-funfly-6s-1300", "Battery", "Batería", Frame(at(9, 0, 131.5), left, back), "torso")
     h.put("main_fuse", "fuse-ato-30a", "Main fuse", "Fusible principal", Frame(at(12, 71.5, 184), up, front), "torso")
     h.put("logic_fuse", "fuse-ato-5a", "Fuse of the computer", "Fusible del ordenador", Frame(at(31, 71.5, 184), up, front), "torso")
-    h.put("power", "mjpower-ss", "Power distribution", "Reparto de potencia", Frame(at(-47, 0, 190), down, left), "torso")
-    h.put("switch", "nkk-s821", "Main switch", "Interruptor general", Frame(at(10, -84, 233), back, down), "torso")
+    h.put("power", "mjpower-ss", "Power distribution", "Reparto de potencia", Frame(at(-47, 0, 190), down, left), "torso", SW1=False)
+    h.put("switch", "nkk-s821", "Main switch", "Interruptor general", Frame(at(10, -85.5, 233), back, down), "torso")
     h.put("estop", "schneider-xb5as8442", "Emergency stop", "Seta de emergencia", Frame(at(-5, 0, 301), front, left), "torso")
     h.put("regulator", "pololu-4091-d36v50f5", "5 V regulator", "Regulador de 5 V", Frame(at(10, -76, 176), front, down), "torso")
     h.put("computer", "raspberry-pi-5", "Computer", "Ordenador", Frame(at(45, 0, 183), left, up), "torso")
@@ -115,15 +119,15 @@ def torso(h: Harness):
     h.cable("logic_run", "To the main switch", "Al interruptor general", "power", [("bat_logic", "logic_fuse:OUT.1", "switch:T2.1", 20, RED)],
             [at(30, 50, 218), at(28, 10, 232), at(22, -24, 235)])
     h.cable("logic_on", "From the switch to the regulator", "Del interruptor al regulador", "power", [("logic_on", "switch:T3.1", "regulator:J1.4", 20, ORANGE)],
-            [at(20, -34, 238), at(26, -38, 215), at(20, -52, 192)])
+            [at(20, -34, 239), at(26, -38, 215), at(20, -52, 192)])
     h.cable("logic_minus", "Ground of the computer", "Masa del ordenador", "ground", [("gnd", "battery:XT60.2", "regulator:J1.3", 20, BLACK)],
             [at(4, 62, 152), at(20, 46, 165), at(25, 10, 172), at(21, -30, 180), at(14, -54, 187)])
     h.cable("five_volts", "5 V of the computer", "5 V del ordenador", "power",
             [("5v", "regulator:J1.1", "computer:USBC.1", 20, RED), ("gnd", "regulator:J1.2", "computer:USBC.4", 20, BLACK)],
-            [at(8, -60, 182), at(18, -48, 160), at(34, -39, 141)])
+            [at(8, -59.6, 182.7), at(18, -48, 160), at(33.5, -39.3, 139.5)])
     h.cable("stop_a", None, None, "control", [("stop_a", "power:J2.4", "switch:T5.1", 24, TEAL)], [at(-22, -20, 214), at(-6, -28, 230)])
     h.cable("stop_b", None, None, "control", [("stop_b", "switch:T6.1", "estop:T11.1", 24, TEAL)], [at(-2, -36, 248), at(-10, -32, 257)])
-    h.cable("stop_c", None, None, "control", [("stop_c", "estop:T12.1", "power:J2.3", 24, TEAL)], [at(0, -30, 254), at(-10, -26, 236), at(-26, -18, 212)])
+    h.cable("stop_c", None, None, "control", [("stop_c", "estop:T12.1", "power:J2.3", 24, TEAL)], [at(0, -30, 254), at(-10, -26, 236), at(-26.5, -17.3, 212)])
     h.cable("imu", "Inertial sensor", "Sensor inercial", "i2c",
             [("gnd", "computer:J8.9", "imu:CONN3.1", 28, BLACK), ("3v3", "computer:J8.1", "imu:CONN3.2", 28, RED),
              ("sda", "computer:J8.3", "imu:CONN3.3", 28, BLUE), ("scl", "computer:J8.5", "imu:CONN3.4", 28, YELLOW)],
@@ -147,12 +151,12 @@ def leg(h: Harness, which: str):
         name[joint] = f"{joint}_{which}"
         boards[joint] = Frame(frame(0, 0, BOARD), frame.turn((1, 0, 0)), frame.turn((0, 1, 0)))
         h.put(f"{name[joint]}_motor", "bldc-60", f"{en} {j_en} motor", f"Motor de {j_es} {es}", frame, bodies[joint])
-        h.put(name[joint], "moteus-c1", f"{en} {j_en} driver", f"Driver de {j_es} {es}", boards[joint], bodies[joint], can_id=i, max_power_w=WATTS)
+        h.put(name[joint], "moteus-c1", f"{en} {j_en} driver", f"Driver de {j_es} {es}", boards[joint], bodies[joint], can_id=i, max_power_w=WATTS, max_phase_a=PHASE)
         for k, (phase, colour) in enumerate((("c", VIOLET), ("b", ORANGE), ("a", BLUE)), 1):
             h.net(f"{name[joint]}_{phase}", f"Phase {phase.upper()}", "phase")
         h.cable(f"{name[joint]}_phases", f"Phases of the {en.lower()} {j_en}", f"Fases de {j_es} {es}", "phase",
                 [(f"{name[joint]}_{p}", f"{name[joint]}_motor:PH.{k}", f"{name[joint]}:X{4 - k}.1", 18, c)
-                 for k, (p, c) in enumerate((("c", VIOLET), ("b", ORANGE), ("a", BLUE)), 1)], [boards[joint](0, y, z) for y, z in ((40.4, -7.5), (44.5, 2.4), (40.4, 12.3), (30.5, 16.4), (20.7, 12.3))], gap=10.16 / 2.3)
+                 for k, (p, c) in enumerate((("c", VIOLET), ("b", ORANGE), ("a", BLUE)), 1)], [boards[joint](0, y, z) for y, z in ((40.4, -7.5), (44.5, 2.4), (40.4, 12.3), (30.5, 16.4), (20.4, 11.6))], gap=10.16 / OUTSIDE[18])
     yaw, roll, pitch, knee, ankle = (boards[j] for j in JOINTS)
     outputs = {"l": ("P2", "P1", "P3"), "r": ("P6", "P4", "P5")}[which]
     for i, out in enumerate("abc"):
@@ -166,22 +170,21 @@ def leg(h: Harness, which: str):
         h.cable(f"{ident}_{which}", en_, es_, "power", [(f"motors_{which}_{out}", f"{start}:{plus}", f"{finish}:J1.1", 18, RED),
                                                        ("gnd", f"{start}:{minus}", f"{finish}:J1.2", 18, BLACK)], via, keep=keep)
 
-    def can(ident, start, finish, via, en_, es_):
+    def can(ident, start, finish, via, en_, es_):                   # without its ground: the only path is that of the supply, as mjbots asks
         first = "J1" if start.startswith("can_") else "CAN_DBG1"
         last = "CAN_DBG1" if ident == "can_ankle" else "CAN1"
         h.cable(f"{ident}_{which}", en_, es_, "can",
-                [(f"can_h_{which}", f"{start}:{first}.1", f"{finish}:{last}.1", 26, YELLOW), (f"can_l_{which}", f"{start}:{first}.2", f"{finish}:{last}.2", 26, GREEN),
-                 ("gnd", f"{start}:{first}.3", f"{finish}:{last}.3", 26, BLACK)], via, pitch=24.0, gap=1.12)
+                [(f"can_h_{which}", f"{start}:{first}.1", f"{finish}:{last}.1", 26, YELLOW), (f"can_l_{which}", f"{start}:{first}.2", f"{finish}:{last}.2", 26, GREEN)], via, pitch=24.0, gap=1.2)
 
     lane = s * 25                                                   # of the cable of the ankle, in the boards of its leg: always in front
     hip = -6 * s                                                    # of the power that gets to the drivers of its leg, in the assembly
     turn = {"l": 74, "r": -86}[which]
     power("power_yaw", "a", f"power:{outputs[0]}", name["hip_yaw"],
-          [at(-20.5, s * 12, 134), at(-20.6, s * 12, 120), at(-20.4, s * 13, 106), at(-12, s * 21, 90), at(8, s * 38, 84), at(28, s * 43, 80), at(45, s * 47, 77.5), at(54, (turn + s * 47) / 2, 77), at(49 if s > 0 else 44, turn, 78.5), at(40, turn, 81.5)],
+          [at(-19.8, s * 13.4, 132.2), at(-20.6, s * 12, 120), at(-20.4, s * 13, 106), at(-12, s * 21, 90), at(8, s * 38, 84), at(27.3, s * 43, 80), at(45, s * 47, 77.5), at(54, (turn + s * 47.8) / 2, 77.6), *((at(49, 72.3, 78.8), at(41.6, 74.3, 82)) if s > 0 else (at(44, -84.9, 78.7), at(39.4, -86, 79)))],
           f"Power of the {en.lower()} hip", f"Alimentación de la cadera {es}")
     # Those of the thigh and the ankle go over the yaw motor, side by side: the second one in front
     if s > 0:
-        behind = [at(-15.5, 12, 142), at(-15.5, 13, 128), at(-14, 18, 113), at(-9, 32, 100), at(-5, 50, 97), at(-4, 80, 97), at(5, 107, 92), at(15, 114, 70), at(16, 113, 52)]
+        behind = [at(-15.5, 12, 142), at(-15.5, 13, 128), at(-14, 18, 113), at(-9, 32, 100), at(-5, 50, 97), at(-4, 80, 97), at(9, 107, 92), at(20, 114, 70), at(22, 113, 52)]
         front = [at(-15.5, 0, 142), at(-14.8, 1, 118), at(-11, 7, 104), at(1, 24, 97)]
     else:
         behind = [at(-20.5, 0, 136), at(-22, -2, 124), at(-27, -10, 111), at(-22, -30, 99), at(-8, -50, 97), at(-4, -80, 97), at(12, -107, 92), at(24, -114, 70), at(24, -113, 52)]
@@ -192,18 +195,18 @@ def leg(h: Harness, which: str):
            knee(s * 26, -122, 4), knee(s * 19, -98, 4), knee(lane, -70, 4), knee(lane, -30, 4), knee(lane, 0, 4), knee(s * 23, 30, 4), knee(s * 10, 52.5, 4),
            ankle(s * 30, -112, 3), ankle(s * 22, -92, 1), ankle(s * 6, -75, 1), ankle(-6, -50, 2)],
           f"Power of the {en.lower()} ankle", f"Alimentación del tobillo {es[:-1]}o")
-    power("power_roll", "a", name["hip_yaw"], name["hip_roll"], [yaw(0, 20.3, 8.9), yaw(0, 29.2, 12.6), yaw(0, 41, 11), yaw(-3, 53, -3), yaw(-6, 55, -25)],
+    power("power_roll", "a", name["hip_yaw"], name["hip_roll"], [yaw(0, 20.3, 8.9), yaw(-0.2, 29.5, 13.3), yaw(0, 41, 11), yaw(-3, 56.3, -3), yaw(-5.9, 60.3, -25)],
           f"Power of the {en.lower()} hip roll", f"Alimentación de la apertura {es}", keep=34)
-    power("power_knee", "b", name["hip_pitch"], name["knee"], [pitch(0, 20.3, 8.9), pitch(0, 29.2, 12.6), pitch(0, 44, 12), pitch(-2, 72, 8), knee(-6, -60, 2)],
+    power("power_knee", "b", name["hip_pitch"], name["knee"], [pitch(0, 20.5, 8.8), pitch(0, 28.3, 14.1), pitch(0, 44, 12), pitch(-2, 73.7, 8.8), knee(-6, -60, 2)],
           f"Power of the {en.lower()} knee", f"Alimentación de la rodilla {es}", keep=34)
 
     can("can_yaw", f"can_{which}", name["hip_yaw"], [at(47, s * 66, 94), at(37, {"l": 82, "r": -71}[which], 86)], f"CAN of the {en.lower()} leg", f"CAN de la pierna {es}")
-    can("can_roll", name["hip_yaw"], name["hip_roll"], [yaw(-16, 0, 9), yaw(-17, 30, 9), yaw(-15, 50, 4), yaw(-7, 62, -9), yaw(4, 62, -28)],
+    can("can_roll", name["hip_yaw"], name["hip_roll"], [yaw(-15.8, -4, 8.5), yaw(-17, 8, 11), yaw(-17, 30, 9), yaw(-15, 50, 4), yaw(-8, 63.8, -9), yaw(4, 62.5, -28)],
         f"CAN of the {en.lower()} hip roll", f"CAN de la apertura {es}")
     if s > 0:
-        around = [at(-63, 68, 10), at(-67, 80, 8), at(-63, 96, 5), at(-52, 111, 6), at(-30, 117.5, 10), at(-4, 119, 20), at(18, 118, 30), at(26, 110, 32)]
+        around = [at(-68.5, 68, 10), at(-72.5, 80, 8), at(-68.5, 96, 5), at(-57, 111, 6), at(-32, 117.5, 10), at(-4, 119, 20), at(18, 118, 30), at(26, 110, 32)]
     else:
-        around = [at(-62, -97.5, 9.5), at(-65.5, -104, 9), at(-62, -112, 9), at(-38, -118, 12), at(-14, -117.5, 23), at(3, -111, 32)]
+        around = [at(-67.5, -97.5, 9.5), at(-71, -104, 9), at(-67.5, -112, 9), at(-41, -118, 12), at(-14, -117.5, 23), at(3, -111, 32)]
     can("can_pitch", name["hip_roll"], name["hip_pitch"], around, f"CAN of the {en.lower()} hip", f"CAN de la cadera {es}")
     can("can_knee", name["hip_pitch"], name["knee"], [pitch(-17, 1, 10), pitch(-17.5, 36, 10), pitch(-12, 52, 13), knee(-14, -108, 16), knee(2, -85, 16), knee(8, -52, 8)],
         f"CAN of the {en.lower()} knee", f"CAN de la rodilla {es}")
