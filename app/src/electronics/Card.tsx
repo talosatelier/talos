@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { IconoCerrar, IconoCubo, IconoRotulo, IconSchematic } from '../componentes/iconos.tsx'
 import { lista, numero, t } from '../idioma/idioma.ts'
 import { terminated, voltsLabel, batteryNets } from './lines.ts'
-import { citationOf, figuresOf, settingsOf, type Stated } from './facts.ts'
+import { citationOf, figuresOf, settingsOf, uncited, type Stated } from './facts.ts'
 import { alternatesOf, componentName, functionName, pinName, say, voltageName } from './names.ts'
 import { splitPin } from './read.ts'
 import { linkAt, partOf, pinAt, type Indexed } from './related.ts'
@@ -83,6 +83,7 @@ function OfComponent({ x, store, id }: Shared & { id: string }): ReactElement {
   const c = x.components.get(id)!
   const p = partOf(x, id)
   const e = p.electrical
+  const from = e.can_termination_from
   const nets = x.opened.design.nets.filter((n) => n.pins.some((q) => splitPin(q).component === id))
   const battery = batteryNets(x)
   const on = terminated(x, c)
@@ -90,10 +91,17 @@ function OfComponent({ x, store, id }: Shared & { id: string }): ReactElement {
     <>
       <Title>{say(c.label)}</Title>
       <p className="parrafo electronics-card__what">{say(p.summary)}</p>
+      {p.summary_from?.map((f, i) => <p key={i} className="parrafo texto-mini"><Cited part={p} of={{ origin: 'source', ...f }} /></p>)}
+      {uncited(p) && <p className="parrafo texto-mini estado--mirar" data-uncited>{t('electronics.cite.summary')}</p>}
       <Rows>
         <Of name={t('electronics.card.part')}>{p.name}<span className="electronics-note">{t(`electronics.part.${p.kind}`)} · {p.maker}</span></Of>
         {settingsOf(p, c).map((s) => <Of key={s.key} name={s.name}>{s.value}{s.unused && <span className="electronics-note estado--mirar" data-unused={s.key}>{t('electronics.card.setting.unused')}</span>}</Of>)}
-        {(e.can_termination !== null || on !== false) && <Of name={t('electronics.card.termination')}>{t(e.can_termination === 'none' ? 'electronics.card.termination.none' : e.can_termination === 'fixed' ? 'electronics.card.termination.fixed' : on === null ? 'electronics.card.termination.unsaid' : on ? 'electronics.card.termination.on' : 'electronics.card.termination.off')}{e.can_termination !== null && <span className="electronics-note estado--mirar" data-cited="none">{t('electronics.cite.none')}</span>}</Of>}
+        {(e.can_termination !== null || from || on !== false) && (
+          <Of name={t('electronics.card.termination')}>
+            {e.can_termination === null ? !from && t('electronics.card.termination.noPart') : t(e.can_termination === 'none' ? 'electronics.card.termination.none' : e.can_termination === 'fixed' ? 'electronics.card.termination.fixed' : on === null ? 'electronics.card.termination.unsaid' : on ? 'electronics.card.termination.on' : 'electronics.card.termination.off')}
+            {from ? <> <OriginMark origin={from.origin} /> <Cited part={p} of={from} />{from.note && <span className="electronics-note" lang="en">{from.note}</span>}</> : e.can_termination !== null && <span className="electronics-note estado--mirar" data-cited="none">{t('electronics.cite.none')}</span>}
+          </Of>
+        )}
         {figuresOf(p).map((f) => <FigureRow key={f.key} part={p} stated={f} />)}
       </Rows>
       {nets.length > 0 && <><Sub>{t('electronics.card.lines')}</Sub><div className="lista electronics-list">{nets.map((n) => <Go key={n.id} store={store} to={{ kind: 'net', id: n.id }} fn={n.function} meta={voltsLabel(n.voltage_v, battery.has(n.id))}>{n.name}</Go>)}</div></>}

@@ -71,12 +71,34 @@ test('in the row of each figure: its document, what its citation lacks, and that
   assert.equal(row(s, 'Se estropea por encima de'), ' | no publicado | ')
 })
 
-test('the termination a part has is a figure of it: without a citation, it says so; what the design sets is not of any document', () => {
-  const of = (has: 'fixed' | 'none' | 'selectable' | null) => {
+test('the termination a part has is a figure of it, with its citation; what the design sets is not of any document', () => {
+  type E = Part['electrical']
+  const of = (has: E['can_termination'], from?: E['can_termination_from']) => {
     const p = partOf('mjcanfd-usb-1x')
-    return row(page(stateOf(openedOf({}, {}, { [p.id]: { ...p, electrical: { ...p.electrical, can_termination: has } } }), { selection: { kind: 'component', id: 'can' } })), 'Terminación CAN')
+    const changed = { ...p, sources: SOURCES, electrical: { ...p.electrical, can_termination: has, ...(from ? { can_termination_from: from } : {}) } }
+    return page(stateOf(openedOf({}, {}, { [p.id]: changed }), { selection: { kind: 'component', id: 'can' } }))
   }
-  assert.deepEqual([of('fixed'), of('none'), of('selectable'), of(null)], ['120 Ω, fija | no se dice de qué documento sale | ', 'no tiene | no se dice de qué documento sale | ', '120 Ω, encendida | no se dice de qué documento sale | ', 'el diseño no lo dice'])
+  const said = (...x: Parameters<typeof of>) => row(of(...x), 'Terminación CAN')
+  const none = ' | no se dice de qué documento sale | '
+  assert.deepEqual([said('fixed'), said('none'), said('selectable'), said(null)], [`120 Ω, fija${none}`, `no tiene${none}`, `120 Ω, encendida${none}`, 'la pieza no lo dice'])
+  assert.equal(said('fixed', { origin: 'source', source: 'sheet', at: 'p. 2' }), '120 Ω, fija | con fuente | Datasheet · Rev. 2 · p. 2 | ')
+  assert.equal(said('fixed', { origin: 'source', source: 'shop', at: 'p. 2' }), '120 Ω, fija | con fuente | no es del fabricante | Shop · p. 2 | falta: revisión | ')
+  assert.equal(said('fixed', { origin: 'assumed', note: 'By eye' }), '120 Ω, fija | supuesto | By eye | ')
+  assert.equal(said(null, { origin: 'not_read', note: 'Not opened' }), ' | sin leer | Not opened | ')
+  // And in the band, as any other figure.
+  assert.match(text(of('fixed', { origin: 'assumed', note: 'By eye' })), /adaptador CAN «[^»]+» \(terminación CAN, 120 Ω, fija\)/)
+  assert.match(text(of(null, { origin: 'not_read', note: 'Not opened' })), /adaptador CAN «[^»]+» \(terminación CAN, sin leer\)/)
+  assert.doesNotMatch(text(of('fixed', { origin: 'source', source: 'sheet' })), /terminación CAN,/)
+})
+
+test('the figures of the text of a part say where they come from, or that nobody says it', () => {
+  const of = (summary: string, from?: Part['summary_from']) => {
+    const p = { ...battery(), summary: { en: summary, es: summary }, ...(from ? { summary_from: from } : {}) }
+    return text(page(stateOf(openedOf({}, {}, { [p.id]: p }), { selection: { kind: 'component', id: 'battery' } }))).split('| Modelo |')[0]!.split(summary)[1]
+  }
+  assert.equal(of('Hasta 250 W y 20 A.'), ' | Las cifras de este texto van sin cita. ')
+  assert.equal(of('Habla por I2C, y es un D36V.')!.trim(), '')
+  assert.equal(of('Hasta 250 W.', [{ source: 'sheet', at: 'p. 4' }, { source: 'shop' }]), ' | Datasheet · Rev. 2 · p. 4 | no es del fabricante | Shop | falta: revisión, página ')
 })
 
 test('a pin, by the same measure; a figure of one that nobody has read does not look like a published one', () => {

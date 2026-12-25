@@ -87,6 +87,8 @@ export interface Part {
   maker: string
   kind: 'foc_driver' | 'mcu_board' | 'sbc' | 'imu' | 'encoder' | 'servo_bus' | 'motor' | 'regulator' | 'battery' | 'connector' | 'distribution' | 'fuse' | 'switch' | 'estop' | 'can_transceiver'
   summary: Text
+  /** Where what it says comes from. */
+  summary_from?: { source: string; at?: string }[]
   /** Who drew it and from what: no model of a manufacturer goes in without permission. */
   drawn: { by: string; from: string | null; licence: string | null; note: Text | null }
   /**
@@ -114,6 +116,8 @@ export interface Part {
     efficiency?: Figure
     linear?: boolean
     can_termination: 'fixed' | 'selectable' | 'none' | null
+    /** Where that comes from, in the words of a figure. */
+    can_termination_from?: Omit<Figure, 'value'>
     i2c: { default_address: number; addresses: number[]; pullup_ohm: number | null } | null
   }
   sources: Source[]

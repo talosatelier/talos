@@ -93,10 +93,11 @@ test('what the contract says of a source is read; without it, nothing changes', 
   o.parts['moteus-c1'] = {
     ...p, sources: SOURCES, pins: p.pins.map((q) => ({ ...q, source: 'sheet', at })), links: p.links.map((l) => ({ ...l, one_way: true })), own_switches: [{ id: 'SW1', pins: ['J1.1', 'J1.2'] }],
     shared_limits: [{ id: 'usb', name: { en: 'USB', es: 'USB' }, pins: ['J1.1'], max_a: { value: 1, origin: 'source', source: 'sheet', at } }],
-    electrical: { ...p.electrical, max_a: { value: 14, origin: 'source', source: 'sheet', at }, linear: false, efficiency: { value: 0.9, origin: 'assumed' } },
+    electrical: { ...p.electrical, max_a: { value: 14, origin: 'source', source: 'sheet', at }, linear: false, efficiency: { value: 0.9, origin: 'assumed' }, can_termination_from: { origin: 'source', source: 'sheet', at } },
+    summary_from: [{ source: 'sheet', at }, { source: 'shop' }],
   }
   const read = readOpened(o).parts['moteus-c1']!
   const want = o.parts['moteus-c1']
-  assert.deepEqual([read.sources, read.pins, read.links, read.own_switches, read.shared_limits, read.electrical], [want.sources, want.pins, want.links, want.own_switches, want.shared_limits, want.electrical])
+  assert.deepEqual([read.sources, read.pins, read.links, read.own_switches, read.shared_limits, read.electrical, read.summary_from], [want.sources, want.pins, want.links, want.own_switches, want.shared_limits, want.electrical, want.summary_from])
   assert.equal('own_switches' in readOpened(openedOf()).parts['moteus-c1']!, false)
 })
