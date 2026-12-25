@@ -36,9 +36,16 @@ export class Studio {
     side: THREE.DoubleSide, depthTest: false, depthWrite: false,
   })
   private look: Look = DARK
+  /** Where the light of the room is drawn: closing its texture alone gives nothing back. */
+  private room: THREE.WebGLRenderTarget | null = null
   private readonly toDispose: { dispose(): void }[] = []
 
-  constructor(private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene) {
+  private readonly renderer: THREE.WebGLRenderer
+  private readonly scene: THREE.Scene
+
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
+    this.renderer = renderer
+    this.scene = scene
     const all = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
     this.sky = new THREE.Mesh(all, new THREE.ShaderMaterial({
       uniforms: { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() } },
@@ -142,8 +149,9 @@ export class Studio {
     pane(6, 1, [0, -9, 4.5], 0.35)
     pane(6, 7, [-4, -8.5, 0.5], 0.13) // a big and dim one in front, to the left: the sides of the metals go from grey to dark
     const maker = new THREE.PMREMGenerator(this.renderer)
-    this.scene.environment?.dispose()
-    this.scene.environment = maker.fromScene(room, 0.02).texture
+    this.room?.dispose()
+    this.room = maker.fromScene(room, 0.02)
+    this.scene.environment = this.room.texture
     maker.dispose()
     for (const m of made) m.dispose()
   }
@@ -234,7 +242,8 @@ export class Studio {
   }
 
   dispose(): void {
-    this.scene.environment?.dispose()
+    this.room?.dispose()
+    this.scene.environment = null
     this.sun.dispose()
     this.fill.dispose()
     for (const d of this.toDispose) d.dispose()

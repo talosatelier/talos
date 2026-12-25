@@ -4,8 +4,9 @@ import { t, type ClaveSimple } from '../idioma/idioma.ts'
 import { modoPruebas } from '../conexion.ts'
 import { selectionName } from './names.ts'
 import type { Electronics, ElectronicsState, OpenDesign } from './store.ts'
-import { WiringViewer, type Body, type View } from './three/viewer.ts'
+import { WiringViewer, type Body, type Drawing, type View } from './three/viewer.ts'
 import type { Function, Selection } from './types.ts'
+import { undrawnNotes } from './undrawn.ts'
 
 declare global {
   interface Window {
@@ -27,7 +28,8 @@ export function WiringView({ store, state, design, bodies, shown }: {
   const viewer = useRef<WiringViewer | null>(null)
   const [none, setNone] = useState(false)
   const [drawing, setDrawing] = useState(true)
-  const [failed, setFailed] = useState<string[]>([])
+  /** What came of drawing it: null, not yet; 'broken', nothing of it can be relied on. */
+  const [drawn, setDrawn] = useState<Drawing | 'broken' | null>(null)
   const [under, setUnder] = useState<Selection | null>(null)
   const { selection, related, finding, hidden, mechanics, ghost, explode, flow, byFunction, from, pointed } = state
   const { opened } = design.index
@@ -56,16 +58,16 @@ export function WiringView({ store, state, design, bodies, shown }: {
     if (!v) return undefined
     let stale = false
     setDrawing(true)
-    setFailed([])
+    setDrawn(null)
     // The parts of the project are already in the app: those the program leaves are only of the examples.
     v.open(bodies ? { ...opened, mechanics: [] } : opened, (file) => store.file(file).then(bufferOf)).then(async (r) => {
       if (stale) return
       // It draws them a few at a time: until the last one is in, it is still drawing.
-      if (bodies) await v.mechanics(bodies)
+      const more = bodies ? await v.mechanics(bodies) : []
       if (stale) return
-      setFailed(r.failed)
+      setDrawn({ ...r, said: [...r.said, ...more] })
       setDrawing(false)
-    }).catch(() => { if (!stale) { setFailed(['design.json']); setDrawing(false) } })
+    }).catch(() => { if (!stale) { setDrawn('broken'); setDrawing(false) } })
     return () => { stale = true }
   }, [store, opened, bodies])
 
@@ -97,13 +99,21 @@ export function WiringView({ store, state, design, bodies, shown }: {
   }, [pointed, shown, drawing, selection, finding, opened, what])
 
   const named = under ?? selection
+  const seen = drawn === 'broken' ? null : drawn
+  const notes = useMemo(() => undrawnNotes(design.index, seen?.said ?? []), [design.index, seen])
   return (
     <div className="visor wiring" hidden={!shown} role="group" aria-label={t('electronics.view.wiring')} data-wiring={drawing ? 'drawing' : 'ready'}>
       <div className="visor__lienzo">
         <div ref={host} className="visor-host" data-wiring-host />
         {none && <p className="flotante wiring__note" role="alert" data-wiring-none>{t('electronics.wiring.none')}</p>}
         {!none && drawing && <p className="flotante wiring__note" role="status">{t('electronics.wiring.drawing')}</p>}
-        {failed.length > 0 && <p className="flotante wiring__note" role="alert" data-wiring-failed>{t('electronics.wiring.failed', { files: failed.join(', ') })}</p>}
+        {!none && !drawing && (drawn === 'broken' || notes.length > 0 || (seen?.failed.length ?? 0) > 0) && (
+          <div className="flotante wiring__note" data-wiring-notes>
+            {drawn === 'broken' && <div role="alert" data-wiring-failed>{t('electronics.wiring.broken')}</div>}
+            {seen && seen.failed.length > 0 && <div role="alert" data-wiring-failed>{t('electronics.wiring.unread.files', { files: seen.failed.join(', ') })}</div>}
+            {notes.map((n) => <div key={n.why} role={n.alert ? 'alert' : 'status'} {...(n.alert ? { 'data-wiring-failed': true } : {})} data-wiring-said={n.why}>{n.text}</div>)}
+          </div>
+        )}
         {!none && named && <p className="flotante wiring__under recortar" data-wiring-under>{selectionName(design.index, named)}</p>}
       </div>
       <footer className="visor__pie visor-herramientas" role="group" aria-label={t('visor.herramientas')}>
@@ -113,6 +123,7 @@ export function WiringView({ store, state, design, bodies, shown }: {
           </span>
           <button type="button" className="boton-icono" disabled={none} title={t(selection ? 'electronics.wiring.fit' : 'electronics.wiring.fitAll')} aria-label={t(selection ? 'electronics.wiring.fit' : 'electronics.wiring.fitAll')} onClick={() => viewer.current?.fit(selection ?? undefined)} data-hace="electronics-frame"><IconoEncuadrar /></button>
         </span>
+        {seen?.approximate && <span className="flotante__texto" data-wiring-approximate>{t('electronics.wiring.approximate')}</span>}
       </footer>
     </div>
   )

@@ -153,6 +153,31 @@ test('in 3D: what is clicked is chosen, and its card says from where to where a 
   }
 })
 
+test('in 3D: a wire without a path is said by its name, the rest is seen, and a ring on a pin is clicked where it is', async ({ page, vigilancia }) => {
+  void vigilancia
+  const half = openedOf()
+  half.design.wires.find((w) => w.id === 'bat_plus')!.path_mm = [[0, 0, 0], [0, 0, 0]]
+  await putElectronicsBridge(page, {}, half)
+  const a = await open(page)
+  try {
+    await openExample(page, 'wiring')
+    await expect(page.locator('[data-wiring-said="untraced"]')).toHaveText('Un hilo está sin trazar y no se ve: bat_plus.')
+    await expect(page.locator('[data-wiring-failed]')).toHaveCount(0)
+    await expect(page.locator('[data-wiring-approximate]')).toBeVisible()
+    expect(await page.evaluate(() => (window as any).__wiringViewer.state().triangles.cables)).toBeGreaterThan(1000)
+    // Framed, its ring is in the middle of the canvas, over whatever is before it.
+    await page.locator('[data-finding="too_much_current"] [data-hace="electronics-point"]').click()
+    await card(page).locator('[data-to="pin:fuse:IN.1"]').click()
+    await hace(page, 'electronics-frame').click()
+    const ring = () => page.evaluate(() => (window as any).__wiringViewer.whereIs('fuse:IN.1') as { x: number; y: number })
+    const at = await ring()
+    await page.locator('[data-wiring] canvas').click({ position: at })
+    await expect(card(page)).toHaveAttribute('data-card', 'pin:fuse:IN.1')
+  } finally {
+    await a.cerrar()
+  }
+})
+
 test('the layers: what is hidden is in none of the views, and it is brought back in one go', async ({ page, vigilancia }) => {
   void vigilancia
   await putElectronicsBridge(page)
