@@ -96,15 +96,19 @@ def in_turn(w, lines: list):
         yield line
 
 
-def too_much(g, near, upright, z: float):
+def too_much(g, lines, upright, z: float):
     """Where the centre of the tool would find, beside a face that is not upright, more than a finishing pass takes: a strip too wide (how
-    far it is from the part does not count: in a sharp corner a sliver is far from both walls), or a circle so tight that what is around
-    is many times longer than its own way. What is a twentieth of its depth high, or less, is not counted."""
+    far it is from the part does not count: in a sharp corner a sliver is far from both walls), or, where there is none, a circle so tight
+    that what is around is many times longer than its own way. What is a twentieth of its depth high, or less, is not counted. `lines`:
+    where it is going to go. What is beside the rest of the outline (the frame of a sheet), past its ends or under a clamp, it does not
+    find."""
     op, high = g.op, z + 0.05 * g.op.ap_mm
     wide = op.leave_side_mm + HEAVY * (op.ae_mm or 0.1)
-    out = [opened(g.material(near.boundary.buffer(g.r), high), wide / 2).buffer(g.r)]
-    out += [ring.buffer(0.02) for ring in rings(near) if g.material(ring.buffer(g.r), high).area > wide * ring.length]
-    return unary_union(out).difference(upright.buffer(g.r + op.leave_side_mm + SLACK + 0.05, cap_style="flat"))
+    beside = upright.buffer(g.r + op.leave_side_mm + SLACK + 0.05, cap_style="flat")
+    strips = opened(g.material(lines.buffer(g.r, cap_style="flat"), high), wide / 2).buffer(g.r)
+    tight = [part.buffer(0.02) for part in pieces(lines.difference(beside).difference(strips))
+             if g.material(part.buffer(g.r, cap_style="flat"), high).area > wide * part.length]
+    return unary_union([strips, *tight]).difference(beside)
 
 
 def contour_finish(g, w, inside: bool) -> None:
@@ -124,7 +128,10 @@ def contour_finish(g, w, inside: bool) -> None:
             # only while it touches a wall that is not the outline: beyond the end of a step there is nothing to finish
             along = walls.buffer(g.r + op.leave_side_mm + SLACK + 0.05, cap_style="flat") if inside else None
             upright = g.walls(h - op.leave_floor_mm) if leaning else None
-            heavy = too_much(g, near, upright, h) if leaning else Polygon()
+            heavy = Polygon()
+            if leaning:
+                goes = near.boundary.intersection(along) if inside else near.boundary
+                heavy = too_much(g, goes.difference(blocked), upright, h)
             lines = []
             for ring in rings(near):
                 if g.alone(ring, h).length < 0.05:
@@ -143,14 +150,16 @@ def contour_finish(g, w, inside: bool) -> None:
                               "bloque más alto se coge más abajo.", (p.x, p.y, h))
                 part = part.difference(blocked)
                 lines += [ring] if part.length > ring.length - 1e-6 else [p for p in pieces(part) if p.length > 0.05]
-            forbidden = unary_union([near, blocked])
+            forbidden = unary_union([near, blocked, heavy])
             for line in in_turn(w, lines):
                 for at in w.layers(line, h):
                     along_wall(g, w, line if side(g) > 0 else line.reverse(), at, forbidden)
             covered = near.buffer(-(g.r + op.leave_side_mm + SLACK))
             part = g.part_above(h - op.leave_floor_mm).buffer(op.leave_side_mm)
             stays = covered.difference(part)
-            g.not_reached(g.alone(stays.intersection(upright.buffer(g.r)) if leaning else stays, h), part, h, "warning")
+            if leaning:             # a corner it has gone by; where it has not, beside a sloped face, the ball that comes after may fit
+                stays = stays.intersection(unary_union([upright.buffer(g.r), *(line.buffer(g.r + 0.2) for line in lines)]))
+            g.not_reached(g.alone(stays, h), part, h, "warning")
             if h == z:
                 deeper = near
 
