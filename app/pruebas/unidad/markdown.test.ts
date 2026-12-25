@@ -43,6 +43,12 @@ test('a product between brackets keeps its signs, and names in any alphabet keep
   assert.equal(one('*(a note)* and (*b*) and **(c)**(d)'), '<em>(a note)</em> and (<em>b</em>) and <strong>(c)</strong>(d)')
 })
 
+test('a backslash goes only in front of a sign of the format: formulas and commands stay as they were written', () => {
+  assert.equal(one('\\*no\\* 1\\. a\\_b \\$5 \\\\'), '*no* 1. a_b $5 \\')
+  for (const t of ['$ m = 1{,}2 \\, \\text{kg} $', '$$ \\sigma_{b} = \\frac{6 \\cdot M}{b h^2} $$', 'find . -name x -exec rm {} \\;', '{\\"a\\": 1}', '5\\!'])
+    assert.equal(one(t), t, t)
+})
+
 test('the numbers of a list are the ones that were written, unless they are repeated', () => {
   assert.deepEqual(read('2. knee\n5. hip\n7. neck'), ['ol2,5,7(knee | hip | neck)'])
   assert.deepEqual(read('1. a\n1. b\n1. c'), ['ol1(a | b | c)'])

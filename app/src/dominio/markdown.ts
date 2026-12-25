@@ -28,6 +28,9 @@ const KIND: Record<string, 'strong' | 'em' | 'strike'> = { '**': 'strong', __: '
 const word = (c: string | undefined): boolean => c !== undefined && /[A-Za-z0-9]/.test(c)
 /** For `_`, any alphabet: it is only part of names. For `*` that would leave `这是**重点**文字` as written. */
 const letter = (c: string | undefined): boolean => c !== undefined && /[\p{L}\p{N}]/u.test(c)
+/** What loses the backslash in front: the signs of the format, and `$ % &`. Not the rest: `1.2 \, \text{kg}` would gain a comma, and
+    `find … {} \;` would no longer work. */
+const ESCAPED = /[\\`*_[\]()#+\-.|~<>$%&]/
 const space = (c: string | undefined): boolean => c === undefined || /\s/.test(c)
 const LINK = /\[([^[\]\n]*)\]\(([^()\s]+)\)/y
 const ADDRESS = /https?:\/\/[^\s<>"'`|*)\]]+/y
@@ -87,7 +90,7 @@ function readInline(text: string): Inline[] {
   let i = 0
   while (i < text.length) {
     const c = text[i]!
-    if (c === '\\' && i + 1 < text.length && /[!-/:-@[-`{-~]/.test(text[i + 1]!)) {
+    if (c === '\\' && ESCAPED.test(text[i + 1] ?? '')) {
       put(out(), text[i + 1]!)
       i += 2
     } else if (c === '`') {
