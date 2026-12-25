@@ -192,11 +192,10 @@ class Biped(unittest.TestCase):
 
     def test_no_wire_goes_through_a_motor(self):
         """Nor touches one, but for the phases, which end in its connector."""
-        for c in self.design["components"]:
-            part = self.parts[c["part"]]
-            if part["kind"] != "motor":
-                continue
-            for s in (s for s in part["shapes"] if s["kind"] == "cylinder"):
+        motors = [c for c in self.design["components"] if self.parts[c["part"]]["kind"] == "motor"]
+        self.assertEqual(len(motors), 10)
+        for c in motors:
+            for s in (s for s in self.parts[c["part"]]["shapes"] if s["kind"] == "cylinder"):
                 self.assertEqual([abs(x) for x in s["axis"]], [0, 0, 1])
                 for w, p in self.wires.values():
                     if c["id"] in (w["from"].split(":")[0], w["to"].split(":")[0]):
