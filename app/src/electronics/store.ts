@@ -20,6 +20,10 @@ export const VIEWS = ['wiring', 'schematic', 'thermal', 'firmware'] as const
 export type View = (typeof VIEWS)[number]
 export type ReadyView = 'wiring' | 'schematic'
 
+/** The sections of the column on the right, each one behind its title. */
+export const SECTIONS = ['layers', 'look', 'findings', 'dangers', 'never', 'boards', 'about'] as const
+export type Section = (typeof SECTIONS)[number]
+
 export const GHOST = { min: 0.05, max: 0.25, start: 0.12 } as const
 
 export interface OpenDesign {
@@ -64,6 +68,8 @@ export interface ElectronicsState {
   finding: number | null
   /** The board the schematic shows with its neighbours and what is inside it; null, all of them. */
   focus: string | null
+  /** What is open in the column: its sections, and the findings by their place in the list. */
+  unfolded: { sections: ReadonlySet<Section>; findings: ReadonlySet<number> }
   /** What is not seen: functions and voltages (null: not known). */
   hidden: { functions: ReadonlySet<Function>; voltages: ReadonlySet<number | null> }
   mechanics: boolean
@@ -85,9 +91,11 @@ export const say = (x: Text): string => x[idioma()]
 export const sameDesign = (a: DesignRef, b: DesignRef): boolean => a.source === b.source && a.id === b.id
 
 const NONE = { functions: new Set<Function>(), voltages: new Set<number | null>() } as const
+const UNFOLDED: ElectronicsState['unfolded'] = { sections: new Set(['layers', 'look']), findings: new Set() }
+const flip = <T>(all: ReadonlySet<T>, x: T): ReadonlySet<T> => { const next = new Set(all); if (!next.delete(x)) next.add(x); return next }
 const quiet = (rules: boolean): ElectronicsState => ({
   open: false, rules, view: 'wiring', can: null, cannot: null, running: null, failure: null, list: null, listTrouble: null, compared: false, design: null, reading: false, choosing: false, selection: null, notHere: null, related: null, finding: null, focus: null,
-  hidden: NONE, mechanics: true, ghost: GHOST.start, explode: 0, flow: false, byFunction: false, from: { view: 'iso', n: 0 }, pointed: 0, zoom: 1,
+  unfolded: UNFOLDED, hidden: NONE, mechanics: true, ghost: GHOST.start, explode: 0, flow: false, byFunction: false, from: { view: 'iso', n: 0 }, pointed: 0, zoom: 1,
 })
 
 /** The file of the design it was opened from is no longer that one. Null: it is not known. */
@@ -285,7 +293,9 @@ export class Electronics {
     const selection = again && this.state.selection && exists(found, this.state.selection) ? this.state.selection : null
     this.put({
       reading: false, choosing: this.elsewhere, failure: null, notHere: null, compared: false, design: { ref, turn, sha256, index: found }, selection, related: related(found, selection), finding: null,
-      focus: again && this.state.focus !== null && found.components.has(this.state.focus) ? this.state.focus : null, ...(again ? {} : { hidden: NONE, explode: 0, zoom: 1 }),
+      focus: again && this.state.focus !== null && found.components.has(this.state.focus) ? this.state.focus : null,
+      // The findings are open by their place in the list, where there may now be another one.
+      unfolded: again ? { ...this.state.unfolded, findings: UNFOLDED.findings } : UNFOLDED, ...(again ? {} : { hidden: NONE, explode: 0, zoom: 1 }),
     })
     this.findWanted()
     void this.readList()
@@ -367,9 +377,22 @@ export class Electronics {
   // ---------------------------------------------------------------- how it is looked at
 
   toggle(what: { fn: Function } | { volts: number | null }): void {
-    const flip = <T>(all: ReadonlySet<T>, x: T): ReadonlySet<T> => { const next = new Set(all); if (!next.delete(x)) next.add(x); return next }
     const { functions, voltages } = this.state.hidden
     this.put({ hidden: 'fn' in what ? { functions: flip(functions, what.fn), voltages } : { functions, voltages: flip(voltages, what.volts) } })
+  }
+
+  /** Opens a section of the column, or puts it away: that one and no other. */
+  fold(section: Section): void {
+    this.put({ unfolded: { ...this.state.unfolded, sections: flip(this.state.unfolded.sections, section) } })
+  }
+
+  /** Something leads to it: if it is already open, it stays so. */
+  unfold(section: Section): void {
+    if (!this.state.unfolded.sections.has(section)) this.fold(section)
+  }
+
+  foldFinding(finding: number): void {
+    this.put({ unfolded: { ...this.state.unfolded, findings: flip(this.state.unfolded.findings, finding) } })
   }
 
   showAll(): void {

@@ -38,6 +38,7 @@ for (const { lang, theme, width, height } of CASES) {
         await page.screenshot({ path: `${out}/${what}_${tail}.png` })
       }
       const hace = (x: string) => page.locator(`[data-hace="${x}"]`)
+      const title = (section: string) => page.locator(`[data-section="${section}"] [data-hace="electronics-section"]`)
       const scroll = (to: string) => page.locator(to).first().evaluate((el) => el.scrollIntoView({ block: 'start' }))
       try {
         await trasPrimeraImagen(page)
@@ -47,6 +48,9 @@ for (const { lang, theme, width, height } of CASES) {
         await hace('electronics-open-example').click()
         await expect(page.locator('[data-wiring="ready"]')).toBeVisible({ timeout: 90_000 })
         await photo('02_wiring')
+        // The column alone: what is seen of it on opening, and with a pin chosen.
+        const column = page.locator('.electronics-panel')
+        await column.screenshot({ path: `${out}/02c_column_closed_${tail}.png` })
         await hace('electronics-assumed').click()
         await photo('02b_band_open')
         await hace('electronics-assumed').click()
@@ -83,6 +87,7 @@ for (const { lang, theme, width, height } of CASES) {
         await page.locator('[data-view="wiring"]').first().click()
         await dormir(400)
         await photo('09_wiring_pin')
+        await column.screenshot({ path: `${out}/02d_column_pin_${tail}.png` })
         // A build without the rules (src/electronics/rules.ts) has nothing of theirs to go to.
         if (await hace('electronics-to-dangers').count() > 0) {
           await hace('electronics-to-dangers').click()
@@ -90,7 +95,9 @@ for (const { lang, theme, width, height } of CASES) {
         }
         if (await hace('electronics-to-findings').count() > 0) await hace('electronics-to-findings').click()
         await photo('10_findings')
-        // The whole column, in a window as tall as it takes.
+        // The whole column with all of it open, in a window as tall as it takes.
+        for (const section of ['findings', 'dangers', 'never', 'boards', 'about']) if (await title(section).count() > 0 && await title(section).getAttribute('aria-expanded') === 'false') await title(section).click()
+        for (const b of await hace('electronics-finding').all()) await b.click()
         await page.setViewportSize({ width, height: 5400 })
         await page.locator('.electronics-panel .panel__cuerpo').evaluate((el) => el.scrollTo(0, 0))
         await photo('10b_column')

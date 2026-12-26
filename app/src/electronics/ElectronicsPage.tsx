@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react'
+import { flushSync } from 'react-dom'
 import { Luego } from '../componentes/Apagado.tsx'
 import { Ficha, IconElectronics, IconoCerrar, IconoCodigo, IconoCubo, IconoAviso, IconoRotulo, IconoVolver, IconSchematic, IconThermal } from '../componentes/iconos.tsx'
 import { t } from '../idioma/idioma.ts'
@@ -11,7 +12,7 @@ import { Said } from './Said.tsx'
 import { SchematicView } from './SchematicView.tsx'
 import { SidePanel } from './SidePanel.tsx'
 import { Start } from './Start.tsx'
-import { VIEWS, type Electronics, type ElectronicsState, type OpenDesign } from './store.ts'
+import { VIEWS, type Electronics, type ElectronicsState, type OpenDesign, type Section } from './store.ts'
 import type { Check, Level } from './types.ts'
 import { WiringView } from './WiringView.tsx'
 
@@ -81,7 +82,7 @@ export function ElectronicsPage({ store, state, assembly, loading }: {
         )}
       </header>
       <Bars store={store} state={state} note={view === 'wiring' ? note : null} />
-      {design && !showsStart && <OnPaper state={state} design={design} />}
+      {design && !showsStart && <OnPaper store={store} state={state} design={design} />}
       <div ref={body} className="electronics__body" tabIndex={-1} role="group" aria-describedby={opened?.check === null && !showsStart ? 'electronics-nobody' : undefined} aria-label={showsStart ? t(state.rules ? 'electronics.start.title' : 'electronics.start.title.noRules') : t(`electronics.view.${view}`)}>
         {showsStart || design === null ? <Start store={store} state={state} /> : (
           <>
@@ -125,7 +126,7 @@ function Bars({ store, state, note }: { store: Electronics; state: ElectronicsSt
  * Always in sight, whatever is chosen: nobody has built it, in how much of it something is assumed, and what has been found in it; without
  * the rules (rules.ts), first of all, that nobody has checked it.
  */
-function OnPaper({ state, design }: { state: ElectronicsState; design: OpenDesign }): ReactElement {
+function OnPaper({ store, state, design }: { store: Electronics; state: ElectronicsState; design: OpenDesign }): ReactElement {
   const { opened } = design.index
   const { built, components } = opened.design
   const assumed = useMemo(() => assumedIn(components, opened.parts), [components, opened])
@@ -134,20 +135,22 @@ function OnPaper({ state, design }: { state: ElectronicsState; design: OpenDesig
   return (
     <div className="electronics-paper" data-built={built} data-view={state.view}>
       {opened.check === null && <p className="electronics-paper__first electronics-paper__nobody" id="electronics-nobody" data-nobody><b className="insignia insignia--falla"><IconoAviso />{t('electronics.nobody')}</b> {t('electronics.nobody.text')}</p>}
-      {opened.check !== null && <Testing check={opened.check} />}
+      {opened.check !== null && <Testing check={opened.check} store={store} />}
       <p>
         {built ? t('electronics.built') : <><b className="insignia insignia--mirar">{t('electronics.unbuilt')}</b> {t('electronics.unbuilt.text')}</>}
         {assumed.length > 0 && <> <span id={`${id}n`}>{t('electronics.assumed.count', { n: assumed.length })}</span> <button type="button" className="boton boton--texto boton--peq" aria-expanded={which} aria-controls={id} aria-describedby={`${id}n`} onClick={() => setWhich(!which)} data-hace="electronics-assumed">{which ? t('electronics.assumed.hide') : t('electronics.assumed.which', { n: assumed.length })}</button></>}
       </p>
-      {opened.check !== null && <Found check={opened.check} />}
+      {opened.check !== null && <Found check={opened.check} store={store} />}
       {assumed.length > 0 && <ul id={id} hidden={!which} aria-label={t('electronics.assumed')} data-assumed>{assumedTexts(assumed).map((what) => <li key={what}>{what}</li>)}</ul>}
     </div>
   )
 }
 
-/** To the title that a button leads to, in the column: at its top, and with the keyboard on it. */
-function lead({ currentTarget: button }: { currentTarget: HTMLElement }): void {
-  const title = document.getElementById(button.getAttribute('aria-controls')!)
+/** To a section of the column: open, with its title at the top and the keyboard on it. */
+function lead(store: Electronics, section: Section): void {
+  // Painted before going there: put away, there is nothing under its title to go down by.
+  flushSync(() => store.unfold(section))
+  const title = document.getElementById(`electronics-${section}-title`)
   title?.scrollIntoView({ block: 'start' })
   title?.focus({ preventScroll: true })
 }
@@ -156,20 +159,20 @@ function lead({ currentTarget: button }: { currentTarget: HTMLElement }): void {
  * First of all, as without the rules: that they are in testing, and how many things that may hurt somebody nobody looks at. The list is in
  * the column, and in a low window it was under its edge, with nothing in sight that said that it was there.
  */
-function Testing({ check }: { check: Check }): ReactElement {
+function Testing({ check, store }: { check: Check; store: Electronics }): ReactElement {
   const n = dangersOf(check).length
   const id = useId()
   return (
     <p className="electronics-paper__first" data-testing>
       <b className="insignia insignia--mirar"><IconoAviso />{t('electronics.testing')}</b> {n === 0 ? t('electronics.testing.short') : (
-        <><span id={id}>{t('electronics.dangers', { n })}</span> <button type="button" className="boton boton--contorno boton--peq" aria-controls="electronics-dangers" aria-describedby={id} onClick={lead} data-hace="electronics-to-dangers">{t('electronics.dangers.see', { n })}</button></>
+        <><span id={id}>{t('electronics.dangers', { n })}</span> <button type="button" className="boton boton--contorno boton--peq" aria-controls="electronics-dangers" aria-describedby={id} onClick={() => lead(store, 'dangers')} data-hace="electronics-to-dangers">{t('electronics.dangers.see', { n })}</button></>
       )}
     </p>
   )
 }
 
 /** How much has been found, what has not been checked, and what the app does not look at. The last is the same of every design: in one figure with the other, the two said nothing. */
-function Found({ check: { findings, not_checked: never, checked } }: { check: Check }): ReactElement {
+function Found({ check: { findings, not_checked: never, checked }, store }: { check: Check; store: Electronics }): ReactElement {
   const count = (level: Level) => findings.filter((f) => f.level === level).length
   const [errors, warnings, unchecked] = [count('error'), count('warning'), count('info')]
   const failed = checked.length === 0 // the rules fell: one error, or none, would be read as all that is wrong
@@ -178,9 +181,7 @@ function Found({ check: { findings, not_checked: never, checked } }: { check: Ch
     findings.length === 0 && t('electronics.findings.nothing'), errors > 0 && t('electronics.findings.error', { n: errors }), warnings > 0 && t('electronics.findings.warning', { n: warnings }),
     unchecked > 0 && t('electronics.notChecked.count', { n: unchecked }), never.length > 0 && t(unchecked > 0 ? 'electronics.notChecked.never' : 'electronics.notChecked.never.alone', { n: never.length }),
   ].filter(Boolean).join(' · ')
-  // To what it counts: in a low window, what nobody looks at, which goes before, left it out of sight.
-  const title = findings.length > 0 ? 'electronics-found' : 'electronics-findings'
   return (
-    <button type="button" className={`boton boton--contorno boton--peq${failed || errors > 0 ? ' estado--falla' : ''}`} aria-controls={title} onClick={lead} data-hace="electronics-to-findings">{counts}</button>
+    <button type="button" className={`boton boton--contorno boton--peq${failed || errors > 0 ? ' estado--falla' : ''}`} aria-controls="electronics-findings" onClick={() => lead(store, 'findings')} data-hace="electronics-to-findings">{counts}</button>
   )
 }

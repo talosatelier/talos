@@ -1,5 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
-import { IconInfo, IconoAviso } from '../componentes/iconos.tsx'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { IconInfo, IconoAviso, IconoDerecha } from '../componentes/iconos.tsx'
 import { t } from '../idioma/idioma.ts'
 import { Card, Swatch } from './Card.tsx'
 import { dangersOf } from './facts.ts'
@@ -8,7 +8,7 @@ import { functionName, say, selectionName, voltageName, written } from './names.
 import { cutAt } from './quoted.ts'
 import { partOf } from './related.ts'
 import { Said } from './Said.tsx'
-import { GHOST, type Electronics, type ElectronicsState } from './store.ts'
+import { GHOST, type Electronics, type ElectronicsState, type Section as SectionName } from './store.ts'
 import { FUNCTIONS } from './three/colours.ts'
 import type { Check, Finding, Level, Selection } from './types.ts'
 
@@ -21,19 +21,27 @@ export function SidePanel({ store, state }: { store: Electronics; state: Electro
   const { check, design } = x.opened
   const { selection } = state
   const body = useRef<HTMLDivElement>(null)
-  // What is chosen says who it is at the top. Not from the findings: one goes through them one by one, and they stay where they are.
+  // What is chosen says who it is: the column goes to its top and, if the title of the card is still not seen whole, down to it and no more.
+  // Not from the findings: one goes through them one by one, and they stay where they are.
   useLayoutEffect(() => {
-    if (selection && !document.activeElement?.closest('#electronics-findings')) body.current?.scrollTo(0, 0)
+    if (!selection || document.activeElement?.closest('#electronics-findings')) return
+    body.current?.scrollTo(0, 0)
+    body.current?.querySelector('[data-card] h2')?.scrollIntoView({ block: 'nearest' })
   }, [selection])
+  // What had the keyboard has been put away: it goes to what brings it back.
+  useLayoutEffect(() => {
+    const away = document.activeElement?.closest('[data-folds][hidden]')
+    if (away) document.querySelector<HTMLElement>(`[aria-controls="${away.id}"]`)?.focus({ preventScroll: true })
+  }, [state.unfolded])
+  // With their keys: from one view to another they change places, and nothing that was open in the card is lost.
+  const card = <Card key="card" store={store} state={state} />
+  const layers = <Layers key="layers" store={store} state={state} />
   return (
     <aside className="panel panel--derecha electronics-panel" aria-label={t(check === null ? 'electronics.panel.noRules' : 'electronics.panel')}>
       <div ref={body} className="panel__cuerpo seleccionable">
-        <Card store={store} state={state} />
-        <Layers store={store} state={state} />
-        {state.view === 'wiring' && <Look store={store} state={state} />}
+        {state.view === 'wiring' ? [layers, <Look key="look" store={store} state={state} />, card] : [card, layers]}
         {check !== null && <Findings check={check} store={store} state={state} />}
-        <section className="seccion" aria-label={t('electronics.boards')}>
-          <div className="seccion__cabecera"><h2 className="rotulo-gris">{t('electronics.boards')} <span className="rotulo-gris__cuenta">{design.components.length}</span></h2></div>
+        <Section store={store} state={state} name="boards" title={t('electronics.boards')} count={design.components.length}>
           <div className="lista electronics-list">
             {design.components.map((c) => {
               const chosen = state.selection?.kind === 'component' && state.selection.id === c.id
@@ -44,43 +52,78 @@ export function SidePanel({ store, state }: { store: Electronics; state: Electro
               )
             })}
           </div>
-        </section>
-        <section className="seccion" aria-label={t('electronics.about')}>
-          <div className="seccion__cabecera"><h2 className="rotulo-gris">{t('electronics.about')}</h2></div>
+        </Section>
+        <Section store={store} state={state} name="about" title={t('electronics.about')}>
           <p className="parrafo" data-description><Said text={written(design.description)} /></p>
-        </section>
+        </Section>
       </div>
     </aside>
   )
 }
 
-/** What has been found and what nobody has looked at, one beside the other. */
+/** A section of the column behind its title. Put away it stays on the page, hidden: what was opened in it is as it was left. */
+function Section({ store, state, name, title, count, mark, action, children }: {
+  store: Electronics; state: ElectronicsState; name: SectionName; title: string; count?: number
+  /** What is said in the title also with the section put away. */
+  mark?: ReactNode
+  /** What can be done with it, beside the title and in sight also when it is put away. */
+  action?: ReactNode
+  children: ReactNode
+}): ReactElement {
+  const open = state.unfolded.sections.has(name)
+  const id = `electronics-${name}`
+  return (
+    <section className="seccion" id={id} aria-label={title} data-section={name}>
+      <div className="seccion__cabecera">
+        <h2 className="electronics-title">
+          <button type="button" className="rotulo-gris rotulo-gris--boton" id={`${id}-title`} aria-expanded={open} aria-controls={`${id}-body`} onClick={() => store.fold(name)} data-hace="electronics-section">
+            <IconoDerecha /><span>{title}{count !== undefined && <> <span className="rotulo-gris__cuenta">{count}</span></>}</span>{mark && <> {mark}</>}
+          </button>
+        </h2>
+        {action}
+      </div>
+      <div id={`${id}-body`} hidden={!open} data-folds>{children}</div>
+    </section>
+  )
+}
+
+/** What has been found and what nobody has looked at, one beside the other: three sections. */
 function Findings({ check, store, state }: { check: Check; store: Electronics; state: ElectronicsState }): ReactElement {
   const harm = dangersOf(check)
+  const count = (level: Level) => check.findings.filter((f) => f.level === level).length
+  const [errors, warnings] = [count('error'), count('warning')]
+  const failed = check.checked.length === 0
+  // In words in the title, which is all that is seen of them when they are put away.
+  const mark = (failed || errors + warnings > 0) && (
+    <>
+      {(failed || errors > 0) && <span className="insignia insignia--falla"><IconoAviso />{failed ? t('electronics.findings.failed') : t('electronics.findings.error', { n: errors })}</span>}
+      {!failed && warnings > 0 && <> <span className="insignia insignia--mirar"><IconoAviso />{t('electronics.findings.warning', { n: warnings })}</span></>}
+    </>
+  )
   return (
-    <section className="seccion" id="electronics-findings" tabIndex={-1} aria-label={t('electronics.findings')}>
-      <div className="seccion__cabecera"><h2 className="rotulo-gris">{t('electronics.findings')} <span className="rotulo-gris__cuenta">{check.findings.length}</span></h2></div>
-      {/* Whatever they find: nobody has tried these rules on a robot. */}
-      <p className="electronics-testing" data-testing-text>{t('electronics.testing.text')}</p>
-      {/* Beside what is found, with nothing to unfold: it is where somebody may get hurt, and it is not in the findings. */}
+    <>
+      <Section store={store} state={state} name="findings" title={t('electronics.findings')} count={check.findings.length} mark={mark}>
+        {/* Whatever they find: nobody has tried these rules on a robot. */}
+        <p className="electronics-testing" data-testing-text>{t('electronics.testing.text')}</p>
+        {check.findings.length === 0 ? <p className="parrafo">{t(failed ? 'electronics.findings.failed' : 'electronics.findings.none')}</p> : (
+          <>
+            <h3 className="rotulo-gris" id="electronics-found">{t(failed ? 'electronics.findings.failed' : 'electronics.findings.found')}</h3>
+            <ul className="electronics-findings" aria-labelledby="electronics-found">{check.findings.map((f, i) => ({ f, i })).sort((a, b) => LEVELS.indexOf(a.f.level) - LEVELS.indexOf(b.f.level)).map(({ f, i }) => <FindingRow key={`${state.design!.turn}:${i}`} f={f} i={i} store={store} state={state} />)}</ul>
+          </>
+        )}
+      </Section>
+      {/* Its own title: it is where somebody may get hurt, and it is not in the findings. */}
       {harm.length > 0 && (
-        <>
-          <h3 className="rotulo-gris" id="electronics-dangers" tabIndex={-1}>{t('electronics.notChecked.danger')}</h3>
-          <ul className="lista-puntos electronics-dangers" aria-labelledby="electronics-dangers" data-dangers>{harm.map((text, i) => <li key={i}><Long text={written(text)} /></li>)}</ul>
-        </>
+        <Section store={store} state={state} name="dangers" title={t('electronics.notChecked.danger')} count={harm.length}>
+          <ul className="lista-puntos electronics-dangers" aria-labelledby="electronics-dangers-title" data-dangers>{harm.map((text, i) => <li key={i}><Long text={written(text)} /></li>)}</ul>
+        </Section>
       )}
-      {check.findings.length === 0 ? <p className="parrafo">{t(check.checked.length === 0 ? 'electronics.findings.failed' : 'electronics.findings.none')}</p> : (
-        <>
-          {/* Its own title: without it, the first one read as one more of those above. */}
-          <h3 className="rotulo-gris" id="electronics-found" tabIndex={-1}>{t(check.checked.length === 0 ? 'electronics.findings.failed' : 'electronics.findings.found')}</h3>
-          <ul className="electronics-findings" aria-labelledby="electronics-found">{check.findings.map((f, i) => ({ f, i })).sort((a, b) => LEVELS.indexOf(a.f.level) - LEVELS.indexOf(b.f.level)).map(({ f, i }) => <FindingRow key={i} f={f} i={i} store={store} state={state} />)}</ul>
-        </>
-      )}
-      {/* Always in sight: «nothing found» is not «it works». */}
-      <h3 className="rotulo-gris">{t('electronics.notChecked')} <span className="rotulo-gris__cuenta">{check.not_checked.length}</span></h3>
-      <ul className="lista-puntos" data-not-checked>{check.not_checked.map((n, i) => <li key={i}><Long text={written(n)} /></li>)}</ul>
-      <p className="parrafo texto-mini">{check.checked.length === 0 ? t('electronics.notChecked.nothing') : t('electronics.notChecked.checked', { n: check.checked.length })}</p>
-    </section>
+      {/* Always there, with how many they are: «nothing found» is not «it works». */}
+      <Section store={store} state={state} name="never" title={t('electronics.notChecked')} count={check.not_checked.length}>
+        <ul className="lista-puntos" data-not-checked>{check.not_checked.map((n, i) => <li key={i}><Long text={written(n)} /></li>)}</ul>
+        <p className="parrafo texto-mini">{failed ? t('electronics.notChecked.nothing') : t('electronics.notChecked.checked', { n: check.checked.length })}</p>
+      </Section>
+    </>
   )
 }
 
@@ -96,23 +139,33 @@ function Long({ text }: { text: string }): ReactElement {
 
 /** The places a finding names one by one; the rest are lit with the button of all of them. */
 const PLACES = 4
+/** What is written of a finding in its line: more than fits in any width of the column, where the style cuts it. */
+const LINE = 160
 /** A rule this page knows nothing about is shown just the same: with its text, and by its level. */
 function FindingRow({ f, i, store, state }: { f: Finding; i: number; store: Electronics; state: ElectronicsState }): ReactElement {
   const x = state.design!.index
   const [all, setAll] = useState(false)
   const lit = state.finding === i
+  const open = state.unfolded.findings.has(i)
+  const [body, text] = [`electronics-finding-${i}`, written(f.text)]
   const places = all || f.at.length <= PLACES + 1 ? f.at : f.at.slice(0, PLACES)
   return (
     <li className="electronics-finding" data-finding={f.code} data-level={f.level} data-lit={lit || undefined}>
-      <span className={`insignia insignia--${TONE[f.level]}`}>{f.level === 'info' ? <IconInfo /> : <IconoAviso />}{t(`electronics.findings.level.${f.level}`)}</span>
-      <p className="electronics-finding__text"><Long text={written(f.text)} /></p>
-      {f.at.length > 0 && (
-        <div className="electronics-finding__at" role="group" aria-label={t('electronics.findings.see')}>
-          {f.at.length > 1 && <button type="button" className="boton boton--contorno boton--peq electronics-finding__all" aria-pressed={lit} onClick={() => store.light(i)} data-hace="electronics-light">{t('electronics.findings.light', { n: f.at.length })}</button>}
-          {places.map((s) => <button key={`${s.kind}:${s.id}`} type="button" className="boton boton--contorno boton--peq" aria-pressed={sameAs(s, state.selection)} onClick={() => store.point(s)} data-hace="electronics-point">{selectionName(x, s)}</button>)}
-          {places.length < f.at.length && <button type="button" className="boton boton--texto boton--peq" onClick={() => setAll(true)} data-hace="electronics-all-places">{t('electronics.findings.rest', { n: f.at.length - places.length })}</button>}
-        </div>
-      )}
+      <button type="button" className="linea-sim electronics-finding__line" aria-expanded={open} aria-controls={body} onClick={() => store.foldFinding(i)} data-hace="electronics-finding">
+        <span className="linea-sim__guia"><IconoDerecha className="icono--peq" /></span>
+        <span className={`insignia insignia--${TONE[f.level]}`}>{f.level === 'info' ? <IconInfo /> : <IconoAviso />}{t(`electronics.findings.level.${f.level}`)}</span>
+        {!open && <> <span className="linea-sim__texto"><Said text={text.length > LINE ? text.slice(0, cutAt(text, LINE)) : text} /></span></>}
+      </button>
+      <div id={body} hidden={!open} data-folds>
+        <p className="electronics-finding__text"><Long text={text} /></p>
+        {f.at.length > 0 && (
+          <div className="electronics-finding__at" role="group" aria-label={t('electronics.findings.see')}>
+            {f.at.length > 1 && <button type="button" className="boton boton--contorno boton--peq electronics-finding__all" aria-pressed={lit} onClick={() => store.light(i)} data-hace="electronics-light">{t('electronics.findings.light', { n: f.at.length })}</button>}
+            {places.map((s) => <button key={`${s.kind}:${s.id}`} type="button" className="boton boton--contorno boton--peq" aria-pressed={sameAs(s, state.selection)} onClick={() => store.point(s)} data-hace="electronics-point">{selectionName(x, s)}</button>)}
+            {places.length < f.at.length && <button type="button" className="boton boton--texto boton--peq" onClick={() => setAll(true)} data-hace="electronics-all-places">{t('electronics.findings.rest', { n: f.at.length - places.length })}</button>}
+          </div>
+        )}
+      </div>
     </li>
   )
 }
@@ -132,18 +185,14 @@ function Layers({ store, state }: { store: Electronics; state: ElectronicsState 
   const some = hidden.functions.size + hidden.voltages.size > 0
   const wires = (n: number) => <span className="electronics-layer__n" title={t('electronics.layers.wires', { n })}>{n}</span>
   return (
-    <section className="seccion" aria-label={t('electronics.layers')}>
-      <div className="seccion__cabecera">
-        <h2 className="rotulo-gris">{t('electronics.layers')}</h2>
-        {some && <button type="button" className="boton boton--texto boton--peq seccion__accion" onClick={() => store.showAll()} data-hace="electronics-show-all">{t('electronics.layers.all')}</button>}
-      </div>
+    <Section store={store} state={state} name="layers" title={t('electronics.layers')} action={some && <button type="button" className="boton boton--texto boton--peq seccion__accion" onClick={() => store.showAll()} data-hace="electronics-show-all">{t('electronics.layers.all')}</button>}>
       <div className="electronics-layers" role="group" aria-label={t('electronics.layers.functions')}>
         {functions.map(([f, n]) => <button key={f} type="button" className="electronics-layer" aria-pressed={!hidden.functions.has(f)} onClick={() => store.toggle({ fn: f })} data-hace="electronics-layer" data-layer={f}><Swatch fn={f} />{functionName(f)}{wires(n)}</button>)}
       </div>
       <div className="electronics-layers electronics-layers--volts" role="group" aria-label={t('electronics.layers.voltages')}>
         {voltages.map(([v, n]) => <button key={String(v)} type="button" className="electronics-layer mono" aria-pressed={!hidden.voltages.has(v)} onClick={() => store.toggle({ volts: v })} data-hace="electronics-volts" data-layer={String(v)}>{voltageName(v, battery.has(v))}{wires(n)}</button>)}
       </div>
-    </section>
+    </Section>
   )
 }
 
@@ -157,8 +206,7 @@ function Look({ store, state }: { store: Electronics; state: ElectronicsState })
   )
   const check = (name: string, on: boolean, hace: string, change: (v: boolean) => void) => <label className="electronics-check"><input type="checkbox" checked={on} onChange={(e) => change(e.target.checked)} data-hace={hace} />{name}</label>
   return (
-    <section className="seccion" aria-label={t('electronics.look')}>
-      <div className="seccion__cabecera"><h2 className="rotulo-gris">{t('electronics.look')}</h2></div>
+    <Section store={store} state={state} name="look" title={t('electronics.look')}>
       <div className="electronics-look">
         {check(t('electronics.look.mechanics'), state.mechanics, 'electronics-mechanics', (mechanics) => store.set({ mechanics }))}
         {slider(t('electronics.look.ghost'), state.ghost, GHOST.min, GHOST.max, 'electronics-ghost', (ghost) => store.set({ ghost }), !state.mechanics)}
@@ -166,6 +214,6 @@ function Look({ store, state }: { store: Electronics; state: ElectronicsState })
         {check(t('electronics.look.byFunction'), state.byFunction, 'electronics-by-function', (byFunction) => store.set({ byFunction }))}
         {check(t('electronics.look.flow'), state.flow, 'electronics-flow', (flow) => store.set({ flow }))}
       </div>
-    </section>
+    </Section>
   )
 }

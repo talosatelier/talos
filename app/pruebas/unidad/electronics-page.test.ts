@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer, type ViteDevServer } from 'vite'
 import { index } from '../../src/electronics/related.ts'
 import { noticesOf } from '../../src/electronics/notices.ts'
-import { Electronics, type ElectronicsState } from '../../src/electronics/store.ts'
+import { Electronics, SECTIONS, type ElectronicsState } from '../../src/electronics/store.ts'
 import type { Opened, Part } from '../../src/electronics/types.ts'
 import { designOf, openedOf, partOf } from '../electronics-design.mjs'
 
@@ -55,6 +55,13 @@ function seen(s: string): string {
   }
   return out
 }
+/** Every section of the column open, and every finding: to look at what is in them. */
+const ALL_OPEN: Partial<ElectronicsState> = { unfolded: { sections: new Set(SECTIONS), findings: new Set(Array.from({ length: 20 }, (_, i) => i)) } }
+const column = (s: string): string => s.slice(s.indexOf('<aside'), s.indexOf('</aside>'))
+/** Each section of the column, in its order: its name, whether it is open and what its title says. The card is «card». */
+const sectionsOf = (s: string) => column(s).split('<section').slice(1).map((one) => ({
+  name: /^[^>]* data-section="([^"]+)"/.exec(one)?.[1] ?? 'card', open: /^[^>]* data-section=.*?<h2[^>]*><button[^>]*aria-expanded="true"/s.test(one), title: text(/^[^>]* data-section=.*?<h2[^>]*>(.*?)<\/h2>/s.exec(one)?.[1] ?? '').trim(),
+}))
 /** The row of the card of that name: its value, and what goes under it at the whole width. */
 function row(s: string, name: string): string {
   const [, value, under] = new RegExp(`<dt>${name}</dt><dd>(.*?)</dd>(?:<dd class="electronics-under">(.*?)</dd>)?`, 's').exec(s) ?? []
@@ -195,7 +202,7 @@ test('what the program writes between backticks is seen as code, in every place 
 
 test('what takes many words is not cut in the middle of what is code', () => {
   const long = `${'a'.repeat(410)} \`servo.max_voltage\` ${'b'.repeat(200)}`
-  const s = page(stateOf(openedOf({}, { not_checked: [{ en: long, es: long }] })))
+  const s = page(stateOf(openedOf({}, { not_checked: [{ en: long, es: long }] }), ALL_OPEN))
   assert.match(seen(s), /a{410}… /)
   assert.doesNotMatch(s, /`|servo\.max/)
 })
@@ -303,7 +310,7 @@ test('the rules say they are in testing, in the band that is always in sight and
     for (const [language, mark, says] of cases) {
       ponerIdioma(language)
       for (const check of [{ findings: [some] }, { findings: [] }, { findings: [], checked: [], wires: {} }]) {
-        const s = seen(page(stateOf(openedOf({}, check))))
+        const s = seen(page(stateOf(openedOf({}, check), ALL_OPEN)))
         const band = s.slice(s.indexOf('<div class="electronics-paper"'), s.indexOf('<div class="electronics__body"'))
         assert.ok(text(band).includes(`| ${mark} |`), text(band))
         const found = s.slice(s.indexOf('id="electronics-findings"'))
@@ -316,29 +323,30 @@ test('the rules say they are in testing, in the band that is always in sight and
   }
 })
 
-test('what may burn, break or not stop and nobody looks at is in sight with nothing to unfold, under that of the testing and before what is found', () => {
+test('what may burn, break or not stop and nobody looks at has a section of its own, after what is found, with its harms one by one', () => {
   const both = (en: string, es: string) => ({ en, es })
   const harm = Array.from({ length: 10 }, (_, i) => ({ ...both(`Long ${i}`, `Largo ${i}`), danger: both(`Harm ${i}`, `Daño ${i}`) }))
   const not_checked = [...harm, both('The noise', 'El ruido')]
-  const list = (s: string) => /<h3[^>]*>([^<]*)<\/h3><ul[^>]*data-dangers[^>]*>(.*?)<\/ul>/s.exec(s)
+  const list = (s: string) => /<section[^>]* data-section="dangers".*?<h2[^>]*>(.*?)<\/h2>.*?<ul[^>]*data-dangers[^>]*>(.*?)<\/ul>/s.exec(s)
   // Whatever they have found, and also with the rules fallen.
   const fell = { code: 'rules_failed', level: 'error' as const, text: both('It fell', 'Se ha caído'), at: [] }
   for (const check of [{ not_checked }, { not_checked, findings: [] }, { not_checked, findings: [], checked: [], wires: {} }, { not_checked, findings: [fell], checked: [], wires: {} }]) {
-    const s = seen(page(stateOf(openedOf({}, check))))
+    const s = seen(page(stateOf(openedOf({}, check), ALL_OPEN)))
     const [, title, its] = list(s)!
-    assert.equal(title, 'No lo mira nadie, y puede quemar, romper o no parar')
+    assert.equal(text(title!).trim(), '| No lo mira nadie, y puede quemar, romper o no parar | 10 |')
     assert.doesNotMatch(s, /<details/)
     assert.deepEqual(text(its!).split('|').map((x) => x.trim()).filter(Boolean), harm.map((x) => x.danger.es))
-    const at = [/data-testing-text/, /data-dangers/, /data-finding=|class="parrafo">|data-not-checked/].map((re) => s.slice(s.indexOf('id="electronics-findings"')).search(re))
+    const at = [/data-testing-text/, /data-finding=|class="parrafo">/, /data-dangers/, /data-not-checked/].map((re) => s.slice(s.indexOf('id="electronics-findings"')).search(re))
     assert.deepEqual([...at].sort((a, b) => a - b), at)
-    // What is found has its own title: it is not one more of these.
-    const titles = [...s.slice(s.indexOf('id="electronics-findings"')).matchAll(/<h3[^>]*>([^<]*)/g)].map((m) => m[1]!.trim())
-    assert.deepEqual(titles, [title, ...(/data-finding=/.test(s) ? ['checked' in check ? 'No se ha comprobado nada: la comprobación ha fallado' : 'Lo que encuentran las reglas'] : []), 'Lo que la app no mira en ningún diseño'])
+    // Neither is part of what is found: each one is a section, with its title.
+    assert.deepEqual(sectionsOf(s).map((x) => x.name).filter((x) => ['findings', 'dangers', 'never'].includes(x)), ['findings', 'dangers', 'never'])
+    const titles = [...column(s).matchAll(/<h3[^>]*>([^<]*)/g)].map((m) => m[1]!.trim())
+    assert.deepEqual(titles, /data-finding=/.test(s) ? ['checked' in check ? 'No se ha comprobado nada: la comprobación ha fallado' : 'Lo que encuentran las reglas'] : [])
     // The long list is the same as ever, with these too.
     assert.match(text(/data-not-checked[^>]*>(.*?)<\/ul>/s.exec(s)![1]!), /Largo 0.*Largo 9.*El ruido/s)
   }
   const none = page(stateOf(openedOf({}, { not_checked: [both('The noise', 'El ruido')] })))
-  assert.doesNotMatch(none, /data-dangers|puede quemar|pueden quemar|electronics-to-dangers/)
+  assert.doesNotMatch(none, /data-dangers|data-section="dangers"|puede quemar|pueden quemar|electronics-to-dangers/)
 })
 
 test('how many of those there are is said in the first line of the band, which is always in sight, with a button that leads to them', async () => {
@@ -364,18 +372,99 @@ test('how many of those there are is said in the first line of the band, which i
   } finally {
     ponerIdioma('es')
   }
-  // Where each button leads: to a title that is there, that takes the keyboard, and with its list under it. And what is heard of «Verlas» says of what.
+  // Where each button leads: to a section that is there, whose title takes the keyboard. And what is heard of «Verlas» says of what.
   const titleOf = (check: object, button: string): string => {
     const s = page(stateOf(openedOf({}, { not_checked: harm(2), ...check })))
     const its = new RegExp(`<button[^>]*aria-controls="([^"]+)"[^>]*data-hace="${button}"`).exec(s)![1]!
-    return new RegExp(`<(?:h3|section)[^>]* id="${its}" tabindex="-1"[^>]*>(?:<div class="seccion__cabecera"><h2[^>]*>)?([^<]*)`).exec(s)![1]!.trim()
+    return text(new RegExp(`<section[^>]* id="${its}"[^>]*><div class="seccion__cabecera"><h2[^>]*><button[^>]* id="${its}-title"[^>]*>(.*?)</button>`, 's').exec(s)![1]!).split('|').map((x) => x.trim()).filter(Boolean)[0]!
   }
-  for (const check of [{}, { findings: [] }, { findings: [fell], checked: [], wires: {} }]) assert.equal(titleOf(check, 'electronics-to-dangers'), 'No lo mira nadie, y puede quemar, romper o no parar')
-  assert.deepEqual([{}, { findings: [] }, { findings: [fell], checked: [], wires: {} }].map((check) => titleOf(check, 'electronics-to-findings')), ['Lo que encuentran las reglas', 'Avisos', 'No se ha comprobado nada: la comprobación ha fallado'])
+  for (const check of [{}, { findings: [] }, { findings: [fell], checked: [], wires: {} }]) {
+    assert.equal(titleOf(check, 'electronics-to-dangers'), 'No lo mira nadie, y puede quemar, romper o no parar')
+    assert.equal(titleOf(check, 'electronics-to-findings'), 'Avisos')
+  }
   const s = page(stateOf(openedOf({}, { not_checked: harm(2) })))
   const about = /<button[^>]*aria-describedby="([^"]+)"[^>]*data-hace="electronics-to-dangers"/.exec(s)![1]!
   assert.equal(new RegExp(`<span id="${about}">([^<]*)</span>`).exec(s)![1], 'Hay 2 cosas que pueden quemar, romper o no parar, y que nadie mira.')
-  assert.match(s, /<ul[^>]*aria-labelledby="electronics-dangers"[^>]*data-dangers/)
+  assert.match(s, /<ul[^>]*aria-labelledby="electronics-dangers-title"[^>]*data-dangers/)
+})
+
+test('on opening a design, of the column only the layers and how it looks are open; the rest is its title, with how many there are', () => {
+  const is = (x: Partial<ElectronicsState> = {}, rules = true) => sectionsOf(page(stateOf(openedOf(), x, rules)))
+  assert.deepEqual(is().map((x) => [x.name, x.open, x.title]), [
+    ['layers', true, '| Capas |'], ['look', true, '| Cómo se ve |'], ['card', false, ''], ['findings', false, '| Avisos | 3 | 1 error | 1 aviso |'], ['dangers', false, '| No lo mira nadie, y puede quemar, romper o no parar | 1 |'],
+    ['never', false, '| Lo que la app no mira en ningún diseño | 2 |'], ['boards', false, '| Placas y componentes | 12 |'], ['about', false, '| Este diseño |'],
+  ])
+  const s = column(seen(page(stateOf(openedOf()))))
+  assert.match(s, /data-hace="electronics-layer".*data-hace="electronics-ghost"/s)
+  assert.doesNotMatch(s, /data-testing-text|data-finding=|data-dangers|data-not-checked|data-component=|data-description/)
+  // In 3D the layers and how it looks go before the card, also with something chosen; in the schematic, the card goes first.
+  const pin = { selection: { kind: 'pin' as const, id: 'knee:CAN1.1' } }
+  const after = ['findings', 'dangers', 'never', 'boards', 'about']
+  for (const x of [{}, pin]) {
+    assert.deepEqual(is(x).map((y) => y.name), ['layers', 'look', 'card', ...after])
+    assert.deepEqual(is({ ...x, view: 'schematic' }).map((y) => y.name), ['card', 'layers', ...after])
+  }
+  // Without the rules there is none of the three.
+  assert.deepEqual(is({}, false).map((x) => x.name), ['layers', 'look', 'card', 'boards', 'about'])
+})
+
+test('each section opens and closes alone, and each title says whether it is open and what it opens', () => {
+  const state = stateOf(openedOf())
+  const store = new Electronics({} as never, null, true)
+  store.state = state
+  const open = () => sectionsOf(page(store.state)).filter((x) => x.open).map((x) => x.name)
+  for (const name of SECTIONS) {
+    const before = open()
+    store.fold(name)
+    assert.deepEqual(new Set(open()), new Set(before.includes(name) ? before.filter((x) => x !== name) : [...before, name]), name)
+    store.fold(name)
+    assert.deepEqual(open(), before, name)
+  }
+  const s = page(state)
+  assert.equal([...column(s).matchAll(/<button[^>]* id="([^"]+)-title"/g)].length, SECTIONS.length)
+  for (const [, id, body] of column(s).matchAll(/<button[^>]* id="([^"]+)-title"[^>]*aria-controls="([^"]+)"/g)) assert.match(s, new RegExp(`<div id="${body}"[^>]*>`), id)
+  // «Show all» of the layers is in sight also with them put away, and it is not in their title.
+  const hidden = { functions: new Set(['phase' as const]), voltages: new Set<number | null>() }
+  const folded = seen(page({ ...state, hidden, unfolded: { sections: new Set(), findings: new Set() } }))
+  assert.match(folded, /<\/button><\/h2><button[^>]*data-hace="electronics-show-all"/)
+  assert.doesNotMatch(folded, /data-hace="electronics-layer"/)
+})
+
+test('with all put away, how many errors and warnings there are, or that the check has failed, is said in the title of the findings, with its mark and its words', () => {
+  type F = Opened['check']['findings'][number]
+  const finding = (level: F['level'], code = 'x'): F => ({ code, level, text: { en: 'x', es: 'x' }, at: [] })
+  const title = (check: object) => { const s = page(stateOf(openedOf({}, check), { unfolded: { sections: new Set(), findings: new Set() } })); return /<button[^>]* id="electronics-findings-title".*?<\/button>/s.exec(s)![0] }
+  const marks = (s: string) => [...s.matchAll(/<span class="insignia insignia--(\w+)"><svg.*?<\/svg>(.*?)<\/span>/gs)].map((m) => [m[1], m[2]])
+  for (const [levels, says] of [
+    [['error'], [['falla', '1 error']]], [['warning'], [['mirar', '1 aviso']]], [['warning', 'error', 'info', 'error', 'warning'], [['falla', '2 errores'], ['mirar', '2 avisos']]], [['info', 'info'], []], [[], []],
+  ] as [F['level'][], string[][]][]) {
+    const s = title({ findings: levels.map((l) => finding(l)) })
+    assert.deepEqual(marks(s), says)
+    assert.equal(s.split('class="insignia').length - 1, says.length)
+  }
+  for (const findings of [[], [finding('error', 'rules_failed')], [finding('error', 'rules_failed'), finding('warning')]]) {
+    const s = title({ findings, checked: [], wires: {} })
+    assert.deepEqual(marks(s), [['falla', 'No se ha comprobado nada: la comprobación ha fallado']])
+  }
+})
+
+test('each finding is one line, with its mark and how it begins; open, all that there is of it, and its beginning is not said twice', () => {
+  const long = `Empieza así y sigue. ${'Mira `servo.max_voltage` antes de nada. '.repeat(60)}`
+  const at = openedOf().design.wires.map((w) => ({ kind: 'wire' as const, id: w.id }))
+  const o = openedOf({}, { findings: [{ code: 'not_looked_at', level: 'warning', text: { en: long, es: long }, at }, { code: 'x', level: 'info', text: { en: 'Short', es: 'Corto' }, at: [] }] })
+  const rows = (open: number[]) => [...seen(page(stateOf(o, { unfolded: { sections: new Set(['findings'] as const), findings: new Set(open) } }))).matchAll(/<li class="electronics-finding".*?<\/li>/gs)].map((m) => m[0])
+  const [closed, short] = rows([])
+  assert.match(closed!, /<button[^>]*aria-expanded="false"[^>]*data-hace="electronics-finding"/)
+  assert.match(text(closed!), /^ \| Aviso \| Empieza así y sigue\. Mira \| servo\.max_voltage \| /)
+  assert.ok(text(closed!).length < 260, 'two thousand letters are not the name of a button')
+  assert.doesNotMatch(closed!, /`|electronics-light|electronics-point|electronics-whole-text/)
+  assert.equal(text(short!), ' | Para saber | Corto | ')
+  const [open, other] = rows([0])
+  assert.equal(other, short, 'the other one stays as it was')
+  assert.match(open!, /<button[^>]*aria-expanded="true"[^>]*data-hace="electronics-finding"/)
+  assert.equal(open!.split('Empieza así').length, 2)
+  assert.match(text(open!), new RegExp(`Ver entero \\| Iluminar los ${at.length} \\| .*y ${at.length - 4} más`))
+  assert.equal(rows([0, 1]).filter((r) => /aria-expanded="true"/.test(r)).length, 2, 'several may be open')
 })
 
 test('without the rules, it is always said that nobody has checked the design, and nothing that they say is anywhere, nor anything that looks like a «right»', async () => {

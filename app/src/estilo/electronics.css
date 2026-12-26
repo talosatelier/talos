@@ -170,15 +170,24 @@
 .electronics-slider { display: grid; grid-template-columns: minmax(0, 1fr) 7rem 2.75rem; align-items: center; gap: var(--esp-2); }
 .electronics-slider .deslizador { width: 100%; margin: 0; }
 .electronics-slider output { text-align: right; color: var(--tinta-3); }
-#electronics-findings { outline: none; }
-/* What a button of the band leads to is not left against the edge of the column. */
-#electronics-dangers, #electronics-found { scroll-margin-top: var(--esp-2); }
+/* The title of a section is the whole row, and what it takes to open it. What a button of the band leads to is not left against the edge. */
+.electronics-title { flex: 1 1 auto; min-width: 0; margin: 0; }
+.electronics-title > button { flex-wrap: wrap; align-items: flex-start; align-content: center; gap: var(--esp-05) var(--esp-15); width: 100%; min-height: var(--alto-fila); margin: 0; padding: var(--esp-05) 0 var(--esp-1); border-radius: var(--radio-fila); scroll-margin-top: var(--esp-2); }
+.electronics-title > button > span:first-of-type { flex: 0 1 auto; max-width: calc(100% - 0.625rem - var(--esp-15)); }
+.electronics-title > button > .icono { margin-top: 0.125rem; }
+.electronics-title .insignia { flex-shrink: 1; min-width: 0; letter-spacing: 0; text-transform: none; white-space: normal; line-height: 1.25; text-align: left; }
+.electronics-title .insignia--falla { color: color-mix(in srgb, var(--falla) 88%, var(--tinta)); }  /* AA, as above */
+/* Only the point of the title turns when it is opened. */
+.electronics-title > button[aria-expanded] .insignia .icono { flex: 0 0 auto; transform: none; }
+.electronics-panel [data-section] + [data-section] { padding-top: var(--esp-2); }
 .electronics-testing { margin: 0 0 var(--esp-2); padding: var(--esp-15) var(--esp-2); border-radius: var(--radio-control); background: var(--fondo-mirar); color: var(--tinta-2); font-size: var(--letra-peq); line-height: var(--interlineado-peq); }
 .electronics-dangers { margin: 0 0 var(--esp-3); color: var(--tinta); }
 .electronics-findings { margin: 0 0 var(--esp-2); padding: 0; list-style: none; }
-.electronics-finding { padding: var(--esp-2) 0; border-bottom: 1px solid var(--raya-tabla); font-size: var(--letra-peq); line-height: var(--interlineado-peq); }
+.electronics-finding { padding: var(--esp-05) 0; border-bottom: 1px solid var(--raya-tabla); font-size: var(--letra-peq); line-height: var(--interlineado-peq); }
 .electronics-finding[data-lit] { box-shadow: inset 2px 0 0 var(--acento); padding-left: var(--esp-2); }
 .electronics-finding__at .boton[aria-pressed="true"] { background: var(--acento-relleno); border-color: var(--acento); }
+.electronics-finding__line { align-items: center; padding-left: 0; padding-right: 0; color: inherit; font: inherit; cursor: pointer; }
+.electronics-finding__line .insignia { margin-right: var(--esp-05); }
 .electronics-finding__text { margin: var(--esp-1) 0; overflow-wrap: anywhere; }
 .electronics-finding__at { display: flex; flex-wrap: wrap; gap: var(--esp-1); }
 .electronics-finding__at .boton { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

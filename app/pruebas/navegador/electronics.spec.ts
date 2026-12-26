@@ -29,10 +29,33 @@ const tab = (page: Page, v: string) => page.locator(`.electronics__head [data-vi
 const block = (page: Page, id: string) => page.locator(`.schematic .electronics-block:first-child [data-block="${id}"]`)
 const lit = (page: Page) => page.evaluate(() => (window as any).__wiringViewer.state().lit as { components: number; wires: number; pins: number })
 
+const title = (page: Page, section: string) => page.locator(`[data-section="${section}"] [data-hace="electronics-section"]`)
+/** As a person would: what is put away is opened by its title. */
+async function unfold(page: Page, section: string): Promise<void> {
+  if (await title(page, section).getAttribute('aria-expanded') === 'false') await title(page, section).click()
+  await expect(title(page, section)).toHaveAttribute('aria-expanded', 'true')
+}
+async function unfoldFinding(page: Page, code: string): Promise<void> {
+  await unfold(page, 'findings')
+  const line = page.locator(`[data-finding="${code}"] [data-hace="electronics-finding"]`)
+  if (await line.getAttribute('aria-expanded') === 'false') await line.click()
+  await expect(line).toHaveAttribute('aria-expanded', 'true')
+}
+/** A board, from the list of them. */
+async function choose(page: Page, id: string): Promise<void> {
+  await unfold(page, 'boards')
+  await page.locator(`[data-component="${id}"]`).click()
+}
+/** How far down the column is. */
+const down = (page: Page) => page.locator('.electronics-panel .panel__cuerpo').evaluate((el) => el.scrollTop)
+
 /** The wire «bat_plus», chosen from the panel: from what is found about it or, without the rules, by its battery and its line. */
 async function toWire(page: Page): Promise<void> {
-  if (RULES) return page.locator('[data-finding="too_much_current"] [data-hace="electronics-point"]').click()
-  await page.locator('[data-component="battery"]').click()
+  if (RULES) {
+    await unfoldFinding(page, 'too_much_current')
+    return page.locator('[data-finding="too_much_current"] [data-hace="electronics-point"]').click()
+  }
+  await choose(page, 'battery')
   for (const to of ['net:bat', 'wire:bat_plus']) await card(page).locator(`[data-to="${to}"]`).first().click()
 }
 
@@ -70,29 +93,46 @@ test('the first time: what it is for, the example said to be one, how to have on
   }
 })
 
-/** What has been found, from the band: beside it, what nobody looks at. */
+/** What has been found and what nobody looks at, from the band: each button opens its section and leads to its title. */
 async function toFindings(page: Page): Promise<void> {
-  // In a low window, what nobody looks at does not leave what has been pressed out of sight.
   const whole = page.viewportSize()!
   await page.setViewportSize({ width: 1280, height: 420 })
-  // The list of what may burn is under the edge of the column there: the first line of the band leads to it.
-  await expect(page.locator('[data-dangers] li').first()).not.toBeInViewport()
-  await hace(page, 'electronics-to-dangers').click()
-  await expect(page.locator('#electronics-dangers')).toBeInViewport({ ratio: 1 })
-  await expect(page.locator('[data-dangers] li').first()).toBeInViewport({ ratio: 1 })
-  await expect(page.locator('#electronics-dangers')).toBeFocused()
-  await hace(page, 'electronics-to-findings').click()
-  await expect(page.locator('[data-finding] .insignia').first()).toBeInViewport({ ratio: 1 })
+  const [dangers, found] = [title(page, 'dangers'), title(page, 'findings')]
+  for (const [button, its, first] of [['electronics-to-dangers', dangers, page.locator('[data-dangers] li').first()], ['electronics-to-findings', found, page.locator('[data-testing-text]')]] as const) {
+    await expect(its).toHaveAttribute('aria-expanded', 'false')
+    await expect(first).toBeHidden()
+    // Once more with it open: it does not close it.
+    for (const _ of [1, 2]) {
+      await hace(page, button).click()
+      await expect(its).toHaveAttribute('aria-expanded', 'true')
+      await expect(its).toBeInViewport({ ratio: 1 })
+      await expect(its).toBeFocused()
+      await expect(first).toBeInViewport()
+      await page.locator('.electronics-panel .panel__cuerpo').evaluate((el) => el.scrollTo(0, 0))
+    }
+  }
   await page.setViewportSize(whole)
   await hace(page, 'electronics-to-findings').click()
-  await expect(page.locator('#electronics-found')).toBeFocused()
+  await expect(found).toHaveText('Avisos 3 1 error 1 aviso')
+  await expect(found).toHaveAccessibleName('Avisos 3 1 error 1 aviso')
+  await expect(found.locator('.insignia--falla')).toHaveText('1 error')
+  expect(await found.locator('.icono').evaluateAll((all) => all.map((e) => getComputedStyle(e).transform === 'none')), 'the point turns, and the marks do not').toEqual([false, true, true])
+  await expect(page.locator('#electronics-findings h3')).toHaveText('Lo que encuentran las reglas')
+  await unfold(page, 'never')
+  await expect(title(page, 'never')).toHaveText('Lo que la app no mira en ningún diseño 2')
   await expect(page.locator('[data-not-checked] li')).toHaveText(['Cuánto se calientan los hilos.', 'Si los hilos atraviesan las piezas.'])
   await expect(page.locator('[data-not-checked]')).toBeInViewport()
-  await expect(page.locator('#electronics-findings h3')).toHaveText(['No lo mira nadie, y puede quemar, romper o no parar', 'Lo que encuentran las reglas', 'Lo que la app no mira en ningún diseño 2'])
+  await expect(dangers).toHaveText('No lo mira nadie, y puede quemar, romper o no parar 1')
   await expect(page.locator('[data-dangers] li')).toHaveText(['El calor: un hilo puede quemar.'])
   // A rule of a later TALOS: with its text, and first, because it is an error.
-  await expect(page.locator('[data-finding]').first()).toContainText('Algo que solo sabe mirar un TALOS posterior.')
-  await expect(page.locator('[data-finding="a_rule_of_tomorrow"] .insignia')).toHaveText('Error')
+  const tomorrow = page.locator('[data-finding="a_rule_of_tomorrow"]')
+  await expect(page.locator('[data-finding]').first()).toHaveAttribute('data-finding', 'a_rule_of_tomorrow')
+  await expect(tomorrow.locator('[data-hace="electronics-finding"]')).toContainText('Algo que solo sabe mirar un TALOS posterior.')
+  await expect(tomorrow.locator('.electronics-finding__text')).toBeHidden()
+  await unfoldFinding(page, 'a_rule_of_tomorrow')
+  await expect(tomorrow.locator('.electronics-finding__text')).toBeVisible()
+  await expect(tomorrow.locator('.electronics-finding__text')).toHaveText('Algo que solo sabe mirar un TALOS posterior.')
+  await expect(tomorrow.locator('.insignia')).toHaveText('Error')
 }
 
 test('with a design open it is said in sight that nobody has built it, what is assumed and what nobody has checked', async ({ page, vigilancia }) => {
@@ -130,11 +170,11 @@ test('with a design open it is said in sight that nobody has built it, what is a
     if (RULES) await toFindings(page)
     else await expect(page.locator('#electronics-findings, [data-finding], [data-hace="electronics-to-findings"]')).toHaveCount(0)
     // What is assumed carries its mark in the card.
-    await page.locator('[data-component="battery"]').click()
+    await choose(page, 'battery')
     await expect(card(page).locator('dd', { hasText: '130 A' }).locator('[data-origin="assumed"]')).toHaveText('supuesto')
     await expect(card(page).locator('li', { hasText: 'Cuál de los dos contactos es el positivo' }).locator('[data-origin="assumed"]')).toHaveText('supuesto')
     // Of the motor nobody publishes anything: none of its figures passes for one, and its text says what it is.
-    await page.locator('[data-component="hip_motor"]').click()
+    await choose(page, 'hip_motor')
     await expect(card(page).locator('[data-origin="not_published"]').first()).toHaveText('no publicado')
     await expect(card(page).locator('[data-origin="source"]')).toHaveCount(0)
     await expect(card(page)).toContainText('No es un motor a la venta')
@@ -184,9 +224,9 @@ test('in 3D: what is clicked is chosen, and its card says from where to where a 
   const a = await open(page)
   try {
     await openExample(page, 'wiring')
-    await page.locator('[data-component="computer"]').click()
+    await choose(page, 'computer')
     await expect(card(page)).toHaveAttribute('data-card', 'component:computer')
-    await expect(card(page), 'it was chosen at the bottom of the panel, and its card is at the top').toBeInViewport()
+    await expect(card(page).locator('h2'), 'it was chosen at the bottom of the panel, and its card is above').toBeInViewport({ ratio: 1 })
     const at = await page.evaluate(() => (window as any).__wiringViewer.whereIs('computer') as { x: number; y: number })
     await hace(page, 'electronics-clear').click()
     await expect(card(page)).toHaveCount(0)
@@ -287,7 +327,7 @@ test('inside a motor board: its microcontroller and its driver with their SPI at
   const a = await open(page)
   try {
     await openExample(page)
-    await page.locator('[data-component="knee"]').click()
+    await choose(page, 'knee')
     const inside = page.locator('[data-inside]')
     await expect(inside.locator('[data-main] .scheme-block__title')).toContainText('STM32')
     for (const x of ['DRV_CS', 'DRV_SCK', 'DRV_MOSI', 'DRV_MISO']) {
@@ -334,6 +374,8 @@ test('one finding of many wires: pressed, all of them are lit in every view; a v
   try {
     await openExample(page)
     await block(page, 'knee').locator('[data-rove]').click()
+    await unfoldFinding(page, 'bend_too_tight')
+    await unfoldFinding(page, 'not_checkable')
     const row = page.locator('[data-finding="bend_too_tight"]')
     await expect(row.locator('[data-hace="electronics-point"]')).toHaveCount(4)
     await row.locator('[data-hace="electronics-light"]').click()
@@ -353,6 +395,184 @@ test('one finding of many wires: pressed, all of them are lit in every view; a v
     expect((await said.innerText()).length).toBeLessThan(500)
     await said.locator('[data-hace="electronics-whole-text"]').click()
     expect((await said.innerText()).length).toBeGreaterThan(3900)
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('the column: on opening a design only the layers and how it looks are open, first in 3D also with something chosen; what is opened stays so', async ({ page, vigilancia }) => {
+  void vigilancia
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await putElectronicsBridge(page)
+  const a = await open(page)
+  try {
+    await openExample(page, 'wiring')
+    const names = () => page.locator('.electronics-panel section').evaluateAll((all) => all.map((e) => e.getAttribute('data-section') ?? 'card'))
+    const opened = () => page.locator('.electronics-panel [data-hace="electronics-section"][aria-expanded="true"]').evaluateAll((all) => all.map((e) => e.closest('section')!.getAttribute('data-section')))
+    const rest = RULES ? ['findings', 'dangers', 'never', 'boards', 'about'] : ['boards', 'about']
+    expect(await names()).toEqual(['layers', 'look', 'card', ...rest])
+    expect(await opened()).toEqual(['layers', 'look'])
+    for (const name of ['layers', 'look', ...rest]) await expect(title(page, name), `${name}: its title, without going down`).toBeInViewport({ ratio: 1 })
+    await expect(hace(page, 'electronics-flow')).toBeInViewport({ ratio: 1 })
+    if (RULES) {
+      for (const [mark, says] of [['falla', '1 error'], ['mirar', '1 aviso']]) {
+        const its = title(page, 'findings').locator(`.insignia--${mark}`)
+        await expect(its).toHaveText(says!)
+        await expect(its).toBeInViewport({ ratio: 1 })
+      }
+      expect(await title(page, 'findings').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+    }
+    // One is opened, and no other; with the keyboard, which stays on its title.
+    await title(page, 'about').focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-description]')).toBeVisible()
+    expect(await opened()).toEqual(['layers', 'look', 'about'])
+    await expect(title(page, 'about')).toBeFocused()
+    expect(await title(page, 'about').evaluate((el) => [el.matches(':focus-visible'), getComputedStyle(el).outlineStyle])).toEqual([true, 'solid'])
+    await page.keyboard.press('Space')
+    await expect(page.locator('[data-description]')).toBeHidden()
+    await expect(title(page, 'about')).toBeFocused()
+    // Put away with the keyboard inside: it goes to the title.
+    await unfold(page, 'boards')
+    await page.locator('[data-component="imu"]').focus()
+    await title(page, 'boards').evaluate((el) => (el as HTMLElement).click())
+    await expect(title(page, 'boards')).toBeFocused()
+    // «Show all» goes on being there with the layers put away.
+    await page.locator('[data-layer="phase"]').click()
+    await title(page, 'layers').click()
+    await expect(page.locator('[data-layer="phase"]')).toBeHidden()
+    await hace(page, 'electronics-show-all').click()
+    await expect(hace(page, 'electronics-show-all')).toHaveCount(0)
+    await expect(title(page, 'layers')).toHaveAttribute('aria-expanded', 'false')
+    // Another view, and out and in again.
+    await unfold(page, 'boards')
+    await tab(page, 'schematic').click()
+    expect(await names()).toEqual(['card', 'layers', ...rest])
+    expect(await opened()).toEqual(['boards'])
+    await page.keyboard.press('Escape')
+    await trasPrimeraImagen(page)
+    await hace(page, 'electronics').click()
+    expect(await opened()).toEqual(['boards'])
+    await tab(page, 'wiring').click()
+    expect(await opened()).toEqual(['look', 'boards'])
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('what is chosen shows its card under the layers in 3D: the column stays at its top if its title is seen there, and goes down to it, and no more, if not', async ({ page, vigilancia }) => {
+  void vigilancia
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await putElectronicsBridge(page)
+  const a = await open(page)
+  try {
+    await openExample(page, 'wiring')
+    const order = () => page.locator('.electronics-panel section').evaluateAll((all) => all.slice(0, 3).map((e) => [e.getAttribute('data-section') ?? 'card', e.getBoundingClientRect().top] as const))
+    const name = card(page).locator('h2')
+    await choose(page, 'knee')
+    await expect(name).toBeInViewport({ ratio: 1 })
+    expect(await down(page), 'seen from the top').toBe(0)
+    const three = await order()
+    expect(three.map(([x]) => x)).toEqual(['layers', 'look', 'card'])
+    expect([...three].sort((x, y) => x[1] - y[1])).toEqual(three)
+    // A low window: down to where the title is whole, and no more.
+    await page.setViewportSize({ width: 1280, height: 480 })
+    await choose(page, 'imu')
+    await expect(name).toHaveText('Sensor inercial')
+    await expect(name).toBeInViewport({ ratio: 1 })
+    expect(await down(page)).toBeGreaterThan(0)
+    const left = await name.evaluate((el) => el.closest('.panel__cuerpo')!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)
+    expect(Math.abs(left)).toBeLessThan(2)
+    // In the schematic the card is the first.
+    await tab(page, 'schematic').click()
+    await choose(page, 'knee')
+    expect(await down(page)).toBe(0)
+    expect((await order())[0]![0]).toBe('card')
+    if (!RULES) return
+    // From a finding, the column does not move.
+    await tab(page, 'wiring').click()
+    await unfoldFinding(page, 'a_rule_of_tomorrow')
+    const point = page.locator('[data-finding="a_rule_of_tomorrow"] [data-hace="electronics-point"]').first()
+    await point.scrollIntoViewIfNeeded()
+    const top = () => point.evaluate((el) => el.getBoundingClientRect().top)
+    const before = await top()
+    await point.click()
+    await expect(card(page)).toHaveAttribute('data-card', 'pin:knee:CAN1.1')
+    expect(Math.abs(await top() - before)).toBeLessThan(2)
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('at 1366 × 768, the title of the card of a pin chosen in the 3D is seen whole, without going down by hand', async ({ page, vigilancia }) => {
+  void vigilancia
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await putElectronicsBridge(page)
+  const a = await open(page)
+  try {
+    await openExample(page, 'wiring')
+    await choose(page, 'fuse')
+    await hace(page, 'electronics-frame').click()
+    const at = await page.evaluate(() => (window as any).__wiringViewer.whereIs('fuse:IN.1') as { x: number; y: number })
+    await page.locator('[data-wiring] canvas').click({ position: at })
+    await expect(card(page)).toHaveAttribute('data-card', /^pin:fuse:/)
+    await expect(card(page).locator('h2')).toBeInViewport({ ratio: 1 })
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('a finding of hundreds of places and two thousand letters: one line, and open it does not go out of the column; when the design is opened again, it is closed', async ({ page, vigilancia }) => {
+  test.skip(!RULES, 'this build shows nothing of the rules')
+  void vigilancia
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const o = openedOf()
+  const at = [
+    ...o.design.wires.map((w) => ({ kind: 'wire' as const, id: w.id })), ...o.design.nets.map((n) => ({ kind: 'net' as const, id: n.id })), ...o.design.components.map((c) => ({ kind: 'component' as const, id: c.id })),
+    ...o.design.components.flatMap((c) => o.parts[c.part]!.pins.map((p) => ({ kind: 'pin' as const, id: `${c.id}:${p.id}` }))),
+  ]
+  expect(at.length).toBeGreaterThan(200)
+  const long = 'Nadie ha mirado esto: `servo.max_voltage` y lo que cuelga de ahí. '.repeat(31)
+  expect(long.length).toBeGreaterThan(2000)
+  const mine = (sha: string) => ({ opened: openedOf({ id: 'mine' }, { findings: [{ code: 'not_looked_at', level: 'warning', text: { en: long, es: long }, at }] }), sha256: sha.repeat(64) })
+  const server = await putElectronicsBridge(page)
+  server.designs.set('mine', mine('a'))
+  const a = await open(page)
+  try {
+    await enter(page)
+    await page.locator('[data-design="mine"]').click()
+    await expect(page.locator('[data-wiring="ready"]')).toBeVisible({ timeout: 60_000 })
+    await unfold(page, 'findings')
+    const row = page.locator('[data-finding="not_looked_at"]')
+    const line = row.locator('[data-hace="electronics-finding"]')
+    const over = () => page.locator('.electronics-panel .panel__cuerpo').evaluate((el) => el.scrollWidth - el.clientWidth)
+    expect((await line.boundingBox())!.height).toBeLessThan(30)
+    await expect(line).toHaveText(/^Aviso Nadie ha mirado esto: servo\.max_voltage y /)
+    await expect(line).toHaveAccessibleName(/^Aviso Nadie ha mirado esto: servo\.max_voltage y /)
+    // Cut by the style, with its dots.
+    expect(await line.locator('.linea-sim__texto').evaluate((el) => [getComputedStyle(el).textOverflow, el.scrollWidth > el.clientWidth])).toEqual(['ellipsis', true])
+    expect(await over()).toBeLessThanOrEqual(0)
+    await line.focus()
+    await page.keyboard.press('Enter')
+    await expect(line).toHaveAttribute('aria-expanded', 'true')
+    await expect(line).toHaveText('Aviso')
+    await row.locator('[data-hace="electronics-whole-text"]').click()
+    await row.locator('[data-hace="electronics-all-places"]').click()
+    await expect(row.locator('[data-hace="electronics-point"]')).toHaveCount(at.length)
+    expect(await over()).toBeLessThanOrEqual(0)
+    // The design changes and is opened again while the keyboard is in it.
+    server.designs.set('mine', mine('b'))
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(hace(page, 'electronics-reopen')).toBeVisible()
+    await row.locator('[data-hace="electronics-light"]').focus()
+    await hace(page, 'electronics-reopen').evaluate((el) => (el as HTMLElement).click())
+    await expect(line).toHaveAttribute('aria-expanded', 'false', { timeout: 60_000 })
+    await expect(title(page, 'findings')).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.locator('.electronics__body')).toBeFocused()
+    // It may be another one: what was opened inside is closed too.
+    await line.click()
+    await expect(row.locator('[data-hace="electronics-point"]')).toHaveCount(4)
+    await expect(row.locator('[data-hace="electronics-whole-text"]')).toHaveAttribute('aria-expanded', 'false')
   } finally {
     await a.cerrar()
   }
@@ -500,7 +720,7 @@ for (const width of [1280, 1600]) {
     const a = await open(page)
     try {
       await openExample(page)
-      await page.locator('[data-component="knee"]').click()
+      await choose(page, 'knee')
       const [items, more] = [card(page).locator('[data-conditions] > li'), hace(page, 'electronics-conditions')]
       await expect(items).toHaveCount(8)
       await expect(items.nth(2)).toBeVisible()
@@ -546,7 +766,7 @@ for (const width of [1280, 1600]) {
       expect(await card(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
       // Another board begins folded: what was opened was of this one.
       await more.click()
-      await page.locator('[data-component="computer"]').click()
+      await choose(page, 'computer')
       await expect(more).toHaveAttribute('aria-expanded', 'false')
     } finally {
       await a.cerrar()
@@ -564,7 +784,7 @@ test('a figure from a shop says in its row, with words, that it is not of the ma
   const a = await open(page)
   try {
     await openExample(page)
-    await page.locator('[data-component="battery"]').click()
+    await choose(page, 'battery')
     await expect(card(page).locator('[data-not-of-maker]')).toBeVisible()
     await expect(card(page).locator('[data-not-of-maker]')).toHaveText('no es del fabricante')
     await expect(card(page).locator('[data-citation-lacks="revision at"]')).toHaveText('falta: revisión, página')
@@ -661,14 +881,19 @@ for (const [style, theme, width, height, lang] of [['hoy', 'claro', 1280, 800, '
         await hace(page, 'electronics-open-example').click()
         await expect(page.locator('[data-wiring="ready"]')).toBeVisible({ timeout: 60_000 })
         await look('wiring')
+        // All that the column has, open.
+        for (const name of ['findings', 'dangers', 'never', 'boards', 'about']) if (await title(page, name).count() > 0) await unfold(page, name)
+        for (const b of await page.locator('.electronics-panel [data-hace="electronics-finding"]').all()) await b.click()
+        await expect(page.locator('.electronics-panel [data-folds][hidden]')).toHaveCount(0)
+        await look('the whole column')
         await tab(page, 'schematic').click()
         await look('all the boards')
         for (const id of ['computer', 'knee', 'imu', 'power', 'end', 'hip_motor']) {
-          await page.locator(`[data-component="${id}"]`).click()
+          await choose(page, id)
           await expect(page.locator(`[data-schematic="${id}"]`)).toBeVisible()
           await look(id)
         }
-        await page.locator('[data-component="knee"]').click()
+        await choose(page, 'knee')
         for (const r of await page.locator('.pinout__which [role="radio"]').all()) {
           await r.click()
           await look(`pins of ${await r.innerText()}`)

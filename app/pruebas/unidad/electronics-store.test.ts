@@ -157,6 +157,35 @@ test('the file of the project changes: it is said, and opening it again keeps wh
   assert.equal(changed(s.state), false)
 })
 
+test('what is open and what is put away in the column stays on changing view, on leaving and on opening the same one again; another design begins as the first time', async () => {
+  const { s, server, open } = bench()
+  const now = () => [[...s.state.unfolded.sections].sort(), [...s.state.unfolded.findings]]
+  const first = [['layers', 'look'], []]
+  assert.deepEqual(now(), first)
+  s.enter()
+  await open(MINE)
+  s.fold('look')
+  s.fold('boards')
+  s.unfold('findings')
+  s.unfold('findings')
+  s.foldFinding(2)
+  s.foldFinding(0)
+  s.foldFinding(2)
+  assert.deepEqual(now(), [['boards', 'findings', 'layers'], [0]], 'what leads to a section does not close it')
+  s.show('schematic')
+  s.leave()
+  s.enter()
+  s.select({ kind: 'component', id: 'knee' })
+  assert.deepEqual(now(), [['boards', 'findings', 'layers'], [0]])
+  // Made again: the first of its findings may be another one.
+  server.designs.set('mine', { opened: openedOf({ id: 'mine' }), sha256: 'b'.repeat(64) })
+  await open(MINE)
+  assert.deepEqual(now(), [['boards', 'findings', 'layers'], []])
+  s.foldFinding(1)
+  await open(EXAMPLE)
+  assert.deepEqual(now(), first)
+})
+
 test('«Open another», asked for while one is being opened again: what ends does not take one away from there', async () => {
   const { s, open } = bench()
   await open(MINE)

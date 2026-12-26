@@ -37,6 +37,7 @@ test('a design of the project and the example: opened, seen in every view, opene
     await expect(ventana.locator('[data-wiring="ready"]')).toBeVisible({ timeout: 60_000 })
     await expect(ventana.locator('.electronics-paper p').last().locator('.insignia--mirar')).toBeVisible()
     await ventana.locator('.electronics__head [data-view="schematic"]').click()
+    await ventana.locator('[data-section="boards"] [data-hace="electronics-section"]').click()
     await ventana.locator('[data-component="knee"]').click()
     await expect(ventana.locator('[data-schematic="knee"]')).toBeVisible()
     await expect(ventana.locator('[data-inside] [data-main]')).toBeVisible()

@@ -37,6 +37,7 @@ test('the example that comes with TALOS: opened by the real program, in 3D, its 
     await ventana.locator('.electronics__head [data-view="schematic"]').click()
     await expect(ventana.locator('[data-bus]')).not.toHaveCount(0)
     await photo('3_schematic')
+    await ventana.locator('[data-section="boards"] [data-hace="electronics-section"]').click()
     await ventana.locator('[data-component="knee_l"]').click()
     await expect(ventana.locator('[data-inside] [data-main]')).toBeVisible()
     await photo('4_board')
