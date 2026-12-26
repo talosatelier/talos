@@ -441,7 +441,7 @@ test('the designs of the project: one that changes says so and is opened again; 
 test('without leaving the page: the design changes, and it is said when the window comes back and when an agent ends its turn', async ({ page, vigilancia }) => {
   void vigilancia
   const server = await putElectronicsBridge(page)
-  const is = (sha: string) => server.designs.set('mine', { opened: openedOf({ id: 'mine', name: { en: 'Mine', es: 'El mío' } }), sha256: sha.repeat(64) })
+  const is = (sha: string, name = 'El mío') => server.designs.set('mine', { opened: openedOf({ id: 'mine', name: { en: 'Mine', es: name } }), sha256: sha.repeat(64) })
   is('a')
   await ponerPuenteAgentes(page, { semilla: [{ perfil: 'Escritor', sueltos: [{ tipo: 'persona.mensaje', texto: 'Hola', fotos: 0 }, { tipo: 'agente.estado', estado: 'trabajando' }] }] })
   const a = await open(page)
@@ -450,11 +450,13 @@ test('without leaving the page: the design changes, and it is said when the wind
     await page.locator('[data-design="mine"]').click()
     await expect(page.locator('.electronics__name')).toHaveText('El mío')
     const bar = page.locator('[data-bar="changed"]')
-    is('b')
+    is('b', 'El mío, cambiado')
     await expect(bar).toHaveCount(0)
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await expect(bar).toBeVisible()
     await hace(page, 'electronics-reopen').click()
+    // The one that has changed is the one that is open now: its file changed while it was being opened, it would be opened as it is then.
+    await expect(page.locator('.electronics__name')).toHaveText('El mío, cambiado', { timeout: 60_000 })
     await expect(bar).toHaveCount(0)
     await expect(page.locator('[data-wiring="ready"]')).toBeAttached({ timeout: 60_000 })
     is('c')
