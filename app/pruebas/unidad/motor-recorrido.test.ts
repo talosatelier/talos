@@ -824,6 +824,18 @@ test('a tool call that arrives as text (SGLang or TensorRT-LLM with no tool pars
   }
 })
 
+test('in the cloud, a call written in the text is text like any other: no notice about how a server is started', { skip: sinBwrap }, async (t) => {
+  for (const protocolo of ['openai', 'anthropic'] as const) {
+    const m = await montar(t, protocolo)
+    const texto = `I will read it.\n${nemotronCall('leer')}`
+    m.pega.meter({ trozos: protocolo === 'openai' ? openai({ texto }) : anthropic({ texto }) })
+    const mo = m.lanzar(atHome(m, { own: false }))
+    await conversation(mo, 1)
+    assert.deepEqual(notices(mo), [], protocolo)
+    assert.equal(mo.de('texto')[0]!.texto, texto)
+  }
+})
+
 test('text that only talks about the call format, names a tool that does not exist, or comes with a real call: no notice', { skip: sinBwrap }, async (t) => {
   const m = await montar(t, 'openai')
   const texts = [
@@ -1049,6 +1061,20 @@ test('a text that takes more tokens than estimated (symbols: one a byte): refuse
   assert.equal(calls, 1)
 })
 
+test('in the cloud, a window that is only assumed does not make the answers shorter: nobody has said it ends there', { skip: sinBwrap }, async (t) => {
+  // 27 000 of 32 768: what is left of a window that is known, and in the cloud with one that is not, what was always asked for.
+  for (const [more, second] of [[{ own: false, window_assumed: true }, (n: number) => n === 8192], [{ own: false }, (n: number) => n < 5600], [{ own: true, window_assumed: true }, (n: number) => n < 5600]] as const) {
+    const m = await montar(t, 'openai')
+    m.pega.meter({ trozos: openai({ texto: 'Uno.', uso: { entrada: 27_000, salida: 10 } }) }, { trozos: openai({ texto: 'Dos.', uso: { entrada: 27_020, salida: 10 } }) })
+    const mo = m.lanzar(atHome(m, { contexto: 32_768, ...more }))
+    await conversation(mo, 2)
+    assert.deepEqual(mo.de('fin_respuesta').map((e) => e.como), ['fin', 'fin'], JSON.stringify(mo.de('error')))
+    const asked = m.pega.peticiones.map((x) => x.cuerpo.max_tokens as number)
+    assert.equal(asked[0], 8192)
+    assert.ok(second(asked[1]!), `${JSON.stringify(more)}: ${asked[1]}`)
+  }
+})
+
 test('the worst call is reckoned with the same output that is asked for', { skip: sinBwrap }, async (t) => {
   // A window of 40 000: up to 10 000 of output (1 USD at 100 USD a million), and about 8 500 once 31 000 are taken.
   const m = await montar(t)
@@ -1253,6 +1279,18 @@ test('a server that limits the output (R2-1): the limit it gives is what is aske
     assert.equal(said.length, 2, JSON.stringify(said))
     assert.ok(said[0]!.includes(message) && said[0]!.includes(wide(miles(limit))), said[0])
     assert.match(said[1]!, new RegExp(`cortada.*${wide(miles(limit))}`))
+  }
+})
+
+test('a server whose limit goes down each time it is asked: a few times and it is a failure, not one request after another', { skip: sinBwrap }, async (t) => {
+  for (const p of ['openai', 'anthropic'] as const) {
+    const m = await montar(t, p)
+    const s = await picky(t, p, (output) => `This model supports at most ${output - 1} completion tokens`)
+    const mo = m.lanzar(atHome(m, { url: s.url, contexto: 131_072 }))
+    await conversation(mo, 1)
+    assert.equal(mo.de('fin_respuesta')[0]!.como, 'error')
+    assert.deepEqual(s.asked, [32_000, 31_999, 31_998, 31_997, 31_996])
+    assert.match(String(mo.de('error').at(-1)!.texto), /at most 31995 completion tokens/, 'with the last words of the server')
   }
 })
 

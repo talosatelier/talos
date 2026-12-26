@@ -218,6 +218,10 @@ test('503 «Loading model» (llama.cpp) is marked as loading; any other 503, no'
     assert.equal(e.loading, false)
     assert.equal(e.clase, 'reintentable')
   }
+  // The same words from a cloud provider are a failure like any other.
+  p.meter({ estado: 503, cuerpo: '{"error":{"code":503,"message":"Loading model","type":"unavailable_error"}}' })
+  const cloud = await fails(llamarOpenAI(call(p.url, 'openai', {}, { own: false })))
+  assert.deepEqual([cloud.loading, cloud.clase], [false, 'reintentable'])
 })
 
 test('403 with no key (Ollama behind a proxy): it says the server refuses this address, not that the key is wrong, and the agent is not ended; with a key, as before', async (t) => {
@@ -283,6 +287,14 @@ test('what a server says when it refuses a request: only the figures it gives ar
     ["Requested token count exceeds the model's maximum context length. This server is running with a context length of 16384 tokens.", { window: 16384 }],
     // llama.cpp (server-context.cpp).
     ['request (40000 tokens) exceeds the available context size (32768 tokens), try increasing it', { window: 32768, input: 40000 }],
+    // With separators of thousands, and a range written without a space.
+    ['`max_tokens` must be less than or equal to `8,192`', { output: 8192 }],
+    ["This model's maximum context length is 131,072 tokens. However, your request has 1,050,000 input tokens.", { window: 131_072, input: 1_050_000 }],
+    ['Invalid max_tokens value, the valid range of max_tokens is [1,8192]', { output: 8192 }],
+    ['Invalid max_tokens value, the valid range of max_tokens is [1,512]', { output: 512 }],
+    // A figure no server would be run with is a misread one: nothing is taken from it.
+    ['max_tokens must be less than or equal to 8', null],
+    ["This model's maximum context length is 131 tokens.", null],
     // Something else, or no figure.
     ['max_tokens must be at least 1, got 0', null],
     ['At most 1 image(s) may be provided in one prompt.', null],

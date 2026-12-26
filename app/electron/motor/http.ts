@@ -67,18 +67,25 @@ export interface LimitsSaid {
   atLeast: boolean
   output: number | null
 }
+/** No server is run with a window or a limit of the answer below this: such a figure has been misread, and is not used. */
+const LEAST_LIMIT = 256
 /** The figures in the words of vLLM, SGLang and llama.cpp when it does not fit, and those of a limit of the answer. null: there are none, and nothing is guessed. */
 export function limitsSaid(said: string): LimitsSaid | null {
-  const text = said.replace(/[`'"]/g, '')
-  const figure = (re: RegExp): number | null => {
+  // «8,192» is one figure; «[1,8192]» and «[1,512]» are a range.
+  const text = said.replace(/[`'"]/g, '').replace(/(?<!\[\d*)(\d),(?=\d{3}(?!\d))/g, '$1')
+  const count = (re: RegExp): number | null => {
     const m = re.exec(text)
     return m ? Number(m.slice(1).find((x) => x !== undefined)) : null
+  }
+  const figure = (re: RegExp): number | null => {
+    const n = count(re)
+    return n !== null && n >= LEAST_LIMIT ? n : null
   }
   const window = figure(/context length (?:is|of) (\d+)|available context size \((\d+)|cannot be greater than max_\w+=(\d+)/i)
   // «at most 16384 completion tokens», «max_tokens must be less than or equal to 8192», «max_tokens: 32000 > 8192», «the valid range of max_tokens is [1, 8192]».
   const output = window !== null ? null : figure(/at most (\d+) (?:completion|output) tokens|max_\w*tokens\b[^.]{0,40}?(?:(?:less than or equal to|at most|<=|≤|\d >) ?|\[\d+, ?)(\d+)/i)
   if (window === null && output === null) return null
-  const input = figure(/(\d+) tokens from the input messages|(?:has|contains(?: at least)?) (\d+) input tokens|request \((\d+) tokens\)/i)
+  const input = count(/(\d+) tokens from the input messages|(?:has|contains(?: at least)?) (\d+) input tokens|request \((\d+) tokens\)/i)
   return { window, input, atLeast: input !== null && /contains at least \d+ input tokens/i.test(text), output }
 }
 

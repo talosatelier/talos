@@ -347,6 +347,27 @@ test('stopped before the engine starts, with the window already known (R3-5): no
   assert.equal(m.seen().length, 0, 'the engine read nothing')
 })
 
+test('the engine says it has started when it is already being stopped: what was still held here has not been sent; what it already had, it is not known, and both are said', async (t) => {
+  for (const [fake, words] of [[{}, /^Tus 2 mensajes no se han mandado/], [{ loaded: 65536 }, /^No se sabe si el agente llegó a leer tus 2 mensajes/]] as const) {
+    const m = await setUp(t, fake, { engine: { arranqueMs: 60_000 } })
+    const { agente } = await m.launch('ollama')
+    await m.ask('agente.mensaje', { agente, texto: 'Y otra cosa' })
+    // `inicio` was in the pipe, unread because the main process was busy: the launcher reads it right after killing the engine.
+    const lz = m.lz as unknown as { pararProceso: (a: { proceso: object }, why: string) => Promise<void>; alLineaMotor: (a: object, child: object, line: string) => void }
+    const stop = lz.pararProceso.bind(lz)
+    lz.pararProceso = (a, why) => {
+      const stopped = stop(a, why)
+      lz.alLineaMotor(a, a.proceso, JSON.stringify({ tipo: 'inicio', modelo: 'nemotron:30b', herramientas: [], mcp: [] }))
+      return stopped
+    }
+    await m.ask('agente.parar', { agente })
+    const said = () => m.warnings().filter((x) => /no se ha|No se sabe si/.test(x))
+    await m.until(() => said().length > 0, 'it says so')
+    assert.equal(said().length, 1, said().join('\n'))
+    assert.match(said()[0]!, words)
+  }
+})
+
 test('stopped once the engine has started: the message was sent, and nothing says it was not', async (t) => {
   const m = await setUp(t, { loaded: 65536 })
   const { agente } = await m.launch('ollama')

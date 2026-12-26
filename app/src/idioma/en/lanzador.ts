@@ -14,6 +14,7 @@ export const LANZADOR: Traduccion<typeof ES> = {
   'lz.serverLoading': 'The server is loading the model: the agent starts once it finishes, waiting up to {min} min. You can stop it meanwhile.',
   'lz.serverRefused': "The server doesn't accept this account's key, or doesn't let you in from here: it's no longer waited for to load the model.",
   'lz.notSent': { one: "Your message wasn't sent, because the agent hadn't started yet. Write it again if it's still needed.", other: "Your {n} messages weren't sent, because the agent hadn't started yet. Write them again if they're still needed." },
+  'lz.maybeRead': { one: "It isn't known whether the agent read your message: it was stopped just as it started. Write it again if it's still needed.", other: "It isn't known whether the agent read your {n} messages: it was stopped just as it started. Write them again if they're still needed." },
   'lz.ollamaSmallWindow': 'Ollama serves this model with {n} tokens of context, and for an agent it recommends at least {minimum}: with less, the conversation fills up sooner. To raise it, use the context slider in the Ollama settings, or start it with `OLLAMA_CONTEXT_LENGTH=64000 ollama serve`, if the model allows it and it fits in memory.',
   'lz.cambio': 'Closed when another project was opened. Its session stays in this one.',
   'lz.enTope': 'With what it spent (anything unknown counts as all that was left) it reached its limit: it can be read, but not continued.',

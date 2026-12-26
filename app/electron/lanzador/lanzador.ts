@@ -206,6 +206,8 @@ interface Agente {
   queued: string[] | null
   /** Motor: how many messages have been written for it before it says `inicio`. If it ends before that, it has done none of them. */
   beforeStart: number
+  /** `inicio` was read when the engine had already been killed. */
+  lateStart: boolean
   /** Cuenta propia de gasto de la sesión (USD estimados): la que mira el tope (§2.5). De menos, solo lo de `sinSaberse`. */
   coste: number
   /** El `total_cost_usd` que `claude` tiene guardado para la sesión: desde ahí sigue al retomar. */
@@ -305,7 +307,7 @@ function cerrarAbierto(f: FichaSesion): { ficha: FichaSesion; sube: number } {
 /** Lo que un agente tiene de su proceso, antes de arrancar ninguno. */
 const SIN_PROCESO = () => ({
   carpeta: '', ficha: '', proceso: null, inicio: null, vivo: false, saliendo: false, pendientes: new Map<string, Pendiente>(), recordadas: new Set<string>(),
-  motivoParada: null, vigias: new Set<Socket>(), inicioDado: false, parcial: '', relojParcial: null, stderr: '', totalProceso: null, sitio: null, salida: null, queued: null, beforeStart: 0, baseProceso: null,
+  motivoParada: null, vigias: new Set<Socket>(), inicioDado: false, parcial: '', relojParcial: null, stderr: '', totalProceso: null, sitio: null, salida: null, queued: null, beforeStart: 0, lateStart: false, baseProceso: null,
   abierta: false, respondiendo: false, porLeer: new Set<string>(), tareas: 0, subagente: false, haDicho: false, interrumpida: false,
   llamadasProceso: new Set<string>(), avisoDisco: false, vueltasRespuesta: 0, relojParar: null, relojInicio: null, terminadoPor: null, sinClave: (t: string) => t,
 })
@@ -1283,6 +1285,7 @@ export class Lanzador {
     a.motivoParada = null
     a.queued = null
     a.beforeStart = 0
+    a.lateStart = false
     a.inicioDado = false
     a.stderr = ''
     a.totalProceso = null
@@ -1778,8 +1781,11 @@ export class Lanzador {
         a.inicioDado = true
         if (a.relojInicio) clearTimeout(a.relojInicio)
         a.relojInicio = null
-        for (const line of a.queued ?? []) hijo.stdin!.write(line)
-        a.queued = null
+        if (a.motivoParada) a.lateStart = true // what is held here stays, for `alSalir` to say that it was not sent
+        else {
+          for (const line of a.queued ?? []) hijo.stdin!.write(line)
+          a.queued = null
+        }
         // Ya existe su sesión en disco: al rearrancar se retoma.
         if (!a.empezada) {
           a.empezada = true
@@ -2083,7 +2089,10 @@ export class Lanzador {
     const sinSaber = !antesDeInicio && (a.subagente || a.respondiendo || (a.abierta && !seSabe && !niEmpezo))
     const sinLeer = a.porLeer.size
     // Ended before `inicio`: the engine has done nothing of what was written, whether it was held here (`queued`) or in its own queue.
-    const notSent = antesDeInicio ? a.beforeStart : 0
+    // Killed when it had just started: what was held here did not leave, and the rest may have been read or not.
+    const held = a.queued?.length ?? 0
+    const notSent = antesDeInicio ? a.beforeStart : held
+    const maybeRead = a.lateStart ? a.beforeStart - held : 0
     a.queued = null
     if (a.relojParar) clearTimeout(a.relojParar)
     a.relojParar = null
@@ -2115,6 +2124,7 @@ export class Lanzador {
     rmSync(a.carpeta, { recursive: true, force: true })
     if (sinLeer > 0) this.emitir(a, { tipo: 'agente.error', codigo: 'aviso', texto: tr('lz.sinLeer', { n: sinLeer }) })
     if (notSent > 0) this.emitir(a, { tipo: 'agente.error', codigo: 'aviso', texto: tr('lz.notSent', { n: notSent }) })
+    if (maybeRead > 0) this.emitir(a, { tipo: 'agente.error', codigo: 'aviso', texto: tr('lz.maybeRead', { n: maybeRead }) })
     const motivo = a.motivoParada
     a.motivoParada = null
     const puede = (a.sinPrecio || a.coste < a.topes.gasto_usd) && a.vueltas < a.topes.vueltas

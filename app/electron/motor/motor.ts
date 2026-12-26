@@ -16,7 +16,7 @@ import { llamarOpenAI } from './cliente-openai.ts'
 import { estimarMensajes, leerImagen, mandaPensamiento, type Imagen, type Llamada, type Mensaje, type Parte, type ResultadoHerramienta } from './conversacion.ts'
 import { basesHermanas, limpiarCopias } from './copia.ts'
 import { probarConProgramas, type Encierro } from './encierro.ts'
-import { CONTEXTO_LLENO, conPrecio, coste, countFigures, estimarTokens, outputThatFits, peorLlamada, sumarTokens, tokensCero, usado } from './gasto.ts'
+import { CONTEXTO_LLENO, conPrecio, coste, countFigures, estimarTokens, outputThatFits, peorLlamada, salidaMaxima, sumarTokens, tokensCero, usado } from './gasto.ts'
 import { DEFINICIONES, hacer, MAX_RESULTADO, problemaDeEntrada, type Entorno } from './herramientas.ts'
 import { ErrorProveedor, esperaDeIntento, limitsSaid, LOADING_LIMIT_MS, REINTENTOS, type Respuesta } from './http.ts'
 import { looseToolCall, showAfterThinking, type KnownThinking } from './loose-output.ts'
@@ -29,6 +29,8 @@ import { esIdioma, idioma, miles, ponerIdioma, t as tr } from '../../src/idioma/
 const emitir = (s: Salida) => process.stdout.write(`${JSON.stringify(s)}\n`)
 const registrar = (t: string) => process.stderr.write(`${t}\n`)
 const llano = (t: string, max: number) => limpiarTexto(t, max).texto
+/** Refusals of one call that are answered by asking for a shorter answer: a limit of the answer, the window and a count that was missing are three. After them it is a failure. */
+const REFUSALS = 4
 
 /**
  * Lo que el motor ha escrito y el lanzador no ha leído todavía. Pasado esto, no se llama al modelo hasta que lo lea: si la
@@ -387,7 +389,9 @@ class Motor {
   private comprobarTopes(): { entrada: number; salida: number } {
     const c = this.cfg!
     const entrada = this.entradaEstimada()
-    const salida = Math.min(this.answerLimit, outputThatFits(this.window, entrada))
+    // In the cloud, a window nobody has said may well be larger: the answer is not made shorter because of it.
+    const guessed = c.proveedor.window_assumed && !c.proveedor.own
+    const salida = Math.min(this.answerLimit, guessed ? salidaMaxima(this.window) : outputThatFits(this.window, entrada))
     if (this.notStarted()) this.start = entrada
     if (entrada >= CONTEXTO_LLENO * this.window) throw new TopeAlcanzado('contexto', tr('motor.contexto85'))
     const peor = peorLlamada(entrada, salida, c.proveedor.precio_usd_mtok)
@@ -436,6 +440,7 @@ class Motor {
     let sinPensarProbado = false
     let loadingSince: number | null = null
     let slowBefore = false
+    let refusals = 0
     for (let intento = 0; ; intento++) {
       const held = this.thinking !== null && this.thinking !== 'apart' ? showAfterThinking(show, this.thinking) : null
       llamada.alTexto = held ? held.add : show
@@ -453,8 +458,9 @@ class Motor {
           apuntarCobrado(t, cc)
           if (e.clase !== 'parado') emitir({ tipo: 'error', codigo: 'cobrado_sin_respuesta', texto: tr('motor.cobrado', { cuanto: cc !== null ? tr('motor.cobrado.cuanto', { usd: cc.toFixed(4) }) : '' }) })
         }
-        const shorter = e.refused === null ? null : this.afterRefusal(e.refused, llamada.salidaMax)
+        const shorter = e.refused === null || refusals >= REFUSALS ? null : this.afterRefusal(e.refused, llamada.salidaMax)
         if (shorter !== null) {
+          refusals++
           llamada.salidaMax = shorter
           registrar(`400 because it does not fit: repeated with ${shorter} output tokens (${e.message})`)
           intento--

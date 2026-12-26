@@ -12,6 +12,7 @@ export const LANZADOR = {
   'lz.serverLoading': 'El servidor está cargando el modelo: el agente empieza cuando acabe, y se le espera hasta {min} min. Puedes pararlo mientras tanto.',
   'lz.serverRefused': 'El servidor no acepta la clave de esta cuenta, o no deja entrar desde aquí: ya no se espera a que cargue el modelo.',
   'lz.notSent': { one: 'Tu mensaje no se ha mandado, porque el agente aún no había empezado. Vuelve a escribirlo si aún hace falta.', other: 'Tus {n} mensajes no se han mandado, porque el agente aún no había empezado. Vuelve a escribirlos si aún hacen falta.' },
+  'lz.maybeRead': { one: 'No se sabe si el agente llegó a leer tu mensaje: se paró justo al empezar. Vuelve a escribirlo si aún hace falta.', other: 'No se sabe si el agente llegó a leer tus {n} mensajes: se paró justo al empezar. Vuelve a escribirlos si aún hacen falta.' },
   'lz.ollamaSmallWindow': 'Ollama sirve este modelo con {n} tokens de contexto, y para un agente recomienda al menos {minimum}: con menos, la conversación se llena antes. Para subirlo, usa el control de contexto de los ajustes de Ollama, o ábrelo con `OLLAMA_CONTEXT_LENGTH=64000 ollama serve`, si el modelo lo admite y cabe en la memoria.',
   'lz.cambio': 'Cerrado al abrir otro proyecto. Su sesión sigue en este.',
   'lz.enTope': 'Con lo gastado (lo que no se supo se apunta como todo lo que quedaba) ha llegado a su tope: se puede leer, pero no seguir.',
