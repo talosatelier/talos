@@ -88,6 +88,17 @@ class Misplaced(unittest.TestCase):
         ends = [(i, [2.54 * (1 + i % 2), 0, 0], "b:J.1") for i in range(950)]
         self.assertEqual([x[0] for x in H.misplaced(ends, self.AT, self.LINE)], list(range(1, 950, 2)))
 
+    def test_only_those_that_it_may_be_taken_for(self):
+        """Each end is looked at against these, and against its own contact, which may be none of them: a design has 4000 ends, and each one with the contacts of all the others are 16 million."""
+        def of(x, pin):
+            return [(p, other) for _, p, _, other, _ in H.misplaced([("w", [x, 0, 0], pin)], self.AT, self.LINE, ["b:J.2", "b:J.3"])]
+        self.assertEqual(of(5.08, "b:J.1"), [("b:J.1", "b:J.2")])
+        self.assertEqual(of(2.54, "b:J.1"), [])                     # on its own one
+        self.assertEqual(of(2.54 * 1.45, "b:J.1"), [])
+        self.assertEqual(of(7.62, "b:J.1"), [])                     # on another one of its line
+        self.assertEqual(of(7.62, "b:J.4"), [("b:J.4", "b:J.3")])
+        self.assertEqual(of(10.16, "b:J.4"), [])
+
     def test_a_path_is_written_from_either_end(self):
         a, b = [0, 0, 0], [100, 0, 0]
         self.assertEqual(H.ends_at([[1, 0, 0], [50, 9, 0], [99, 0, 0]], a, b), ([1, 0, 0], [99, 0, 0]))

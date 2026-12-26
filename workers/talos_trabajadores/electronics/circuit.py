@@ -151,11 +151,11 @@ class Circuit:
                     inside.join(pins)
                 elif k["pins"][0] in ours:
                     diodes += [(pins[0], p) for p in pins[1:]]
-        self.beside = defaultdict(set)                              # pin of a contact → those it is joined to when it is closed: of one that has its middle in two links, not both ends at once
+        self.beside = defaultdict(dict)                             # pin of a contact → those it is joined to when it is closed: of one that has its middle in two links, not both ends at once
         for c, part in self.part.items():
             for k in part["links"] if part["kind"] in CONTACTS else ():
                 for p in k["pins"]:
-                    self.beside[f"{c}:{p}"].update(f"{c}:{q}" for q in k["pins"])
+                    self.beside[f"{c}:{p}"].update((f"{c}:{q}", None) for q in k["pins"])     # in order: by a set, what is lit up would be another thing each time
         self.rail = {p: inside.of(p) for p in self.pin}             # pins with the same one are one line inside their part
         self.leads, self.comes = defaultdict(dict), defaultdict(dict)   # through a diode: a rail → those the current goes on to, and the other way
         for a, b in diodes:

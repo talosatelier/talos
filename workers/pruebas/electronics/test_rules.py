@@ -716,6 +716,31 @@ class LongChains(unittest.TestCase):
         few, many = calls(60), calls(240)
         self.assertLess(many, 5 * few, f"{few} and {many}")
 
+    def test_so_do_those_on_one_bus(self):
+        """What a line is made for is of the line: looked at again for each of its pins, 500 drivers on a CAN bus took two seconds more."""
+        def calls(n):
+            b, count = Bench(empty=True), 0
+            b.put("battery", "tattu-funfly-6s-1300")
+            for i in range(n):
+                b.put(f"d{i}", "moteus-c1", can_id=i % 120 + 1, max_power_w=5)
+            b.net("v", "power", "battery:XT60.1", *(f"d{i}:J1.1" for i in range(n)))
+            b.net("g", "ground", "battery:XT60.2", *(f"d{i}:J1.2" for i in range(n)))
+            for way in (1, 2):
+                b.net(f"c{way}", "can", *(f"d{i}:{plug}.{way}" for i in range(n) for plug in ("CAN1", "CAN_DBG1")))
+
+            def each(frame, event, arg):
+                nonlocal count
+                count += 1
+            before = sys.getprofile()
+            sys.setprofile(each)
+            try:
+                b.check()
+            finally:
+                sys.setprofile(before)
+            return count
+        few, many = calls(60), calls(240)
+        self.assertLess(many, 5 * few, f"{few} and {many}")
+
     def test_regulators(self):
         b = Bench(empty=True)
         b.put("battery", "tattu-funfly-6s-1300")

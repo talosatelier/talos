@@ -1341,16 +1341,16 @@ def level_too_high(c: Circuit):
 CAN_BUS_V = 5                                                       # what the two lines of a CAN bus never go over of themselves: 4.5 V, says ISO 11898-2, and that of a transceiver of 5 V
 
 
-def _made_for_it(c: Circuit, net: str, gets: float) -> bool:
-    """Whether what is on this line, with every contact closed, is made for what gets there, though nobody says the figures: only the pins of a CAN bus, which work with each other
-    whoever makes them; or only two of one board, of those that turn it on and off, and what joins them, such as its stop."""
+def _made_for(c: Circuit, net: str) -> tuple | None:
+    """The volts, (the least, the most), for which all that is on this line is made, with every contact closed, though nobody says the figures: only the pins of a CAN bus, which work
+    with each other whoever makes them; or only two of one board, of those that turn it on and off, and what joins them, such as its stop. None if it is not that."""
     pins = [p for p in c.on_node(net) if c.kind(p) not in HANDS_ON and c.type[p] != "not_connected"]
     if not pins or any(p in c.supplies or c.pin[p]["function"] in CATEGORIES for p in pins):
-        return False
+        return None
     said = [c.nets[n]["voltage_v"] for n in {n for p in c.on_node(net) for n in c.on[p]} if c.nets[n]["voltage_v"] is not None]
     if all(c.pin[p]["function"] == "can" and c.role[p] in BUSES["CAN"] for p in pins):
-        return not any(over(v, CAN_BUS_V) or v < 0 for v in (gets, *said))
-    return not said and len({owner(p) for p in pins}) == 1 and all(c.pin[p]["function"] == "control" for p in pins)
+        return None if any(over(v, CAN_BUS_V) or v < 0 for v in said) else (0, CAN_BUS_V)
+    return (-math.inf, math.inf) if not said and len({owner(p) for p in pins}) == 1 and all(c.pin[p]["function"] == "control" for p in pins) else None
 
 
 def _too_high(c: Circuit, too_much: set):
@@ -1363,7 +1363,7 @@ def _too_high(c: Circuit, too_much: set):
         said = max(((c.nets[n]["voltage_v"], n) for n in nets if c.nets[n]["voltage_v"] is not None and c.nets[n]["function"] != "ground"), default=None)
         inside = [q for q, x in pins if x["function"] == "power"] if supplied and c.written[c.line(nets[0])] != "power" else []
         pulled, up = _pulled(c, nets)
-        rails, told, fine = {c.rail[q] for q in dark}, None, None               # of those, which ones have been said: all but those of one rail, or all
+        rails, told, made = {c.rail[q] for q in dark}, None, ()                 # of those, which ones have been said: all but those of one rail, or all; and what `_made_for` says, looked at once
         for p, x in pins:
             if owner(p) in upside:
                 c.seen("volts", p)
@@ -1391,11 +1391,12 @@ def _too_high(c: Circuit, too_much: set):
                 yield found(f"{en} puts {gets:g} V on «{x['name']}» of {en2}: over {breaks:g} V, says its sheet, it is damaged. Take it off that line, or give it less.",
                             f"{es} pone {gets:g} V en «{x['name']}» de {es2}: por encima de {breaks:g} V, dice su hoja, se estropea. Sácala de esa línea, o dale menos voltaje.", ("pin", p), ("pin", by_whom))
                 continue
-            if (most is None and x["level_v"] is None or unknown) and fine is not False:
-                fine = _made_for_it(c, nets[0], gets or 0)
-                if fine:
+            if (most is None and x["level_v"] is None or unknown) and made is not None:
+                made = made or _made_for(c, nets[0])
+                if made and made[0] <= (gets or 0) and not over(gets or 0, made[1]):
                     c.seen("volts", p)
                     continue
+                made = None
             if most is None and x["level_v"] is None:
                 if reach or unknown or said:
                     c.lack("max_v", p, of=("volts", p))
@@ -2682,14 +2683,14 @@ def _in_another_hole(c: Circuit, traced: list) -> list:
         return tuple(int(v // NEAR_MM) for v in at)
     round_it = [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)]
     reached = {tuple(a + b for a, b in zip(at, step)) for at in {cell(at) for _, at, _ in traced} for step in round_it}
-    near = {p: at for p in (c.pin if traced else ()) if (at := c.place(p)) is not None and cell(at) in reached}
+    near = sorted(p for p in (c.pin if traced else ()) if (at := c.place(p)) is not None and cell(at) in reached)      # of two that are as near, the first by its name
     line, own = Joined(), {p for *_, p in traced}                   # the two sides of a fuse or of a contact are two places: a wire on the wrong one goes round it
     for p, rail in c.rail.items() if near else ():
         if c.kind(p) not in (*CONTACTS, "fuse"):
             line.join((rail, p))
     for n in c.whole.values() if near else ():
         line.join(n["pins"])
-    return misplaced(traced, {p: c.place(p) for p in sorted({*near, *own})}, {p: line.of(p) for p in {*near, *own}}) if near else []      # of two that are as near, the first by its name
+    return misplaced(traced, {p: c.place(p) for p in {*near, *own}}, {p: line.of(p) for p in {*near, *own}}, near) if near else []
 
 
 @rule("warning")

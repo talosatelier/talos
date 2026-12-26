@@ -1,8 +1,12 @@
 """What the rules let through without a word: each bad design here came out clean, or with advice that made it worse. Beside each one goes
 the right one, about which nothing is said."""
 import copy
+import os
 import random
+import subprocess
+import sys
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from talos_trabajadores.electronics import examples, library, rules
@@ -1977,6 +1981,18 @@ class GoneRound(Quiet):
                     self.assertIn("Opening «c» cuts nothing", found["text"]["en"])
                     self.assertIn("«x»", found["text"]["en"])
                     self.assertLessEqual({"c", "c:A.1", "c:B.1"}, kit.lit("own_switch_in_parallel"))
+
+    def test_the_way_round_is_the_same_one_each_time(self):
+        """Of two that are as short, the first by its name, and not the one that the seed of the hashes of that process puts before: what is lit up changed from one time to the next."""
+        code = """if True:
+            import json
+            from pruebas.electronics.kit import *
+            each = part("s", "switch", [pin(f"{x}.1", "power", "passive", None, 60, 40) for x in "ABC"], ("power", "A.1", "B.1", "C.1"), volts=(None, 60), amps=40)
+            kit = Kit(b=battery(), s=each, t=each, l=board()).net("v", "power", "b:X.1", "s:A.1", "t:A.1").net("w", "power", "s:B.1", "t:B.1", "t:C.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2")
+            print(json.dumps([[a["id"] for a in f["at"]] for f in kit.wired(10).findings if f["code"] == "own_switch_in_parallel"]))"""
+        said = {subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).parents[2], env={**os.environ, "PYTHONHASHSEED": seed}, capture_output=True, text=True, check=True).stdout for seed in "01234"}
+        self.assertEqual(len(said), 1, said)
+        self.assertIn("t:B.1", said.pop())
 
     def test_past_two_contacts_one_after_the_other(self):
         kit = self.cut("estop", ("s", two_ways("s", "switch", amps=40)), ("t", "s"))

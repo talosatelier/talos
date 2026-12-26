@@ -34,13 +34,13 @@ def ends_at(path: list, a: list, b: list) -> tuple[list, list]:
     return (p, q) if max(math.dist(p, a), math.dist(q, b)) <= max(math.dist(q, a), math.dist(p, b)) else (q, p)
 
 
-def misplaced(ends: list, contacts: dict, line_of: dict) -> list:
+def misplaced(ends: list, contacts: dict, line_of: dict, near: list | None = None) -> list:
     """The ends that are drawn in the hole of another line. `ends`: (whose, where it is drawn, the pin it goes to); `contacts`: pin → where it is;
-    `line_of`: pin → its line, the pins with no line being each one of its own. Answers (whose, its pin, how far it is, the other pin, how far that is).
-    Another contact of its own line may be nearer, or in the same place: it is the same pole."""
+    `line_of`: pin → its line, the pins with no line being each one of its own; `near`: the pins that an end may be taken for, or None if they are all of them.
+    Answers (whose, its pin, how far it is, the other pin, how far that is). Another contact of its own line may be nearer, or in the same place: it is the same pole."""
     import numpy as np
 
-    pins = [p for p, at in contacts.items() if at is not None]
+    pins = [p for p in (contacts if near is None else near) if contacts[p] is not None]
     if not ends or not pins:
         return []
     at, lines, found = np.array([contacts[p] for p in pins], float), {}, []
@@ -50,7 +50,8 @@ def misplaced(ends: list, contacts: dict, line_of: dict) -> list:
         far = np.linalg.norm(np.array([p for _, p, _ in some], float)[:, None] - at, axis=-1)
         own = whose == np.array([lines.get(line_of.get(pin, pin), -1) for *_, pin in some])[:, None]
         other = np.where(own, np.inf, far)
-        nearest, best = other.argmin(1), np.where(own, far, np.inf).min(1)
+        its = [math.dist(p, contacts[pin]) if contacts.get(pin) is not None else math.inf for _, p, pin in some]     # its own contact is not one more for all the others
+        nearest, best = other.argmin(1), np.minimum(np.where(own, far, np.inf).min(1), its)
         for j in np.flatnonzero(other.min(1) + SAME_MM < best):
             who, p, pin = some[j]
             found.append((who, pin, math.dist(p, contacts[pin]), pins[nearest[j]], float(other[j, nearest[j]])))
