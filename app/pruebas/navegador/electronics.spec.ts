@@ -76,7 +76,7 @@ async function toFindings(page: Page): Promise<void> {
   await expect(page.locator('#electronics-findings')).toBeFocused()
   await expect(page.locator('[data-not-checked] li')).toHaveText(['Cuánto se calientan los hilos.', 'Si los hilos atraviesan las piezas.'])
   await expect(page.locator('[data-not-checked]')).toBeInViewport()
-  await expect(page.locator('#electronics-findings h3')).toHaveText(['No lo mira nadie, y puede quemar, romper o no parar', 'Lo que la app no mira en ningún diseño 2'])
+  await expect(page.locator('#electronics-findings h3')).toHaveText(['No lo mira nadie, y puede quemar, romper o no parar', 'Lo que encuentran las reglas', 'Lo que la app no mira en ningún diseño 2'])
   await expect(page.locator('[data-dangers] li')).toHaveText(['El calor: un hilo puede quemar.'])
   // A rule of a later TALOS: with its text, and first, because it is an error.
   await expect(page.locator('[data-finding]').first()).toContainText('Algo que solo sabe mirar un TALOS posterior.')

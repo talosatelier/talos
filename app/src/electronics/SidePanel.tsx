@@ -70,7 +70,11 @@ function Findings({ check, store, state }: { check: Check; store: Electronics; s
         </>
       )}
       {check.findings.length === 0 ? <p className="parrafo">{t(check.checked.length === 0 ? 'electronics.findings.failed' : 'electronics.findings.none')}</p> : (
-        <ul className="electronics-findings">{check.findings.map((f, i) => ({ f, i })).sort((a, b) => LEVELS.indexOf(a.f.level) - LEVELS.indexOf(b.f.level)).map(({ f, i }) => <FindingRow key={i} f={f} i={i} store={store} state={state} />)}</ul>
+        <>
+          {/* Its own title: without it, the first one read as one more of those above. */}
+          <h3 className="rotulo-gris" id={`${id}f`}>{t('electronics.findings.found')}</h3>
+          <ul className="electronics-findings" aria-labelledby={`${id}f`}>{check.findings.map((f, i) => ({ f, i })).sort((a, b) => LEVELS.indexOf(a.f.level) - LEVELS.indexOf(b.f.level)).map(({ f, i }) => <FindingRow key={i} f={f} i={i} store={store} state={state} />)}</ul>
+        </>
       )}
       {/* Always in sight: «nothing found» is not «it works». */}
       <h3 className="rotulo-gris">{t('electronics.notChecked')} <span className="rotulo-gris__cuenta">{check.not_checked.length}</span></h3>

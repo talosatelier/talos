@@ -329,6 +329,9 @@ test('what may burn, break or not stop and nobody looks at is in sight with noth
     assert.deepEqual(text(its!).split('|').map((x) => x.trim()).filter(Boolean), harm.map((x) => x.danger.es))
     const at = [/data-testing-text/, /data-dangers/, /data-finding=|class="parrafo">|data-not-checked/].map((re) => s.slice(s.indexOf('id="electronics-findings"')).search(re))
     assert.deepEqual([...at].sort((a, b) => a - b), at)
+    // What is found has its own title: it is not one more of these.
+    const titles = [...s.slice(s.indexOf('id="electronics-findings"')).matchAll(/<h3[^>]*>([^<]*)/g)].map((m) => m[1]!.trim())
+    assert.deepEqual(titles, [title, ...(/data-finding=/.test(s) ? ['Lo que encuentran las reglas'] : []), 'Lo que la app no mira en ningún diseño'])
     // The long list is the same as ever, with these too.
     assert.match(text(/data-not-checked[^>]*>(.*?)<\/ul>/s.exec(s)![1]!), /Largo 0.*Largo 9.*El ruido/s)
   }
