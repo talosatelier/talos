@@ -72,8 +72,8 @@ test('with a design open it is said in sight that nobody has built it, what is a
     for (const view of ['wiring', 'schematic']) {
       await tab(page, view).click()
       await expect(paper).toContainText('Nadie lo ha construido')
-      await expect(paper.locator('[data-assumed]')).toContainText('motor «Brushless motor, 60 mm» (corriente máxima, 20 A; el orden de sus pines)')
-      await expect(paper.locator('[data-assumed]')).toContainText('ordenador de placa única «Raspberry Pi 5» (voltaje mínimo, 4,75 V; voltaje máximo, 5,25 V)')
+      await expect(paper.locator('[data-assumed]')).toContainText('motor «Brushless motor, 60 mm» (3 cifras de sus pines; el orden de sus pines)')
+      await expect(paper.locator('[data-assumed]')).toContainText('ordenador de placa única «Raspberry Pi 5» (voltaje mínimo, 4,75 V; voltaje máximo, 5,25 V; el orden de sus pines)')
       await expect(hace(page, 'electronics-to-findings')).toHaveText('1 error · 1 aviso · 3 cosas sin comprobar')
     }
     await expect(page.locator('.electronics__head .insignia--ejemplo')).toHaveText('ejemplo')
