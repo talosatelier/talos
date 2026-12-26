@@ -139,6 +139,7 @@
 .electronics-card .propiedades { margin-top: var(--esp-2); }
 .electronics-card__what { padding-left: 0; }
 .electronics-card__see { margin-top: var(--esp-3); }
+.electronics-card > .boton { max-width: 100%; white-space: normal; text-align: left; }
 .electronics-note { display: block; font-size: var(--letra-mini); line-height: var(--interlineado-peq); color: var(--tinta-3); overflow-wrap: anywhere; }
 .electronics-list .fila { width: 100%; }
 .electronics-list .fila__meta { max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -147,7 +148,8 @@
 /* The name of a figure can be long (that of what several pins share): it takes up to a little over half, and then it is broken. The value is
    short, since its citation goes under the two at the whole width. */
 .electronics-panel .propiedades { grid-template-columns: fit-content(55%) minmax(0, 1fr); padding: 0; margin-left: 0; margin-right: 0; }
-.electronics-panel .propiedades dt { overflow-wrap: anywhere; }
+.electronics-panel .propiedades dt { grid-column: 1; overflow-wrap: anywhere; }
+.electronics-panel .propiedades dd { grid-column: 2; }
 .electronics-panel .propiedades .electronics-under { grid-column: 1 / -1; padding-top: 0; }
 .electronics-panel [hidden] { display: none; }
 .electronics-sources { margin: 0; padding: 0; list-style: none; font-size: var(--letra-peq); }

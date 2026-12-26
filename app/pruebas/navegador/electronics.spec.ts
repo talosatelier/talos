@@ -72,15 +72,25 @@ test('with a design open it is said in sight that nobody has built it, what is a
     for (const view of ['wiring', 'schematic']) {
       await tab(page, view).click()
       await expect(paper).toContainText('Nadie lo ha construido')
+      await expect(paper.locator('p')).toContainText('6 modelos de pieza llevan datos supuestos o sin confirmar')
+      // Which ones, one button away.
+      await expect(paper.locator('[data-assumed]')).toBeHidden()
+      await expect(hace(page, 'electronics-assumed')).toHaveAttribute('aria-expanded', 'false')
+      await hace(page, 'electronics-assumed').click()
+      await expect(hace(page, 'electronics-assumed')).toHaveAttribute('aria-expanded', 'true')
+      await expect(paper.locator('[data-assumed] li').last()).toBeInViewport()
       await expect(paper.locator('[data-assumed]')).toContainText('motor «Brushless motor, 60 mm» (3 cifras de sus pines; el orden de sus pines)')
       await expect(paper.locator('[data-assumed]')).toContainText('ordenador de placa única «Raspberry Pi 5» (voltaje mínimo, 4,75 V; voltaje máximo, 5,25 V; el orden de sus pines)')
-      await expect(hace(page, 'electronics-to-findings')).toHaveText('1 error · 1 aviso · 3 cosas sin comprobar')
+      await expect(hace(page, 'electronics-to-findings')).toHaveText('1 error · 1 aviso · 1 cosa sin comprobar · 2 que la app no mira')
+      await hace(page, 'electronics-assumed').click()
+      await expect(paper.locator('[data-assumed]')).toBeHidden()
     }
     await expect(page.locator('.electronics__head .insignia--ejemplo')).toHaveText('ejemplo')
     await hace(page, 'electronics-to-findings').click()
     await expect(page.locator('#electronics-findings')).toBeFocused()
     await expect(page.locator('[data-not-checked] li')).toHaveText(['Cuánto se calientan los hilos.', 'Si los hilos atraviesan las piezas.'])
     await expect(page.locator('[data-not-checked]')).toBeInViewport()
+    await expect(page.locator('#electronics-findings h3')).toHaveText('Lo que la app no mira en ningún diseño 2')
     // A rule of a later TALOS: with its text, and first, because it is an error.
     await expect(page.locator('[data-finding]').first()).toContainText('Algo que solo sabe mirar un TALOS posterior.')
     await expect(page.locator('[data-finding="a_rule_of_tomorrow"] .insignia')).toHaveText('Error')
@@ -418,6 +428,68 @@ test('without leaving the page: the design changes, and it is said when the wind
     await a.cerrar()
   }
 })
+
+for (const width of [1280, 1600]) {
+  test(`the card of a motor board, ${width} wide: three warnings and then its figures; the rest and the citations open and close with the keyboard, and no value is broken in many lines`, async ({ page, vigilancia }) => {
+    void vigilancia
+    await page.setViewportSize({ width, height: 900 })
+    await putElectronicsBridge(page)
+    const a = await open(page)
+    try {
+      await openExample(page)
+      await page.locator('[data-component="knee"]').click()
+      const [items, more] = [card(page).locator('[data-conditions] > li'), hace(page, 'electronics-conditions')]
+      await expect(items).toHaveCount(8)
+      await expect(items.nth(2)).toBeVisible()
+      await expect(items.nth(3)).toBeHidden()
+      await expect(more).toHaveText('Ver los otros 5')
+      const first = items.first()
+      await expect(first.locator('[data-cited]')).toBeHidden()
+      await first.locator('[data-hace="electronics-cite"]').focus()
+      await page.keyboard.press('Enter')
+      await expect(first.locator('[data-cited]')).toBeVisible()
+      await expect(first.locator('[data-hace="electronics-cite"]')).toHaveAttribute('aria-expanded', 'true')
+      await expect(items.nth(1).locator('[data-cited]'), 'each one opens its own').toBeHidden()
+      await page.keyboard.press('Space')
+      await expect(first.locator('[data-cited]')).toBeHidden()
+      await more.focus()
+      await page.keyboard.press('Enter')
+      await expect(items.last()).toBeVisible()
+      await expect(more).toBeFocused()
+      // What is written between backticks is code, and nobody sees them.
+      await expect(items.locator('code')).toHaveText('servo.max_voltage')
+      expect(await card(page).innerText()).not.toContain('`')
+      await page.keyboard.press('Enter')
+      await expect(items.nth(3)).toBeHidden()
+      // The name and the value of a figure, side by side and in two lines at most; its citation, under the two at the whole width.
+      const rows = await card(page).locator('dl').evaluate((dl) => {
+        const line = parseFloat(getComputedStyle(dl).lineHeight)
+        const inner = (e: Element) => { const s = getComputedStyle(e); return e.getBoundingClientRect().height - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom) }
+        return [...dl.querySelectorAll('dt')].map((dt) => {
+          const [dd, under] = [dt.nextElementSibling!, dt.nextElementSibling!.nextElementSibling]
+          const has = under?.classList.contains('electronics-under') ? under : null
+          return {
+            name: dt.textContent, side: Math.abs(dd.getBoundingClientRect().top - dt.getBoundingClientRect().top) < 2 && dd.getBoundingClientRect().left > dt.getBoundingClientRect().left,
+            lines: Math.max(inner(dt), inner(dd)) / line, under: has ? [has.getBoundingClientRect().width / dl.getBoundingClientRect().width, has.getBoundingClientRect().top - dt.getBoundingClientRect().bottom] : null,
+          }
+        })
+      })
+      expect(rows.length).toBeGreaterThan(6)
+      for (const r of rows) {
+        expect(r.side, `${r.name}: its value beside it`).toBe(true)
+        expect(r.lines, `${r.name}: lines`).toBeLessThan(2.5)
+        if (r.under) { expect(r.under[0], `${r.name}: the whole width`).toBeGreaterThan(0.98); expect(r.under[1], `${r.name}: under it`).toBeGreaterThanOrEqual(-1) }
+      }
+      expect(await card(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      // Another board begins folded: what was opened was of this one.
+      await more.click()
+      await page.locator('[data-component="computer"]').click()
+      await expect(more).toHaveAttribute('aria-expanded', 'false')
+    } finally {
+      await a.cerrar()
+    }
+  })
+}
 
 test('a figure from a shop says in its row, with words, that it is not of the maker, and what its citation lacks', async ({ page, vigilancia }) => {
   void vigilancia

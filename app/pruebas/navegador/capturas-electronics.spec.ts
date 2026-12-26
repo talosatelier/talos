@@ -47,6 +47,9 @@ for (const { lang, theme, width, height } of CASES) {
         await hace('electronics-open-example').click()
         await expect(page.locator('[data-wiring="ready"]')).toBeVisible({ timeout: 90_000 })
         await photo('02_wiring')
+        await hace('electronics-assumed').click()
+        await photo('02b_band_open')
+        await hace('electronics-assumed').click()
         await page.locator('[data-view="schematic"]').click()
         await expect(page.locator('[data-schematic]')).toBeVisible()
         await photo('03_schematic_all')
@@ -55,6 +58,13 @@ for (const { lang, theme, width, height } of CASES) {
         await page.locator(`[data-block="${board}"] [data-rove]`).first().click()
         await expect(page.locator(`[data-schematic="${board}"]`)).toBeVisible()
         await photo('04_schematic_board')
+        // Its card with all of it open: the window is made as tall as it takes.
+        const card = page.locator('[data-card]')
+        if (await hace('electronics-conditions').count() > 0) await hace('electronics-conditions').click()
+        for (const b of await card.locator('[data-hace="electronics-cite"]').all()) await b.click()
+        await page.setViewportSize({ width, height: 2600 })
+        await photo('04b_card_open')
+        await page.setViewportSize({ width, height })
         await scroll('[data-inside]')
         await photo('05_inside')
         await scroll('.pinout')
@@ -64,6 +74,12 @@ for (const { lang, theme, width, height } of CASES) {
         await photo('07_pinout_chip')
         await page.locator('[data-pin]').nth(3).click()
         await photo('08_pin')
+        // One that takes its supply, if the board has it.
+        const takes = page.locator('[data-pin="U3.VBAT"]')
+        if (await takes.count() > 0) {
+          await takes.first().click()
+          await photo('08b_pin_that_takes')
+        }
         await page.locator('[data-view="wiring"]').first().click()
         await dormir(400)
         await photo('09_wiring_pin')
