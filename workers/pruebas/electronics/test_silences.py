@@ -204,6 +204,80 @@ class ShortCircuits(Quiet):
         self.assertEqual(self.split(level=-5).codes("error"), {"supply_out_of_range"})          # and one of -5, over twice
 
 
+class TheOtherWayRound(Quiet):
+    """That nothing feeds it, and that its supply is to be joined to one of its ways in, is what must not be said of what has its plus on the minus: it would join the plus to the minus."""
+    LOOK = ("the other way round", "turned round", "changed over", "changes its lines over")
+
+    def only(self, kit, *who):
+        """One finding, that is of these, and none about what comes of it."""
+        self.assertEqual([(f["code"], f["text"]["en"]) for f in kit.findings if f["level"] != "info" and f["code"] != "short_circuit"], [])
+        found, = kit.of("short_circuit", "error")
+        self.assertTrue(any(words in found["text"]["en"] for words in self.LOOK), found["text"]["en"])
+        self.assertEqual({a["id"].split(":")[0] for a in found["at"] if a["kind"] != "net"}, set(who))
+        return found["text"]["en"]
+
+    def hands_on(self, level):
+        """A controller whose way in also gives, as that of an OpenRB: it hands on what gets in to two servos."""
+        both = [pin("J.1", "power", "power_in", level, 12), pin("J.2", "ground", "passive", 0), pin("S1.1", "power", "bidir", level), pin("S1.2", "ground", "passive", 0), pin("S2.1", "power", "bidir", level), pin("S2.2", "ground", "passive", 0)]
+        return part("rb", "mcu_board", both, ("power", "J.1", "S1.1", "S2.1"), ("ground", "J.2", "S1.2", "S2.2"), volts=(3.7, 12.6), amps=1)
+
+    def test_a_controller_that_hands_on_what_gets_in(self):
+        """Its plus is a pin that takes and gives, of no known voltage: on the ground, it was taken for a supply, and then nothing had a voltage."""
+        for level in (None, 5):
+            for written in (5, None):
+                with self.subTest(level=level, written=written):
+                    kit = Kit(b=battery(volts=(12, 12)), r=regulator(efficiency=figure(0.9)), rb=self.hands_on(level), s1=board("s", volts=(3.7, 6), amps=0.3), s2="s")
+                    kit.net("v", "power", "b:X.1", "r:I.1").net("o", "power", "r:O.1", "rb:J.2", volts=written).net("g", "ground", "b:X.2", "r:I.2", "rb:J.1")
+                    for i in (1, 2):
+                        kit.net(f"v{i}", "power", f"rb:S{i}.1", f"s{i}:J.1", volts=written).net(f"g{i}", "ground", f"rb:S{i}.2", f"s{i}:J.2")
+                    self.assertNotIn("one of its ways in", " ".join(f["text"]["en"] for f in kit.findings))
+                    self.only(kit.wired(14), "rb")
+
+    def test_the_way_out_of_what_gives(self):
+        """The Nano on it takes and gives by one pin, and what it is on is the ground of what feeds it."""
+        nano = part("nano", "mcu_board", [pin("K.1", "power", "bidir", 5, 5.5), pin("K.2", "ground", "passive", 0)], volts=(4.5, 5.5), amps=0.1)
+        kit = Kit(b=battery(volts=(12, 12)), r=regulator(efficiency=figure(0.9)), n=nano).net("v", "power", "b:X.1", "r:I.1").net("g", "ground", "b:X.2", "r:I.2", "r:O.1", "n:K.2").net("o", "power", "r:O.2", "n:K.1").wired(14)
+        self.assertIn("«r» has its output the other way round", self.only(kit, "r"))
+
+    def test_one_that_also_measures_a_voltage(self):
+        """A current sensor: what it measures is over its ground all the same, and that does not make its supply right."""
+        sensor = board("ina", pin("K.1", "power", "passive", None, 26), pin("K.2", "power", "passive", None, 26), volts=(3, 5.5), amps=0.001, kind="imu", links=[("power", "K.1", "K.2")])
+        kit = Kit(b=battery(volts=(12, 12)), r=regulator(level=3.3, efficiency=figure(0.9)), i=sensor, l=board("l", volts=(9, 14)), m=board("m", volts=(3, 3.6)))
+        kit.net("v", "power", "b:X.1", "r:I.1", "i:K.1").net("w", "power", "i:K.2", "l:J.1").net("o", "power", "r:O.1", "i:J.2", "m:J.1").net("g", "ground", "b:X.2", "r:I.2", "l:J.2", "m:J.2", "i:J.1").wired(14)
+        self.assertIn("the other way round", " ".join(f["text"]["en"] for f in kit.of("short_circuit", "error")))
+        self.assertNotIn("no_supply", kit.codes())
+
+    def test_with_no_voltage_known(self):
+        kit = Kit(b=battery(volts=(None, None)), d1=board("d", volts=(None, None)), d2="d", d3="d").net("v", "power", "b:X.1", "d1:J.1", "d2:J.1", "d3:J.2").net("g", "ground", "b:X.2", "d1:J.2", "d2:J.2", "d3:J.1").wired()
+        kit.parts["cell"]["pins"][0]["level_v"] = None
+        self.only(kit, "d3")
+
+    def test_what_is_wrong_besides_is_seen(self):
+        """Another board does not take the voltage of the line, and the one that is turned does not take it either: both are said, as if it were already right."""
+        kit = Kit(b=battery(volts=(24, 24)), d1=board("d"), d2=board("low", volts=(3, 12)), d3="low").net("v", "power", "b:X.1", "d1:J.1", "d2:J.1", "d3:J.2").net("g", "ground", "b:X.2", "d1:J.2", "d2:J.2", "d3:J.1").wired()
+        self.assertEqual(kit.lit("supply_out_of_range", "error"), {"d2:J.1", "d3:J.1", "v"})
+        self.assertIn("With that put right: «d3» gets 24 V", kit.said("supply_out_of_range"))
+
+    def test_a_short_circuit_hides_nothing_of_the_rest(self):
+        """The fault of another place is said with it and without it."""
+        for more in ((), ("d1:J.2",)):
+            kit = Kit(b=battery(volts=(24, 24)), d1=board("d"), d2=board("low", volts=(3, 12))).net("v", "power", "b:X.1", "d1:J.1", "d2:J.1", *more).net("g", "ground", "b:X.2", "d2:J.2", *(() if more else ("d1:J.2",))).wired()
+            with self.subTest(more):
+                self.assertIn("d2:J.1", kit.lit("supply_out_of_range", "error"))
+                self.assertEqual(kit.codes(), {"supply_out_of_range"} | ({"short_circuit"} if more else set()))
+        kit = Kit(b=battery(volts=(24, 24)), d1=board("d"), d2=board("low", volts=(3, 12))).net("v", "power", "b:X.1", "d1:J.1", "d2:J.1", "b:X.2").net("g", "ground", "d1:J.2", "d2:J.2").wired()
+        self.assertIn("d2:J.1", kit.lit("supply_out_of_range", "error"))
+        self.assertIn("Take b:X.2 off that line", kit.said("short_circuit"))
+
+    def test_the_tap_in_the_middle_of_two_batteries(self):
+        """The ground of a regulator there is the one that is out of its place, and not the plus of the battery."""
+        kit = Kit(a=battery("cell", (12, 12)), b="cell", r=regulator(efficiency=figure(0.9)), l=board("l", volts=(9, 30)), m=board("m", volts=(4, 6)))
+        kit.net("v", "power", "a:X.1", "l:J.1", "r:I.1").net("mid", "power", "a:X.2", "b:X.1", "r:I.2").net("g", "ground", "b:X.2", "l:J.2", "r:O.2", "m:J.2").net("o", "power", "r:O.1", "m:J.1").wired(14)
+        found, = kit.of("short_circuit", "error")
+        self.assertIn("Take r:I.2 off that line", found["text"]["en"])
+        self.assertNotIn("voltage_differs", kit.codes())
+
+
 class SupplyOnAnotherLine(Quiet):
     def test_a_line_between_two_contacts_is_what_there_is_past_them(self):
         kit = LeftLoose().cut("A", "B")

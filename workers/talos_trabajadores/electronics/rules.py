@@ -8,7 +8,7 @@ import re
 from collections import Counter, defaultdict
 
 from . import RULES
-from .circuit import CATEGORIES, CONTACTS, EFFICIENCY, PASSES, SERIAL, Circuit, Joined, in_rings, listed, over, tidy, tidy_part
+from .circuit import CATEGORIES, CONTACTS, EFFICIENCY, PASSES, PLAIN, SERIAL, Circuit, Joined, in_rings, listed, over, tidy, tidy_part
 from .drawn import away
 from .harness import OVER, TIGHTEST, contact
 from .reading import Text
@@ -307,20 +307,258 @@ def no_common_ground(c: Circuit):
 
 
 def _got_to(c: Circuit, but: str = "") -> dict:
-    """The rails that are got to from the batteries and from all that gives of itself, by the lines and through the parts but this one, the nearest first."""
+    """The rails that are got to from the batteries and from all that gives of itself, by the lines and through the parts but this one, the nearest first: rail → the
+    line it is got to by."""
     rails, nets = {c.rail[p]: None for p in c.on if owner(p) != but and (p in c.supplies or c.kind(p) == "battery")}, set()
     left = list(rails)
     for r in left:                                                  # it grows as it is gone through
-        ahead = [*c.leads.get(r, ()), *c.comes.get(r, ())]
+        ahead = dict.fromkeys((*c.leads.get(r, ()), *c.comes.get(r, ())))
         for n in [n for p in c.with_rail[r] for n in c.on.get(p, ()) if n not in nets]:
             nets.add(n)
-            ahead += [c.rail[p] for p in c.nets[n]["pins"] if owner(p) != but]
-        left += [a for a in dict.fromkeys(ahead) if a not in rails]
-        rails.update(dict.fromkeys(ahead))
+            for p in c.nets[n]["pins"]:
+                if owner(p) != but:
+                    ahead.setdefault(c.rail[p], n)
+        left += [a for a in ahead if a not in rails]
+        rails.update((a, n) for a, n in ahead.items() if a not in rails)
     return rails
 
 
-def _turned(c: Circuit):
+def _swap(plus: list, minus: list) -> dict:
+    """Each pin → the one it changes places with: that of its own plug, if there is one."""
+    def beside(p: str, others: list) -> str:
+        return next((q for q in others if q.rpartition(".")[0] == p.rpartition(".")[0]), others[0])
+    return {**{p: beside(p, minus) for p in plus}, **{p: beside(p, plus) for p in minus}} if plus and minus else {}
+
+
+def put_right(design: dict, swaps: dict) -> dict:
+    """The design as it is once these pins have changed places, or have been taken off their line (None): what its wires go to, and what its lines name. What
+    was joined by way of one that is taken off goes on being joined."""
+    near, wires = {}, []
+    for w in design["wires"]:
+        for p, q in ((w["from"], w["to"]), (w["to"], w["from"])):
+            if p in swaps and swaps[p] is None and swaps.get(q, q) is not None:
+                near.setdefault(p, q)
+    for w in design["wires"]:
+        a, b = (swaps.get(q, q) for q in (near.get(p, p) for p in (w["from"], w["to"])))
+        if a != b and None not in (a, b):
+            wires.append({**w, "from": a, "to": b})
+    return {**design, "wires": wires, "nets": [{**n, "pins": list(dict.fromkeys(q for p in n["pins"] if (q := swaps.get(p, p)) is not None))} for n in design["nets"]]}
+
+
+def _is_a(c: Circuit, line: dict, but: str) -> str | None:
+    """What a line is for the others than this part: by the pins on it or, if they are only those of plugs, by those past them. If there are none, by what is written. All
+    the serial ones are one."""
+    left, seen = [line], {line["id"]}
+    for n in left:                                                  # it grows as it is gone through
+        votes = c.votes(n["id"], but)
+        if votes:
+            sure = [f for f, k in votes.items() if k == max(votes.values())]
+            return sure[0] if len(sure) == 1 else c.written[n["id"]] if c.written[n["id"]] in sure else None
+        for q in [q for p in n["pins"] if owner(p) != but and c.kind(p) in ("connector", "fuse") for q in c.with_rail[c.rail[p]]]:
+            for m in c.line_of(q):
+                if m["id"] not in seen and len(left) < 20:
+                    seen.add(m["id"])
+                    left.append(m)
+    return c.written[line["id"]]
+
+
+def _in_place(wants: dict, gets: dict) -> dict:
+    """Of the pins of a plug whose line is not what they want, the one each has to change places with. Empty if it is not only that."""
+    wrong, swap = [p for p in wants if gets[p] != wants[p]], {}
+    left = list(wrong)
+    for p in wrong:
+        swap[p] = next((q for q in left if wants[q] == gets[p]), None)
+        if swap[p] is None:
+            return {}
+        left.remove(swap[p])
+    return swap
+
+
+def _crossed_cables(c: Circuit) -> list:
+    """The same as `_turned`, of a cable or a plug that takes each line to the place of another one: what goes in by one end does not come out where it should."""
+    out, line = [], {p: n for n in c.whole.values() for p in n["pins"]}
+    for x, part in c.part.items():
+        if part["kind"] != "connector" or len({c.rail[p] for p in c.pin_of[x]}) < 2:
+            continue
+        straight = all(len({p.rpartition(".")[2] for p in pins}) == 1 for _, pins in c.rails_of(x))     # each way comes out by that of its number: the wires on it may be changed over, and it is not
+        what = (lambda n: c.written[n["id"]]) if straight else (lambda n, x=x: _is_a(c, n, x))
+        ends = defaultdict(dict)                                    # plug → its pins → what the line that each one goes on to is
+        for r, pins in c.rails_of(x):
+            on = [p for p in pins if p in line]
+            for p in on:
+                if far := {what(line[q]) for q in on if q.rpartition(".")[0] != p.rpartition(".")[0] and line[q] is not line[p]}:
+                    ends[p.rpartition(".")[0]][p] = next(iter(far)) if len(far) == 1 else None
+        for plug, far in ends.items():
+            here = {p: what(line[p]) for p in far}
+            if None in (*here.values(), *far.values()) or not {"power", "ground"} & set(here.values()) or not (swap := _in_place(far, here)):
+                continue
+            (en, es), ways = both([c.name(x)]), [(p, next(q for q in c.with_rail[c.rail[p]] if q in line and q.rpartition(".")[0] != plug)) for p in sorted(swap)]
+            said, said_es = some([(f"{q}, on «{line[q]['name']}», comes out by {p}, on «{line[p]['name']}»", f"{q}, en «{line[q]['name']}», sale por {p}, en «{line[p]['name']}»") for p, q in ways])
+            out.append((x, [p for pair in ways for p in pair], swap, found(
+                f"{en} changes its lines over: {said}. It may burn what hangs from it. Put the wires of one of its ends in the order of the other{'' if straight else ', or use a straight one'}.",
+                f"{es} cruza sus líneas: {said_es}. Puede quemar lo que cuelga de ahí. Pon los hilos de uno de sus extremos en el orden del otro{'' if straight else ', o usa uno recto'}.",
+                ("component", x), *(("pin", p) for pair in ways for p in pair))))
+            break
+    return out
+
+
+def _pole(c: Circuit, line: dict) -> str | None:
+    """Whether a line is a supply or a ground, by most of the pins on it. With the minus of a battery and the plus of another supply it is the middle of the two, if no more
+    parts than that have their ground there."""
+    pins = [p for p in line["pins"] if p not in c.goes_through and c.type[p] != "not_connected"]
+    minus, grounds = {owner(p) for p in pins if c.pin[p]["function"] == "ground" and c.kind(p) == "battery"}, {owner(p) for p in pins if c.pin[p]["function"] == "ground"}
+    votes = Counter(c.pin[p]["function"] for p in pins)
+    if minus and any(p in c.supplies and owner(p) not in grounds for p in pins) and votes["ground"] - len(minus) <= votes["power"]:
+        return "power"
+    return "power" if votes["power"] > votes["ground"] else "ground" if votes["ground"] > votes["power"] else c.written[line["id"]]
+
+
+def _way(c: Circuit, start: str, minus: str | None) -> list:
+    """From the plus of a supply to its own minus, by the lines and through the parts, as short as it is: [(pin, the line by which it is got to, or None if it is through its part)]."""
+    back, left = {start: None}, [start]                             # pin → (the one before it, the line)
+    for p in left:                                                  # it grows as it is gone through
+        if owner(p) == owner(start) and (c.rail[p] == minus if minus else c.pin[p]["function"] == "ground"):
+            way = [p]
+            while back[way[-1]]:
+                way.append(back[way[-1]][0])
+            return [(q, back[q] and back[q][1]) for q in reversed(way)]
+        for q, by in (*((q, n) for n in c.line_of(p) for q in n["pins"]), *((q, None) for q in c.with_rail[c.rail[p]] if c.line_of(q))):
+            if q not in back:
+                back[q] = (p, by)
+                left.append(q)
+    return []
+
+
+def _shorts(c: Circuit) -> list:
+    """The same, of what takes the plus of a supply to its own minus: which pin is out of its place, that is taken off."""
+    out, done = [], set()
+    for start, minus in sorted(c.supplies.items(), key=lambda a: (c.kind(a[0]) != "battery", a[0])):
+        at = c.node.of(start)
+        if at in done or at not in {c.node.of(r) for r in ((minus,) if minus else c.grounds.get(owner(start), ()))}:
+            continue
+        done.add(at)
+        way = _way(c, start, minus)
+        by_lines = [step for step in way if step[1]]
+        if not by_lines:                                            # its part says that its plus and its minus are one line
+            continue
+        last, wrong, through = way[-1][0], by_lines[-1], None       # with nothing that says which, its minus
+        for (p, _), (q, n) in zip(way, way[1:]):                    # the first one that is on a line of the other pole
+            if n and (odd := next((x for x in (p, q) if x not in c.goes_through and {c.pin[x]["function"], _pole(c, n)} == {"power", "ground"} and (c.kind(x) != "battery" or x in (start, last))), None)):
+                wrong = odd, n
+                break
+        else:
+            for (a, before), (b, by) in reversed(list(zip(way, way[1:]))):     # a plug, a fuse or a contact with an end on each pole
+                if by is None and a in c.goes_through:
+                    after = next(n for q, n in way[way.index((b, by)) + 1:])
+                    wrong, through = (b, after), a
+                    if _pole(c, after) == "ground" and _pole(c, before) != "ground":
+                        break
+        p, n = wrong
+        (en, es), (x, x_es), y = both([c.name(owner(start))]), both([c.name(owner(p))]), owner(p)
+        parts = [z for z in dict.fromkeys(owner(q) for q, _ in way) if z not in (owner(start), y)]
+        by, by_es = (f", by way of {both([c.name(z) for z in parts])[0]}", f", pasando por {both([c.name(z) for z in parts])[1]}") if parts else ("", "")
+        light = (*(("pin", q) for q in dict.fromkeys((start, last, p, *([through] if through else ())))), ("net", n["id"]))
+        if through:
+            closed, closed_es = (" as soon as it is closed", " en cuanto se cierra") if c.kind(p) in CONTACTS else ("", "")
+            said = found(f"Short circuit: {x} has one end on the plus of {en}, {through}, and the other one on its minus, {p}{by}. It may burn {en} and the wires{closed}. Take {p} off «{n['name']}», and to what {x} has to feed.",
+                         f"Cortocircuito: {x_es} tiene un extremo en el positivo de {es}, {through}, y el otro en su negativo, {p}{by_es}. Puede quemar {es} y los hilos{closed_es}. Saca {p} de «{n['name']}», y llévala a lo que {x_es} tiene que alimentar.",
+                         *light)
+        else:
+            minus_there = c.pin[p]["function"] == "ground"
+            (what, what_es), (other, other_es) = (("a ground", "una masa"), ("a supply", "una alimentación"))[::1 if minus_there else -1]
+            said = found(f"Short circuit: {p}, «{c.pin[p]['name']}» of {x}, is {what} and is on «{n['name']}», which is {other}: it joins the plus of {en} to its own minus{by}. It may burn {en} and the wires. Take {p} off that line.",
+                         f"Cortocircuito: {p}, «{c.pin[p]['name']}» de {x_es}, es {what_es} y está en «{n['name']}», que es {other_es}: une el positivo de {es} con su propio negativo{by_es}. Puede quemar {es} y los hilos. Saca {p} de esa línea.",
+                         *light)
+        out.append((y, [p], {p: None}, said))
+    return out
+
+
+def _plugs(c: Circuit) -> dict:
+    """plug → its pins that are on a line of the design, with this one."""
+    out = defaultdict(list)
+    for n in c.whole.values():
+        for p in n["pins"]:
+            if c.pin[p]["function"] in ("power", "ground") and c.type[p] != "not_connected":
+                out[p.rpartition(".")[0]].append((p, n))
+    return out
+
+
+def _places(c: Circuit, ones: list):
+    """Where else what is the other way round may be put right, as `_turned` gives it: at a plug whose wires go to lines with the names of each other, or by turning
+    a whole plug round, if its other wires are the other way round too."""
+    near = {p.rpartition(".")[0] for _, _, swap, _ in ones for p in swap}
+    for plug, pins in _plugs(c).items():
+        wrong = {f: [p for p, n in pins if c.pin[p]["function"] == f and c.written[n["id"]] == other and (c.pin[p]["level_v"] or 0) >= 0] for f, other in (("power", "ground"), ("ground", "power"))}
+        if wrong["power"] and wrong["ground"]:
+            near.add(plug)
+            yield _says_turned(c, wrong["power"], wrong["ground"])
+    for plug in sorted(near):
+        x, ways = plug.split(":")[0], [p for p in c.pin_of[plug.split(":")[0]] if p.rpartition(".")[0] == plug]
+        if len(ways) > 2:
+            (en, es), swap = both([c.name(x)]), {a: b for a, b in zip(ways, reversed(ways)) if a != b}
+            yield x, ways, swap, found(
+                f"The plug {plug} of {en} is turned round: its first wire goes to its last way, and its supply gets there the other way round. It may burn. Turn it, or put its wires in the opposite order.",
+                f"El enchufe {plug} de {es} está girado: su primer hilo va a su última vía, y la alimentación le llega al revés. Se puede quemar. Gíralo, o pon sus hilos en el orden contrario.",
+                ("component", x), *(("pin", p) for p in ways if p in c.on))
+
+
+def _says_turned(c: Circuit, plus: list, minus: list) -> tuple:
+    """What `_turned` gives of these pins of a part, that change places."""
+    x, at, there = owner(plus[0]), {c.node.of(p) for p in minus}, {c.node.of(p) for p in plus}
+    (en, es), a, b = both([c.name(x)]), few(plus, 2), few(minus, 2)
+    rest = [y for y in dict.fromkeys(owner(p) for n in c.whole.values() if c.node.of(n["id"]) in at | there for p in n["pins"] if c.pin[p]["function"] == "power" and p not in c.goes_through
+                                     and p not in c.supplies and (at if n["function"] != "ground" else there)) if y != x]
+    goes_on = all(c.pin[p]["type"] == "power_out" or p in c.goes_through for p in plus)
+    burns, burns_es = both([c.name(y) for y in rest]) if rest and goes_on else ("", "")
+    what, what_es = ("two wires changed over", "dos hilos cambiados") if plus[0] in c.goes_through else ("its output the other way round", "su salida al revés") if goes_on else ("its supply the other way round", "la alimentación al revés")
+    return x, [*plus, *minus], _swap(plus, minus), found(
+        f"{en} has {what}: its plus, {a}, is on the ground, and its ground, {b}, on the supply. " + (f"It may burn what hangs from it: {burns}" if burns else "It may burn") + ". Swap the two wires.",
+        f"{es} tiene {what_es}: su positivo, {a}, va a la masa, y su masa, {b}, a la alimentación. " + (f"Puede quemar lo que cuelga de ahí: {burns_es}" if burns else "Se puede quemar") + ". Cambia los dos hilos.",
+        ("component", x), *(("pin", p) for p in (*plus, *minus)))
+
+
+def _turned(c: Circuit) -> list:
+    """[(the part, its pins and those of what hangs from it, the pins that change places, what is said)] of what has its plus on the minus and its minus on the plus, by its voltages. If
+    there is none, by what it is joined to: of two that are joined only to each other, one of them is enough."""
+    return list(_under_its_ground(c)) or list(_among_others(c))
+
+
+def _among_others(c: Circuit):
+    """By what each line is for the others that are on it, though no voltage is known: a plug whose ground is on a line of supplies and its plus on one of grounds, or on one of data."""
+    on, done = defaultdict(dict), set()
+    for n in c.whole.values():
+        for p in n["pins"]:
+            if p not in c.goes_through and c.type[p] != "not_connected" and c.kind(p) != "battery":
+                on[p.rpartition(".")[0]][p] = n
+    for plug, lines in on.items():
+        x = owner(plug)
+        if len({n["id"] for n in lines.values()}) < 2 or done & {n["id"] for n in lines.values()}:
+            continue
+        wants = {p: "uart" if (f := c.pin[p]["function"]) in SERIAL else f for p in lines}
+        if not {"power", "ground"} & set(wants.values()):
+            continue
+        gets = {p: _is_a(c, n, x) if any(owner(q) != x for q in n["pins"]) else wants[p] for p, n in lines.items()}
+        wrong = [p for p in wants if gets[p] != wants[p]]
+        poles = {f: sorted(p for p in wrong if wants[p] == f and gets[p] == other and (c.pin[p]["level_v"] or 0) >= 0) for f, other in (("power", "ground"), ("ground", "power"))}
+        if poles["power"] and poles["ground"]:
+            a, b = c.node.of(poles["power"][0]), c.node.of(poles["ground"][0])
+            volts = c.leans(a, b) if a != b else None
+            if any(c.pin[p]["type"] == "power_out" and c._floats(p) for p in poles["power"]) or (volts and volts[1] > 0 and not all(p in c.supplies for p in poles["power"])):
+                continue                                            # the plus of an isolated one may well be on the ground: it gives a voltage under it. And another one gets its voltage as it is
+            done.update(lines[p]["id"] for p in wrong)
+            yield _says_turned(c, poles["power"], poles["ground"])
+        elif "ground" in {wants[p] for p in wrong} and set(wants) - set(wrong) and (swap := _in_place(wants, gets)) and not any(gets[p] in PLAIN for p in wrong):
+            done.update(lines[p]["id"] for p in wrong)
+            (en, es), said = both([c.name(x)]), [(p, next((q for q in lines[p]["pins"] if owner(q) != x and q not in c.goes_through), None)) for p in wrong]
+            ways, ways_es = some([(f"{p}, «{c.pin[p]['name']}», is on «{lines[p]['name']}»" + (f", with {q}, «{c.pin[q]['name']}»" if q else ""),
+                                   f"{p}, «{c.pin[p]['name']}», está en «{lines[p]['name']}»" + (f", con {q}, «{c.pin[q]['name']}»" if q else "")) for p, q in said])
+            yield x, wrong, swap, found(
+                f"The wires of the plug {plug} of {en} are changed over: {ways}. It may burn. Change them over at one end, and only at one.",
+                f"Los hilos del enchufe {plug} de {es} están cambiados de sitio: {ways_es}. Se puede quemar. Cámbialos en un extremo, y solo en uno.",
+                ("component", x), *(("pin", p) for p in dict.fromkeys(p for pair in said for p in pair if p)))
+
+
+def _under_its_ground(c: Circuit):
     """What has its plus on the minus and its minus on the plus. What hangs from one that has it so gets it so as well, and its own wires are right:
     it is said of the first one, which is whose wires have to be changed; and of the battery, if nothing that hangs from it is right."""
     ways, under, minus = {}, {}, {}                                 # x → the pins of its supply whose voltage is known; those under its own ground; and the pins of this one
@@ -329,7 +567,7 @@ def _turned(c: Circuit):
         through = part["kind"] in PASSES and len({c.node.of(p) for p in minus[x]}) == 1     # of a plug or a strip with its plus and its minus
         pins = [p for p in c.pin_of[x] if p in c.on and c.pin[p]["function"] == "power" and p not in c.supplies and c.type[p] != "not_connected"] if part["kind"] != "battery" else []
         ground = {p: c.node.of(minus[x][0]) if through else c.ground_at(p) for p in pins}
-        ways[x] = {p: volts for p in pins if ground[p] is not None and (volts := c.volts_between(c.node.of(p), ground[p]))}
+        ways[x] = {p: volts for p in pins if ground[p] is not None and (volts := c.leans(c.node.of(p), ground[p]))}
         if low := [p for p, volts in ways[x].items() if over(0, volts[1]) and (c.pin[p]["level_v"] or 0) >= 0 and ground[p] in c.live]:
             under[x] = low
     hang, behind = {x: [] for x in under}, set()                    # x → those that get it by this one alone; and all of them
@@ -347,16 +585,17 @@ def _turned(c: Circuit):
         there = _got_to(c, first[0]) if len(first) == 1 else {}     # one alone, and with its wires swapped the ground of what it feeds would be on the plus
         if len(first) > 1 or any(ways[x] and any(c.rail[p] in there for p in minus[x]) for x in ways if x not in under):
             first, hang = batteries, {batteries[0]: list(under)}
+    by = _got_to(c) if first else {}
     for x in first:
         through = c.part[x]["kind"] in PASSES
         pins = [p for y in (x, *hang[x]) for p in (*under.get(y, ()), *(minus[y] if c.part[y]["kind"] in PASSES else ()))]
-        c.seen("volts", *pins)
-        c.turned.update(pins, *(minus[y] for y in (x, *hang[x])))
         (en, es), (rest, rest_es) = both([c.name(x)]), both([c.name(y) for y in hang[x]] or [c.name(x)])
         ground = [p for p in minus[x] if through or x not in under or c.rail[p] in {c.ground_of(q) for q in under[x]}]
         feed, feed_es = ("of", "de") if x in batteries else ("that feed", "que alimentan a")
         burns = x in under and any(c.pin[p]["type"] != "passive" or p not in c.goes_through for p in under[x])
-        yield found(f"{en} has its supply the other way round: its plus is on the ground, and its ground on the plus. " + ("It would burn" + (f", and so would what hangs from it: {rest}" if hang[x] else "") if burns
+        plus = [p for p in c.pin_of[x] if p in c.on and c.pin[p]["function"] == "power" and (x not in under or p in under[x])]
+        came = [[p for p in ps if x in batteries or by.get(c.rail[p]) in c.on[p]] or ps for ps in (plus, ground)]     # those by which it gets in, and not those by which it goes on
+        yield x, [*pins, *(p for y in (x, *hang[x]) for p in minus[y])], _swap(*came), found(f"{en} has its supply the other way round: its plus is on the ground, and its ground on the plus. " + ("It would burn" + (f", and so would what hangs from it: {rest}" if hang[x] else "") if burns
                                                                                                                          else f"What hangs from it would burn: {rest}") + ". Swap the two wires" + (f" {feed} {en}, and no other ones." if hang[x] else "."),
                     f"{es} tiene la alimentación al revés: su positivo va a la masa, y su masa al positivo. " + ("Se quemaría" + (f", y también lo que cuelga de ahí: {rest_es}" if hang[x] else "") if burns
                                                                                                              else f"Se quemaría lo que cuelga de ahí: {rest_es}") + ". Cambia los dos hilos" + (f" {feed_es} {es}, y ningún otro." if hang[x] else "."),
@@ -381,31 +620,38 @@ def short_circuit(c: Circuit):
                 takes[at].append(p)
     for n in c.nets:
         there[c.node.of(n)].append(n)
-    yield from _turned(c)
+    yield from c.put_right                                          # what is the other way round: the rest is looked at as if it were not
 
     def own(p: str) -> list:
         """The grounds of its own part that this pin is one line with."""
         minus = c.ground_of(p)
         return [g for g in grounds.get(c.node.of(p), ()) if owner(g) == owner(p) and (minus is None or c.rail[g] == minus)]
     for at in list(dict.fromkeys((*gives, *takes, *outs))):
-        bad = {p: on for p in gives[at] if (on := own(p))} | {p: grounds[at] for p in outs[at] if at in grounds}
         (names, names_es), light = c.called(there[at]), [("net", n) for n in there[at]]
-        if bad:
-            pins = list(dict.fromkeys(g for on in bad.values() for g in on))
-            (en, es), (gnd, gnd_es) = both([c.name(x) for x in dict.fromkeys(map(owner, bad))]), both([c.name(x) for x in dict.fromkeys(map(owner, pins))])
-            yield found(f"Short circuit: {few(list(bad), 4)}, that gives voltage, is joined to the ground of {gnd} on {names}. It may burn {en}, and the wires. Take one of the two off that line.",
-                        f"Cortocircuito: {few(list(bad), 4)}, que da voltaje, está unida a la masa de {gnd_es} en {names_es}. Puede quemar {es}, y los hilos. Saca una de las dos de esa línea.",
-                        *(("pin", p) for p in (*bad, *pins)), *light)
+        if at in outs and at in grounds:
+            en, es = both([c.name(x) for x in dict.fromkeys(map(owner, outs[at]))])
+            its, its_es = ("it", "Sácala") if len(outs[at]) == 1 else ("them", "Sácalas")
+            yield found(f"Short circuit: {few(outs[at], 4)}, by which {en} gives a voltage, is joined to the ground on {names}. It may burn {en}. Take {its} off that line.",
+                        f"Cortocircuito: {few(outs[at], 4)}, por la que da voltaje {es}, está unida a la masa en {names_es}. Puede quemar {es}. {its_es} de esa línea.",
+                        *(("pin", p) for p in (*outs[at], *grounds[at])), *light)
             c.shorted.add(at)
             c.seen("volts", *(p for n in there[at] for p in c.nets[n]["pins"]))
             c.seen("amps", *(w["id"] for w in c.wires_of(there[at])))
             continue
         low = [p for p in takes[at] if (c.pin[p]["level_v"] is None or c.pin[p]["level_v"] > 0) and own(p)]
         if low:
-            en, es = both([c.name(x) for x in dict.fromkeys(map(owner, low))])
-            yield found(f"{few(low, 4)}, by which {en} takes its supply, is on its own ground, {names}: it gets no voltage, and as soon as something feeds it, it is a short circuit. Take it to its supply.",
-                        f"{few(low, 4)}, por la que se alimenta {es}, está en su propia masa, {names_es}: no le llega voltaje, y en cuanto algo la alimente será un cortocircuito. Llévala a su alimentación.",
-                        *(("pin", p) for p in low), *light)
+            of = dict.fromkeys(map(owner, low))
+            en, es = both([c.name(x) for x in of])
+            on = [n for n in c.whole.values() if c.node.of(n["id"]) == at and any(owner(p) in of and c.pin[p]["function"] == "ground" for p in n["pins"])]
+            if on and all(_pole(c, n) == "power" for n in on):      # its ground is the one that is out of its place
+                minus = [p for n in on for p in n["pins"] if owner(p) in of and c.pin[p]["function"] == "ground"]
+                yield found(f"{few(minus, 4)}, the ground of {en}, is on its own supply, {names}: it gets no voltage, and what goes back by there is a short circuit. Take it to the ground.",
+                            f"{few(minus, 4)}, la masa de {es}, está en su propia alimentación, {names_es}: no le llega voltaje, y lo que vuelva por ahí es un cortocircuito. Llévala a la masa.",
+                            *(("pin", p) for p in (*low, *minus)), *light)
+            else:
+                yield found(f"{few(low, 4)}, by which {en} takes its supply, is on its own ground, {names}: it gets no voltage, and as soon as something feeds it, it is a short circuit. Take it to its supply.",
+                            f"{few(low, 4)}, por la que se alimenta {es}, está en su propia masa, {names_es}: no le llega voltaje, y en cuanto algo la alimente será un cortocircuito. Llévala a su alimentación.",
+                            *(("pin", p) for p in low), *light)
             c.seen("volts", *low)
         fed = [q for q in gives[at] for p in outs[at] if c.rail[q] != c.rail[p]]
         if fed:
@@ -498,8 +744,8 @@ def _written_as_another(c: Circuit):
     wrong |= {c.node.of(n) for n in c.nets if _mixed(c, [n])[0]}
     for n in c.whole.values():
         written, is_a = c.written[n["id"]], c.misread.get(n["id"])
-        if is_a is None or c.node.of(n["id"]) in wrong or (is_a == "power" and any(c.pin[p]["function"] == "power" and p not in c.supplies and p not in c.goes_through for p in n["pins"])):
-            continue                                                # of what takes a supply from it, below
+        if is_a is None or c.node.of(n["id"]) in wrong or any(c.pin[p]["function"] == written for p in n["pins"] if p not in c.goes_through) or (is_a == "power" and any(c.pin[p]["function"] == "power" and p not in c.supplies and p not in c.goes_through for p in n["pins"])):
+            continue                                                # of what takes a supply from it, below; and one that takes a pin to the plus or to the ground, or that is on it by mistake, is of whoever drew it
         (en, es), signal = NAMED.get(is_a, (f"a line of `{is_a}`", f"una línea de `{is_a}`")), {written, is_a}.isdisjoint(CATEGORIES)
         yield found(f"«{n['name']}» is written as `{written}`, and by its pins it is {en}. " + (f"Write it as `{is_a}`." if signal else f"It has been looked at as what it is: write it as `{is_a}`."),
                     f"«{n['name']}» está escrita como `{written}`, y por sus patillas es {es}. " + (f"Escríbela como `{is_a}`." if signal else f"Se ha mirado como lo que es: escríbela como `{is_a}`."),
@@ -516,6 +762,8 @@ def supply_on_another_line(c: Circuit):
         written = c.written[n["id"]]
         if not takes or written == "power" and n["function"] == "power" or n["function"] == "ground" or c.turned.intersection(takes):
             continue                                                # if it is the other way round, it is said there
+        if written not in (*PLAIN, "power", "ground") and any(c.pin[p]["function"] == written for p in n["pins"] if p not in c.goes_through):
+            continue                                                # it is of a bus or of a motor, and there is a supply on it: `short_circuit` says it, and it is not to be written so
         who = dict.fromkeys(map(owner, takes))
         (en, es), light = both([c.name(x) for x in who]), (*(("pin", p) for p in takes), ("net", n["id"]))
         if n["function"] == "power":
@@ -1943,11 +2191,43 @@ NOT_CHECKED = [
 ]
 
 
+AS_DRAWN = ("pin_in_two_nets", "wire_off_its_net", "net_not_wired", "wire_off_its_contact", "contact_in_the_air", "bend_too_tight")    # what goes by the drawing, and not by the voltages
+MOST_TURNED, MOST_PLACES = 8, 6                                     # times that what is the other way round is put right, to look at the rest, and places that are tried each time
+
+
 def check(design: dict, parts: dict) -> dict:
-    c, findings = Circuit(tidy(design), {ident: tidy_part(p) for ident, p in parts.items()}), []
+    """What is the other way round is said, and the rest is looked at as if it had been put right: what comes only of that is not another fault, with an
+    advice of its own, and what is wrong besides is seen."""
+    parts = {ident: tidy_part(p) for ident, p in parts.items()}
+    c = right = Circuit(tidy(design), parts)
+    turned, before, off = [], set(), set()                          # what is said; the parts whose wires have changed places, and those with one taken off
+
+    def once(places: list) -> tuple:
+        """(how much is left wrong with these put right, the design with them so, them)."""
+        there = Circuit(tidy(put_right(right.design, {a: b for _, _, swap, _ in places for a, b in swap.items()})), parts)
+        return (sum(len(pins) for _, pins, *_ in _turned(there)), sum(map(len, there.unpowered())) + len(there.misread) + sum(1 for _ in bus_lines_crossed(there))), there, places
+    while ones := _crossed_cables(right) or _turned(right) or _shorts(right):
+        elsewhere = [] if None in ones[0][2].values() else zip(range(MOST_PLACES), _places(right, ones))
+        ways = [places for places in (ones, *([place] for _, place in elsewhere)) if not any(x in before for x, *_ in places) and any(swap for *_, swap, _ in places)]
+        if not ways or len(turned) > MOST_TURNED:                   # what is left is said, and nothing is said of its voltages
+            turned += [said for *_, said in ones]
+            right.turned = {p for _, pins, *_ in ones for p in pins}
+            right.seen("volts", *right.turned)
+            break
+        _, right, ones = min((once(places) for places in ways), key=lambda a: a[0]) if len(ways) > 1 or right is c else once(ways[0])
+        turned += [said for *_, said in ones]
+        before.update(x for x, _, swap, _ in ones if None not in swap.values())
+        off.update(x for x, _, swap, _ in ones if None in swap.values())
+    right.put_right = turned
+    already = {f["text"]["en"] for code, _, look in ALL if right is not c and code not in AS_DRAWN for f in look(c)}
+    findings, renamed = [], right.misread.keys() - c.misread.keys()
     for code, level, look in ALL:
         said = defaultdict(dict)
-        for f in look(c):                                           # the same thing of two stretches of a line is said once
+        for f in look(c if code in AS_DRAWN else right):            # the same thing of two stretches of a line is said once
+            if right is not c and code not in AS_DRAWN and f not in turned and (f["level"] or level) != "info" and f["text"]["en"] not in already:
+                if (code in ("supply_on_another_line", "voltage_differs") and renamed & {right.line(a["id"]) for a in f["at"] if a["kind"] == "net"}) or off & {owner(a["id"]) for a in f["at"] if a["kind"] in ("pin", "component")}:
+                    continue                                        # which name is right goes by the end that is changed; and what has been taken off goes somewhere else
+                f = {**f, "text": Text(f"With that put right: {f['text']['en']}"[:LONGEST], f"Con eso arreglado: {f['text']['es']}"[:LONGEST])}
             at = tuple(dict.fromkeys((a["kind"], c.line(a["id"]) if a["kind"] == "net" else a["id"]) for a in f["at"]))
             said[f["level"] or level].setdefault((f["text"]["en"], at), f["text"])
         for level, ones in said.items():

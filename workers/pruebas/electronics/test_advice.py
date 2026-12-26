@@ -203,12 +203,105 @@ def a_strip_the_other_way_round():
     yield kit
 
 
-@case("short_circuit", "Take one of the two off that line")
+@case("short_circuit", "Take b:X.2 off that line")
 def the_plus_of_a_battery_on_its_minus():
     kit = fed(board("a"))
     move(kit, "b:X.2", "v")
     yield kit
     move(kit, "b:X.2", "g")
+    yield kit
+
+
+@case("short_circuit", "Take sw:B.1 off «g», and to what «sw» has to feed")
+def a_switch_beside_the_battery():
+    """Drawn beside what it had to cut, and not in the way of it."""
+    kit = fed(board("a"), sw=two_ways("sw", "switch"))
+    on(kit, "v", "sw:A.1")
+    on(kit, "g", "sw:B.1")
+    yield kit
+    off(kit, "sw:B.1", "l1:J.1")
+    kit.net("w", "power", "sw:B.1", "l1:J.1")
+    yield kit
+
+
+@case("short_circuit", "by which «l1» gives a voltage, is joined to the ground")
+def an_output_on_the_ground():
+    kit = fed(board("a", pin("K.1", "control", "out", 3.3)))
+    on(kit, "g", "l1:K.1")
+    yield kit
+    off(kit, "l1:K.1")
+    yield kit
+
+
+@case("short_circuit", "«r» has its output the other way round")
+def the_way_out_of_a_regulator_changed_over():
+    kit = Kit(b=battery(volts=(12, 12)), r=regulator(efficiency=figure(0.9)), l=board("l", volts=(4, 6)), m="l").net("v", "power", "b:X.1", "r:I.1").net("g", "ground", "b:X.2", "r:I.2", "r:O.2", "l:J.2", "m:J.2")
+    kit.net("o", "power", "r:O.1", "l:J.1", "m:J.1")
+    swap(kit, "r:O.1", "r:O.2")
+    yield kit
+    swap(kit, "r:O.1", "r:O.2")
+    yield kit
+
+
+def in_a_row(ident, kind, *functions, volts=(4, 6), **more):
+    """What has all its wires on one plug, in this order."""
+    what = {"+": ("power", "power_in"), "-": ("ground", "power_in", 0), "out": ("power", "power_out", 5), "~": ("servo", "bidir", 3.3, 5.5), "en": ("control", "in", None, 36)}
+    return part(ident, kind, [pin(f"J.{i}", *what[f]) for i, f in enumerate(functions, 1)], volts=volts, amps=more.pop("amps", 1), **more)
+
+
+def by_a_cable(cable=None):
+    """A board and a servo, each one with a plug of three ways, joined by a cable or straight."""
+    kit = fed(board("a", pin("K.1", "ground", "passive", 0), pin("K.2", "power", "power_out", 5, max_a=3), pin("K.3", "servo", "bidir", 3.3, 5.5, role="data"), links=[("ground", "J.2", "K.1")]))
+    kit.put("s", in_a_row("s", "servo_bus", "-", "+", "~"), servo_id=1)
+    for i, (name, function) in enumerate((("sg", "ground"), ("sv", "power"), ("sd", "servo")), 1):
+        if cable is None:
+            kit.net(name, function, f"l1:K.{i}", f"s:J.{i}")
+        else:
+            kit.net(name, function, f"l1:K.{i}", f"c:A.{i}").net(f"{name}2", function, f"c:B.{cable[i - 1]}", f"s:J.{i}")
+    if cable:
+        ways = [pin(f"{x}.{i}", "control", "passive", None, 60, 3) for x in "AB" for i in (1, 2, 3)]
+        kit.put("c", part("c", "connector", ways, *(("control", f"A.{i}", f"B.{k}") for i, k in enumerate(cable, 1)), volts=(None, 60), amps=3))
+    return kit
+
+
+@case("short_circuit", "Put the wires of one of its ends in the order of the other, or use a straight one")
+def a_cable_that_changes_its_wires_over():
+    """The first way of one end is the last one of the other, as in half of the cables that are sold."""
+    kit = by_a_cable((3, 2, 1))
+    swap(kit, "c:B.1", "c:B.3")
+    yield kit
+    yield by_a_cable((1, 2, 3))
+
+
+@case("short_circuit", "Change them over at one end, and only at one")
+def two_plugs_face_to_face():
+    """With the data in one end and the ground in the other one, no voltage is the other way round."""
+    kit = by_a_cable()
+    swap(kit, "s:J.1", "s:J.3")
+    yield kit
+    swap(kit, "s:J.1", "s:J.3")
+    yield kit
+
+
+@case("short_circuit", "The plug r:J of «r» is turned round")
+def a_plug_the_other_way_round():
+    """Its wires go to the way at the other end of the row: with only two of them changed over, what hangs from it would go on being off."""
+    kit = Kit(b=battery(volts=(12, 12)), r=in_a_row("r", "regulator", "en", "+", "-", "out", volts=(6, 36), amps=3, efficiency=figure(0.9)), l=board("l", volts=(4, 6)))
+    kit.net("v", "power", "b:X.1", "r:J.2").net("g", "ground", "b:X.2", "r:J.3", "l:J.2").net("o", "power", "r:J.4", "l:J.1")
+    swap(kit, "r:J.1", "r:J.4")
+    swap(kit, "r:J.2", "r:J.3")
+    yield kit
+    swap(kit, "r:J.1", "r:J.4")
+    swap(kit, "r:J.2", "r:J.3")
+    yield kit
+
+
+@case("short_circuit", "Take it to the ground")
+def a_board_with_its_ground_on_its_supply():
+    kit = fed(board("a"), board("c"))
+    move(kit, "l1:J.2", "v")
+    yield kit
+    move(kit, "l1:J.2", "g")
     yield kit
 
 

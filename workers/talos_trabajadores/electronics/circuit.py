@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from .harness import contact, measure
 from .volts import Volts, in_order, plus, widest
@@ -124,7 +124,7 @@ class Circuit:
         self.components = {c["id"]: c for c in design["components"]}
         self.part = {c["id"]: parts[c["part"]] for c in design["components"]}
         self.pin = {f"{c}:{p['id']}": p for c, part in self.part.items() for p in part["pins"]}
-        self._places, self._on_node, self._level, self._main = {}, None, {}, {}
+        self._places, self._on_node, self._line_of, self._votes, self._level, self._main = {}, None, None, None, {}, {}
         self.pin_of = {c: [f"{c}:{p['id']}" for p in part["pins"]] for c, part in self.part.items()}
         self.used, self._kinds, self.lacking = {}, {}, defaultdict(dict)    # what the rules have leaned on that the maker does not say, and what they lacked
         inside, self.bus_of, diodes = Joined(), Joined(), []
@@ -150,6 +150,9 @@ class Circuit:
             for together in lot:
                 self.node.join(together)
         self._pins()
+        plus, minus = ({self.node.of(p) for p in self.pin if self.type[p] == kind and self.pin[p]["function"] == f and (f == "power" or self.kind(p) == "battery")}
+                       for kind, f in (("power_out", "power"), ("passive", "ground")))
+        self.bottom = minus - plus                                  # the minus of a battery with no other one under it: no part gives a voltage there by a pin that also takes
         self._lines()
         written = defaultdict(list)
         for w in design["wires"]:
@@ -176,9 +179,10 @@ class Circuit:
         self.buses = defaultdict(list)
         for n in self.nets:
             self.buses[self.bus_of.of(n)].append(n)
-        self._carried, self._fed = {}, {}                           # worked out once
+        self._carried, self._fed, self._signs = {}, {}, None                           # worked out once
         self._downstream()
-        self.turned = set()                                         # the pins of what has its supply the other way round, once it is said
+        self.put_right = []                                         # what has been said of what was the other way round, and is not in this one
+        self.turned = set()                                         # the pins of what still is
         self.shorted = set()                                        # and what is one line with a short circuit, the same
         self.open = {}                                              # (question, whom) → whether it still has no answer
         self._ask()
@@ -261,7 +265,8 @@ class Circuit:
         for n in self.whole.values():
             one.join((n["id"], *(self.rail[p] for p in n["pins"] if p in self.goes_through and self.kind(p) not in CONTACTS)))
             for p in n["pins"]:
-                if self.pin[p]["function"] == "power" and self.type[p] in ("power_out", "bidir") and self.node.of(p) != self.ground_at(p):
+                if self.pin[p]["function"] == "power" and self.type[p] in ("power_out", "bidir") and self.node.of(p) != self.ground_at(p) and not (
+                        self.type[p] == "bidir" and self.node.of(p) in self.bottom):
                     gives[self.node.of(n["id"])].append(p)
         around = defaultdict(lambda: defaultdict(list))             # the same with every contact closed
         for n in self.whole.values():
@@ -434,7 +439,7 @@ class Circuit:
         goes_on(sorted(given & self.nets.keys()))
         for _, n in sorted(self.nets.items()):
             either = sorted(p for p in n["pins"] if self.type[p] == "bidir" and self.pin[p]["function"] == "power")
-            gives = any(self.type[p] == "power_out" for p in n["pins"])
+            gives = self.node.of(n["id"]) in self.bottom or any(self.type[p] == "power_out" for p in n["pins"])
             for i, p in enumerate(either):
                 self.type[p] = "power_in" if gives or i else "power_out"
                 ways.pop(self.rail[p], None)
@@ -504,6 +509,29 @@ class Circuit:
             if len({r for r, _ in sides}) < len(sides) and self.wires.get(ident) and self.line(ident) not in self.blind:
                 closed.add(ident)
         return closed
+
+    def votes(self, line: str, but: str) -> Counter:
+        """How many pins of each function, those that only let through aside, there are on a line of the design that are not of this part. All the serial ones are one."""
+        if self._votes is None:
+            self._votes = {}
+            for n in self.whole.values():
+                every, of = self._votes[n["id"]] = Counter(), defaultdict(Counter)
+                for p in n["pins"]:
+                    if p not in self.goes_through and self.type[p] != "not_connected":
+                        f = "uart" if (f := self.pin[p]["function"]) in SERIAL else f
+                        every[f] += 1
+                        of[p.split(":")[0]][f] += 1
+        every, of = self._votes[line]
+        return every - of[but] if but in of else every
+
+    def line_of(self, pin: str) -> list:
+        """The lines of the design that this pin is on."""
+        if self._line_of is None:
+            self._line_of = defaultdict(list)
+            for n in self.whole.values():
+                for p in n["pins"]:
+                    self._line_of[p].append(n)
+        return self._line_of.get(pin, [])
 
     def line(self, net: str) -> str:
         """The line of the design that this one is, or is a stretch of."""
@@ -623,6 +651,15 @@ class Circuit:
     def gets(self, pin: str) -> tuple | None:
         """(least, most) volts that the supplies put on this pin over the ground of its own part, or None if they are not known."""
         return self._volts.between(self.node.of(pin), self.ground_at(pin))[0]
+
+    def leans(self, at, to) -> tuple | None:
+        """The same as `volts_between`, of which only the sign counts: of a supply whose voltage nobody knows, its plus is over its minus all the same."""
+        if (volts := self._volts.between(at, to)[0]) is None:
+            if self._signs is None:
+                self._signs = Volts([(self.node.of(p), self.ground_at(p), self.own_volts(p) or (1e-3, 1e3)) for p in self.supplies],
+                                    [(self.node.of(a), self.node.of(b)) for a, ahead in self.leads.items() for b in ahead], self._volts.grounds)
+            volts = self._signs.between(at, to)[0]
+        return volts
 
     def volts_between(self, at, to) -> tuple | None:
         """(least, most) volts of what is one line over what is another one."""
