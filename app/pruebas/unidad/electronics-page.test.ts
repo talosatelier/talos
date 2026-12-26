@@ -54,8 +54,11 @@ function seen(s: string): string {
   }
   return out
 }
-/** The row of the card of that name. */
-const row = (s: string, name: string) => text(new RegExp(`<dt>${name}</dt><dd>(.*?)</dd>`, 's').exec(s)?.[1] ?? 'no row')
+/** The row of the card of that name: its value, and what goes under it at the whole width. */
+function row(s: string, name: string): string {
+  const [, value, under] = new RegExp(`<dt>${name}</dt><dd>(.*?)</dd>(?:<dd class="electronics-under">(.*?)</dd>)?`, 's').exec(s) ?? []
+  return value === undefined ? 'no row' : text(value + (under === undefined ? '' : `<br>${under}`))
+}
 
 const SOURCES = [
   { id: 'sheet', title: 'Datasheet', url: 'https://maker.example/sheet', read: '2026-12-25', revision: 'Rev. 2', kind: 'maker' as const },
@@ -105,14 +108,16 @@ test('the termination a part has is a figure of it, with its citation; what the 
 })
 
 test('the figures of the text of a part say where they come from, or that nobody says it', () => {
-  const of = (summary: string, from?: Part['summary_from']) => {
+  const of = (summary: string, from?: Part['summary_from'], look = (s: string) => s) => {
     const { summary_from: _, conditions: __, ...plain } = battery()
     const p = { ...plain, summary: { en: summary, es: summary }, ...(from ? { summary_from: from } : {}) }
-    return text(page(stateOf(openedOf({}, {}, { [p.id]: p }), { selection: { kind: 'component', id: 'battery' } }))).split('| Modelo |')[0]!.split(summary)[1]
+    return text(look(page(stateOf(openedOf({}, {}, { [p.id]: p }), { selection: { kind: 'component', id: 'battery' } })))).split('| Modelo |')[0]!.split(summary)[1]
   }
   assert.equal(of('Hasta 250 W y 20 A.'), ' | Las cifras de este texto van sin cita. ')
   assert.equal(of('Habla por I2C, y es un D36V.')!.trim(), '')
-  assert.equal(of('Hasta 250 W.', [{ source: 'sheet', at: 'p. 4' }, { source: 'shop' }]), ' | Datasheet · Rev. 2 · p. 4 | no es del fabricante | Shop | falta: revisión, página ')
+  // Its documents are one button away; that one is not of the maker, and what its citation lacks, in sight.
+  assert.equal(of('Hasta 250 W.', [{ source: 'sheet', at: 'p. 4' }, { source: 'shop' }]), ' | De dónde sale | Datasheet · Rev. 2 · p. 4 | no es del fabricante | Shop | falta: revisión, página ')
+  assert.equal(of('Hasta 250 W.', [{ source: 'sheet', at: 'p. 4' }, { source: 'shop' }], seen), ' | De dónde sale | no es del fabricante | falta: revisión, página ')
 })
 
 test('a pin, by the same measure; a figure of one that nobody has read does not look like a published one', () => {
@@ -164,4 +169,56 @@ test('what takes many words is not cut in the middle of what is code', () => {
   const s = page(stateOf(openedOf({}, { not_checked: [{ en: long, es: long }] })))
   assert.match(seen(s), /a{410}… /)
   assert.doesNotMatch(s, /`|servo\.max/)
+})
+
+/** The card of a part of the example, as it comes or with other warnings. */
+const cardOf = (id: string, part: string, conditions?: Part['conditions']) => {
+  const p = partOf(part)
+  const s = page(stateOf(openedOf({}, {}, { [part]: { ...p, ...(conditions ? { conditions } : {}) } }), { selection: { kind: 'component', id } }))
+  return s.slice(s.indexOf('data-card='), s.indexOf('</section>', s.indexOf('data-card=')))
+}
+const itemsOf = (s: string) => [.../<ul[^>]* data-conditions="true".*?<\/ul>/s.exec(s)![0].matchAll(/<li.*?<\/li>/gs)].map((m) => m[0])
+
+test('the card of a part begins with what is looked for: its three first warnings, and then its figures; the rest and the citations, one button away', () => {
+  const s = cardOf('knee', 'moteus-c1')
+  const p = partOf('moteus-c1')
+  assert.equal(p.conditions!.length, 8)
+  assert.equal(itemsOf(s).length, 8)
+  const inSight = itemsOf(seen(s))
+  assert.deepEqual(inSight.map((li) => /^ \| (.*?) \|/.exec(text(li))?.[1]), p.conditions!.slice(0, 3).map((c) => c.text.es))
+  for (const li of inSight) assert.match(text(li), /\| De dónde sale \|/)
+  assert.match(text(seen(s)), /\| Ver los otros 5 \| Modelo \|/)
+  // No citation of theirs is in sight, and all of them are there. Those of the figures are always seen.
+  const before = (x: string) => x.slice(0, x.indexOf('<dl'))
+  assert.doesNotMatch(before(seen(s)), /data-cited/)
+  assert.equal([...before(s).matchAll(/data-cited=/g)].length, 8 + p.summary_from!.length)
+  assert.match(row(seen(s), 'Alimentación, hasta'), /\| moteus, /)
+  // Each button says whether it is open, what it opens and what it is about, and all of that is on the page.
+  const ids = new Set([...s.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]))
+  const buttons = [...s.matchAll(/<button[^>]*data-hace="electronics-(?:cite|conditions)"[^>]*>/g)].map((m) => m[0])
+  assert.equal(buttons.length, 10)
+  for (const b of buttons) {
+    assert.match(b, /aria-expanded="false"/)
+    for (const id of [...b.matchAll(/ aria-(?:controls|describedby)="([^"]+)"/g)].flatMap((m) => m[1]!.split(' '))) assert.ok(ids.has(id), b)
+  }
+})
+
+test('what is a warning about a datum is never behind a button: that it is assumed, that it is not of the maker, what its citation lacks', () => {
+  const said = (n: number) => ({ en: `Do ${n}`, es: `Haz ${n}` })
+  const doubts: Part['conditions'] = [{ text: said(1) }, { text: said(2), source: 'shop' }, { text: said(3), source: 'gone' }, { text: said(4), source: 'sheet', at: 'p. 1' }]
+  const p = { ...battery(), conditions: doubts }
+  const of = (conditions: Part['conditions']) => { const s = page(stateOf(openedOf({}, {}, { [p.id]: { ...p, conditions } }), { selection: { kind: 'component', id: 'battery' } })); return [itemsOf(seen(s)).map((li) => text(li).trim()), text(seen(s))] as const }
+  const [items, all] = of(doubts)
+  assert.deepEqual(items, ['| Haz 1 | supuesto |', '| Haz 2 | De dónde sale | no es del fabricante | falta: revisión, página |', '| Haz 3 | no se dice de qué documento sale |'])
+  assert.match(all, /\| Ver el otro \|/)
+  // Of the ones that are folded, how many have it is told by the button.
+  assert.match(of([...doubts].reverse())[1], /\| Ver el otro, con su dato en duda \|/)
+  assert.match(of([...doubts, ...doubts])[1], /\| Ver los otros 5, 3 con su dato en duda \|/)
+  assert.doesNotMatch(of(doubts.slice(0, 3))[1], /Ver el otro|Ver los otros/)
+})
+
+test('what has to be so for a figure to hold is in sight, under it', () => {
+  const p = battery()
+  const s = page(stateOf(openedOf({}, {}, { [p.id]: { ...p, electrical: { ...p.electrical, max_a: { value: 130, origin: 'source', source: 'sheet', at: 'p. 1', condition: { en: 'At 20 °C', es: 'A 20 °C' } } } } }), { selection: { kind: 'component', id: 'battery' } }))
+  assert.equal(row(seen(s), 'Corriente máxima'), ' | 130 A | con fuente | Datasheet · Rev. 2 · p. 1 | A 20 °C | ')
 })
