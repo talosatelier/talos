@@ -1145,3 +1145,58 @@ test('a housing that two rows share says only which connector it is, empty or wi
     })
   }
 })
+
+test('the plastic around each pin of a strip is of that pin, standing or lying, with one row or with two', async () => {
+  for (const [rows, lies] of [[1, false], [2, false], [1, true], [2, true]] as const) {
+    const k: Connector = { ...GAP, family: 'header-2.54', ways: 4 * rows, rows, ...(lies ? { at: [0, -5, rows === 2 ? 2.54 : 1.27], out: [0, -1, 0] } : { at: [0, 0, 8.5] }) }
+    const [out, along] = [k.out, k.along].map((u) => new THREE.Vector3(...u)) as [THREE.Vector3, THREE.Vector3]
+    const across = out.clone().cross(along)
+    await show(wired(boardWith(k), k, []), (v) => {
+      only(1)
+      const t = tally()
+      for (const from of lies ? [[0.3, -0.6, 1], [-0.3, 0.6, 1], [0.2, -1, 0.3]] : [[0.3, -1, 0.5], [-0.3, 1, 0.5], [0.05, 0.1, 1]]) {
+        lookFrom(v, lies ? new THREE.Vector3(0, 2.2, 1.27) : new THREE.Vector3(0, 0, 1.2), from as Vec3, 35)
+        const seenAt = sight(v)
+        for (let x = 252; x < 950; x += 9) {
+          for (let y = 102; y < 700; y += 9) {
+            const at = seenAt(x, y)?.at
+            if (!at || at.z < 0.05) continue
+            const behind = -at.clone().sub(new THREE.Vector3(...k.at)).dot(out)
+            // It begins 6 mm behind the tips of a strip that lies, and it is 2.54 mm thick; in one that stands, it is on the board.
+            if (lies ? behind < 6.05 || behind > 8.5 : at.z > 2.4) continue
+            const real = Array.from({ length: k.ways }, (_, i) => i + 1).find((way) => { const d = at.clone().sub(contact(k, way)); return Math.max(Math.abs(d.dot(along)), Math.abs(d.dot(across))) < 1.265 })
+            const pin = real !== undefined && at.clone().sub(contact(k, real)).projectOnPlane(out).length() < 0.5
+            if (real !== undefined && !pin) ask(v, t, x, y, k, real, false, `${rows} rows, ${lies ? 'lying' : 'standing'}, from ${from}`)
+          }
+        }
+      }
+      assert.deepEqual(t.wrong.slice(0, 5), [], `${t.wrong.length}`)
+      // What is on the line between two of them is of the two: there it is not said.
+      assert.ok(t.right > 4 * t.unsaid && t.right > 100 && missed(t).length === 0, `${rows} rows, ${lies ? 'lying' : 'standing'}: ${t.right} said, ${t.unsaid} not; missing ${missed(t)}`)
+    })
+  }
+})
+
+test('on the solid of a maker, a bare pad is round too: at the corners around it there is no way', async () => {
+  for (const [k, radius] of [[{ ...GAP }, 0.94], [{ ...GAP, ways: 2, pitch_mm: 7.2, pad_mm: 4 }, 2]] as [Connector, number][]) {
+    await showSolid(boardWith(k), (v) => {
+      only(1)
+      lookFrom(v, new THREE.Vector3(...k.at), [0, -0.02, 1], 25)
+      const seenAt = sight(v)
+      const [on, corner] = [{ n: 0, said: 0 }, { n: 0, said: [] as string[] }]
+      for (let x = 252; x < 950; x += 4) {
+        for (let y = 252; y < 550; y += 4) {
+          const at = seenAt(x, y)?.at
+          if (!at) continue
+          const way = nearestTo(k, at)
+          const d = at.clone().sub(contact(k, way))
+          const [off, wide] = [Math.hypot(d.x, d.y), Math.max(Math.abs(d.x), Math.abs(d.y))]
+          const now = v.at(x, y)
+          if (off < radius - 0.1) { on.n++; if (now?.kind === 'pin') { assert.equal(now.id, `a:A.${way}`); on.said++ } } else if (off > radius + 0.1 && wide < radius) { corner.n++; if (now?.kind === 'pin') corner.said.push(`${now.id}, ${off.toFixed(2)} mm from it`) }
+        }
+      }
+      assert.ok(on.n > 100 && on.said === on.n, JSON.stringify(on))
+      assert.ok(corner.n > 20 && corner.said.length === 0, `${corner.n}: ${corner.said.slice(0, 3)}`)
+    })
+  }
+})
