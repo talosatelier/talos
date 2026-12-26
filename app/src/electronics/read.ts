@@ -100,7 +100,7 @@ const part: Read<Part> = obj<Part>({
     placed: list(obj<Placed>({ ref: name, package: name, value: name, at: vec2, rotation: num(), side: oneOf(['top', 'bottom']), size_mm: vec3 })),
   })),
   shapes: list(shape),
-  connectors: list(obj<Connector>({ id: name, family: name, ways: int(1, 1000), rows: oneOf([1, 2]), at: vec3, out: vec3, along: vec3, pitch_mm: num(0) })),
+  connectors: list(obj<Connector>({ id: name, family: name, ways: int(1, 1000), rows: oneOf([1, 2]), at: vec3, out: vec3, along: vec3, pitch_mm: num(0), pad_mm: missing(above0), hole_mm: missing(above0) } as Fields<Connector>)),
   pins: list(pin), banks: list(obj<Part['banks'][number]>({ name: text, left: list(name), right: list(name), verified: bool })),
   devices: list(obj<Device>({ id: name, name, kind: name, pins: list(pin) })), links: list(obj<Link>({ id: name, function: fn, level_v: maybe(num()), pins: list(name), one_way: missing(bool), position: missing(str(40)) } as Fields<Link>)),
   own_switches: missing(list(obj<{ id: string; pins: string[] }>({ id: name, pins: list(name) }))),

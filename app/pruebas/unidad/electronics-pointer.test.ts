@@ -969,3 +969,32 @@ test('a wire is drawn alike whichever of its ends its path is written from: at r
     }
   }
 })
+
+test('the two pads for an XT60 of the OpenRB are seen and pointed at from both faces, by their copper and by the wall of their hole', async () => {
+  const part = partOf('openrb-150')
+  const k = part.connectors.find((x) => x.id === 'J5')!
+  await show(wired(part, k, []), (v) => {
+    only(1)
+    for (const side of [1, -1]) {
+      const [copper, bore] = [tally(), tally()]
+      for (const from of [[0, 0.02, side], [0.5, 0.4, side]] as Vec3[]) {
+        lookFrom(v, new THREE.Vector3(-24.26, 0, side > 0 ? 0 : -1.6), from, 45)
+        const seenAt = sight(v)
+        for (let x = 450; x < 750; x += 7) {
+          for (let y = 150; y < 650; y += 7) {
+            const at = seenAt(x, y)?.at
+            if (!at) continue
+            const way = nearestTo(k, at)
+            const off = Math.hypot(at.x - contact(k, way).x, at.y - contact(k, way).y)
+            if (Math.abs(at.z - (side > 0 ? 0 : -1.6)) < 1e-3 && off > 1.51 && off < 1.98) ask(v, copper, x, y, k, way, false, `copper from ${from}`)
+            else if (at.z < -0.01 && at.z > -1.59 && off < 1.51 && off > 1.45) ask(v, bore, x, y, k, way, false, `hole from ${from}`)
+          }
+        }
+      }
+      for (const [t, what] of [[copper, 'copper'], [bore, 'hole']] as const) {
+        assert.deepEqual(t.wrong, [])
+        assert.ok(t.right > 25 && t.right > 6 * t.unsaid && t.given.size === 2, `${what}, side ${side}: ${t.right} said, ${t.unsaid} not; of ${[...t.given.keys()]}`)
+      }
+    }
+  })
+})

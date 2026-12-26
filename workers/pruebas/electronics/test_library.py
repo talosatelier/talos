@@ -137,6 +137,20 @@ class Library(unittest.TestCase):
                 for a, b in zip(ways[pin], at):
                     self.assertAlmostEqual(a, b, delta=0.01)
 
+    def test_how_big_the_pads_of_the_openrb_for_an_xt60_are(self):
+        """The pads, in its Gerber (BCM17-A01-E001, rev. B): apertures D99 and D137 of 1-top.pho and 4-bot.pho, 0.15748 in both. Their holes are not in it: measured on the solid of ROBOTIS (download 2121).
+        The part says which figure is from where, and that one of them is not round. The rest of the library goes without: nobody has measured them."""
+        said = {(p["id"], c["id"]): (c.get("pad_mm"), c.get("hole_mm")) for p in library.parts().values() for c in p["connectors"] if "pad_mm" in c or "hole_mm" in c}
+        self.assertEqual(said, {("openrb-150", "J5"): (4, 3)})
+        self.assertAlmostEqual(0.15748 * 25.4, 4, delta=0.001)
+        part = library.parts()["openrb-150"]
+        holes = {tuple(h["at"]): h["d_mm"] for h in part["board"]["holes"]}
+        self.assertEqual((holes[-24.26, 3.61], holes[-24.26, -3.59]), (3, 3))
+        for words, square in ((part["drawn"]["note"]["en"], "square"), (part["drawn"]["note"]["es"], "cuadrado")):
+            for one in ("BCM17-A01-E001", "1-top.pho", "4-bot.pho", "D99", "D137", "2121", "VIN−", square):
+                self.assertIn(one, words)
+        self.assertLessEqual({"https://www.robotis.com/service/download.php?no=2167", "https://www.robotis.com/service/download.php?no=2121"}, {s["url"] for s in part["sources"]})
+
     def test_the_two_supplies_of_the_openrb(self):
         """The green terminal it comes with, whose two ways can be joined, and the place for an XT60 of right angle, that looks at the same edge."""
         part = library.parts()["openrb-150"]

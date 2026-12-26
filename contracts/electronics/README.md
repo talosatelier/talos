@@ -72,6 +72,7 @@ library is looked at here. Besides what the schema says, it stops:
 - `efficiency` or `linear` in what is not a regulator, or both of them in one; a `raised` limit under the one it raises; a pin of `own_switches` or of `shared_limits`
   that is not there. In a design, the setting that says how one of those switches is, or that raises one of those limits, is `true` or `false`, and nothing else;
 - `out`, `along` or `axis` that are not of length 1, or `along` that is not square to `out`; two `rows` with an odd number of `ways`; more than one way, and no pitch;
+- `pad_mm` or `hole_mm` in what is not `pads`; a `hole_mm` without a `pad_mm` greater than it; a `pad_mm` over the `pitch_mm` of several ways: two pads would touch;
 - a `max_charge_a` in what is not a battery;
 - a size of 0 or less, and an `outline` that goes round nothing;
 - a least supply over the greatest one, or that one over what it takes without harm, also in a pin; two of `max_a_at` that do not go from the coldest to the hottest; a negative current; a `default_address` that is not one of its `addresses`;
@@ -90,7 +91,9 @@ What may be missing, in a part and in a design, is for those that were written b
   wires come out. With `rows` 2, `ways` is even and there are `ways / 2` columns: way `i` is in the column `c = ⌊(i − 1) / 2⌋`, at
   `at + along · (c − (ways / 2 − 1) / 2) · pitch_mm`, and its row half a `pitch_mm` to one side or the other along `out × along`: the odd ones to the
   side of minus, the even ones to that of plus.
-- `path_mm` of a wire goes from one contact to the other, both included.
+- **`pad_mm` and `hole_mm`** of a connector of `pads`, optional: how wide the copper of each one is, on the two faces of the board, and the hole through it, that is plated. Without them, one of a row is drawn
+  1.9 mm wide at most, and one that is alone, 4.6: say them when they have been measured. **The shape of a pad is not said**: it is drawn round, and one that is square, as the circle that fits in it.
+- `path_mm` of a wire goes from one contact to the other, both included, and may be written from either one.
 
 Families in use: `JST-GH`, `JST-PH`, `JST-EH`, `JST-SH`, `JST-ZH`, `XT30`, `XT60`, `XT90`, `header-2.54`, `pads`,
 `screw`, `usb-c`, `usb-a`, `micro-usb`, `leads`. The page draws the body of those of JST, the XT, the headers, `usb-c` and `screw`

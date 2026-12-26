@@ -1391,6 +1391,18 @@
           "type": "number",
           "minimum": 0,
           "maximum": 300
+        },
+        "pad_mm": {
+          "description": "Only of `pads`: how wide the copper of each one is, on the two faces of the board. Its shape is not said: one that is square is drawn as the circle that fits in it.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 200
+        },
+        "hole_mm": {
+          "description": "Only of `pads`, beside `pad_mm`, and smaller than it: how wide the hole through each one is, that is plated.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 200
         }
       }
     },

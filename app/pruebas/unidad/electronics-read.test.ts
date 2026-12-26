@@ -79,6 +79,15 @@ test('whether it cuts by itself, in which position a contact is closed and a cha
   assert.deepEqual(readOpened(structuredClone(o)), o)
 })
 
+test('how big a bare pad and its hole are is read, and one that does not say it goes on being good', () => {
+  const change = (more: object) => broken((o) => Object.assign((o.parts['moteus-c1'] as any).connectors[0], more))
+  for (const more of [{ pad_mm: 4, hole_mm: 3 }, { pad_mm: 4 }, {}]) assert.equal(change(more), 'it was read')
+  for (const field of ['pad_mm', 'hole_mm']) for (const x of [0, -1, '4', null]) assert.match(change({ [field]: x }), new RegExp(`connectors\\[0\\]\\.${field}`))
+  const o = structuredClone(openedOf()) as any
+  Object.assign(o.parts['moteus-c1'].connectors[0], { pad_mm: 4, hole_mm: 3 })
+  assert.deepEqual(readOpened(structuredClone(o)), o)
+})
+
 test('no broken byte gets through as anything but «not understood»', () => {
   const text = JSON.stringify(openedOf())
   let read = 0

@@ -427,6 +427,23 @@ test('a connector without a body in the drawing nor in its part is said, and als
   assert.deepEqual(['screw', 'usb-a', 'usb-c', 'XT60', 'XT30', 'JST-PH'].filter((family) => approximate(xt({ family }))), ['screw', 'usb-a', 'XT60'])
 })
 
+test('a bare pad is as big as its part says, on the two faces and around its hole, that is plated; without it, as before', () => {
+  const part = libraryPart('openrb-150')
+  const j5 = part.connectors.find((k) => k.id === 'J5')!
+  const its = (p: Part): { side: string; w: number; h: number; hole: number | undefined; at: Vec2 }[] =>
+    drawBoard(p, p.board!).faces.flatMap((f) => f.pads.filter((q) => q.of?.k.id === 'J5').map((q) => ({ side: f.side, w: q.w, h: q.h, hole: q.hole, at: [q.x, f.side === 'top' ? q.y : -q.y] as Vec2 })))
+  const now = its(part)
+  assert.deepEqual(now.map((q) => [q.side, q.w, q.h, q.hole]), [['top', 4, 4, 3], ['top', 4, 4, 3], ['bottom', 4, 4, 3], ['bottom', 4, 4, 3]])
+  for (const q of now) near(q.at[0], -24.26, 1e-6)
+  assert.deepEqual(now.map((q) => Math.round(q.at[1] * 100) / 100).sort((a, b) => a - b), [-3.59, -3.59, 3.61, 3.61])
+  // The wall of its two holes is plated, and it was not when nobody had said how big they are.
+  const gold = (p: Part): number => { const { solid } = drawBoard(p, p.board!); const c = new THREE.Color('#e3bd62'); return Array.from({ length: solid.vertices }, (_, v) => v).filter((v) => { const [x, y, z] = at(solid, v); return Math.abs(solid.colour[v * 3]! - c.r) < 1e-6 && Math.abs(Math.hypot(x + 24.26, Math.abs(y - 0.01) - 3.6) - 1.5) < 0.01 && z <= 0 }).length }
+  const { pad_mm: _, hole_mm: __, ...before } = j5
+  const old = { ...part, connectors: part.connectors.map((k) => (k.id === 'J5' ? before : k)) }
+  assert.ok(gold(part) > 0 && gold(old) === 0)
+  assert.deepEqual(its(old).map((q) => [q.w, q.hole]), Array.from({ length: 4 }, () => [1.9, 1]))
+})
+
 test('the pieces of a .glb are each in its place, with the colour of their material', async () => {
   // A triangle, 3 to one side in a node that is 10 up.
   const bin = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer)

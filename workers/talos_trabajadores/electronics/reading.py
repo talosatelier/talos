@@ -296,7 +296,7 @@ PART = shaped(
                        placed=many(shaped(ref=words(40), package=package, value=words(100, empty=True), at=SPOT2, rotation=number(-360, 360),
                                           side=one_of("top", "bottom"), size_mm=many(number(0, 200, above=True), 3, 3)), 0, 300, key=lambda p: p["ref"]))),
     shapes=many(shape, 0, 500),
-    connectors=many(shaped(id=words(40, ID), family=words(40), ways=number(1, 200, whole=True), rows=number(1, 2, whole=True), at=SPOT, out=direction,
+    connectors=many(shaped({"pad_mm": number(0, 200, above=True), "hole_mm": number(0, 200, above=True)}, id=words(40, ID), family=words(40), ways=number(1, 200, whole=True), rows=number(1, 2, whole=True), at=SPOT, out=direction,
                            along=direction, pitch_mm=number(0, 300)), 0, 100, key=lambda c: c["id"]),
     pins=PINS,
     banks=many(shaped(name=TEXT, left=many(PIN_ID, 0, 2000), right=many(PIN_ID, 0, 2000), verified=yes_no), 0, 100),
@@ -336,6 +336,13 @@ def part(x: object, ident: str) -> dict:
             raise wrong(f"{at}.ways", "with two rows it has to be even", "con dos filas tiene que ser par")
         if c["ways"] > 1 and not c["pitch_mm"]:
             raise wrong(f"{at}.pitch_mm", "with more than one way it has to be over 0", "con más de una vía tiene que ser más de 0")
+        for field in ("pad_mm", "hole_mm"):
+            if field in c and not c["family"].startswith("pads"):
+                raise wrong(f"{at}.{field}", "only a connector of «pads» has it", "solo lo tiene un conector de «pads»")
+        if "hole_mm" in c and c["hole_mm"] >= c.get("pad_mm", 0):
+            raise wrong(f"{at}.hole_mm", "it goes with «pad_mm», and has to be smaller than it", "va con «pad_mm», y tiene que ser menor que él")
+        if c["ways"] > 1 and c.get("pad_mm", 0) > c["pitch_mm"]:
+            raise wrong(f"{at}.pad_mm", "it is over «pitch_mm»: two pads would touch", "es más que «pitch_mm»: dos pads se tocarían")
         ways |= {f"{c['id']}.{n}" for n in range(1, c["ways"] + 1)}
     own = {q["id"] for q in p["pins"]}
     for i, q in enumerate(p["pins"]):

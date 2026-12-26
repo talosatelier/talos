@@ -41,12 +41,13 @@ def board(ident="my-board"):
         "shapes": [{"kind": "box", "at": [0, 0, 1], "size_mm": [1, 2, 3], "radius_mm": 0, "colour": "#ffffff", "metal": False},
                    {"kind": "cylinder", "at": [0, 0, 1], "axis": [0, 0, 1], "d_mm": 2, "length_mm": 3, "colour": "#ffffff", "metal": True}],
         "connectors": [{"id": "J1", "family": "JST-PH", "ways": 2, "rows": 1, "at": [-9, 0, 1], "out": [-1, 0, 0], "along": [0, 1, 0], "pitch_mm": 2},
-                       {"id": "J2", "family": "header-2.54", "ways": 4, "rows": 2, "at": [5, 0, 8], "out": [0, 0, 1], "along": [0, 1, 0], "pitch_mm": 2.54}],
+                       {"id": "J2", "family": "header-2.54", "ways": 4, "rows": 2, "at": [5, 0, 8], "out": [0, 0, 1], "along": [0, 1, 0], "pitch_mm": 2.54},
+                       {"id": "J3", "family": "pads", "ways": 2, "rows": 1, "at": [0, -4, 0], "out": [0, 0, 1], "along": [1, 0, 0], "pitch_mm": 7.2, "pad_mm": 4, "hole_mm": 3}],
         "pins": [pin("J1.1", kind="power_in", needed=True, max_v=6, abs_max_v=7, max_a=2, peak_a=4, source="sheet", at="p. 4, figure 1", condition=TEXT,
                      figures_from={"max_v": {"origin": "assumed", "note": "By eye"}, "abs_max_v": {"origin": "source", "source": "sheet", "at": "p. 4"},
                                    "peak_a": {"origin": "source", "source": "sheet", "at": "p. 5", "condition": TEXT}}), pin("J1.2", "ground"), pin("J2.1", "i2c", "bidir", role="sda", level_v=3.3),
-                 pin("J2.2", "i2c", "out", role="scl"), pin("J2.3", kind="power_out", level_v=3.3, max_a=0.5), pin("J2.4", "ground")],
-        "banks": [{"name": TEXT, "left": ["J1.1", "J1.2"], "right": ["J2.1", "J2.2", "J2.3", "J2.4"], "verified": True}],
+                 pin("J2.2", "i2c", "out", role="scl"), pin("J2.3", kind="power_out", level_v=3.3, max_a=0.5), pin("J2.4", "ground"), pin("J3.1", "ground"), pin("J3.2")],
+        "banks": [{"name": TEXT, "left": ["J1.1", "J1.2", "J3.1", "J3.2"], "right": ["J2.1", "J2.2", "J2.3", "J2.4"], "verified": True}],
         "devices": [{"id": "U1", "name": "Chip", "kind": "mcu", "pins": [pin("U1.PA0", "i2c", "bidir", alternates=["ADC1"], figures_from={"alternates": {"origin": "source", "source": "sheet"}}), pin("U1.PA1", "i2c", "out", source="sheet")]}],
         "links": [{"id": "sda", "function": "i2c", "level_v": 3.3, "pins": ["J2.1", "U1.PA0"]}, {"id": "gnd", "function": "ground", "level_v": 0, "pins": ["J1.2", "J2.4"]},
                   {"id": "diode", "function": "power", "level_v": None, "pins": ["J1.1", "J2.3"], "one_way": True}],
@@ -110,7 +111,8 @@ SHAPE = [
     (["links", 0, "position"], "", "links[0].position"), (["links", 0, "position"], 1, "links[0].position"), (["links", 0, "position"], None, "links[0].position"), (["links", 0, "position"], "a" * 41, "links[0].position"),
     (["electrical", "cuts_itself"], "yes", "electrical.cuts_itself"), (["electrical", "cuts_itself"], None, "electrical.cuts_itself"), (["electrical", "cuts_itself_from"], "sheet", "electrical.cuts_itself_from"),
     (["electrical", "cuts_itself_from", "source"], KeyError, "electrical.cuts_itself_from.source"), (["electrical", "cuts_itself_from", "origin"], "assumed", "electrical.cuts_itself_from.note"),
-    (["electrical", "cuts_itself_from", "origin"], "not_published", "electrical.cuts_itself_from.origin"), (["electrical", "cuts_itself"], KeyError, "electrical.cuts_itself_from.origin")]
+    (["electrical", "cuts_itself_from", "origin"], "not_published", "electrical.cuts_itself_from.origin"), (["electrical", "cuts_itself"], KeyError, "electrical.cuts_itself_from.origin"),
+    *((["connectors", 2, field], bad, f"connectors[2].{field}") for field in ("pad_mm", "hole_mm") for bad in (0, -1, "4", None, 201))]
 # What only the reader sees
 MEANING = [
     (["id"], "another", "id"), (["model"], "models/adafruit-4754-bno085.glb", "model"), (["\ud800"], 1, "\ufffd"), (["name"], "a" * 101, "name"), (["name"], "a\nb", "name"),
@@ -142,7 +144,9 @@ MEANING = [
     (["pins", 0, "abs_max_v"], 5.9, "pins[0].abs_max_v"), (["pins", 0, "abs_max_v"], None, "pins[0].figures_from.abs_max_v.origin"),
     (["pins", 0, "figures_from", "abs_max_v", "source"], "none", "pins[0].figures_from.abs_max_v.source"), (["electrical", "max_a_at", 0, "source"], "none", "electrical.max_a_at[0].source"),
     (["electrical", "max_a_at", 1, "temp_c"], 10, "electrical.max_a_at[1].temp_c"), (["electrical", "max_a_at", 1, "temp_c"], 20, "electrical.max_a_at[1]"),
-    (["electrical", "cuts_itself_from", "source"], "none", "electrical.cuts_itself_from.source"), (["links", 0, "position"], "on", "links[0].position")]
+    (["electrical", "cuts_itself_from", "source"], "none", "electrical.cuts_itself_from.source"), (["links", 0, "position"], "on", "links[0].position"),
+    (["connectors", 2, "hole_mm"], 4, "connectors[2].hole_mm"), (["connectors", 2, "pad_mm"], 3, "connectors[2].hole_mm"), (["connectors", 2, "pad_mm"], KeyError, "connectors[2].hole_mm"),
+    (["connectors", 2, "pad_mm"], 7.3, "connectors[2].pad_mm"), (["connectors", 0, "pad_mm"], 1, "connectors[0].pad_mm"), (["connectors", 2, "family"], "screw", "connectors[2].pad_mm")]
 
 
 class Parts(unittest.TestCase):
@@ -215,6 +219,19 @@ class Parts(unittest.TestCase):
                 with self.subTest(more, kind=kind):
                     self.assertEqual([e.message for e in self.schema.iter_errors(x)], [])
                     self.assertEqual(reading.part(copy.deepcopy(x), "my-board"), x)
+
+    def test_a_bare_pad_says_how_big_it_is_and_its_hole(self):
+        """Both may be left out, or only that of its hole; and one alone has no other beside it to touch."""
+        for more in ({"pad_mm": 4, "hole_mm": 3}, {"pad_mm": 7.2}, {}, {"ways": 1, "pitch_mm": 0, "pad_mm": 9, "hole_mm": 5}):
+            x = board()
+            pads = x["connectors"][2]
+            del pads["pad_mm"], pads["hole_mm"]
+            pads.update(more)
+            if pads["ways"] == 1:
+                x["pins"], x["banks"][0]["left"] = [q for q in x["pins"] if q["id"] != "J3.2"], ["J1.1", "J1.2", "J3.1"]
+            with self.subTest(more):
+                self.assertEqual([e.message for e in self.schema.iter_errors(x)], [])
+                self.assertEqual(reading.part(copy.deepcopy(x), "my-board"), x)
 
     def test_a_battery_says_with_how_much_it_may_be_charged(self):
         for f in ({"value": 2.6, "origin": "source", "source": "sheet", "at": "p. 1"}, {"value": 1.3, "origin": "assumed", "note": "1C, as a rule"}, UNKNOWN):

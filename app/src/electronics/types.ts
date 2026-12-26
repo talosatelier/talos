@@ -85,6 +85,9 @@ export interface Connector {
   out: Vec3
   along: Vec3
   pitch_mm: number
+  /** Only of `pads`: how wide the copper of each one is, on the two faces of the board, and the hole through it. Their shape is not said. */
+  pad_mm?: number
+  hole_mm?: number
 }
 
 /** A chip with its own pinout: what the schematic shows inside the board. */

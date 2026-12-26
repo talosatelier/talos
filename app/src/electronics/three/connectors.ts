@@ -148,9 +148,11 @@ export function drawSocket(s: Solid, k: Connector, high: number, lying: boolean,
   }
 }
 
-/** How wide the pad of a pin that goes through its board is, and a bare one. */
+/** How wide the pad of a pin that goes through its board is, and a bare one, if its part does not say it. */
 const PIN_PAD = 1.8
-const padOf = (k: Connector): number => (k.ways === 1 ? 4.6 : Math.min(k.pitch_mm * 0.74, 1.9))
+const padOf = (k: Connector): number => k.pad_mm ?? (k.ways === 1 ? 4.6 : Math.min(k.pitch_mm * 0.74, 1.9))
+/** How wide the hole that is printed in a bare pad is; 0, none. */
+export const holeOf = (k: Connector): number => (!bare(k) ? 0 : k.hole_mm ?? (k.ways > 1 && k.pitch_mm >= 2.5 ? 1 : 0))
 
 /** Draws something as it is or turned half a turn around the axis its plug goes in along. */
 const halfTurn = (s: Solid, turned: boolean, draw: () => void): void => (turned ? s.placed(new THREE.Matrix4().makeRotationZ(Math.PI), draw) : draw())

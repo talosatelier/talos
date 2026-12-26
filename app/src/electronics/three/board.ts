@@ -4,9 +4,9 @@
 
 import * as THREE from 'three'
 import type { Connector, Part, Placed, Vec2 } from '../types.ts'
-import { bare, drawSocket, groundOf, padsOf, sideOf, through } from './connectors.ts'
+import { bare, drawSocket, groundOf, holeOf, padsOf, sideOf, through } from './connectors.ts'
 import { drawPackage, footprint, pinOneBelow, type Pad } from './packages.ts'
-import { mouthOf } from './places.ts'
+import { mouthOf, wayAt } from './places.ts'
 import { circle, ink, Solid, wound } from './solid.ts'
 import { canWrite, textLength, textStrokes } from './strokes.ts'
 
@@ -56,12 +56,17 @@ export function drawBoard(part: Part, board: Board): BoardDrawn {
   // The edge, with the layers of the cloth in it; the faces are drawn apart, with their texture.
   const layers = 7
   for (let i = 0; i < layers; i++) solid.wall(outline, -t + (t * i) / layers, -t + (t * (i + 1)) / layers, i % 2 ? FIBRE_DARK : FIBRE)
-  const open = part.connectors.filter((k) => k.ways === 1 && k.family.startsWith('pads')).map((k) => k.at)
-  holes.forEach((h, i) => {
-    const { at } = board.holes[i]!
-    solid.wall([...h].reverse(), -t, 0, open.some((o) => Math.hypot(o[0] - at[0], o[1] - at[1]) < 0.6) ? PLATED : FIBRE)
-  })
   const sockets = new Map<string, Vec2>()
+  // The wall of a hole that is in a bare pad is plated, and is of that contact; if two connectors have one there, of neither.
+  const rims = part.connectors.filter((k) => bare(k) && (k.ways === 1 || k.hole_mm)).flatMap((k) => Array.from({ length: k.ways }, (_, i) => ({ k, way: i + 1, at: new THREE.Vector3(...wayAt(k, i + 1)).applyMatrix4(mouthOf(k)) })))
+  const whose = board.holes.map(({ at }) => rims.filter((r) => Math.hypot(r.at.x - at[0], r.at.y - at[1]) < 0.6))
+  const bore = (i: number): void => solid.wall([...holes[i]!].reverse(), -t, 0, whose[i]!.length > 0 ? PLATED : FIBRE)
+  whose.forEach((its, i) => { if (its.length !== 1) bore(i) })
+  for (const k of new Set(rims.map((r) => r.k))) {
+    const first = solid.triangles
+    whose.forEach((its, i) => { if (its.length === 1 && its[0]!.k === k) solid.of(its[0]!.way, () => bore(i)) })
+    if (solid.triangles > first) sockets.set(k.id, [first, solid.triangles])
+  }
   const faces = (['top', 'bottom'] as const).map((side) => drawSide(solid, part, board, side, sockets))
   return { solid, faces, thickness: t, colour: board.colour, sockets }
 }
@@ -111,7 +116,7 @@ function drawSide(solid: Solid, part: Part, board: Board, side: 'top' | 'bottom'
     let feet: Parameters<typeof padsOf>[0] = []
     drawn.placed(frame.clone().multiply(m), () => { feet = drawSocket(drawn, k, high, lying, turned, groundOf(part, k)) })
     if (solid.triangles > first) sockets.set(k.id, [first, solid.triangles])
-    const drill = k.ways === 1 ? 0 : bare(k) && k.pitch_mm >= 2.5 ? 1 : 0
+    const drill = holeOf(k)
     const pads = padsOf(feet, m, lying).map((p) => (drill ? { ...p, hole: drill } : p))
     return [{ k, own, pads, body: drawn === solid && solid.vertices > from ? extent(solid, from, back) : null }] // bare pads have none
   })
