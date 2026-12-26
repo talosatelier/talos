@@ -261,6 +261,7 @@ class Circuit:
         self._carried, self._fed, self._signs, self.gone_round, self.lone, self.returns = {}, {}, None, None, None, None      # worked out once
         self._downstream()
         self.put_right = defaultdict(list)                          # rule → what it has said of what was wrong, and is not in this one
+        self.silent = []                                            # [(the rule, what it says of the design as it is written, and nobody is told, the fault from which it comes, that is told)]
         self.turned = set()                                         # the pins of what still is
         self.shorted = set()                                        # and what is one line with a short circuit, the same
         self.told = set()                                           # and the pins that one rule has said what to do with, for another one not to say it again

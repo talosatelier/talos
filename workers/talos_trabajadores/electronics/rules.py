@@ -1783,7 +1783,7 @@ def voltage_differs(c: Circuit):
         if not over(low - loose, said) and not over(said, high + loose):
             continue
         if fight is None:
-            fight = {a["id"] for said, _ in _together(c) for a in said["at"] if a["kind"] == "net"}
+            fight = {a["id"] for said, *_ in _together(c) for a in said["at"] if a["kind"] == "net"}
         if n["id"] in fight:
             continue                                                # to write another figure would not put it right
         (gives_en, gives_es), (sure, sure_es) = spread(gives), doubt_volts(c, n["id"])
@@ -2066,7 +2066,7 @@ def supplies_in_parallel(c: Circuit):
                         "Put a switch or a plug between them, unless its sheet says that it may be left joined.",
                         f"{es} está siempre unido a {rest_es}: entre los dos no hay interruptor ni enchufe. Si no corta solo, sigue con la batería llena; y apagado, la batería se puede vaciar en él. "
                         "Pon entre los dos un interruptor o un enchufe, salvo que su hoja diga que se puede dejar unido.", ("component", owner(p)), *(("component", owner(q)) for q in cells), level="warning")
-    for said in (*c.put_right["supplies_in_parallel"], *(said for said, _ in _together(c))):
+    for said in (*c.put_right["supplies_in_parallel"], *(said for said, *_ in _together(c))):
         c.told.update(a["id"] for a in said["at"] if a["kind"] == "pin")
         yield said
     c.seen("volts", *c.supplies)                                    # what gives: with nothing else that gives beside it, nothing gets to it; and otherwise, it has just been said
@@ -2074,7 +2074,17 @@ def supplies_in_parallel(c: Circuit):
 
 def _apart(c: Circuit) -> list:
     """The same as `_turned`, of supplies that end on one line, if it is seen which one has to go: the one of another voltage than what the line says, or the contact that joins them."""
-    return [(owner(cut[0]), cut, dict.fromkeys(cut), said) for said, cut in _together(c) if cut][:1]
+    return [(owner(cut[0]), cut, dict.fromkeys(cut), said) for said, cut, _ in _together(c) if cut][:1]
+
+
+def _each_alone(c: Circuit, parts: dict) -> list:
+    """[(the same design with one of the supplies that are on one line alone there, the names of those that are left)], of each of them but a charger: what is told is to leave one, and nobody knows which."""
+    groups = [(list(dict.fromkeys(owner(p) for p in pins if c.kind(p) != "charger")) or [owner(pins[0])], pins) for *_, pins in _together(c)]
+    out = []
+    for i in range(min(MOST_TURNED, max((len(who) for who, _ in groups), default=0))):
+        left = [who[min(i, len(who) - 1)] for who, _ in groups]
+        out.append((Circuit(tidy(put_right(c.design, {p: None for (_, pins), x in zip(groups, left) for p in pins if owner(p) != x})), parts, at=c.at), both([c.name(x) for x in dict.fromkeys(left)])))
+    return out
 
 
 CHARGED = 0.01                                                      # how much over the voltage at which a battery is full its charger may end: assumed, ours
@@ -2166,7 +2176,7 @@ def _charged_by(c: Circuit) -> list:
 
 
 def _together(c: Circuit):
-    """(what is said of several supplies that end on one line, the pins that have to come off it, if it is seen which ones)."""
+    """(what is said of several supplies that end on one line, the pins that have to come off it, if it is seen which ones, those by which they all get there)."""
 
     def fed(apart: tuple, passing) -> tuple[Joined, dict]:
         """What feeds each line, with those that a part joins as one, unless it is of these kinds, and without the pins that only hand on. What
@@ -2196,7 +2206,7 @@ def _together(c: Circuit):
         cut = [p for p in pins if p not in fits] if len({owner(p) for p in fits}) == 1 and len({c.ground_at(p) for p in pins}) == 1 else []
         yield found(f"{en} feed the same line: the one with more voltage pushes current into the other.{more}",
                     f"{es} alimentan la misma línea: la que tiene más voltaje mete corriente en la otra.{more_es}",
-                    *(("pin", p) for p in (*pins, *free)), *(("net", n) for n in {n: 0 for n, _ in givers})), cut
+                    *(("pin", p) for p in (*pins, *free)), *(("net", n) for n in {n: 0 for n, _ in givers})), cut, pins
     for ours, theirs, contacts in _put_together(c, feed, one):
         givers = [*ours, *theirs]
         if len({owner(p) for _, p in givers}) < 2 or said & {n for n, _ in ours} and said & {n for n, _ in theirs}:
@@ -2209,7 +2219,7 @@ def _together(c: Circuit):
         yield found(f"{when}{en} feed the same line: the one with more voltage pushes current into the other.{more}",
                     f"{when_es}{es} alimentan la misma línea: la que tiene más voltaje mete corriente en la otra.{more_es}",
                     *(("component", x) for x in contacts), *(("pin", p) for p in (*(p for _, p in givers), *free)), *(("net", n) for n in {n: 0 for n, _ in givers}), level=None if len(contacts) == 1 else "warning"), \
-            [p for p in c.pin_of[contacts[0]] if p in c.goes_through and there.intersection(c.on.get(p, ()))] if len(contacts) == 1 else []
+            [p for p in c.pin_of[contacts[0]] if p in c.goes_through and there.intersection(c.on.get(p, ()))] if len(contacts) == 1 else [], [p for _, p in givers]
 
 
 def _gives_too_much(c: Circuit, said: set):
@@ -2497,6 +2507,7 @@ def _no_fuse(c: Circuit):
         strings[series.of(x)].append(x)
     for whole in strings.values():
         who = {y: p for b in whole for y, p in bare[b].items() if c.part[y]["kind"] != "battery"}
+        who = {y: p for y, p in who.items() if p not in c.supplies} or who      # it gets to another supply too, and does not feed it
         if not who or fused & set(whole) or all(c.part[b]["electrical"].get("cuts_itself") for b in whole):
             continue
         if any(what == "fuse" and plus.get(c.node.of(way[0][0])) in whole for _, what, way in _gone_round(c)):
@@ -4195,9 +4206,10 @@ REST, MOST_STATES = "rest", 16                                     # the positio
 MOST_TURNED, MOST_PLACES = 12, 6                                    # times that what is the other way round is put right, to look at the rest, and places that are tried each time
 
 
-def _put_right(c: Circuit, parts: dict) -> tuple[Circuit, set]:
-    """(the design with what is the other way round, in a short circuit or beside another supply put right, and what has been said of it; the parts with a wire taken off, and the lines it was on)."""
-    turned, before, off, right, times = defaultdict(list), set(), set(), c, 0
+def _put_right(c: Circuit, parts: dict) -> tuple[Circuit, set, Circuit, dict]:
+    """(the design with what is the other way round, in a short circuit or beside another supply put right, and what has been said of it; the parts with a wire taken off, and the lines it was on; the same design with no
+    supply taken off the line of another one; the lines that each of those faults is on → what is said of it)."""
+    turned, before, off, right, times, whole, faults = defaultdict(list), set(), set(), c, 0, c.design, {}
 
     def once(places: list) -> tuple:
         """(how much is left wrong with these put right, the design with them so, them)."""
@@ -4217,12 +4229,16 @@ def _put_right(c: Circuit, parts: dict) -> tuple[Circuit, set]:
         was = right
         _, right, ones = min(map(once, ways), key=lambda a: a[0]) if len(ways) > 1 else once(ways[0])
         turned[code] += [said for *_, said in ones]
+        for _, pins, swap, said in ones:
+            faults.update((n["id"], said) for p in (*pins, *swap) for q in was.on_node(p) for n in was.line_of(q) if n["id"] not in faults)
         before.update(x for x, _, swap, _ in ones if None not in swap.values())
+        if code != "supplies_in_parallel":
+            whole = tidy(put_right(whole, {a: b for _, _, swap, _ in ones for a, b in swap.items()}))
         for x, _, swap, _ in ones if None in ones[0][2].values() else ():
             off.update((x, *(n["id"] for p in (was.pin_of[x] if was.part[x]["kind"] in CONTACTS else swap) for n in was.line_of(p))))
         times += 1
     right.put_right = turned
-    return right, off
+    return right, off, c if whole is c.design else right if "supplies_in_parallel" not in turned else Circuit(whole, parts, at=c.at), faults
 
 
 PIN_SAID = re.compile(r"(?<![\w:])[\w-]+:[^\s:]+")
@@ -4270,14 +4286,20 @@ def _states(c: Circuit) -> tuple[list, bool]:
     return [c.at, *({**c.at, x: at} for x, there in ways.items() for at in there if at != c.at[x])][:MOST_STATES], False
 
 
+def _minus(c: Circuit, f: dict) -> list:
+    """The pins of ground that a finding points at."""
+    return [a["id"] for a in f["at"] if a["kind"] == "pin" and c.pin[a["id"]]["function"] == "ground"]
+
+
 def _looked(design: dict, parts: dict, at: dict | None = None) -> tuple[Circuit, Circuit, list]:
     """(the design, the same with what is the other way round put right, [(the rule, its level, what it says, what it lights up, whether it is what is left once that is right, whether it is of what is
     missing)]) with the contacts that choose where `at` says. All but `not_checkable`."""
     c = Circuit(design, parts, at=at)
-    right, off = _put_right(c, parts)
+    right, off, drawn, faults = _put_right(c, parts)
     first = [id(f) for ones in right.put_right.values() for f in ones]
     rules = [x for x in ALL if x[0] != not_checkable.__name__]
-    already = {f["text"]["en"] for code, _, look in rules if right is not c and code not in AS_DRAWN for f in look(c)}
+    first_looked = [(code, level, f) for code, level, look in rules if right is not c and code not in AS_DRAWN for f in look(c)]
+    already = {f["text"]["en"] for *_, f in first_looked}
     out, renamed, moved = [], right.misread.keys() - c.misread.keys(), {c.node.of(p) for n in off if n in c.nets for p in c.nets[n]["pins"] if p in c.on}
     for code, level, look in rules:
         for f in look(c if code in AS_DRAWN else right):
@@ -4285,12 +4307,71 @@ def _looked(design: dict, parts: dict, at: dict | None = None) -> tuple[Circuit,
             left = right is not c and code not in AS_DRAWN and id(f) not in first and level_ != "info" and f["text"]["en"] not in already
             if left and off and code == too_much_current.__name__ and all(kind == "wire" for kind, _ in lit) and all(right.whole[w["net"]]["function"] == "ground" for w in right.design["wires"] if ("wire", w["id"]) in lit):
                 continue                                            # by which wires of ground the current goes back is another thing once what has been taken off is where it goes
-            if left and code == needed_pin_free.__name__ and any(c.node.of(i) in moved for kind, i in lit if kind == "pin" and i in c.on):
+            if left and code == needed_pin_free.__name__ and any(c.node.of(i) in moved for kind, i in lit if kind == "pin" and i in c.on) and not any(i not in c.on or c.node.of(i) not in moved for i in _minus(c, f)):
                 continue                                            # what is left with nobody to feed, or with nobody that feeds it, only because of what has been taken off its line
             if left and ((code in ("supply_on_another_line", "voltage_differs") and (renamed | off) & {right.line(i) for kind, i in lit if kind == "net"}) or off & {owner(i) for kind, i in lit if kind in ("pin", "component")}):
                 continue                                            # which name is right goes by the end that is changed; and what has been taken off goes somewhere else
             out.append((code, level_, f["text"], lit, left, f["always"] or code in AS_DRAWN))
+    alone = _each_alone(drawn, parts)
+    if right is not c or alone:
+        drawn_so = {(code, *_whose(f)) for code, _, look in rules if alone and code in NEVER_CAUSED for f in look(drawn)}
+        also = [(code, level, f, left) for it, left in alone for code, level, look in rules if code in NEVER_CAUSED for f in look(it)]
+        always = Counter(key for key, _ in {((code, *_whose(f)), left) for code, _, f, left in also})
+        also = [one for one in also if one[0] not in (needed_pin_free.__name__, no_common_ground.__name__) or (key := (one[0], *_whose(one[2]))) in drawn_so
+                or always[key] == len(alone) > 1 and _minus(c, one[2])]      # what hung from the one that is not there is loose only for that; and a minus is loose of itself, whichever of them is there
+        right.silent = _as_it_is(c, first_looked, also, len(alone), faults, out)
     return c, right, out
+
+
+def _skeleton(text: str) -> str:
+    """What a text says, whoever it is of and however much: with no names, no figures, and nothing of what comes after."""
+    return re.sub(r"\d[\d.]*", "0", re.sub(r"«[^»]*»((, | and )«[^»]*»)*", "«»", text))[:60]
+
+
+def _whose(f: dict) -> tuple:
+    """(what is said, the first thing that it is said of)."""
+    return _skeleton(f["text"]["en"]), next((a["id"] for a in f["at"] if a["kind"] != "net"), None)
+
+
+def _as_it_is(c: Circuit, looked: list, also: list, every: int, faults: dict, out: list) -> list:
+    """What is wrong in the design as it is, and is not seen once what comes first is put right: with a supply taken off its line, nobody says that it has no fuse, nor that what opens that line does not stand it. It is added to what there is
+    to say (`out`), unless it comes from what has already been said: what goes by the voltage, or by which way round it is, of what is on the lines of that fault or hangs from them; and the rest (`NEVER_CAUSED`), if it is not so with that
+    put right, whichever of the supplies is left. `looked`: what the rules say of the design as it is written, and `also`, of the same with each of those supplies alone, and which one it is, with how many of those there are (`every`); `faults`: line → what has been said of it.
+
+    [(the rule, what is not said, that from which it comes)]."""
+    said, silent, near, already = defaultdict(list), [], {}, {f["text"]["en"] for *_, f in looked}
+    for code, _, text, lit, *_ in out:
+        said[code, _skeleton(text["en"])].append([a for a in lit if a[0] != "net"])
+    faults, lines = dict(faults), [n for n in c.nets if c.line(n) in faults]
+    for n in lines:                                                 # it grows as it is gone through
+        for x in dict.fromkeys(owner(p) for p in c.on_node(n)):
+            near.setdefault(x, faults[c.line(n)])
+            for m in c.given_by(x):
+                if c.line(m) not in faults:
+                    faults[c.line(m)] = faults[c.line(n)]
+                    lines.append(m)
+    on = {w["id"]: c.line(w["net"]) for w in c.design["wires"]}
+    always = Counter((code, *_whose(f)) for code, _, f, _ in {(code, *_whose(f), left): (code, level, f, left) for code, level, f, left in also}.values())
+    for code, level, f, left in (*also, *((*one, None) for one in looked)):
+        level, key = f["level"] or level, (code, _skeleton(f["text"]["en"]))
+        lit = tuple(dict.fromkeys((a["kind"], c.line(a["id"]) if a["kind"] == "net" else a["id"]) for a in f["at"]))
+        who = [a for a in lit if a[0] != "net"]
+        if level == "info" or any(not who or other and who[0] in other and other[0] in who for other in said.get(key, ())):
+            continue
+        cause = next((why for kind, i in lit if (why := near.get(owner(i)) if kind in ("pin", "component") else faults.get(on.get(i, i)))), None)
+        if cause and not left:
+            silent.append((code, f["text"], cause["text"]))
+            continue
+        said[key].append(who)
+        text, new = f["text"], f["text"]["en"] not in already
+        if new and left and always[(code, *_whose(f))] < every:
+            level, text, new = "warning", Text(f"If {left[0]} is the one that is left: {text['en']}", f"Si la que queda es {left[1]}: {text['es']}"), False      # it goes by which one is chosen
+        out.append((code, level, text, lit, new, f["always"]))
+    return silent
+
+
+# What does not come from two supplies being together
+NEVER_CAUSED = ("too_much_current", "breaks_too_much", "no_common_ground", "needed_pin_free")
 
 
 def _where(c: Circuit, at: dict) -> tuple[str, str]:

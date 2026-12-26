@@ -1802,11 +1802,12 @@ class ThinMinus(Quiet):
         self.quiet(kit)
 
     def test_two_batteries_on_one_line(self):
-        """How much each one gives is not known: only what the board takes is looked at."""
+        """How much each one gives with the two there is not known: what the board takes is looked at, and what each one would give alone, for it is told to leave one."""
         kit = Kit(b=battery(), c="cell", l=board(amps=20)).net("v", "power", "b:X.1", "c:X.1", "l:J.1").net("g", "ground", "b:X.2", "c:X.2", "l:J.2")
         kit.wire("v", "b:X.1", "l:J.1", 10).wire("v", "c:X.1", "l:J.1", 10).wire("g", "b:X.2", "l:J.2", 22).wire("g", "c:X.2", "l:J.2", 14)
         self.assertNotIn("«b» go back", kit.said("too_much_current"))
-        self.assertNotIn("«w2» may carry", kit.said("too_much_current"))
+        self.assertIn("If «b» is the one that is left: The wire «w2» may carry 20.0 A", kit.said("too_much_current"))
+        self.assertNotIn("«w2» may carry", kit.said("too_much_current").replace("If «b» is the one that is left: The wire «w2» may carry", ""))
 
 
 class NoFuse(Quiet):
