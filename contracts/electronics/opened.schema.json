@@ -111,6 +111,44 @@
         }
       }
     },
+    "unseen": {
+      "description": "Something that no rule looks at, in the two languages of the app.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "en",
+        "es"
+      ],
+      "properties": {
+        "en": {
+          "$ref": "#/$defs/text/properties/en"
+        },
+        "es": {
+          "$ref": "#/$defs/text/properties/es"
+        },
+        "danger": {
+          "description": "Of what may burn, break or not stop: which harm, in one line. The page has these in sight, beside what has been found. Missing, it does no harm by itself.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "en",
+            "es"
+          ],
+          "properties": {
+            "en": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "es": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        }
+      }
+    },
     "check": {
       "type": "object",
       "additionalProperties": false,
@@ -280,10 +318,10 @@
           "uniqueItems": true
         },
         "not_checked": {
-          "description": "What nobody has looked at.",
+          "description": "What nobody has looked at, the same of every design. First, what has a `danger`.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/text"
+            "$ref": "#/$defs/unseen"
           },
           "minItems": 1
         },

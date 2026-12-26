@@ -4008,47 +4008,68 @@ def not_checkable(c: Circuit, others: tuple = ()):
                     *(("wire", w) for w in wires))
 
 
+# What nobody looks at. First, what may burn, break or not stop: its `danger` says it in one line, and the page has it in sight beside what has been found.
 NOT_CHECKED = [
-    Text("Whether the wires go through the parts, or through each other: nobody has looked at it.",
-         "Si los hilos atraviesan las piezas, o se atraviesan entre ellos: no lo ha mirado nadie."),
+    Text("That the emergency stop is a safe one: what is looked at is which drivers, servos and motors are left with a supply when it is pressed. Not any standard, nor what happens if the contact of a relay sticks or a wire of the stop breaks, nor how long "
+         "what moves takes to stop, nor whether it falls when it is left with no supply, nor what a program does when the stop tells it.",
+         "Que la parada de emergencia sea segura: lo que se mira es qué drivers, servos y motores se quedan con alimentación al pulsarla. No se mira ninguna norma, ni qué pasa si se queda pegado el contacto de un relé o se rompe un hilo de la parada, ni cuánto "
+         "tarda en parar lo que se mueve, ni si se cae al quedarse sin alimentación, ni qué hace un programa cuando la parada le avisa.",
+         danger=("The emergency stop: a relay that sticks, a wire of the stop that breaks, or a robot that falls when it is left with no supply.",
+                 "La parada de emergencia: un relé que se queda pegado, un hilo de la parada que se rompe, o un robot que se cae al quedarse sin alimentación.")),
+    Text("How a battery is charged: of its charger, only the voltage it ends at and its current are compared with those of the battery. Not whether it follows the steps of that chemistry, nor whether each cell gets the same, nor whether it stops by itself; "
+         "nor whether anything turns the design off before the battery is empty, which ruins it and may make it burn when it is charged again.",
+         "Cómo se carga una batería: de su cargador solo se comparan el voltaje en que acaba y su corriente con los de la batería. No si sigue los pasos de esa química, ni si a cada celda le llega lo mismo, ni si para solo; "
+         "ni si algo apaga el diseño antes de que la batería se vacíe, que la estropea y puede hacer que arda al volver a cargarla.",
+         danger=("The battery: whether something turns the robot off before it is empty, and whether its charger evens out the cells and stops by itself.",
+                 "La batería: si algo apaga el robot antes de que se vacíe, y si su cargador iguala las celdas y para solo.")),
+    Text("Whether each fuse blows in time: of each one, only what it lets through is compared with what the wires of the plus after it stand in the open. Not how long it takes, nor the wires of the minus, nor how much current there is in a short circuit.",
+         "Si cada fusible salta a tiempo: de cada uno solo se compara lo que deja pasar con lo que aguantan al aire los hilos del positivo que tiene detrás. No cuánto tarda, ni los hilos del negativo, ni cuánta corriente hay en un cortocircuito.",
+         danger=("The fuses: how long each one takes to blow, and whether the wires of the minus stand it.",
+                 "Los fusibles: cuánto tarda en saltar cada uno, y si los hilos del negativo lo aguantan.")),
+    Text(f"How hot the wires, the connectors and the boards get, nor what heat the insulation of each wire takes: the design does not say it. A cautious table is used. {OF_THE_TABLE[0]}",
+         f"Cuánto se calientan los hilos, los conectores y las placas, ni cuánto calor aguanta la funda de cada hilo: el diseño no lo dice. Se usa una tabla prudente. {OF_THE_TABLE[1]}",
+         danger=("The heat: how hot the wires, the connectors and the boards get.",
+                 "El calor: cuánto se calientan los hilos, los conectores y las placas.")),
+    Text("How the current is shared out among the ground wires when it has more than one way back, that is, in a ring, and what goes by the plugs and the fuses in them. What has a single way back is looked at, wire by wire, to each of the supplies "
+         "that may feed it; and what a battery gives, and what a part takes, against all the wires of its minus together, and what goes by a contact that cuts the ground.",
+         "Cómo se reparte la corriente entre los hilos de masa cuando puede volver por más de un camino, o sea, en un anillo, y la que pasa por los enchufes y fusibles que haya en ellos. La que solo tiene un camino de vuelta sí se mira, hilo a "
+         "hilo, hasta cada una de las alimentaciones que se la pueden dar; y lo que da una batería, y lo que consume una pieza, contra todos los hilos de su negativo juntos, y lo que pasa por un contacto que corte la masa.",
+         danger=("The ground wires that close a ring: how much current goes by each one.",
+                 "Los hilos de masa que cierran un anillo: cuánta corriente pasa por cada uno.")),
+    Text("Whether each connector takes the current that goes through it, if its part does not say how much; and of one on a signal line, neither its voltage nor its current.",
+         "Si cada conector aguanta la corriente que pasa por él, cuando su pieza no dice cuánta; y de uno en una línea de señal, ni su voltaje ni su corriente.",
+         danger=("The connectors: whether each one stands its current, if its part does not say how much.",
+                 "Los conectores: si cada uno aguanta su corriente, cuando su pieza no dice cuánta.")),
+    Text("How much current the signal pins give or take: a relay, a lamp or several inputs on one of them may ask for more than what it gives.",
+         "Cuánta corriente dan o aguantan las patillas de señal: un relé, una lámpara o varias entradas en una de ellas pueden pedir más de lo que da.",
+         danger=("The signal pins: how much current is asked of each one: a relay or a lamp may break it.",
+                 "Las patillas de señal: cuánta corriente se le pide a cada una: un relé o una lámpara la pueden romper.")),
+    Text("The motors: whether the voltage of their driver suits them, whether each phase is in its place, how much current they take for how long, and what a driver gives beyond what it has been told.",
+         "Los motores: si les va bien el voltaje de su driver, si cada fase está en su sitio, cuánta corriente aguantan y cuánto rato, y lo que dé un driver por encima de lo que se le ha dicho.",
+         danger=("The motors: how much current they stand, and for how long.",
+                 "Los motores: cuánta corriente aguantan, y cuánto rato.")),
+    Text("The voltage that is lost along the wires and in the diodes, and what the motors give back when they brake.",
+         "El voltaje que se pierde por los hilos y en los diodos, y lo que devuelven los motores al frenar.",
+         danger=("Braking: what the motors give back raises the voltage, and may break the boards.",
+                 "Al frenar: lo que devuelven los motores sube el voltaje, y puede romper las placas.")),
     Text("With the joints moved, a knee or a hip, nothing is checked: neither whether the wires have enough length, nor whether they rub, nor whether "
          "they bend too much, and a wire that moves needs a wider bend: 12.5 times its thickness, and not 5, says the sheet of a silicone one. All of this is looked at in the posture that is drawn.",
          "Con las articulaciones movidas, una rodilla o una cadera, no se comprueba nada: ni si a los hilos les llega el largo, ni si rozan, ni si se "
-         "doblan de más, y un hilo que se mueve pide una curva más ancha: 12,5 veces su grueso, y no 5, dice la hoja de uno de silicona. Todo esto se mira en la postura dibujada."),
+         "doblan de más, y un hilo que se mueve pide una curva más ancha: 12,5 veces su grueso, y no 5, dice la hoja de uno de silicona. Todo esto se mira en la postura dibujada.",
+         danger=("With the joints moved: whether a wire is pulled, rubs or breaks.",
+                 "Con las articulaciones movidas: si un hilo se estira, roza o se rompe.")),
+    Text("Whether the wires go through the parts, or through each other: nobody has looked at it.",
+         "Si los hilos atraviesan las piezas, o se atraviesan entre ellos: no lo ha mirado nadie."),
     Text("Whether the parts fit in their shells, and whether they run into each other: nobody has looked at it.",
          "Si las piezas caben en sus carcasas, y si chocan entre sí: no lo ha mirado nadie."),
     Text("Whether each connector can be plugged in with the fingers, and in what order.", "Si cada conector se puede enchufar con los dedos, y en qué orden."),
     Text("Whether each wire goes into the contact or the terminal it ends in: each one takes some gauges, and an insulation of some thickness.",
          "Si cada hilo entra en el contacto o en el borne en que acaba: cada uno coge unos calibres, y una funda de cierto grueso."),
-    Text("Whether each connector takes the current that goes through it, if its part does not say how much; and of one on a signal line, neither its voltage nor its current.",
-         "Si cada conector aguanta la corriente que pasa por él, cuando su pieza no dice cuánta; y de uno en una línea de señal, ni su voltaje ni su corriente."),
-    Text("How much current the signal pins give or take: a relay, a lamp or several inputs on one of them may ask for more than what it gives.",
-         "Cuánta corriente dan o aguantan las patillas de señal: un relé, una lámpara o varias entradas en una de ellas pueden pedir más de lo que da."),
-    Text("That the emergency stop is a safe one: what is looked at is which drivers, servos and motors are left with a supply when it is pressed. Not any standard, nor what happens if the contact of a relay sticks or a wire of the stop breaks, nor how long "
-         "what moves takes to stop, nor whether it falls when it is left with no supply, nor what a program does when the stop tells it.",
-         "Que la parada de emergencia sea segura: lo que se mira es qué drivers, servos y motores se quedan con alimentación al pulsarla. No se mira ninguna norma, ni qué pasa si se queda pegado el contacto de un relé o se rompe un hilo de la parada, ni cuánto "
-         "tarda en parar lo que se mueve, ni si se cae al quedarse sin alimentación, ni qué hace un programa cuando la parada le avisa."),
-    Text("How a battery is charged: of its charger, only the voltage it ends at and its current are compared with those of the battery. Not whether it follows the steps of that chemistry, nor whether each cell gets the same, nor whether it stops by itself; "
-         "nor whether anything turns the design off before the battery is empty, which ruins it and may make it burn when it is charged again.",
-         "Cómo se carga una batería: de su cargador solo se comparan el voltaje en que acaba y su corriente con los de la batería. No si sigue los pasos de esa química, ni si a cada celda le llega lo mismo, ni si para solo; "
-         "ni si algo apaga el diseño antes de que la batería se vacíe, que la estropea y puede hacer que arda al volver a cargarla."),
-    Text(f"How hot the wires, the connectors and the boards get, nor what heat the insulation of each wire takes: the design does not say it. A cautious table is used. {OF_THE_TABLE[0]}",
-         f"Cuánto se calientan los hilos, los conectores y las placas, ni cuánto calor aguanta la funda de cada hilo: el diseño no lo dice. Se usa una tabla prudente. {OF_THE_TABLE[1]}"),
-    Text("Whether each fuse blows in time: of each one, only what it lets through is compared with what the wires of the plus after it stand in the open. Not how long it takes, nor the wires of the minus, nor how much current there is in a short circuit.",
-         "Si cada fusible salta a tiempo: de cada uno solo se compara lo que deja pasar con lo que aguantan al aire los hilos del positivo que tiene detrás. No cuánto tarda, ni los hilos del negativo, ni cuánta corriente hay en un cortocircuito."),
     Text("Electrical noise, and whether the signals get there clean at their speed.", "El ruido eléctrico, y si las señales llegan limpias a su velocidad."),
-    Text("The voltage that is lost along the wires and in the diodes, and what the motors give back when they brake.",
-         "El voltaje que se pierde por los hilos y en los diodos, y lo que devuelven los motores al frenar."),
-    Text("How the current is shared out among the ground wires when it has more than one way back, that is, in a ring, and what goes by the plugs and the fuses in them. What has a single way back is looked at, wire by wire, to each of the supplies "
-         "that may feed it; and what a battery gives, and what a part takes, against all the wires of its minus together, and what goes by a contact that cuts the ground.",
-         "Cómo se reparte la corriente entre los hilos de masa cuando puede volver por más de un camino, o sea, en un anillo, y la que pasa por los enchufes y fusibles que haya en ellos. La que solo tiene un camino de vuelta sí se mira, hilo a "
-         "hilo, hasta cada una de las alimentaciones que se la pueden dar; y lo que da una batería, y lo que consume una pieza, contra todos los hilos de su negativo juntos, y lo que pasa por un contacto que corte la masa."),
     Text("Whether a driver or a sensor with its enable (EN) on the ground is on: with some 0 V turns it on, and with others it turns it off. Its sheet says it.",
          "Si un driver o un sensor con su patilla de encendido (EN) en la masa está encendido: en unos, 0 V lo enciende, y en otros lo apaga. Lo dice su hoja."),
     Text("What the coil of a relay, or any other one, gives back when it is switched off: with no diode across it, it may damage what drives it.",
          "Lo que devuelve la bobina de un relé, o cualquier otra, al apagarla: sin un diodo entre sus dos extremos, puede estropear lo que la mueve."),
-    Text("The motors: whether the voltage of their driver suits them, whether each phase is in its place, how much current they take for how long, and what a driver gives beyond what it has been told.",
-         "Los motores: si les va bien el voltaje de su driver, si cada fase está en su sitio, cuánta corriente aguantan y cuánto rato, y lo que dé un driver por encima de lo que se le ha dicho."),
     Text("Whether a signal is high enough for what listens to it, and what a diode does to it.",
          "Si una señal es bastante alta para lo que la escucha, y lo que le hace un diodo."),
     Text("The terminations of an RS485 bus.", "Las terminaciones de un bus RS485."),
