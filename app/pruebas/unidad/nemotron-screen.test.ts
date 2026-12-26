@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import type { MemoriaEquipo, ModeloLocal } from '../../src/api/agentes.ts'
 import {
-  comparedWith, dateText, entryText, imagesText, inOllama, languageNames, languagesText, largerText, largerThan, largerWay, licenseText, llamaCommand, memoryBelowFiles, memoryLines, memorySentence, needsSeveralCards, parserText, readMemory, sizeText, triedText, vllmCommand,
+  comparedWith, dateText, entryText, imagesText, inOllama, languageNames, languagesText, largerText, largerThan, largerWay, licenseText, llamaCommand, memoryBelowFiles, memoryLines, memorySentence, needsSeveralCards, parserText, readMemory, sizeText, triedText, unbroken, vllmCommand,
   type NemotronModel,
 } from '../../src/cuentas/nemotron.ts'
 import CATALOGUE from '../../src/cuentas/nemotron.json' with { type: 'json' }
@@ -197,6 +197,11 @@ test('each figure in both languages, and what is not known as «unknown»', (t) 
 
 test('in Spanish a line does not end between the thousands of a figure', () => {
   assert.match(memoryLines(LARGE)![1]!.text, /\s262\u202f144 tokens/)
+})
+
+test('a line does not end between a size and its unit, also in the name of a card', () => {
+  assert.equal(unbroken('4.3 GB of graphics memory on RTX 5070 12 GB, with 34,000 tokens'), '4.3\u00a0GB of graphics memory on RTX 5070 12\u00a0GB, with 34,000 tokens')
+  assert.equal(unbroken('8× H100 o 4× B200'), '8× H100 o 4× B200')
 })
 
 test('not one is said to be tried until it is; then, only that one', (t) => {

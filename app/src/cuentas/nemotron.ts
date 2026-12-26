@@ -102,6 +102,9 @@ export function largerText(l: Larger, cards: number): string {
 
 export const sizeText = (gb: number): string => t('cuentas.equipo.gb', { n: numero(gb, 2) })
 
+/** A size inside a longer text: a line does not end between the figure and its unit. */
+export const unbroken = (text: string): string => text.replace(/(\d) (?=GB\b)/g, '$1\u00a0')
+
 /** The line of the list of accounts: how many there are and from what size to what size, from the data. */
 export function entryText(models: readonly NemotronModel[]): string {
   const sizes = models.map((m) => m.download.gb)
