@@ -1471,6 +1471,13 @@ class OnlyWhatIs(unittest.TestCase):
             with self.subTest(by_pin=by_pin, by_part=by_part):
                 self.assertEqual("supply_out_of_range" in Kit(b=battery(), l=one).fed("l").wired().codes("error"), told)
 
+    def test_what_a_signal_pin_feeds_and_does_not_say_its_least_or_its_most(self):
+        for volts, told in (((None, 3), True), ((4, None), True), ((None, None), False), ((3, 3.6), False)):
+            kit = Kit(b=battery(volts=(5, 5)), h=board("h", pin("K.1", "gpio", "out", 3.3, 5.5, 0.02)), s=board("s", kind="imu", volts=volts, amps=0.005)).fed("h").net("k", "gpio", "h:K.1", "s:J.1")
+            kit.design["nets"][1]["pins"].append("s:J.2")
+            with self.subTest(volts=volts):
+                self.assertEqual("and it needs" in kit.wired().said("supply_on_another_line"), told)
+
     def test_a_way_in_that_is_needed_is_said_once(self):
         kit = Kit(b=battery(), l=board(), k=board("k")).fed("k")
         kit.design["nets"][1]["pins"].append("l:J.2")

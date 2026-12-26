@@ -644,6 +644,8 @@ def _mixed(c: Circuit, nets: list) -> tuple[list, str, list]:
     if len(of) == 1 and next(iter(of)) in ("can", "usb", "i2c"):    # it does not say 0 or 1, as an input that turns something off asks for
         there = [p for p, x in c.pins_of(nets) if x["function"] == "control" and p not in c.goes_through and x["type"] != "not_connected"]
         odd = [p for ps in of.values() for p in ps if not c.can_be(p, "control")]
+        if "i2c" in of and (len({owner(p) for p in of["i2c"]}) > 1 or {owner(p) for p in odd} & {owner(p) for p in there}):
+            return [], "", []                                       # the address of many sensors is chosen by joining a pin of theirs to a line of the bus
         return (odd, "control", there) if there and odd else ([], "", [])
     if len(of) < 2 or of.keys() == {"i2c", "spi"}:
         return [], "", []

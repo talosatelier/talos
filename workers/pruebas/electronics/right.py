@@ -259,6 +259,15 @@ def i2c_with_its_pull_ups():
 
 
 @right
+def i2c_with_the_address_chosen_by_a_line_of_the_bus():
+    """As the sheet of an ADS1115 asks for: its ADDR on GND, VDD, SDA or SCL. Two of them, one on each line."""
+    host = board("host", *I2C, volts=(3, 6), i2c={"default_address": 0, "addresses": [], "pullup_ohm": 4700})
+    adc = board("adc", *I2C, pin("J.5", "control", "in", 3.3, 5.5), kind="imu", volts=(2, 5.5), amps=0.001, i2c={"default_address": 0x48, "addresses": [0x48, 0x49, 0x4A, 0x4B], "pullup_ohm": None})
+    kit = Kit(b=battery(volts=(5, 5)), h=host, s=adc, t="adc").set("s", i2c_address=0x4A).set("t", i2c_address=0x4B).fed("h", "s", "t")
+    return kit.net("sda", "i2c", "h:J.3", "s:J.3", "t:J.3", "s:J.5").net("scl", "i2c", "h:J.4", "s:J.4", "t:J.4", "t:J.5").wired()
+
+
+@right
 def three_hobby_servos():
     """Fed by the battery, and told what to do by the 3.3 V of a board."""
     hobby = board("hobby", pin("S.1", "pwm", "in", 5, 6), volts=(4.8, 6), amps=2, kind="servo_bus")

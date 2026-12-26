@@ -930,7 +930,7 @@ def a_driver_that_nobody_has_told():
     yield robot(told=5, takes=5)
 
 
-@case("too_much_current", "Use a thicker one", None)
+@case("too_much_current", "it is taken to stand 2.2 A in the open (PowerStream, assumed). Use a thicker one", None)
 def a_wire_too_thin():
     def drawn(awg):
         return fed(board("a", amps=8)).wire("v", "b:X.1", "l1:J.1", awg).wire("g", "b:X.2", "l1:J.2", 14)
