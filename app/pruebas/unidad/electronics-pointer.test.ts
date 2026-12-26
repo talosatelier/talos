@@ -1200,3 +1200,24 @@ test('on the solid of a maker, a bare pad is round too: at the corners around it
     })
   }
 })
+
+test('bare pads whose wire leaves along the lower face are of that face, as those of J5 of the OpenRB: with others just over them, each face says its own', async () => {
+  const above: Connector = { ...GAP, id: 'J1' }
+  const below: Connector = { ...GAP, id: 'J2', at: [0, 0, -1.6], out: [0, -1, 0] }
+  for (const ks of [[above, below], [below, above]]) {
+    await show(wired(boardWith(...ks), above, []), (v) => {
+      only(1)
+      for (const [k, z] of [[above, 1], [below, -1]] as const) {
+        for (let way = 1; way <= 4; way++) {
+          for (const [dx, dy] of [[0, 0], [0.6, 0], [0, -0.6], [-0.5, 0.4]] as const) {
+            const foot = contact(k, way)
+            lookFrom(v, foot, [0, 0.02, z], 40)
+            const at = foot.clone().add(new THREE.Vector3(dx, dy, 0)).project(inside(v).camera)
+            const said = v.at((at.x + 1) * 600, (1 - at.y) * 400)
+            assert.deepEqual([said?.kind, said?.id], ['pin', `a:${k.id}.${way}`], `${ks[0]!.id} first, ${dx},${dy} from ${way}`)
+          }
+        }
+      }
+    })
+  }
+})
