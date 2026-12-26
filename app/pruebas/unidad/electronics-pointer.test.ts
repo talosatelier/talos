@@ -624,3 +624,32 @@ test('the two ports of the servo are seen from behind, with nothing in them and 
     }
   }
 })
+
+test('the solder of a strip is of its pins also from the other side of its board, and where two connectors have a contact in one place neither is said', async () => {
+  const strip: Connector = { ...GAP, family: 'header-2.54', at: [0, 0, 8.5] }
+  for (const [ks, says] of [[[strip], true], [[strip, { ...GAP, id: 'B' }], false], [[{ ...GAP, id: 'B' }, strip], false]] as [Connector[], boolean][]) {
+    await show(wired(boardWith(...ks), strip, []), (v) => {
+      only(1)
+      const given = new Set<string>()
+      let n = 0
+      for (const from of [[0, 0.02, -1], [0.6, 0.5, -1]] as Vec3[]) {
+        lookFrom(v, new THREE.Vector3(0, 0, -1.6), from, 40)
+        const seenAt = sight(v)
+        for (let x = 300; x < 900; x += 11) {
+          for (let y = 200; y < 600; y += 11) {
+            const at = seenAt(x, y)?.at
+            if (!at || Math.abs(at.z + 1.6) > 0.1) continue
+            const way = nearestTo(strip, at)
+            const off = Math.hypot(at.x - contact(strip, way).x, at.y)
+            const said = v.at(x, y)
+            if (!says && off > 0.89) continue // a bare pad is a hair wider than that of a pin
+            if (said?.kind === 'pin') { assert.ok(off < 0.95 && said.id === `a:A.${way}`, `${x},${y}: ${off} from ${way}, and it says ${said.id}`); given.add(said.id) }
+            if (off < 0.8) n++
+          }
+        }
+      }
+      assert.ok(n > 60, `${n}`)
+      assert.equal(given.size, says ? 4 : 0, [...given].join())
+    })
+  }
+})

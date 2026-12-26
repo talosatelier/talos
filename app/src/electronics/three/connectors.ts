@@ -381,10 +381,10 @@ export interface End { way: number; d: number; awg: number | null; owner: number
 /**
  * Draws what there is on the end of a cable. `owner`: its row in the table of the cables; the ring of a dupont and the solder of a pad are of
  * their own wire. `high`: from the board to the mouth of a connector that stands up, or null. `minus`: the way that is ground (`groundOf`).
- * `loose`: its part has no board, so that only its ways say how it is turned.
+ * `loose`: its part has no board, so that only its ways say how it is turned. `lift`: how far from the face of its board it is, if it lies on it.
  * Answers its pieces, if it is not one for all its ways.
  */
-export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: number, high: number | null, minus: number | null, loose = false): Piece[] {
+export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: number, high: number | null, minus: number | null, loose = false, lift = Math.abs(k.at[2])): Piece[] {
   const pieces: Piece[] = []
   if (ends.length === 0) return pieces
   const straight = Math.min(...ends.map((e) => e.straight))
@@ -402,7 +402,7 @@ export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: nu
       const w = ((k.ways - 1) * k.pitch_mm + h.margin) / 2
       const wall = Math.min(0.7, h.thick * 0.16)
       // From the board to its middle, if it lies on it; and which side is away from the board.
-      const over = Math.abs(k.at[2]) > 0.8 && Math.abs(k.at[2]) < 5 ? Math.abs(k.at[2]) : h.thick / 2
+      const over = lift > 0.8 && lift < 5 ? lift : h.thick / 2
       const [low, top, deep] = high === null && !loose ? [-over, over * 0.96, h.deep] : [h.front - h.thick, h.front, high ?? h.deep]
       const away = k.out[0] * k.along[1] - k.out[1] * k.along[0]
       const out = far(h.out)
@@ -509,9 +509,9 @@ export function gripOf(k: Connector, way: number, board: Pick<NonNullable<Part['
       return box(low, top, stands ? seat.high : h.deep)
     }
     case 'xt': { const half = XT[f]!.high / 2 - 0.05; return box(-half, half, stands ? seat.high : XT[f]!.deep) }
-    // Standing, down to its solder, on the other side of its board.
+    // Standing, down to its solder, on the other side of its board; and a bare pad, that is on both.
     case 'header': return box(-wide / 2, wide / 2, stands ? seat.high + board!.thickness_mm + 0.05 : 10.4 + 2.54 * (k.rows - 1))
-    case 'pads': { const half = padOf(k) / 2; return box(-half, half, 0.5, 0.9, 2 * half) }
+    case 'pads': { const half = padOf(k) / 2; return box(-half, half, seat ? seat.high + board!.thickness_mm + 0.05 : 0.5, 0.9, 2 * half) }
     default: { const half = k.rows === 2 ? wide / 2 : Math.max(1.2, Math.min(wide * 0.8, 2.5)); return box(-half, half, 2.3, what === 'none' ? 2.7 : 0.9) }
   }
 }

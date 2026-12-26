@@ -459,6 +459,26 @@ test('a JST that stands up has its latch on the side that its sheet says, agains
   }
 })
 
+test('a plug that lies under a board is as thick as one that lies on it, and is within its socket', () => {
+  for (const [family, z] of [['JST-GH', 1.3], ['JST-PH', 3.2], ['JST-EH', 2.1], ['JST-SH', 1.45]] as const) {
+    const [over, under] = [z, -1.6 - z].map((high) => {
+      const k: Connector = { ...pads, id: 'J', family, ways: 3, pitch_mm: PITCH[family]!, at: [0, -20, high], out: [0, -1, 0], along: [1, 0, 0] }
+      const part: Part = { ...PARTS.find((p) => p.id === 'openrb-150')!, id: 'own', connectors: [k], shapes: [], board: { outline: [[-20, -20], [20, -20], [20, 20], [-20, 20]], thickness_mm: 1.6, colour: '#1e4632', holes: [], placed: [] } }
+      const d = design(false)
+      d.components = [{ ...d.components[0]!, id: 'a', part: 'own', position_mm: [0, 0, 0], rotation: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] }]
+      d.cables = []
+      d.wires = [{ ...d.wires[0]!, cable: null, from: 'a:J.1', to: 'a:J.1', path_mm: [[0, -20, high], [0, -60, high]] }]
+      const c = drawCables(d, { own: part })
+      const b = drawBoard(part, part.board!)
+      const zs = (s: Solid, [from, until]: readonly [number, number]): number[] => { const q = s.index.slice(from * 3, until * 3).map((v) => Math.abs(point(s, v).z - high)); return [Math.max(...q), ...[1, -1].map((side) => Math.max(...s.index.slice(from * 3, until * 3).map((v) => side * Math.sign(high) * (point(s, v).z - high))))] }
+      const [socket, plug] = [zs(b.solid, b.sockets.get('J')!), zs(c.solid, [c.plugs[0]!.from, c.plugs[0]!.until])] as [number[], number[]]
+      assert.ok(plug[1]! <= socket[1]! + 0.01 && plug[2]! <= socket[2]! + 0.01, `${family} at ${high}: ${plug} in ${socket}`)
+      return plug
+    }) as [number[], number[]]
+    over.forEach((v, i) => near(v, under[i]!, 0.01, family))
+  }
+})
+
 test('a JST of the library is numbered from the side that its latch says', () => {
   // The same plug goes into the one that stands up and into the one that lies on the board, whose latch is always on the side away from it.
   let seen = 0
