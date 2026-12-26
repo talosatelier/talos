@@ -211,6 +211,7 @@ class Circuit:
         self.put_right = defaultdict(list)                          # rule → what it has said of what was wrong, and is not in this one
         self.turned = set()                                         # the pins of what still is
         self.shorted = set()                                        # and what is one line with a short circuit, the same
+        self.told = set()                                           # and the pins that one rule has said what to do with, for another one not to say it again
         self.open = {}                                              # (question, whom) → whether it still has no answer
         self._ask()
 
@@ -460,6 +461,9 @@ class Circuit:
             left = list(start)
             for net in left:                                        # it grows as it is gone through
                 for p in sorted(self.nets[net]["pins"]):
+                    if len(lines[p]) > 1:                           # a pin on two lines makes them one
+                        left += sorted(lines[p] - given)
+                        given.update(lines[p])
                     r = self.rail[p]
                     if r in seen or not lines[p] or (p not in (same := through(r)) and r not in self.leads):
                         continue
@@ -478,7 +482,7 @@ class Circuit:
         goes_on(sorted(given & self.nets.keys()))
         for _, n in sorted(self.nets.items()):
             either = sorted(p for p in n["pins"] if self.type[p] == "bidir" and self.pin[p]["function"] == "power")
-            gives = self.node.of(n["id"]) in self.bottom or any(self.type[p] == "power_out" for p in n["pins"])
+            gives = self.node.of(n["id"]) in self.bottom or n["id"] in given or any(self.type[p] == "power_out" for p in n["pins"])
             for i, p in enumerate(either):
                 self.type[p] = "power_in" if gives or i else "power_out"
                 ways.pop(self.rail[p], None)

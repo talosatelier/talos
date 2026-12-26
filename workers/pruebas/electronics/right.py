@@ -305,6 +305,13 @@ def pins_tied_high_and_low():
 
 
 @right
+def the_address_of_a_sensor_chosen_with_a_wire():
+    """`DI`, which its part calls of the SPI, to the 3.3 V of its own board, or to its ground: that wire is one of `control` for whoever draws it."""
+    s = board("s", pin("V.1", "power", "power_out", 3.3, None, 0.1), pin("C.1", "spi", "in", 3.3, 3.6), pin("C.2", "spi", "in", 3.3, 3.6), kind="imu", volts=(3, 5.5), amps=0.01)
+    return Kit(b=battery(volts=(5, 5)), s=s).net("v", "power", "b:X.1", "s:J.1").net("g", "ground", "b:X.2", "s:J.2").net("high", "control", "s:V.1", "s:C.1").wired(24)
+
+
+@right
 def battery_measured_by_a_pin_that_takes_it():
     return Kit(b=battery(volts=(20, 25)), a=board("adc", pin("S.1", "analog", "in", 3.3, 30), volts=(4.5, 30), amps=0.1)).net("v", "power", "b:X.1", "a:J.1", "a:S.1").net("g", "ground", "b:X.2", "a:J.2").wired(20)
 
@@ -474,7 +481,6 @@ SAYS = {
     "stop_of_both_poles_with_the_ground_of_the_signals": "the ground goes back by two ways",
     "library_two_servos_in_a_chain": "nothing in it commands them",
     "terminal_strip": "two wires feed it side by side, and how they share the current cannot be told",
-    "can_of_three_with_one_connector_each": "its CAN pins do not say what voltage they take",
     "library_can_bus_with_the_ground_of_its_cable": "the ground goes back by two ways; and " + LIBRARY,
     **dict.fromkeys(("library_motor_with_its_driver", "library_openrb_fed_by_its_usb_alone", "library_openrb_by_usb_and_with_its_battery", "library_sensor_by_i2c", "library_two_computers",
                      "library_stop_in_the_input_of_the_board", "library_can_bus", "button_to_the_ground"), LIBRARY),

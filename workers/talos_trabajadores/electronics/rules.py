@@ -469,9 +469,11 @@ def _shorts(c: Circuit) -> list:
                          *light)
         else:
             minus_there = c.pin[p]["function"] == "ground"
+            there = minus_there and c.kind(p) != "battery" and any(_pole(c, c.nets[k]) == "ground" for k in c.on.get(last, ()))
+            to, to_es = (f", and to that of {last}, with the other grounds", f", y llévala a la de {last}, con las demás masas") if there else ("", "")
             (what, what_es), (other, other_es) = (("a ground", "una masa"), ("a supply", "una alimentación"))[::1 if minus_there else -1]
-            said = found(f"Short circuit: {p}, «{c.pin[p]['name']}» of {x}, is {what} and is on «{n['name']}», which is {other}: it joins the plus of {en} to its own minus{by}. It may burn {en} and the wires. Take {p} off that line.",
-                         f"Cortocircuito: {p}, «{c.pin[p]['name']}» de {x_es}, es {what_es} y está en «{n['name']}», que es {other_es}: une el positivo de {es} con su propio negativo{by_es}. Puede quemar {es} y los hilos. Saca {p} de esa línea.",
+            said = found(f"Short circuit: {p}, «{c.pin[p]['name']}» of {x}, is {what} and is on «{n['name']}», which is {other}: it joins the plus of {en} to its own minus{by}. It may burn {en} and the wires. Take {p} off that line{to}.",
+                         f"Cortocircuito: {p}, «{c.pin[p]['name']}» de {x_es}, es {what_es} y está en «{n['name']}», que es {other_es}: une el positivo de {es} con su propio negativo{by_es}. Puede quemar {es} y los hilos. Saca {p} de esa línea{to_es}.",
                          *light)
         out.append((y, [p], {p: None}, said))
     return out
@@ -750,6 +752,8 @@ def _written_as_another(c: Circuit):
         written, is_a = c.written[n["id"]], c.misread.get(n["id"])
         if is_a is None or c.node.of(n["id"]) in wrong or any(c.pin[p]["function"] == written for p in n["pins"] if p not in c.goes_through) or (is_a == "power" and any(c.pin[p]["function"] == "power" and p not in c.supplies and p not in c.goes_through for p in n["pins"])):
             continue                                                # of what takes a supply from it, below; and one that takes a pin to the plus or to the ground, or that is on it by mistake, is of whoever drew it
+        if written in PLAIN and (rest := [p for p in n["pins"] if p not in c.supplies and c.pin[p]["function"] != is_a]) and all(c.type[p] == "in" and c.pin[p]["function"] not in CATEGORIES for p in rest):
+            continue                                                # it only tells some pins 1 or 0, like the one that chooses an address
         (en, es), signal = NAMED.get(is_a, (f"a line of `{is_a}`", f"una línea de `{is_a}`")), {written, is_a}.isdisjoint(CATEGORIES)
         yield found(f"«{n['name']}» is written as `{written}`, and by its pins it is {en}. " + (f"Write it as `{is_a}`." if signal else f"It has been looked at as what it is: write it as `{is_a}`."),
                     f"«{n['name']}» está escrita como `{written}`, y por sus patillas es {es}. " + (f"Escríbela como `{is_a}`." if signal else f"Se ha mirado como lo que es: escríbela como `{is_a}`."),
@@ -800,17 +804,23 @@ def supply_on_another_line(c: Circuit):
         if sure:
             for w in c.wires_of([n["id"]]):
                 c.holds("amps", w["id"], amps, _stands(w))
+        short = most is not None and over(amps, most)
+        told = short and len(who) == 1                              # of the voltage and of the current what to do is the same: it is said once
+        alone = True
         for x in who if pin["level_v"] is not None else ():
             low, high = c.figure(x, "supply_min_v"), c.figure(x, "supply_max_v")
             if (low is not None and over(low, pin["level_v"])) or (high is not None and over(pin["level_v"], high)):
                 (en1, es1), needs = both([c.name(x)]), (f"at least {low:g} V", f"al menos {low:g} V") if low is not None and over(low, pin["level_v"]) else \
                     (f"up to {high:g} V", f"como mucho {high:g} V")
-                yield found(f"{en1} takes its supply from «{pin['name']}» of {giver}, which gives {pin['level_v']:g} V, and it needs {needs[0]}. Feed it from a supply of that voltage.",
-                            f"{es1} toma su alimentación de «{pin['name']}» de {giver_es}, que da {pin['level_v']:g} V, y necesita {needs[1]}. Aliméntalo de una alimentación de ese voltaje.", *light, ("pin", by[0]))
-        if most is not None and over(amps, most):
+                yield found(f"{en1} takes its supply from «{pin['name']}» of {giver}, which gives {pin['level_v']:g} V, and it needs {needs[0]}." +
+                            (f" Nor would it be enough: it may ask for {amps:.3g} A, and a signal pin gives {most:g} A." if told else "") + " Feed it from a supply of that voltage.",
+                            f"{es1} toma su alimentación de «{pin['name']}» de {giver_es}, que da {pin['level_v']:g} V, y necesita {needs[1]}." +
+                            (f" Tampoco bastaría: puede pedir {amps:.3g} A, y una patilla de señal da {most:g} A." if told else "") + " Aliméntalo de una alimentación de ese voltaje.", *light, ("pin", by[0]))
+                alone = False
+        if short and (alone or not told):
             yield found(f"{en} may ask for {amps:.3g} A and «{pin['name']}» of {giver}, a signal pin, gives {most:g} A. Feed it from a supply.",
                         f"{es} puede pedir {amps:.3g} A y «{pin['name']}» de {giver_es}, una patilla de señal, da {most:g} A. Aliméntalo de una alimentación.", *light, ("pin", by[0]))
-        elif most is None or not sure or pin["level_v"] is None:
+        elif not short and (most is None or not sure or pin["level_v"] is None):
             yield found(f"{en} takes its supply from «{pin['name']}» of {giver}, a signal pin, which gives very little, and it is not known whether it is enough: what the one gives, or what the "
                         "other takes, is missing. Feed it from a supply, or write those figures.",
                         f"{es} toma su alimentación de «{pin['name']}» de {giver_es}, una patilla de señal, que da muy poco, y no se sabe si basta: falta lo que da la una, o lo que pide "
@@ -882,6 +892,26 @@ def bus_lines_crossed(c: Circuit):
     one = _one_line(c)
     yield from (said for *_, said in _crossings(c, one))
     yield from _two_buses(c, one)
+    yield from _beside_its_bus(c)
+
+
+def _beside_its_bus(c: Circuit):
+    """A pin that only says 1 or 0, such as a reset, on the line of a serial port, when its part has another one for that which is on none of its lines: the wire is on the pin beside.
+    Of the other buses, `_two_buses` says it: of a serial port, any pin that a program moves may be."""
+    on = defaultdict(set)                                           # a part → its pins that are on a line of a serial port
+    for n in c.nets.values():
+        for p in n["pins"] if n["function"] == "uart" else ():
+            on[owner(p)].add(p)
+    for x, pins in on.items():
+        for p in [p for p in pins if c.pin[p]["function"] == "control" and c.pin[p]["type"] in ("in", "out") and c.role[p] is None]:
+            rails = {c.rail[q] for q in pins}
+            free = [q for q in c.pin_of[x] if c.pin[q]["function"] == "uart" and c.rail[q] not in rails]
+            if not free:
+                continue
+            (en, es), n = both([c.name(x)]), next(c.nets[k] for k in c.on[p] if c.nets[k]["function"] == "uart")
+            yield found(f"The wire of «{n['name']}», of a serial port, gets to {en} by {p}, which is no pin of one, and {few(free, 2)} of {en}, which {'is' if len(free) == 1 else 'are'}, on no line of it. Take that wire to its pin.",
+                        f"El hilo de «{n['name']}», de un puerto serie, llega a {es} por {p}, que no es una patilla de eso, y {few(free, 2)} de {es}, que sí {'lo es' if len(free) == 1 else 'lo son'}, no {'está' if len(free) == 1 else 'están'} en ninguna de sus líneas. Lleva ese hilo a su patilla.",
+                        ("component", x), ("pin", p), ("net", n["id"]), level="warning")
 
 
 def _crossed_buses(c: Circuit) -> list:
@@ -1733,8 +1763,9 @@ def _put_together(c: Circuit, feed: dict, one: Joined):
                     left.append((to, closed))
 
 
-def _which_one(c: Circuit, pins: list) -> tuple[str, str]:
-    """What there is to say of several supplies that end on one line, in the two languages: how much each one gives, if they are not alike, what does not take the most of them, and what to do."""
+def _which_one(c: Circuit, pins: list) -> tuple[str, str, list]:
+    """What there is to say of several supplies that end on one line, in the two languages: how much each one gives, if they are not alike, what does not take the most of them, and what to do;
+    and the pins by which a board that gives there takes its own supply, if nothing gets to them."""
     who = dict.fromkeys(map(owner, pins))
     gives = {x: widest(c.own_volts(p) for p in pins if owner(p) == x) for x in who}
     made = [p for p in pins if c.kind(p) not in ("battery", "regulator", *PASSES)]     # what a board makes for others: it is no way in
@@ -1751,20 +1782,30 @@ def _which_one(c: Circuit, pins: list) -> tuple[str, str]:
         volts, volts_es = f"{volts} Besides, {en}.", f"{volts_es} Además, {es}."
     if made and len(who) > len(set(map(owner, made))):
         (en, es), (rest, rest_es) = both([c.name(x) for x in dict.fromkeys(map(owner, made))]), both([c.name(x) for x in who if x not in set(map(owner, made))])
-        return f"{volts} {few(made, 2)} of {en} gives a voltage, and is no way in: take {rest} off it, and to the pin by which {en} takes its supply.", \
-            f"{volts_es} {few(made, 2)} de {es} da voltaje, y no es una entrada: quita de ahí {rest_es}, y llévalo a la patilla por la que {es} toma su alimentación."
+        boards, lines = set(map(owner, made)), {n for p in made for n in c.on[p]}
+        free = [p for p in _free(c) if owner(p) in boards and c.pin[p]["function"] == "power"]
+        way_in = [p for x in boards for p in c.pin_of[x] if p in c.on and c.type[p] == "power_in" and c.pin[p]["function"] == "power" and p not in pins and any(owner(q) != x for n in c.on[p] for q in c.sources(n))]
+        if {owner(p) for p in way_in if lines.intersection(c.on[p])} == boards:
+            return f"{volts} {en} takes its supply from that line, by {few(way_in, 2)}: take {few(made, 2)}, which gives a voltage and is no way in, off it.", \
+                f"{volts_es} {es} toma su alimentación de esa línea, por {few(way_in, 2)}: quita de ahí {few(made, 2)}, que da voltaje y no es una entrada.", []
+        fed = set(map(owner, way_in))
+        to, to_es = (f"to {few(free, 2)}, by which", f"a {few(free, 2)}, por donde") if free else ("to the pin by which", "a la patilla por la que")
+        do, do_es = (f": {en} already {'has its' if len(boards) == 1 else 'have their'} supply by another way in.", f": {es} ya {'tiene' if len(boards) == 1 else 'tienen'} su alimentación por otra entrada.") if fed == boards else \
+            (f", and {to} {en} takes its supply, with its minus on the ground of that same plug.", f", y llévalo {to_es} {es} toma su alimentación, con su negativo en la masa de ese mismo enchufe.")
+        return f"{volts} {few(made, 2)} of {en} gives a voltage, and is no way in: take {rest} off it{do}", f"{volts_es} {few(made, 2)} de {es} da voltaje, y no es una entrada: quita de ahí {rest_es}{do_es}", free
     if hurt:
-        return f"{volts} Leave one: with a diode in each, all that hangs from there would get the most of them.", f"{volts_es} Deja una: con un diodo en cada una, a todo lo que cuelga de ahí le llegaría lo de la que más da."
+        return f"{volts} Leave one: with a diode in each, all that hangs from there would get the most of them.", f"{volts_es} Deja una: con un diodo en cada una, a todo lo que cuelga de ahí le llegaría lo de la que más da.", []
     return f"{volts} Leave one, or put a diode in each. In the file, a diode is `one_way`, in the `links` of its part.", \
-        f"{volts_es} Deja una, o pon un diodo en cada una. En el fichero, un diodo es `one_way`, en los `links` de su pieza."
+        f"{volts_es} Deja una, o pon un diodo en cada una. En el fichero, un diodo es `one_way`, en los `links` de su pieza.", []
 
 
 @rule("error")
 def supplies_in_parallel(c: Circuit):
     """What gives a voltage beside another one that does too: on one line, past a diode, or on the two sides of a contact, as soon as it is closed."""
     yield from _past_a_diode(c)
-    yield from c.put_right["supplies_in_parallel"]
-    yield from (said for said, _ in _together(c))
+    for said in (*c.put_right["supplies_in_parallel"], *(said for said, _ in _together(c))):
+        c.told.update(a["id"] for a in said["at"] if a["kind"] == "pin")
+        yield said
     c.seen("volts", *c.supplies)                                    # what gives: with nothing else that gives beside it, nothing gets to it; and otherwise, it has just been said
 
 
@@ -1798,24 +1839,24 @@ def _together(c: Circuit):
         said |= {n for n, _ in givers}
         en, es = both([c.name(x) for x in sorted({owner(p) for _, p in givers})])
         pins = [p for _, p in givers]
-        more, more_es = _which_one(c, pins)
+        more, more_es, free = _which_one(c, pins)
         says = {v for n, _ in givers if (v := c.nets[n]["voltage_v"]) is not None}
         fits = [p for p in pins if (v := c.own_volts(p)) and all(not over(v[0] * (1 - CLOSE), x) and not over(x, v[1] * (1 + CLOSE)) for x in says)] if says else []
         cut = [p for p in pins if p not in fits] if len({owner(p) for p in fits}) == 1 and len({c.ground_at(p) for p in pins}) == 1 else []
         yield found(f"{en} feed the same line: the one with more voltage pushes current into the other.{more}",
                     f"{es} alimentan la misma línea: la que tiene más voltaje mete corriente en la otra.{more_es}",
-                    *(("pin", p) for p in pins), *(("net", n) for n in {n: 0 for n, _ in givers})), cut
+                    *(("pin", p) for p in (*pins, *free)), *(("net", n) for n in {n: 0 for n, _ in givers})), cut
     for ours, theirs, contacts in _put_together(c, feed, one):
         givers = [*ours, *theirs]
         if len({owner(p) for _, p in givers}) < 2 or said & {n for n, _ in ours} and said & {n for n, _ in theirs}:
             continue
         (en, es), (by, by_es) = both([c.name(x) for x in dict.fromkeys(owner(p) for _, p in givers)]), both([c.name(x) for x in contacts])
-        more, more_es = _which_one(c, [p for _, p in givers])
+        more, more_es, free = _which_one(c, [p for _, p in givers])
         there = {n for n in c.nets if one.of(n) == one.of(theirs[0][0])}
         when, when_es = (f"As soon as {by} is closed", f"Al cerrar {by_es}") if len(contacts) == 1 else (f"With {by} closed at once", f"Con {by_es} cerrados a la vez")
         yield found(f"{when}, {en} feed the same line: the one with more voltage pushes current into the other.{more}",
                     f"{when_es}, {es} alimentan la misma línea: la que tiene más voltaje mete corriente en la otra.{more_es}",
-                    *(("component", x) for x in contacts), *(("pin", p) for _, p in givers), *(("net", n) for n in {n: 0 for n, _ in givers}), level=None if len(contacts) == 1 else "warning"), \
+                    *(("component", x) for x in contacts), *(("pin", p) for p in (*(p for _, p in givers), *free)), *(("net", n) for n in {n: 0 for n, _ in givers}), level=None if len(contacts) == 1 else "warning"), \
             [p for p in c.pin_of[contacts[0]] if p in c.goes_through and there.intersection(c.on.get(p, ()))] if len(contacts) == 1 else []
 
 
@@ -1896,7 +1937,7 @@ COIL = re.compile(r"COIL|BOBINA|^A[12]\b")                         # the pins of
 LOW_V, SINK_A = 0.4, 0.003                                          # what an I2C line has to get down to, and what a part of its standard and fast modes has to take: UM10204, rev. 7, 7.1
 SMALL_A = 5                                                         # a battery or a plug-in supply that gives up to this is asked whether it cuts by itself, and not told to have a fuse: assumed, ours
 CUTS = re.compile(r"protect\w*.*(short|current|circuit)|(short|current|circuit).*protect|cuts by itself|\bBMS\b", re.I)
-SLEEPS = re.compile(r"N?(SLEEP|SLP|STBY|STANDBY|RESET|RST)N?|RUN|CHIPPU")      # what a part has to have high to work, whoever makes it
+SLEEPS = re.compile(r"N?(SLEEP|SLP|STBY|STANDBY|RESET|RST)N?|RUN|CHIPPU|3V3EN")      # what a part has to have high to work, whoever makes it
 TURNS_ON = re.compile(r"N?(EN|ENA|ENABLE|SHDN|SHUTDOWN|ONOFF|SD)")             # and of a regulator, that either way needs it high
 ROOM_C, HOT_C = 20, 65                                              # around a fuse, in the open and in a closed box beside what gets hot: assumed, ours
 
@@ -2285,10 +2326,10 @@ def _cuts_nothing(c: Circuit):
         stop, cuts = c.part[x]["kind"] == "estop", {c.nets[n]["function"] for p in (a, b) for n in c.on[p]}
         coil = [q for p in c.pin_of[x] if p in c.on and p not in c.goes_through for q in c.on_node(p)]
         held = any(c.kind(q) == "estop" for q in coil)              # the stop opens the coil of this one, and it is this one that cuts
-        if not (stop or held) and not cuts <= {"power", "ground"}:
-            continue                                                # two buttons that say the same to a pin are right
         by = list(dict.fromkeys(owner(p) for p, m in way[1:] if m is None))     # what it goes through, and not what it goes past
         others = [y for y in by if c.part[y]["kind"] in CONTACTS]
+        if not (stop or held) and others and not cuts <= {"power", "ground"}:
+            continue                                                # two buttons that say the same to a pin are right
         if not (stop or held) and any(frozenset((x, y)) in said for y in others):
             continue                                                # one beside the other: it is said once
         said.update(frozenset((x, y)) for y in others)
@@ -2392,6 +2433,28 @@ def _loose_poles(c: Circuit):
             yield found(f"{en} has its plus joined and its minus loose, {few(loose, 2)} ({c.pin[loose[0]]['name']}): no current gets out of it, and what it should feed does not turn on. Join {loose[0]} too.",
                         f"{es} tiene el positivo unido y el negativo suelto, {few(loose, 2)} ({c.pin[loose[0]]['name']}): de ahí no sale corriente, y lo que tendría que alimentar no se enciende. Une también {loose[0]}.",
                         ("component", x), *(("pin", p) for p in loose))
+
+
+def _feeds_nobody(c: Circuit):
+    """A battery or a regulator that no part takes anything from. If somebody is not fed, it is said of that one, with what to join it to: this is of a design where another supply hides it."""
+    for x, part in c.part.items():
+        gives = [p for p in c.pin_of[x] if c.pin[p]["function"] == "power" and (c.type[p] == "power_out" or part["kind"] == "battery")] if part["kind"] in ("battery", "regulator") else []
+        left, seen = list(gives), set()
+        for start in left:                                          # it grows as it is gone through, by the diodes
+            if start not in c.on or (at := c.node.of(start)) in seen:
+                continue
+            there = c.on_node(start)
+            if any(owner(p) != x and (c.kind(p) not in HANDS_ON or c.pin[p]["type"] == "power_in") for p in there):
+                break
+            seen.add(at)
+            left += [q for p in there for r in c.leads.get(c.rail[p], ()) for q in c.with_rail[r]]
+        else:
+            if gives and not c.turned.intersection(c.pin_of[x]):
+                if any(c.pin[p]["function"] == "power" for p in _free(c)) or c.unpowered():
+                    return
+                en, es = both([c.name(x)])
+                yield found(f"{en} feeds nobody: nothing that takes a voltage hangs from {few(gives, 2)}. Join {gives[0]} to what it has to feed, or take {en} out.",
+                            f"{es} no alimenta a nadie: de {few(gives, 2)} no cuelga nada que tome un voltaje. Une {gives[0]} a lo que tiene que alimentar, o quita {es}.", ("component", x), *(("pin", p) for p in gives), level="warning")
 
 
 def _nobody_talks(c: Circuit):
@@ -2514,6 +2577,7 @@ def _free(c: Circuit) -> list:
 def needed_pin_free(c: Circuit):
     yield from _loose_contacts(c)
     yield from _loose_poles(c)
+    yield from _feeds_nobody(c)
     yield from _its_own_ground(c)
     yield from _nobody_talks(c)
     yield from _half_a_bus(c)
@@ -2529,7 +2593,8 @@ def _goes_nowhere(c: Circuit):
                         f"«{n['name']}» solo tiene {pins[0]}: no la une a nada. Únela a lo que va, o quita esa línea.", ("net", n["id"]), ("pin", pins[0]), level="warning")
     free = defaultdict(list)                                        # one name on several plugs is one thing to join: any of them will do
     for p in _free(c):
-        free[owner(p), c.pin[p]["name"], c.pin[p]["function"]].append(p)
+        if p not in c.told:
+            free[owner(p), c.pin[p]["name"], c.pin[p]["function"]].append(p)
     for (x, name, function), pins in free.items():
         en, es = both([c.name(x)])
         to, to_es = {"ground": ("the ground", "la masa"), "power": ("a supply of the voltage that its sheet says", "una alimentación del voltaje que diga su hoja")}.get(function, ("what its sheet says", "lo que diga su hoja"))

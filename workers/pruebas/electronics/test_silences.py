@@ -275,7 +275,7 @@ class TheOtherWayRound(Quiet):
         kit = Kit(a=battery("cell", (12, 12)), b="cell", r=regulator(efficiency=figure(0.9)), l=board("l", volts=(9, 30)), m=board("m", volts=(4, 6)))
         kit.net("v", "power", "a:X.1", "l:J.1", "r:I.1").net("mid", "power", "a:X.2", "b:X.1", "r:I.2").net("g", "ground", "b:X.2", "l:J.2", "r:O.2", "m:J.2").net("o", "power", "r:O.1", "m:J.1").wired(14)
         found, = kit.of("short_circuit", "error")
-        self.assertIn("Take r:I.2 off that line", found["text"]["en"])
+        self.assertIn("Take r:I.2 off that line, and to that of b:X.2, with the other grounds.", found["text"]["en"])
         self.assertNotIn("voltage_differs", kit.codes())
 
 
@@ -413,6 +413,12 @@ class PastAContact(Quiet):
                 kit.net("v", "power", "b:X.1", "s:A.1", *(["p:J.1"] if fed else [])).net("o", "power", "s:B.1", "p:K.1", "i:J.1").net("g", "ground", "b:X.2", "p:J.2", "i:J.2").wired()
                 self.assertLessEqual({"p:K.1", "b:X.1", "s"}, kit.lit("supplies_in_parallel", "error"))
                 self.assertNotIn("diode", kit.said("supplies_in_parallel"))
+                self.assertIn("take «b» off it: «p» already has its supply by another way in." if fed else "take «b» off it, and to p:J.1, by which «p» takes its supply, with its minus on the ground of that same plug.",
+                              kit.said("supplies_in_parallel"))
+                self.assertEqual(kit.codes("error"), {"supplies_in_parallel"})      # that nothing gets to its way in is said there, with what to do about it
+        kit = Kit(b=battery(volts=(5, 5)), p=pico).net("v", "power", "b:X.1", "p:J.1", "p:K.1").net("g", "ground", "b:X.2", "p:J.2").wired()
+        self.assertIn("«p» takes its supply from that line, by p:J.1: take p:K.1, which gives a voltage and is no way in, off it.", kit.said("supplies_in_parallel"))
+        self.assertEqual(kit.codes("error"), {"supplies_in_parallel"})
 
     def test_a_battery_on_the_way_out_of_a_regulator(self):
         kit = Kit(b=battery(volts=(9, 12.6)), r=regulator(efficiency=figure(0.9)), s=two_ways("s", "switch"), l=board("l", volts=(4.5, 5.5)))
@@ -458,6 +464,14 @@ class SupplyOnAnotherLine(Quiet):
                 kit = Kit(b=battery(), l=board(volts=(3, 5.5))).net("v", function, "b:X.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2").wired()
                 self.assertEqual(kit.codes("error"), {"supply_out_of_range"} | ({"supply_on_another_line"} if function != "power" else set()))
 
+    def test_only_a_line_with_nothing_but_pins_that_listen_may_be_written_as_a_signal(self):
+        """A 3.3 V that chooses the address of a chip feeds nobody. With a pin that also speaks, or that feeds something, it is not only that."""
+        for kind, function, said in (("in", "spi", set()), ("bidir", "spi", {"high"}), ("in", "power", {"high"})):
+            with self.subTest(kind, function=function):
+                s = board("s", pin("V.1", "power", "power_out", 3.3, None, 0.1), pin("C.1", "spi", "in", 3.3, 3.6), pin("C.2", function, "power_in" if function == "power" else kind, 3.3, 3.6), volts=(3, 5.5), amps=0.01)
+                kit = Kit(b=battery(volts=(5, 5)), s=s).fed("s").net("high", "control", "s:V.1", "s:C.1", "s:C.2").wired(24)
+                self.assertEqual(kit.lit("supply_on_another_line") & {"high"}, said)
+
     def into(self, part_, way, ground, volts, function="power"):
         """This voltage, by this pin of a part of the library."""
         return Kit(b=battery(volts=(volts, volts)), x=part_).set("x", max_a=0.2).net("v", function, "b:X.1", f"x:{way}").net("g", "ground", "b:X.2", f"x:{ground}").wired(14)
@@ -489,6 +503,10 @@ class SupplyOnAnotherLine(Quiet):
     def test_a_sensor_fed_by_a_pin_that_does_not(self):
         self.assertEqual(self.fed_by_a_pin(0.05, 0.016).codes(), {"supply_on_another_line"})
         self.assertEqual(self.fed_by_a_pin(0.002, 0.016, level=1.8).codes(), {"supply_on_another_line"})
+        both = self.fed_by_a_pin(0.05, 0.016, level=1.8)
+        self.assertEqual(len(both.of("supply_on_another_line")), 1)    # what to do is the same
+        for words in ("1.8 V", "2.7 V", "0.05 A", "0.016 A"):
+            self.assertIn(words, both.said("supply_on_another_line"))
 
     def test_a_sensor_fed_by_a_pin_that_does_not_say_how_much_it_gives(self):
         self.assertEqual(self.fed_by_a_pin(0.002, None).codes("warning"), {"supply_on_another_line"})
@@ -1525,6 +1543,58 @@ class SaidInOtherWords(Quiet):
                 self.assertEqual(bool(kit.codes("error")), linked)
                 if not linked:
                     self.assertLessEqual({"t", "u", "v5", "w5", "x"}, kit.lit("not_checkable"))
+
+
+class BesideItsBus(Quiet):
+    """The wire of a serial port on the pin beside, one that only says 1 or 0."""
+    def pair(self, *ways):
+        mine = [pin("K.1", "uart", "in", 3.3, 3.6, role="rx"), {**pin("K.2", "control", "in", 3.3, 3.6), "name": "RESET"}, pin("K.3", "uart", "out", 3.3, 3.6, role="tx")]
+        other = [pin("K.1", "uart", "out", 3.3, 3.6, role="tx"), pin("K.2", "uart", "in", 3.3, 3.6, role="rx")]
+        kit = Kit(b=battery(volts=(5, 5)), m=board("m", *mine, volts=(4, 6)), o=board("o", *other, volts=(4, 6))).fed("m", "o")
+        return kit.net("one", "uart", "o:K.1", *(f"m:{way}" for way in ways)).net("two", "uart", "o:K.2", "m:K.3").wired(24)
+
+    def test_on_its_reset(self):
+        self.quiet(self.pair("K.1"))
+        kit = self.pair("K.2")
+        self.assertEqual([(f["code"], f["level"]) for f in kit.findings if f["level"] != "info"], [("bus_lines_crossed", "warning")])
+        self.assertIn("gets to «m» by m:K.2 («RESET»), which is no pin of one, and m:K.1 of «m», which is, on no line of it", kit.said("bus_lines_crossed"))
+
+    def test_with_its_own_pin_there_too_it_may_be_on_purpose(self):
+        """Such as the enable of an RS485 that goes with what is sent."""
+        self.quiet(self.pair("K.1", "K.2"))
+
+    def test_what_turns_the_supply_of_a_small_computer_off(self):
+        """`3V3_EN` of a Pico, beside its ground."""
+        pico = board("p", {**pin("K.1", "control", "in", None, 5.5), "name": "3V3_EN"}, volts=(1.8, 5.5), amps=0.1)
+        kit = Kit(b=battery(volts=(5, 5)), p=pico).net("v", "power", "b:X.1", "p:J.1").net("g", "ground", "b:X.2", "p:J.2", "p:K.1").wired()
+        self.assertEqual([(f["code"], f["level"]) for f in kit.findings if f["level"] != "info"], [("no_supply", "warning")])
+
+
+class FeedsNobody(Quiet):
+    """A supply that nothing hangs from, in a design where another one feeds everything. With nobody fed, it is said of who is not."""
+    def two(self, *off, way="d:K.1"):
+        diode = part("diode", "connector", [pin("A.1", "power", "passive", None, 60, 5), pin("K.1", "power", "passive", None, 60, 5)], ("power", "A.1", "K.1", "one_way"), volts=(None, 60), amps=5)
+        kit = Kit(b=battery(volts=(12, 12)), z=battery("z", volts=(12, 12)), d=diode, e="diode", l=board()).net("a", "power", "b:X.1", "d:A.1").net("c", "power", "z:X.1", "e:A.1")
+        kit.net("o", "power", "l:J.1", "d:K.1", "e:K.1").net("g", "ground", "b:X.2", "z:X.2", "l:J.2")
+        for n in kit.design["nets"]:
+            n["pins"] = [p for p in n["pins"] if p not in off]
+        kit.design["nets"] = [n for n in kit.design["nets"] if n["pins"]]
+        return kit.wired(14)
+
+    def test_the_other_one_hides_it(self):
+        self.quiet(self.two())
+        for off in (("e:K.1",), ("z:X.1", "e:A.1")):
+            with self.subTest(off):
+                kit = self.two(*off)
+                self.assertEqual([(f["code"], f["level"]) for f in kit.findings if f["level"] != "info"], [("needed_pin_free", "warning")])
+                self.assertIn("«z» feeds nobody", kit.said("needed_pin_free"))
+
+    def test_nobody_fed_is_said_of_who_is_not(self):
+        self.assertNotIn("feeds nobody", self.two("d:K.1", "e:K.1").said("no_supply") + self.two("d:K.1", "e:K.1").said("needed_pin_free"))
+
+    def test_a_regulator_too(self):
+        kit = Kit(b=battery(volts=(12, 12)), r=regulator(), l=board()).net("v", "power", "b:X.1", "r:I.1", "l:J.1").net("g", "ground", "b:X.2", "r:I.2", "l:J.2").wired(14)
+        self.assertIn("«r» feeds nobody", kit.said("needed_pin_free", "warning"))
 
 
 class NobodyTalks(Quiet):

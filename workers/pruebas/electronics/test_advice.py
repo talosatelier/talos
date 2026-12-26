@@ -798,6 +798,7 @@ def a_ground_on_another_plus():
     kit = Kit(b=battery("one", (2, 5)), z=battery("two", (3, 4)), l=board("a", volts=(1, 6))).net("v", "power", "b:X.1", "l:J.1").net("w", "power", "z:X.1", "l:J.2").net("g", "ground", "b:X.2", "z:X.2")
     yield kit
     move(kit, "l:J.2", "g")
+    without(kit, "z")                                               # nothing hangs from it now, and that is said too
     yield kit
 
 
@@ -910,6 +911,25 @@ def two_supplies(high, low):
     return kit
 
 
+@case("bus_lines_crossed", "Take that wire to its pin")
+def the_wire_of_a_bus_on_the_pin_beside():
+    m = board("m", pin("K.1", "uart", "in", 3.3, 3.6, role="rx"), pin("K.2", "control", "in", 3.3, 3.6), volts=(4, 6))
+    kit = Kit(b=battery(volts=(5, 5)), m=m, o=board("o", pin("K.1", "uart", "out", 3.3, 3.6, role="tx"), volts=(4, 6))).fed("m", "o").net("one", "uart", "o:K.1", "m:K.2")
+    yield kit
+    move(kit, "m:K.2", "one")
+    off(kit, "m:K.2")
+    on(kit, "one", "m:K.1")
+    yield kit
+
+
+@case("needed_pin_free", "Join z:X.1 to what it has to feed, or take «z» out")
+def a_battery_that_feeds_nobody():
+    kit = two_supplies((13, 17), (13, 17)).put("d", one_way()).net("a", "power", "b:X.1", "d:A.1").net("o", "power", "d:K.1", "l:J.1")
+    yield kit
+    without(kit, "z")
+    yield kit
+
+
 @case("supplies_in_parallel", "Put a diode in «z» too")
 def one_diode_alone():
     kit = two_supplies((13, 17), (10, 13)).put("d", one_way()).net("a", "power", "b:X.1", "d:A.1").net("o", "power", "d:K.1", "z:X.1", "l:J.1")
@@ -954,7 +974,7 @@ def two_batteries_on_a_line_that_does_not_take_both():
     yield kit
 
 
-@case("supplies_in_parallel", "take «b» off it, and to the pin by which «l» takes its supply")
+@case("supplies_in_parallel", "take «b» off it, and to l:J.1, by which «l» takes its supply, with its minus on the ground of that same plug")
 def a_supply_on_what_a_board_makes():
     """The 5 V of a regulator on the 3.3 V that a small computer gives to its sensors."""
     pico = board("pico", pin("K.1", "power", "power_out", 3.3, 3.6, 0.3), volts=(1.8, 5.5), amps=0.1)
@@ -965,6 +985,34 @@ def a_supply_on_what_a_board_makes():
     off(kit, "b:X.1")
     kit.net("u", "power", "b:X.1", "l:J.1")
     yield kit
+
+
+@case("supplies_in_parallel", "take «b» off it: «l» already has its supply by another way in")
+def a_supply_on_what_a_board_makes_when_it_is_fed():
+    pico = board("pico", pin("K.1", "power", "power_out", 3.3, 3.6, 0.3), volts=(1.8, 5.5), amps=0.1)
+    kit = Kit(b=battery(volts=(5, 5)), z=battery("two", (5, 5)), l=pico, s=board("s", volts=(3, 3.6), amps=0.01)).net("o", "power", "b:X.1", "l:K.1", "s:J.1").net("g", "ground", "b:X.2", "z:X.2", "l:J.2", "s:J.2")
+    kit.net("u", "power", "z:X.1", "l:J.1")
+    yield kit
+    without(kit, "b")
+    yield kit
+
+
+@case("supplies_in_parallel", "take l:K.1, which gives a voltage and is no way in, off it")
+def what_a_board_makes_on_its_own_supply():
+    kit = Kit(b=battery(volts=(5, 5)), l=board("pico", pin("K.1", "power", "power_out", 3.3, 3.6, 0.3), volts=(1.8, 5.5), amps=0.1)).net("v", "power", "b:X.1", "l:J.1", "l:K.1").net("g", "ground", "b:X.2", "l:J.2")
+    yield kit
+    off(kit, "l:K.1")
+    yield kit
+
+
+@case("supplies_in_parallel", "take «b» off it, and to the pin by which «l» takes its supply")
+def a_supply_on_what_a_board_makes_that_does_not_say_that_it_needs_one():
+    pico = board("pico", pin("K.1", "power", "power_out", 3.3, 3.6, 0.3), volts=(1.8, 5.5), amps=0.1)
+    pico["pins"][0]["needed"] = False
+    kit = Kit(b=battery(volts=(5, 5)), l=pico, s=board("s", volts=(3, 3.6), amps=0.01)).net("o", "power", "b:X.1", "l:K.1", "s:J.1").net("g", "ground", "b:X.2", "l:J.2", "s:J.2")
+    yield kit
+    off(kit, "b:X.1")
+    yield kit.net("u", "power", "b:X.1", "l:J.1")
 
 
 @case("supplies_in_parallel", "As soon as «s» is closed, «b» and «z» feed the same line")
