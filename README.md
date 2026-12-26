@@ -86,6 +86,18 @@ Around those checks:
 - **Component datasheets.** [`datasheets/`](datasheets/) holds bought components as data (today: the ROBOTIS XL330-M288-T
   servo).
 
+### New since 0.2.0
+
+On `main`, and not in the `v0.2.0-beta` packages:
+
+- **Models on a server of your own.** An account can now use vLLM, SGLang, TensorRT-LLM, llama.cpp or NVIDIA NIM: TALOS reads
+  the model's real context window, waits while it loads and says what the server is missing. *Settings → Accounts* lists 14
+  **NVIDIA Nemotron** models with what each one asks for and how to get it. All of it is prepared from their documentation and
+  tested with stand-in servers: **no Nemotron model has been run with TALOS yet**. If you have one, the
+  [guide to local models](docs/local-models.md) says how to set it up and how to tell us how it went.
+- **Fixes.** What you write to an agent before it has started is no longer lost without a word if you stop it then: TALOS says
+  it was not sent.
+
 ### New in 0.2.0
 
 What `v0.2.0-beta` has and `v0.1.0-beta` did not:

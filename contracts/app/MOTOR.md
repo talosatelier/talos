@@ -35,7 +35,8 @@ Three pieces, each with an owner:
   (optional, another port) carry `opciones.url`, and it is validated: http/https, without user or password, without `?`
   or `#`; the local one, only `127.0.0.1`, `localhost` or `::1`; off the machine, only https, with or without a key
   (D-240, D-265). With an address given by the page, whatever does not answer as expected is reported with a single
-  text, without a code, after the timeout and two at a time (D-265). Region or plan: `opciones.acceso`, one of the
+  text, without a code, after the timeout and two at a time (D-265). In `compatible` the address works with `/v1` or
+  without it, the one that answered is saved, and `modelo` can be a path or a name in any alphabet (D-464). Region or plan: `opciones.acceso`, one of the
   `accesos` of its entry; Qwen pay-as-you-go, also `opciones.espacio` (D-237).
 - `comprobada`: the provider accepted the key when it was saved; `false` if it has no call to check it without spending.
   Before saving, the launcher checks it itself; if it rejects it, does not answer or answers oddly, it is not saved
@@ -57,7 +58,7 @@ New or changed messages (page → launcher; validated like all of them):
 | `cuenta.comprobar` | `proveedor`, `clave?`, `opciones?` | `{vale, texto, modelos?, saldo?, sin_saldo?}` (`sin_saldo`: the key works but there is no balance or limit left) without spending (the call from §2); with a 10 s timeout. It saves nothing |
 | `cuenta.guardar` | `nombre`, `proveedor`, `clave?`, `modelo`, `opciones?` | `{cuenta, comprobacion}`; errors `clave_no_vale` (rejected or not checked) and `sin_almacen`. Without `proveedor`, the old form (`nombre`, `clave_api`), not checked |
 | `cuentas.listar` | — | besides `id`, `nombre` and `tipo`: `proveedor`, `modelo`, `comprobada` and `para_lanzar` (false, with `nota`, for the subscription and for an account that cannot be used: its key is gone, its provider is no longer in the list; those can be deleted). `interno` if `cuentas.json` cannot be read: never an empty list |
-| `modelos.locales` | `proveedor` (`ollama`, `lmstudio`), `clave?` (LM Studio with authentication), `opciones?` (`url`) | `{en_marcha, texto, modelos}`; each with `en_equipo` (false if it is from the cloud: `remote_host` or `:cloud` in Ollama), `contexto` (the maximum LM Studio states; in Ollama, not loaded, the `serving_context_length` from `/api/show` if it knows it, D-275), `contexto_cargado`, size and `aviso` (D-242) |
+| `modelos.locales` | `proveedor` (`ollama`, `lmstudio`), `clave?` (LM Studio with authentication), `opciones?` (`url`) | `{en_marcha, texto, modelos}`; each with `en_equipo` (false if it is from the cloud: `remote_host` or `:cloud` in Ollama), `contexto` (in Ollama, not loaded, the `serving_context_length` from `/api/show` if it knows it, D-275; in LM Studio, null), `contexto_cargado`, `contexto_maximo` (the most the model takes, which is not the window it is served with, D-463), `imagenes` (null if the program does not say), size and `aviso` (D-242), also if the program says that the model does not use tools |
 
 ## 2. The fixed list of providers (`proveedores.json`) — Claude
 
@@ -76,7 +77,8 @@ One entry per provider, with the source of each value and `comprobado: false` un
 - `protocolo`: `anthropic` (Messages API) or `openai` (chat completions). With that the engine knows how to talk to all
   of them.
 - `cabecera` (how the key goes when talking to the model and when checking): `anthropic` (`x-api-key` +
-  `anthropic-version`), `bearer`, `x-api-key` or `ninguna`. `comprobar`: the call that does not spend, or `null` if the
+  `anthropic-version`), `bearer`, `x-api-key` or `ninguna`; and `ambas`, which is not in the list: the launcher sets it in
+  `compatible` with the Messages API (D-461). `comprobar`: the call that does not spend, or `null` if the
   provider has none (it is saved «not checked»); `lectura` says how its response is read (`modelos`, `saldo_deepseek`…).
   `campos`: `clave`, `clave_opcional`, `acceso`, `espacio`, `url`, `url_local`, `protocolo`. `accesos`: region or plan,
   each with its `url` and its `comprobar` (MiniMax, Qwen).
@@ -95,7 +97,7 @@ One JSON line per message, over stdin/stdout. What the engine writes on stderr i
 
 | `tipo` | Carries |
 |---|---|
-| `empezar` | `sesion`, `retomar` (bool), `proyecto`, `status`, `datos` (folder of its session), `proveedor` {`protocolo`, `url`, `modelo`, `contexto`, `imagenes`, `precio_usd_mtok`, `cabecera`}, `clave` (or null), `instrucciones` (system text: the TALOS skill and the profile), `herramientas_talos` {`orden`, `args`, `env`} (to start `talos-mcp` as an MCP client), `topes` {`vueltas`, `gasto_usd`}, `permisos` (`normal` \| `estricto`), `encierro` {`programa`: path of `bwrap`, `programas?` {`montar`, `path`}: program folders for the shell, D-276} |
+| `empezar` | `sesion`, `retomar` (bool), `proyecto`, `status`, `datos` (folder of its session), `proveedor` {`protocolo`, `url`, `modelo`, `contexto`, `imagenes`, `precio_usd_mtok`, `cabecera`, `own?`, `window_assumed?`}, `clave` (or null), `instrucciones` (system text: the TALOS skill and the profile), `herramientas_talos` {`orden`, `args`, `env`} (to start `talos-mcp` as an MCP client), `topes` {`vueltas`, `gasto_usd`}, `permisos` (`normal` \| `estricto`), `encierro` {`programa`: path of `bwrap`, `programas?` {`montar`, `path`}: program folders for the shell, D-276} |
 | `mensaje` | `texto`, `fotos` [{`ruta`, `tipo`, `comentario`}] (already saved in the project by the launcher, D-190) |
 | `permiso` | `peticion`, `decision` (`si` \| `no`), `motivo?`, `recordar` |
 | `parar` | — cuts the response in progress; the session goes on |
@@ -107,10 +109,19 @@ launches.
 Types of `empezar` the engine requires (`electron/motor/protocolo.ts`, `leerEntrada`; D-260) and who sets what:
 - `proveedor.modelo`: not empty (the old `clave_api` goes with the first Anthropic model on the list).
 - `proveedor.contexto`: an integer of 1024 or more. If the list does not carry it, the launcher asks Ollama or LM Studio
-  for the model's (the loaded one or, if not, the maximum in LM Studio and the one Ollama will serve it with, D-275); if
-  nobody knows it, **32 768, assumed**, and the box (`cuenta.estado` → `contexto`) and a warning on launch say so.
-- `proveedor.imagenes`: boolean (without data, `false`). `proveedor.cabecera`: `x-api-key`, `bearer` or null (`anthropic`
-  from the list is `x-api-key`; `ninguna` or without a key, null).
+  for the model's (the loaded one or, if not, the one Ollama will serve it with, D-275), or the `compatible` server
+  (`max_model_len`, or llama.cpp's `meta.n_ctx`, D-462); if nobody knows it, **32 768, assumed**, and the box
+  (`cuenta.estado` → `contexto`) and a warning on launch say so. When launching with a model that Ollama has not loaded, or
+  that llama.cpp is still loading, the launcher starts the engine, waits for the model (up to 290 s and 30 min) and only
+  then writes `empezar`, with the real window; the messages that were waiting go once the engine says `inicio`. Stopped
+  before that, it says that they were not sent (D-465).
+- `proveedor.window_assumed` (optional; without it, `false`): nobody has said the window, and `contexto` is the 32 768 the
+  launcher assumes. The engine stops at the same point, but does not say it as a fact (D-471).
+- `proveedor.imagenes`: boolean (what the server says, if it says it; without data, `false`). `proveedor.cabecera`:
+  `x-api-key`, `bearer`, `ambas` (both, D-461) or null (`anthropic` from the list is `x-api-key`; `ninguna` or without a
+  key, null).
+- `proveedor.own` (optional; without it, `false`): a server of the person's own, and not a provider in the cloud. The
+  launcher sets it with `ollama`, `lmstudio` and `compatible`. What D-466 to D-469 say is only for those.
 - `topes.gasto_usd`: **always a number**, the box's cap minus what has been spent (0 or more). Without a price the
   engine cannot watch it and says so.
 - `encierro.programas` (optional; without it, none): `montar`, folders that go into the shell **read only**, and
@@ -132,9 +143,12 @@ The engine does not call the model before `inicio`. That is why, stopped or cras
 not work, `sin_encierro`, which the launcher reports as `sin_motor`), no spend is recorded; and to stop it before
 `inicio` the launcher kills its group without `salir` (D-261). If `salir` arrives before `inicio` anyway, the engine does
 not finish starting: it does not say `inicio`, does not call the model, closes `talos-mcp` and exits with 0; what was
-waiting in the queue is not done and it says so with an `error` `aviso` («No se ha leído tu mensaje…») (D-272).
+waiting in the queue is not done and it says so with an `error` `aviso` («No se ha leído tu mensaje…»), with how many
+in `unread` (D-272). The launcher counts what it writes before `inicio`: if the engine ends before that, it says that
+those messages were not sent, less the ones in `unread` (D-475).
 
-If the engine says `status: terminado` (the key is not valid, the context is full), it is not going to wait for a message
+If the engine says `status: terminado` (the key is not valid, the context is full or, with `small_window`, the window does
+not hold TALOS's instructions, D-471), it is not going to wait for a message
 again: the launcher asks it to `salir` and the agent ends on the page as `terminado`, with its reason in plain words
 (D-263).
 
@@ -175,15 +189,20 @@ sets them): `inicio` {modelo, herramientas, mcp}, `texto_parcial`, `texto`, `usa
   cap does not work: it launches with only the turn cap and that is said in the box.
 - **Context:** counted with what the provider returns. At 85 % of the declared window, the engine stops and says so;
   carrying on is another agent that reads `PROJECT.md` (the skill is already made for that). Summarising on its own,
-  later.
+  later. If the instructions of TALOS and the first message already reach that 85 %, another agent would do the same: it
+  says how to raise the window instead (D-471). The output asked for never goes over what is left of the window; if a
+  server of one's own refuses it all the same and says its figures, those are counted on from then on, and `maximo` in
+  `contexto` can go down (D-472).
 - **Empty response:** if the model finishes without text and without calls (e.g. it only thinks), the engine says so with
   an `error` `aviso` and does not save that message; what was charged counts all the same. Thinking apart from the text
-  is not shown (D-274).
+  is not shown (D-274). On a server of one's own, thinking that comes inside the text is taken out of the answer and kept
+  in `sesion.jsonl` (`loose_thinking`), and a tool call that comes as text is said and not carried out (D-466, D-467).
 - **Session:** each message of the model and of the tools, in `datos/sesion.jsonl` (`.parcial` + rename per line);
   `retomar` reads it.
 - **Provider failures:** 401/403 → it stops and says the key is not valid; 429 and 5xx → up to 3 retries with a wait;
   network cuts → the same; all with their plain text, without the key or pieces of it of 12 characters or more (D-273).
-  What has already been charged is never retried without saying so.
+  What has already been charged is never retried without saying so. On a server of one's own, «Loading model» is waited
+  for, and 300 s without a reply is asked once more (D-468, D-469). Without a key, a 403 is a refusal of the server.
 
 ## 5. «Bring your own agent» (B) — Claude
 
@@ -195,7 +214,8 @@ app shows the parts and the receipts the same as today, through the disk.
 ## 6. Unverified
 
 Everything about the providers (URL, models, prices, key checking) is what their documentation says on 20-12. That a
-small local model follows the skill. That `bwrap` without network lets gmsh or Bambu Studio run (not tested sandboxed).
+small local model follows the skill. That any Nemotron, or any vLLM, SGLang, TensorRT-LLM, llama.cpp or NIM, works with the
+engine: only stand-in servers that answer as their documentation and code say, 25-12 (D-460). That `bwrap` without network lets gmsh or Bambu Studio run (not tested sandboxed).
 CadQuery (`import cadquery`, 2.7.0) and `talos stages .` sandboxed were tested on 21-12 with the repo's `.venv` and
 `talos` compiled (D-276), and with the AppImage and the `.deb` on Ubuntu 24.04 and 22.04, with the Python of `talos
 preparar` (D-305); if `bwrap` does not mount one of those folders, the engine drops it and says so (D-278).
