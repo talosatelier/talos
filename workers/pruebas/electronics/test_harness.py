@@ -55,6 +55,45 @@ def hook(radius):
     return [[-30, 0, 0], *turn, [-30, 2 * radius, 0]]
 
 
+class Misplaced(unittest.TestCase):
+    """A row of four contacts, 2.54 mm apart: a ground, 5 V, another ground of the same line, and one with nothing."""
+    AT = {f"b:J.{i}": [2.54 * i, 0, 0] for i in (1, 2, 3, 4)}
+    LINE = {"b:J.1": "gnd", "b:J.2": "5v", "b:J.3": "gnd"}
+
+    def of(self, x, pin, y=0.0, at=None, line=None):
+        return H.misplaced([("w", [x, y, 0], pin)], at or self.AT, line or self.LINE)
+
+    def test_the_hole_of_another_line(self):
+        (who, pin, own, other, far), = self.of(5.08, "b:J.1")
+        self.assertEqual((who, pin, other, far), ("w", "b:J.1", "b:J.2", 0))
+        self.assertAlmostEqual(own, 2.54)
+        self.assertEqual([x[3] for x in self.of(10.16, "b:J.3")], ["b:J.4"])    # nothing is joined there, and it is not its hole either
+
+    def test_its_own(self):
+        self.assertEqual(self.of(2.54, "b:J.1"), [])
+        self.assertEqual(self.of(2.54, "b:J.1", y=4), [])            # far from it, and from the others more
+        self.assertEqual(self.of(2.54 * 1.5, "b:J.1"), [])           # half way
+        self.assertEqual(len(self.of(2.54 * 1.55, "b:J.1")), 1)
+
+    def test_another_one_of_its_line_is_no_fault(self):
+        self.assertEqual(self.of(7.62, "b:J.1"), [])
+        self.assertEqual(self.of(7.62, "b:J.1", at={**self.AT, "c:J.1": [7.62, 0, 0]}, line={**self.LINE, "c:J.1": "5v"}), [])     # nor if one of another line is in that same place
+
+    def test_what_has_no_place_is_left_out(self):
+        self.assertEqual(self.of(5.08, "b:J.1", at={**self.AT, "b:J.2": None}), [])
+        self.assertEqual(H.misplaced([], self.AT, self.LINE), [])
+        self.assertEqual(self.of(0, "b:J.1", at={"b:J.1": None}), [])
+
+    def test_many(self):
+        ends = [(i, [2.54 * (1 + i % 2), 0, 0], "b:J.1") for i in range(950)]
+        self.assertEqual([x[0] for x in H.misplaced(ends, self.AT, self.LINE)], list(range(1, 950, 2)))
+
+    def test_a_path_is_written_from_either_end(self):
+        a, b = [0, 0, 0], [100, 0, 0]
+        self.assertEqual(H.ends_at([[1, 0, 0], [50, 9, 0], [99, 0, 0]], a, b), ([1, 0, 0], [99, 0, 0]))
+        self.assertEqual(H.ends_at([[99, 0, 0], [50, 9, 0], [1, 0, 0]], a, b), ([1, 0, 0], [99, 0, 0]))
+
+
 class Bend(unittest.TestCase):
     """How tight a wire bends does not depend on how many points its path is drawn with."""
     def test_an_arc_is_as_tight_as_it_is(self):

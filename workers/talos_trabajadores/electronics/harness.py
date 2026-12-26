@@ -14,6 +14,7 @@ COPPER_OHM_M = 1.7241e-8
 TIGHTEST = 5.0
 OVER = 2.0                                                          # how far the bend of a wire is measured, in times its outside: assumed, ours
 ARC = math.pi / 4
+SAME_MM = 0.1                                                       # up to here, two contacts are at the same distance of an end: assumed, ours
 
 
 def contact(component: dict, part: dict, pin: str) -> list | None:
@@ -25,6 +26,35 @@ def contact(component: dict, part: dict, pin: str) -> list | None:
         return None
     at = way_at(of, int(way))
     return [sum(r * a for r, a in zip(row, at)) + p for row, p in zip(component["rotation"], component["position_mm"])]
+
+
+def ends_at(path: list, a: list, b: list) -> tuple[list, list]:
+    """The end of a path that is for `a`, and the one for `b`: it may be written from either one."""
+    p, q = path[0], path[-1]
+    return (p, q) if max(math.dist(p, a), math.dist(q, b)) <= max(math.dist(q, a), math.dist(p, b)) else (q, p)
+
+
+def misplaced(ends: list, contacts: dict, line_of: dict) -> list:
+    """The ends that are drawn in the hole of another line. `ends`: (whose, where it is drawn, the pin it goes to); `contacts`: pin → where it is;
+    `line_of`: pin → its line, the pins with no line being each one of its own. Answers (whose, its pin, how far it is, the other pin, how far that is).
+    Another contact of its own line may be nearer, or in the same place: it is the same pole."""
+    import numpy as np
+
+    pins = [p for p, at in contacts.items() if at is not None]
+    if not ends or not pins:
+        return []
+    at, lines, found = np.array([contacts[p] for p in pins], float), {}, []
+    whose = np.array([lines.setdefault(line_of.get(p, p), len(lines)) for p in pins])
+    for i in range(0, len(ends), 200):                              # a design may have 4000 ends and 20,000 contacts
+        some = ends[i:i + 200]
+        far = np.linalg.norm(np.array([p for _, p, _ in some], float)[:, None] - at, axis=-1)
+        own = whose == np.array([lines.get(line_of.get(pin, pin), -1) for *_, pin in some])[:, None]
+        other = np.where(own, np.inf, far)
+        nearest, best = other.argmin(1), np.where(own, far, np.inf).min(1)
+        for j in np.flatnonzero(other.min(1) + SAME_MM < best):
+            who, p, pin = some[j]
+            found.append((who, pin, math.dist(p, contacts[pin]), pins[nearest[j]], float(other[j, nearest[j]])))
+    return found
 
 
 def section_mm2(awg: float) -> float:
