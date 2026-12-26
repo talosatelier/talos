@@ -194,4 +194,4 @@
 .electronics-start__sample { margin: var(--esp-2) 0; padding: var(--esp-2) var(--esp-3); border-left: 2px solid var(--acento-borde); background: var(--fondo-suave); font-size: var(--letra-peq); line-height: var(--interlineado); user-select: text; }
 .electronics-example { padding: var(--esp-3) var(--esp-4); border: 1px solid var(--raya); border-radius: var(--radio-caja); }
 .electronics-example h3 { margin: 0 0 var(--esp-1); font-size: var(--letra-titulo); font-weight: var(--peso-normal); }
-.electronics-example .boton { margin-top: var(--esp-2); }
+.electronics-example > .boton { margin-top: var(--esp-2); }

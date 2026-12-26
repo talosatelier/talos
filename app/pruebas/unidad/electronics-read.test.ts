@@ -52,9 +52,10 @@ test('without the rules, what is odd in what they say does not keep the design f
   const o: any = structuredClone(openedOf())
   o.check.findings[0].at = [{ kind: 'wire', id: 'nobody' }]
   o.check.not_checked[0].danger = null
-  assert.throws(() => readOpened(o), /findings\[0\]\.at|danger/)
+  o.check.checked = null
+  assert.throws(() => readOpened(o), /findings\[0\]\.at|danger|checked/)
   const { check, design } = readOpened(o, false)
-  assert.deepEqual([check.findings, check.not_checked, design.id], [[], [], 'leg'])
+  assert.deepEqual([check.findings, check.not_checked, check.checked, design.id], [[], [], [], 'leg'])
   assert.ok(check.wires['bat_plus'])
   o.design.wires[0].net = 'nothing'
   assert.throws(() => readOpened(o, false), /wires\[0\]/)

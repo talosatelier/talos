@@ -283,7 +283,7 @@ test('with the rules fallen, nowhere does it look as if they had found nothing, 
   const failed = { code: 'rules_failed', level: 'error' as const, text: { en: 'The check itself has failed.', es: 'La propia comprobación ha fallado.' }, at: [] }
   for (const findings of [[failed], []]) {
     const s = page(stateOf(openedOf({}, { findings, checked: [], wires: {} })))
-    const [, look, band] = /<button type="button" class="([^"]*)" data-hace="electronics-to-findings">(.*?)<\/button>/s.exec(s)!
+    const [, look, band] = /<button type="button" class="([^"]*)"[^>]* data-hace="electronics-to-findings">(.*?)<\/button>/s.exec(s)!
     assert.equal(band, 'No se ha comprobado nada: la comprobación ha fallado')
     assert.match(look!, /estado--falla/)
     assert.doesNotMatch(s, /no encuentran nada|1 error|0 reglas/)
@@ -364,8 +364,18 @@ test('how many of those there are is said in the first line of the band, which i
   } finally {
     ponerIdioma('es')
   }
-  // Where the button leads: to the title of the list, that is there.
-  assert.match(page(stateOf(openedOf({}, { not_checked: harm(2) }))), /<h3[^>]*id="electronics-dangers"[^>]*>No lo mira nadie, y puede quemar, romper o no parar<\/h3><ul[^>]*aria-labelledby="electronics-dangers"[^>]*data-dangers/)
+  // Where each button leads: to a title that is there, that takes the keyboard, and with its list under it. And what is heard of «Verlas» says of what.
+  const titleOf = (check: object, button: string): string => {
+    const s = page(stateOf(openedOf({}, { not_checked: harm(2), ...check })))
+    const its = new RegExp(`<button[^>]*aria-controls="([^"]+)"[^>]*data-hace="${button}"`).exec(s)![1]!
+    return new RegExp(`<(?:h3|section)[^>]* id="${its}" tabindex="-1"[^>]*>(?:<div class="seccion__cabecera"><h2[^>]*>)?([^<]*)`).exec(s)![1]!.trim()
+  }
+  for (const check of [{}, { findings: [] }, { findings: [fell], checked: [], wires: {} }]) assert.equal(titleOf(check, 'electronics-to-dangers'), 'No lo mira nadie, y puede quemar, romper o no parar')
+  assert.deepEqual([{}, { findings: [] }, { findings: [fell], checked: [], wires: {} }].map((check) => titleOf(check, 'electronics-to-findings')), ['Lo que encuentran las reglas', 'Avisos', 'No se ha comprobado nada: la comprobación ha fallado'])
+  const s = page(stateOf(openedOf({}, { not_checked: harm(2) })))
+  const about = /<button[^>]*aria-describedby="([^"]+)"[^>]*data-hace="electronics-to-dangers"/.exec(s)![1]!
+  assert.equal(new RegExp(`<span id="${about}">([^<]*)</span>`).exec(s)![1], 'Hay 2 cosas que pueden quemar, romper o no parar, y que nadie mira.')
+  assert.match(s, /<ul[^>]*aria-labelledby="electronics-dangers"[^>]*data-dangers/)
 })
 
 test('without the rules, it is always said that nobody has checked the design, and nothing that they say is anywhere, nor anything that looks like a «right»', async () => {
@@ -428,6 +438,17 @@ test('without the rules, it is always said that nobody has checked the design, a
   // With them, that phrase is not there: somebody has looked at something.
   assert.doesNotMatch(page(stateOf(all)), /data-nobody|no lo ha comprobado nadie/)
   assert.match(text(page(stateOf(all, { design: null, running: { do: 'open', design: { source: 'example', id: 'leg' }, phase: 'checking' } }))), /Repasando las conexiones.*TALOS repasa las conexiones/s)
+})
+
+test('of an example, what goes first is in sight and the rest is asked for', () => {
+  const start = (es: string) => text(page(stateOf(openedOf(), { design: null, can: { examples: [{ id: 'leg', name: { en: 'Leg', es: 'Pierna' }, description: { en: es, es } }] } as never })))
+  const first = 'Nadie lo ha construido. La seta no corta la corriente de los motores.'
+  const long = `${first} ${'Lo demás se cuenta después, y es largo de leer. '.repeat(8)}`.trim()
+  const s = start(long)
+  assert.match(s, /Nadie lo ha construido\. La seta no corta la corriente de los motores\./)
+  assert.match(s, /leer\. \| Ver entero \| Abrir el ejemplo/)
+  assert.ok(!s.includes(long))
+  assert.match(start(first), /corriente de los motores\. \| Abrir el ejemplo/)
 })
 
 test('the band says in one line that nobody has built it and how many parts have something assumed; which, one button away', () => {

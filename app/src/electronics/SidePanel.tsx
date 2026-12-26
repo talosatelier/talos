@@ -65,14 +65,14 @@ function Findings({ check, store, state }: { check: Check; store: Electronics; s
       {/* Beside what is found, with nothing to unfold: it is where somebody may get hurt, and it is not in the findings. */}
       {harm.length > 0 && (
         <>
-          <h3 className="rotulo-gris" id="electronics-dangers">{t('electronics.notChecked.danger')}</h3>
+          <h3 className="rotulo-gris" id="electronics-dangers" tabIndex={-1}>{t('electronics.notChecked.danger')}</h3>
           <ul className="lista-puntos electronics-dangers" aria-labelledby="electronics-dangers" data-dangers>{harm.map((text, i) => <li key={i}><Long text={written(text)} /></li>)}</ul>
         </>
       )}
       {check.findings.length === 0 ? <p className="parrafo">{t(check.checked.length === 0 ? 'electronics.findings.failed' : 'electronics.findings.none')}</p> : (
         <>
           {/* Its own title: without it, the first one read as one more of those above. */}
-          <h3 className="rotulo-gris" id="electronics-found">{t(check.checked.length === 0 ? 'electronics.findings.failed' : 'electronics.findings.found')}</h3>
+          <h3 className="rotulo-gris" id="electronics-found" tabIndex={-1}>{t(check.checked.length === 0 ? 'electronics.findings.failed' : 'electronics.findings.found')}</h3>
           <ul className="electronics-findings" aria-labelledby="electronics-found">{check.findings.map((f, i) => ({ f, i })).sort((a, b) => LEVELS.indexOf(a.f.level) - LEVELS.indexOf(b.f.level)).map(({ f, i }) => <FindingRow key={i} f={f} i={i} store={store} state={state} />)}</ul>
         </>
       )}

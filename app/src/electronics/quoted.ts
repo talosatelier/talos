@@ -26,3 +26,10 @@ export function cutAt(text: string, most: number): number {
   }
   return most
 }
+
+/** What goes first of a long text: its whole sentences, as many as fit in `most` letters. If not even one fits, what fits of it. */
+export function firstOf(text: string, most: number): string {
+  if (text.length <= most) return text
+  const ends = [...text.matchAll(/[.!?](?=\s+\p{Lu})/gu)].map((m) => m.index + 1).filter((end) => end <= most && cutAt(text, end) === end)
+  return ends.length > 0 ? text.slice(0, ends.at(-1)) : `${text.slice(0, cutAt(text, most)).replace(/\s+\S*$/, '').trimEnd()}…`
+}

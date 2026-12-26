@@ -77,7 +77,7 @@ async function toFindings(page: Page): Promise<void> {
   await hace(page, 'electronics-to-dangers').click()
   await expect(page.locator('#electronics-dangers')).toBeInViewport({ ratio: 1 })
   await expect(page.locator('[data-dangers] li').first()).toBeInViewport({ ratio: 1 })
-  await expect(page.locator('#electronics-findings')).toBeFocused()
+  await expect(page.locator('#electronics-dangers')).toBeFocused()
   // In a low window, what nobody looks at does not leave what has been pressed out of sight.
   const whole = page.viewportSize()!
   await page.setViewportSize({ width: 1280, height: 420 })
@@ -85,7 +85,7 @@ async function toFindings(page: Page): Promise<void> {
   await expect(page.locator('[data-finding] .insignia').first()).toBeInViewport({ ratio: 1 })
   await page.setViewportSize(whole)
   await hace(page, 'electronics-to-findings').click()
-  await expect(page.locator('#electronics-findings')).toBeFocused()
+  await expect(page.locator('#electronics-found')).toBeFocused()
   await expect(page.locator('[data-not-checked] li')).toHaveText(['Cuánto se calientan los hilos.', 'Si los hilos atraviesan las piezas.'])
   await expect(page.locator('[data-not-checked]')).toBeInViewport()
   await expect(page.locator('#electronics-findings h3')).toHaveText(['No lo mira nadie, y puede quemar, romper o no parar', 'Lo que encuentran las reglas', 'Lo que la app no mira en ningún diseño 2'])

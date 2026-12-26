@@ -100,6 +100,20 @@ test('the app goes by the switch: what it opens has what the rules say only if i
   assert.equal(index(openedOf()).opened.check === null, !RULES)
 })
 
+test('without the rules, a design is opened also if what they say cannot be understood', async () => {
+  const odd = structuredClone(openedOf()) as any
+  odd.check.findings[0].level = 'dreadful'
+  for (const rules of [false, true]) {
+    const { server, s } = bench({}, null, rules)
+    server.designs.set('mine', { opened: odd, sha256: 'a'.repeat(64) })
+    s.enter()
+    await until(() => s.state.list !== null, 'what there is')
+    await s.openDesign(MINE)
+    await until(() => s.state.design !== null || s.state.failure !== null, 'the design, or why not')
+    assert.deepEqual([s.state.design?.ref ?? null, s.state.failure?.design ?? null], rules ? [null, MINE] : [MINE, null])
+  }
+})
+
 test('without the rules, what they say does not get to the page: there is nothing of it to count, to light or to show', async () => {
   const { s, open } = bench({}, null, false)
   await open()

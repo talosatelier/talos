@@ -145,11 +145,11 @@ function OnPaper({ state, design }: { state: ElectronicsState; design: OpenDesig
   )
 }
 
-/** The keyboard goes to the findings, and `title` (or, without it, where they begin) to the top of the column. */
-function toFindings(title: string): void {
-  const all = document.getElementById('electronics-findings')
-  ;(document.getElementById(title) ?? all)?.scrollIntoView({ block: 'start' })
-  all?.focus({ preventScroll: true })
+/** To the title that a button leads to, in the column: at its top, and with the keyboard on it. */
+function lead({ currentTarget: button }: { currentTarget: HTMLElement }): void {
+  const title = document.getElementById(button.getAttribute('aria-controls')!)
+  title?.scrollIntoView({ block: 'start' })
+  title?.focus({ preventScroll: true })
 }
 
 /**
@@ -158,10 +158,11 @@ function toFindings(title: string): void {
  */
 function Testing({ check }: { check: Check }): ReactElement {
   const n = dangersOf(check).length
+  const id = useId()
   return (
     <p className="electronics-paper__first" data-testing>
       <b className="insignia insignia--mirar"><IconoAviso />{t('electronics.testing')}</b> {n === 0 ? t('electronics.testing.short') : (
-        <>{t('electronics.dangers', { n })} <button type="button" className="boton boton--contorno boton--peq" onClick={() => toFindings('electronics-dangers')} data-hace="electronics-to-dangers">{t('electronics.dangers.see', { n })}</button></>
+        <><span id={id}>{t('electronics.dangers', { n })}</span> <button type="button" className="boton boton--contorno boton--peq" aria-controls="electronics-dangers" aria-describedby={id} onClick={lead} data-hace="electronics-to-dangers">{t('electronics.dangers.see', { n })}</button></>
       )}
     </p>
   )
@@ -178,8 +179,8 @@ function Found({ check: { findings, not_checked: never, checked } }: { check: Ch
     unchecked > 0 && t('electronics.notChecked.count', { n: unchecked }), never.length > 0 && t(unchecked > 0 ? 'electronics.notChecked.never' : 'electronics.notChecked.never.alone', { n: never.length }),
   ].filter(Boolean).join(' · ')
   // To what it counts: in a low window, what nobody looks at, which goes before, left it out of sight.
-  const go = () => toFindings('electronics-found')
+  const title = findings.length > 0 ? 'electronics-found' : 'electronics-findings'
   return (
-    <button type="button" className={`boton boton--contorno boton--peq${failed || errors > 0 ? ' estado--falla' : ''}`} onClick={go} data-hace="electronics-to-findings">{counts}</button>
+    <button type="button" className={`boton boton--contorno boton--peq${failed || errors > 0 ? ' estado--falla' : ''}`} aria-controls={title} onClick={lead} data-hace="electronics-to-findings">{counts}</button>
   )
 }

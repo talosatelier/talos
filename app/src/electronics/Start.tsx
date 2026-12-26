@@ -1,7 +1,8 @@
-import type { ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 import { IconElectronics } from '../componentes/iconos.tsx'
 import { t } from '../idioma/idioma.ts'
 import { say, written } from './names.ts'
+import { firstOf } from './quoted.ts'
 import { Said } from './Said.tsx'
 import type { Electronics, ElectronicsState } from './store.ts'
 
@@ -48,7 +49,7 @@ export function Start({ store, state }: { store: Electronics; state: Electronics
             {can.examples.map((e) => (
               <article key={e.id} className="electronics-example" data-example={e.id}>
                 <h3>{say(e.name)} <span className="insignia insignia--ejemplo">{t('electronics.start.example')}</span></h3>
-                <p className="parrafo"><Said text={written(e.description)} /></p>
+                <Described text={written(e.description)} />
                 <button type="button" className="boton" disabled={busy || cannot !== null} onClick={() => void store.openDesign({ source: 'example', id: e.id })} data-hace="electronics-open-example">{t('electronics.start.open')}</button>
               </article>
             ))}
@@ -65,5 +66,18 @@ export function Start({ store, state }: { store: Electronics; state: Electronics
         </section>
       </div>
     </div>
+  )
+}
+
+/** What is said of an example before opening it: some three lines, and the rest is asked for. What matters most is written first. */
+const IN_SIGHT = 300
+function Described({ text }: { text: string }): ReactElement {
+  const [whole, setWhole] = useState(false)
+  const first = firstOf(text, IN_SIGHT)
+  return (
+    <p className="parrafo">
+      <Said text={whole ? text : first} />
+      {first !== text && <> <button type="button" className="boton boton--texto boton--peq" aria-expanded={whole} onClick={() => setWhole(!whole)} data-hace="electronics-whole-example">{t(whole ? 'electronics.findings.less' : 'electronics.findings.whole')}</button></>}
+    </p>
   )
 }

@@ -1,7 +1,7 @@
 // What is written between backticks is painted as code, and nobody sees the backticks: not in a text, nor in what is read out of it.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cutAt, piecesOf, plain } from '../../src/electronics/quoted.ts'
+import { cutAt, firstOf, piecesOf, plain } from '../../src/electronics/quoted.ts'
 import { say } from '../../src/electronics/names.ts'
 
 const code = (s: string) => piecesOf(s).filter((p) => p.code).map((p) => p.text)
@@ -34,4 +34,16 @@ test('a long text is not cut in the middle of what is code', () => {
   }
   // Of one that begins with it, not nothing: all of it.
   assert.equal(cutAt('`servo.max_voltage` now', 5), 19)
+})
+
+test('of a long text, what goes first is whole sentences, as many as fit; a short one is not cut', () => {
+  const text = 'Nobody has built it. The fuse of 3.5 A of `J1.2` does not protect e.g. the wires. It is long? The rest goes behind.'
+  const first = (most: number) => firstOf(text, most)
+  const ends = ['built it.', 'the wires.', 'long?'].map((x) => text.indexOf(x) + x.length)
+  // Up to the end of a sentence, and not a letter before; neither a figure nor «e.g.» is one.
+  for (const [i, end] of ends.entries()) assert.deepEqual([first(end), i > 0 ? first(end - 1) : null], [text.slice(0, end), i > 0 ? text.slice(0, ends[i - 1]) : null])
+  assert.equal(first(text.length), text)
+  // One sentence that does not fit is cut, and says so.
+  assert.equal(firstOf('Set `servo.max_voltage` to what the battery gives', 10), 'Set…')
+  assert.equal(firstOf('', 10), '')
 })
