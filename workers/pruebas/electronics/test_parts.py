@@ -42,8 +42,9 @@ def board(ident="my-board"):
                    {"kind": "cylinder", "at": [0, 0, 1], "axis": [0, 0, 1], "d_mm": 2, "length_mm": 3, "colour": "#ffffff", "metal": True}],
         "connectors": [{"id": "J1", "family": "JST-PH", "ways": 2, "rows": 1, "at": [-9, 0, 1], "out": [-1, 0, 0], "along": [0, 1, 0], "pitch_mm": 2},
                        {"id": "J2", "family": "header-2.54", "ways": 4, "rows": 2, "at": [5, 0, 8], "out": [0, 0, 1], "along": [0, 1, 0], "pitch_mm": 2.54}],
-        "pins": [pin("J1.1", kind="power_in", needed=True, max_v=6, max_a=2, peak_a=4, source="sheet", at="p. 4, figure 1", condition=TEXT,
-                     figures_from={"max_v": {"origin": "assumed", "note": "By eye"}, "peak_a": {"origin": "source", "source": "sheet", "at": "p. 5", "condition": TEXT}}), pin("J1.2", "ground"), pin("J2.1", "i2c", "bidir", role="sda", level_v=3.3),
+        "pins": [pin("J1.1", kind="power_in", needed=True, max_v=6, abs_max_v=7, max_a=2, peak_a=4, source="sheet", at="p. 4, figure 1", condition=TEXT,
+                     figures_from={"max_v": {"origin": "assumed", "note": "By eye"}, "abs_max_v": {"origin": "source", "source": "sheet", "at": "p. 4"},
+                                   "peak_a": {"origin": "source", "source": "sheet", "at": "p. 5", "condition": TEXT}}), pin("J1.2", "ground"), pin("J2.1", "i2c", "bidir", role="sda", level_v=3.3),
                  pin("J2.2", "i2c", "out", role="scl"), pin("J2.3", kind="power_out", level_v=3.3, max_a=0.5), pin("J2.4", "ground")],
         "banks": [{"name": TEXT, "left": ["J1.1", "J1.2"], "right": ["J2.1", "J2.2", "J2.3", "J2.4"], "verified": True}],
         "devices": [{"id": "U1", "name": "Chip", "kind": "mcu", "pins": [pin("U1.PA0", "i2c", "bidir", alternates=["ADC1"], figures_from={"alternates": {"origin": "source", "source": "sheet"}}), pin("U1.PA1", "i2c", "out", source="sheet")]}],
@@ -53,6 +54,7 @@ def board(ident="my-board"):
         "shared_limits": [{"id": "outs", "name": TEXT, "pins": ["J2.3"], "max_a": VOLTS, "raised": {"setting": "more", "max_a": {"value": 8, "origin": "measured"}}}],
         "electrical": {"supply_min_v": {**VOLTS, "condition": TEXT}, "supply_max_v": {"value": 6, "origin": "measured"}, "supply_abs_max_v": UNKNOWN, "typical_a": UNKNOWN,
                        "max_a": {"value": 0.3, "origin": "assumed", "note": "By eye"}, "can_termination": "fixed",
+                       "max_a_at": [{"temp_c": 20, "value": 0.27, "source": "sheet", "at": "p. 3"}, {"temp_c": 65, "value": 0.23}],
                        "can_termination_from": {"origin": "source", "source": "sheet", "at": "p. 6"},
                        "i2c": {"default_address": 74, "addresses": [74, 75], "pullup_ohm": 4700}},
         "sources": [{"id": "sheet", "title": "Datasheet", "url": "https://example.com/a.pdf", "read": "2026-12-25", "revision": "Rev. 7", "kind": "maker"}]}))
@@ -99,7 +101,12 @@ SHAPE = [
     (["conditions"], [], "conditions"), (["conditions", 0, "text"], "a", "conditions[0].text"), (["conditions", 1, "at"], "p. 1", "conditions[1].at"), (["pins", 0, "peak_a"], "4", "pins[0].peak_a"),
     (["pins", 0, "condition"], "a", "pins[0].condition"), (["pins", 0, "figures_from"], {}, "pins[0].figures_from"), (["pins", 0, "figures_from", "role"], {"origin": "measured"}, "pins[0].figures_from.role"),
     (["pins", 0, "figures_from", "max_v", "note"], KeyError, "pins[0].figures_from.max_v.note"), (["pins", 0, "figures_from", "peak_a", "source"], KeyError, "pins[0].figures_from.peak_a.source"),
-    (["pins", 0, "figures_from", "max_v", "at"], "p. 1", "pins[0].figures_from.max_v.at"), (["electrical", "supply_min_v", "condition", "es"], KeyError, "electrical.supply_min_v.condition.es")]
+    (["pins", 0, "figures_from", "max_v", "at"], "p. 1", "pins[0].figures_from.max_v.at"), (["electrical", "supply_min_v", "condition", "es"], KeyError, "electrical.supply_min_v.condition.es"),
+    (["pins", 0, "abs_max_v"], "7", "pins[0].abs_max_v"), (["pins", 0, "abs_max_v"], 1001, "pins[0].abs_max_v"), (["pins", 0, "figures_from", "abs_max_v", "source"], KeyError, "pins[0].figures_from.abs_max_v.source"),
+    (["electrical", "max_a_at"], [], "electrical.max_a_at"), (["electrical", "max_a_at"], {"20": 27}, "electrical.max_a_at"), (["electrical", "max_a_at", 0, "temp_c"], KeyError, "electrical.max_a_at[0].temp_c"),
+    (["electrical", "max_a_at", 0, "temp_c"], "20", "electrical.max_a_at[0].temp_c"), (["electrical", "max_a_at", 0, "temp_c"], -300, "electrical.max_a_at[0].temp_c"),
+    (["electrical", "max_a_at", 0, "value"], None, "electrical.max_a_at[0].value"), (["electrical", "max_a_at", 0, "value"], -1, "electrical.max_a_at[0].value"),
+    (["electrical", "max_a_at", 0, "origin"], "source", "electrical.max_a_at[0].origin"), (["electrical", "max_a_at", 1, "at"], "p. 3", "electrical.max_a_at[1].at")]
 # What only the reader sees
 MEANING = [
     (["id"], "another", "id"), (["model"], "models/adafruit-4754-bno085.glb", "model"), (["\ud800"], 1, "\ufffd"), (["name"], "a" * 101, "name"), (["name"], "a\nb", "name"),
@@ -127,7 +134,10 @@ MEANING = [
     (["conditions", 0, "source"], "none", "conditions[0].source"), (["pins", 0, "peak_a"], 1, "pins[0].peak_a"), (["pins", 0, "max_v"], None, "pins[0].figures_from.max_v.origin"),
     (["pins", 0, "figures_from", "max_v", "origin"], "not_published", "pins[0].figures_from.max_v.origin"), (["pins", 0, "figures_from", "peak_a", "source"], "none", "pins[0].figures_from.peak_a.source"),
     ([*U1, "pins", 0, "figures_from", "alternates", "source"], "none", "devices[0].pins[0].figures_from.alternates.source"), ([*U1, "pins", 0, "alternates"], [], "devices[0].pins[0].figures_from.alternates.origin"),
-    (["electrical", "linear"], True, "electrical.linear"), (["electrical", "efficiency"], {"value": 0.9, "origin": "measured"}, "electrical.efficiency")]
+    (["electrical", "linear"], True, "electrical.linear"), (["electrical", "efficiency"], {"value": 0.9, "origin": "measured"}, "electrical.efficiency"),
+    (["pins", 0, "abs_max_v"], 5.9, "pins[0].abs_max_v"), (["pins", 0, "abs_max_v"], None, "pins[0].figures_from.abs_max_v.origin"),
+    (["pins", 0, "figures_from", "abs_max_v", "source"], "none", "pins[0].figures_from.abs_max_v.source"), (["electrical", "max_a_at", 0, "source"], "none", "electrical.max_a_at[0].source"),
+    (["electrical", "max_a_at", 1, "temp_c"], 10, "electrical.max_a_at[1].temp_c"), (["electrical", "max_a_at", 1, "temp_c"], 20, "electrical.max_a_at[1]")]
 
 
 class Parts(unittest.TestCase):
@@ -149,7 +159,7 @@ class Parts(unittest.TestCase):
         x = board()
         for field in ("own_switches", "shared_limits", "summary_from", "conditions"):
             del x[field]
-        del x["pins"][0]["peak_a"], x["pins"][0]["condition"], x["pins"][0]["figures_from"], x["devices"][0]["pins"][0]["figures_from"], x["electrical"]["supply_min_v"]["condition"]
+        del x["pins"][0]["peak_a"], x["pins"][0]["abs_max_v"], x["electrical"]["max_a_at"], x["pins"][0]["condition"], x["pins"][0]["figures_from"], x["devices"][0]["pins"][0]["figures_from"], x["electrical"]["supply_min_v"]["condition"]
         del x["electrical"]["can_termination_from"]
         del x["sources"][0]["revision"], x["sources"][0]["kind"], x["electrical"]["supply_min_v"]["at"], x["pins"][0]["at"], x["links"][2]["one_way"]
         self.assertEqual([e.message for e in self.schema.iter_errors(x)], [])
@@ -227,7 +237,7 @@ class Parts(unittest.TestCase):
                 yield from every(e.context)
         for path, most in ((["pins"], 2000), (["pins", 0, "alternates"], 100), (["banks"], 100), (["banks", 0, "left"], 2000), (["banks", 0, "right"], 2000), (["devices"], 100),
                            (["devices", 0, "pins"], 2000), (["links"], 1000), (["links", 0, "pins"], 2000), (["own_switches"], 20), (["own_switches", 0, "pins"], 2),
-                           (["shared_limits"], 50), (["shared_limits", 0, "pins"], 2000), (["connectors"], 100), (["shapes"], 500), (["sources"], 200), (["summary_from"], 50), (["conditions"], 50),
+                           (["shared_limits"], 50), (["shared_limits", 0, "pins"], 2000), (["connectors"], 100), (["shapes"], 500), (["sources"], 200), (["summary_from"], 50), (["conditions"], 50), (["electrical", "max_a_at"], 50),
                            (["board", "outline"], 400), (["board", "holes"], 500), (["board", "placed"], 300), (["electrical", "i2c", "addresses"], 117)):
             one = board()
             for step in path:

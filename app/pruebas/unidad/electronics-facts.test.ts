@@ -97,6 +97,26 @@ test('each figure of a pin says where it comes from, if it is not where the pin 
   ])
 })
 
+test('what a pin takes in use is not what breaks it: with both, each one has its name', () => {
+  const { figures_from: _, ...plain } = board().pins[0]!
+  const pin: Part['pins'][number] = { ...plain, level_v: null, max_v: 50.4, max_a: null }
+  const from = { origin: 'source' as const, source: 'sheet', at: 'p. 3' }
+  assert.deepEqual(figuresOfPin({ ...pin, abs_max_v: 51, figures_from: { abs_max_v: from } }), [
+    { key: 'max_v', name: 'En uso, hasta', value: '50,4 V', from: null }, { key: 'abs_max_v', name: 'Se estropea por encima de', value: '51 V', from },
+  ])
+  // Without it, or if nobody says it, it is not known which of the two its `max_v` is: it keeps the name it had.
+  assert.deepEqual(figuresOfPin({ ...pin, abs_max_v: null }).map((f) => f.name), ['Aguanta hasta'])
+})
+
+test('what a fuse lets through when it is hot goes under its rating; without a document, it is assumed', () => {
+  const p = board({}, { max_a: { value: 30, origin: 'source', source: 'sheet' }, max_a_at: [{ temp_c: 20, value: 27, source: 'sheet', at: 'p. 3' }, { temp_c: 65, value: 23 }] })
+  const rows = figuresOf(p).slice(4)
+  assert.deepEqual(rows.map(line), [['Corriente máxima', '30 A'], ['Corriente máxima, con 20 °C alrededor', '27 A'], ['Corriente máxima, con 65 °C alrededor', '23 A']])
+  assert.deepEqual(rows.slice(1).map((r) => r.figure), [{ value: 27, origin: 'source', source: 'sheet', at: 'p. 3' }, { value: 23, origin: 'assumed' }])
+  assert.equal(new Set(rows.map((r) => r.key)).size, 3)
+  assert.ok(assumedText(assumedIn([component({})], { 'moteus-c1': p })[0]!).includes('corriente máxima a 65 °C, 23 A'))
+})
+
 test('the band counts the figures of the pins that are assumed, though the pin itself is of the maker', () => {
   const sure = { value: 1, origin: 'source' as const, source: 'sheet' }
   const p = board({ pins: board().pins.slice(0, 2).map((q, i) => ({ ...q, origin: 'source' as const, source: 'sheet', figures_from: { max_v: { origin: i ? 'assumed' as const : 'source' as const, source: 'sheet', note: 'By eye' } } })), devices: [] },
@@ -110,9 +130,9 @@ test('what the contract says of a source is read; without it, nothing changes', 
   const p = o.parts['moteus-c1']!
   const at = 'p. 4, table 2'
   o.parts['moteus-c1'] = {
-    ...p, sources: SOURCES, pins: p.pins.map((q) => ({ ...q, source: 'sheet', at, peak_a: 20, condition: { en: 'Only so', es: 'Solo así' }, figures_from: { peak_a: { origin: 'source' as const, source: 'sheet', at, condition: { en: 'Only so', es: 'Solo así' } } } })), links: p.links.map((l) => ({ ...l, one_way: true })), own_switches: [{ id: 'SW1', pins: ['J1.1', 'J1.2'] }],
+    ...p, sources: SOURCES, pins: p.pins.map((q) => ({ ...q, source: 'sheet', at, peak_a: 20, abs_max_v: 1000, condition: { en: 'Only so', es: 'Solo así' }, figures_from: { abs_max_v: { origin: 'source' as const, source: 'sheet', at }, peak_a: { origin: 'source' as const, source: 'sheet', at, condition: { en: 'Only so', es: 'Solo así' } } } })), links: p.links.map((l) => ({ ...l, one_way: true })), own_switches: [{ id: 'SW1', pins: ['J1.1', 'J1.2'] }],
     shared_limits: [{ id: 'usb', name: { en: 'USB', es: 'USB' }, pins: ['J1.1'], max_a: { value: 1, origin: 'source', source: 'sheet', at } }],
-    electrical: { ...p.electrical, max_a: { value: 14, origin: 'source', source: 'sheet', at, condition: { en: 'At 20 °C', es: 'A 20 °C' } }, linear: false, efficiency: { value: 0.9, origin: 'assumed' }, can_termination_from: { origin: 'source', source: 'sheet', at } },
+    electrical: { ...p.electrical, max_a: { value: 14, origin: 'source', source: 'sheet', at, condition: { en: 'At 20 °C', es: 'A 20 °C' } }, max_a_at: [{ temp_c: 20, value: 12, source: 'sheet', at }, { temp_c: 65, value: 10 }], linear: false, efficiency: { value: 0.9, origin: 'assumed' }, can_termination_from: { origin: 'source', source: 'sheet', at } },
     summary_from: [{ source: 'sheet', at }, { source: 'shop' }], conditions: [{ text: { en: 'Only so', es: 'Solo así' }, source: 'sheet', at }, { text: { en: 'And so', es: 'Y así' } }],
   }
   const read = readOpened(o).parts['moteus-c1']!

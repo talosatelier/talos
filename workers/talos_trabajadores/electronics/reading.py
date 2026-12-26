@@ -247,7 +247,7 @@ SHAPES = {"box": shaped(kind=one_of("box", "cylinder"), at=SPOT, size_mm=SIZE, r
           "cylinder": shaped(kind=one_of("cylinder"), at=SPOT, axis=direction, d_mm=number(0, 1000, above=True), length_mm=number(0, 1000, above=True), **LOOKS)}
 VOLTS, AMPS = maybe(number(-1000, 1000)), maybe(number(0, 1e4))
 PIN_ID = words(60, re.compile(r"[^\s:\ufeff]+"))
-OF_A_PIN = ("level_v", "max_v", "max_a", "peak_a", "alternates")    # what of a pin may have a document of its own
+OF_A_PIN = ("level_v", "max_v", "abs_max_v", "max_a", "peak_a", "alternates")   # what of a pin may have a document of its own
 
 
 def _figures_from(x, at):
@@ -264,13 +264,16 @@ def _holds(p: dict, at: str):
                         if p.get(k) in (None, []) else (f"with the origin «{said['origin']}» «{k}» has to be empty", f"con el origen «{said['origin']}» «{k}» tiene que estar vacío")))
     if None not in (p["max_a"], p.get("peak_a")) and p["peak_a"] < p["max_a"]:
         raise wrong(f"{at}.peak_a", "for a moment it takes less than without stopping", "un momento aguanta menos que de continuo")
+    if None not in (p["max_v"], p.get("abs_max_v")) and p["abs_max_v"] < p["max_v"]:
+        raise wrong(f"{at}.abs_max_v", "it is under «max_v», what may be put on it in use", "es menos que «max_v», lo que se le puede poner en uso")
 
 
-_PIN = shaped({"source": words(100), "at": PLACE, "peak_a": AMPS, "condition": TEXT, "figures_from": _figures_from}, id=PIN_ID, name=words(100), function=one_of(*FUNCTIONS), type=one_of(*PIN_TYPES), alternates=many(words(100), 0, 100),
+_PIN = shaped({"source": words(100), "at": PLACE, "abs_max_v": VOLTS, "peak_a": AMPS, "condition": TEXT, "figures_from": _figures_from}, id=PIN_ID, name=words(100), function=one_of(*FUNCTIONS), type=one_of(*PIN_TYPES), alternates=many(words(100), 0, 100),
                    level_v=VOLTS, max_v=VOLTS, max_a=AMPS, role=maybe(one_of(*ROLES)), needed=yes_no, origin=one_of(*ORIGINS))
 PINS = many(lambda x, at: _placed(_PIN(x, at), at), 0, 2000, key=lambda p: p["id"])
 _ELECTRICAL = shaped(
-    {"linear": yes_no, "efficiency": figure(0, 1, above=True), "can_termination_from": shaped(FROM, origin=one_of(*ORIGINS))},
+    {"linear": yes_no, "efficiency": figure(0, 1, above=True), "can_termination_from": shaped(FROM, origin=one_of(*ORIGINS)),
+     "max_a_at": many(lambda x, at: _placed(shaped({"source": words(100), "at": PLACE}, temp_c=number(-273, 1000), value=number(0, 1e4))(x, at), at), 1, 50, key=lambda f: f"{f['temp_c']:g} °C")},
     **{k: figure(-1000, 1000) for k in ("supply_min_v", "supply_max_v", "supply_abs_max_v")}, typical_a=figure(0, 1e4), max_a=figure(0, 1e4),
     can_termination=maybe(one_of("fixed", "selectable", "none")),
     i2c=maybe(shaped(default_address=number(0, 119, whole=True), addresses=many(number(3, 119, whole=True), 0, 117, key=int), pullup_ohm=maybe(number(0, 1e9, above=True)))))
@@ -305,6 +308,7 @@ def part(x: object, ident: str) -> dict:
     if p["id"] != ident:
         raise wrong(f"{file}id", f"it has to be that of its file, «{ident}»", f"tiene que ser el de su fichero, «{ident}»")
     sources, cited = {s["id"] for s in p["sources"]}, [(f"electrical.{k}", v) for k, v in p["electrical"].items() if isinstance(v, dict) and "origin" in v]
+    cited += [(f"electrical.max_a_at[{i}]", f) for i, f in enumerate(p["electrical"].get("max_a_at", ()))]
     cited += [(f"pins[{i}]", q) for i, q in enumerate(p["pins"])]
     cited += [(f"devices[{i}].pins[{j}]", q) for i, d in enumerate(p["devices"]) for j, q in enumerate(d["pins"])]
     cited += [(f"shared_limits[{i}]{at}.max_a", q["max_a"]) for i, s in enumerate(p.get("shared_limits", ())) for at, q in (("", s), (".raised", s.get("raised"))) if q]
@@ -386,6 +390,10 @@ def part(x: object, ident: str) -> dict:
     for (less, a), (more, b) in zip(known, known[1:]):
         if a > b:
             raise wrong(f"{file}electrical.{more}.value", f"it is under «{less}»", f"es menos que «{less}»")
+    hot = [f["temp_c"] for f in figures.get("max_a_at", ())]
+    for i, (a, b) in enumerate(zip(hot, hot[1:]), 1):
+        if a > b:
+            raise wrong(f"{file}electrical.max_a_at[{i}].temp_c", "they go from the coldest to the hottest", "van de menos a más temperatura")
     if i2c and i2c["addresses"] and i2c["default_address"] not in i2c["addresses"]:
         raise wrong(f"{file}electrical.i2c.default_address", "it is not one of its «addresses»", "no es una de sus «addresses»")
     return p

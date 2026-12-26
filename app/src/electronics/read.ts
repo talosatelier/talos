@@ -3,7 +3,7 @@
 // Without DOM or Node: the page and the main process read with the same rules.
 
 import type { About, DesignEntry, DesignList, DesignRef, Done, ElectronicsBridge, Example, Failure, LibraryEntry, Running, WhatCan } from './bridge.ts'
-import type { Check, Component, Connector, Design, Device, Figure, Finding, Function, Link, Net, Opened, Part, Pin, Placed, Selection, Shape as PartShape, Source, Text, Vec2, Vec3, Wire } from './types.ts'
+import type { AtTemperature, Check, Component, Connector, Design, Device, Figure, Finding, Function, Link, Net, Opened, Part, Pin, Placed, Selection, Shape as PartShape, Source, Text, Vec2, Vec3, Wire } from './types.ts'
 
 /** `message`: where in the data («design.nets[3].pins[1]»); what is said to the person is put by whoever catches it. */
 export class Unreadable extends Error {}
@@ -71,8 +71,8 @@ const stated: Read<Omit<Figure, 'value'>> = obj<Omit<Figure, 'value'>>(from as F
 const ofPin = missing(stated)
 const pin: Read<Pin> = obj<Pin>({
   id: matching(PIN), name, function: fn, type: oneOf(['in', 'out', 'bidir', 'open_drain', 'passive', 'power_in', 'power_out', 'not_connected']), alternates: list(name, 200),
-  level_v: maybe(num()), max_v: maybe(num()), max_a: maybe(num()), role: maybe(str(40)), peak_a: missing(maybe(num())), needed: bool, origin: oneOf(ORIGINS), source: missing(name), at: missing(name), condition: missing(text),
-  figures_from: missing(obj<NonNullable<Pin['figures_from']>>({ level_v: ofPin, max_v: ofPin, max_a: ofPin, peak_a: ofPin, alternates: ofPin } as Fields<NonNullable<Pin['figures_from']>>)),
+  level_v: maybe(num()), max_v: maybe(num()), abs_max_v: missing(maybe(num())), max_a: maybe(num()), role: maybe(str(40)), peak_a: missing(maybe(num())), needed: bool, origin: oneOf(ORIGINS), source: missing(name), at: missing(name), condition: missing(text),
+  figures_from: missing(obj<NonNullable<Pin['figures_from']>>({ level_v: ofPin, max_v: ofPin, abs_max_v: ofPin, max_a: ofPin, peak_a: ofPin, alternates: ofPin } as Fields<NonNullable<Pin['figures_from']>>)),
 } as Fields<Pin>)
 const shape: Read<PartShape> = (x, at) => {
   const looks = { colour: matching(COLOUR), metal: bool }
@@ -95,7 +95,7 @@ const part: Read<Part> = obj<Part>({
   own_switches: missing(list(obj<{ id: string; pins: string[] }>({ id: name, pins: list(name) }))),
   shared_limits: missing(list(obj<NonNullable<Part['shared_limits']>[number]>({ id: name, name: text, pins: list(name), max_a: figure, raised: missing(obj<{ setting: string; max_a: Figure }>({ setting: name, max_a: figure })) } as Fields<NonNullable<Part['shared_limits']>[number]>))),
   electrical: obj<Part['electrical']>({
-    supply_min_v: figure, supply_max_v: figure, supply_abs_max_v: figure, typical_a: figure, max_a: figure, efficiency: missing(figure), linear: missing(bool), can_termination: maybe(oneOf(['fixed', 'selectable', 'none'])),
+    supply_min_v: figure, supply_max_v: figure, supply_abs_max_v: figure, typical_a: figure, max_a: figure, max_a_at: missing(list(obj<AtTemperature>({ temp_c: num(), value: num(), source: missing(name), at: missing(name) } as Fields<AtTemperature>))), efficiency: missing(figure), linear: missing(bool), can_termination: maybe(oneOf(['fixed', 'selectable', 'none'])),
     can_termination_from: ofPin,
     i2c: maybe(obj<NonNullable<Part['electrical']['i2c']>>({ default_address: int(0, 127), addresses: list(int(0, 127)), pullup_ohm: maybe(above0) })),
   } as Fields<Part['electrical']>),

@@ -72,7 +72,7 @@ library is looked at here. Besides what the schema says, it stops:
   that is not there. In a design, the setting that says how one of those switches is, or that raises one of those limits, is `true` or `false`, and nothing else;
 - `out`, `along` or `axis` that are not of length 1, or `along` that is not square to `out`; two `rows` with an odd number of `ways`; more than one way, and no pitch;
 - a size of 0 or less, and an `outline` that goes round nothing;
-- a least supply over the greatest one, or that one over what it takes without harm; a negative current; a `default_address` that is not one of its `addresses`;
+- a least supply over the greatest one, or that one over what it takes without harm, also in a pin; two of `max_a_at` that do not go from the coldest to the hottest; a negative current; a `default_address` that is not one of its `addresses`;
 - what is out of measure: places and sizes over 1000 mm, or 200 mm in a board; over 1000 V or 10 000 A; 100 connectors, 200 ways in each one, 2000 pins, 100 chips, 1000 links,
   500 shapes, 300 `placed`, 500 holes, 400 points of an `outline`, or a package with more than 2000 legs in its name.
 
@@ -121,6 +121,11 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
   first, and it is an error over the peak. The peak is only looked at against what the motor takes (`warning`).
   Several pins that are one line inside the part have one limit between them, the greatest: that of what gives them the current. Of a fuse, a connector or a
   distribution board with its own `electrical.max_a`, each pin has its own, that of its plug, and the whole part, that of the part.
+- **`max_v` and `abs_max_v` of a pin**: the first is the most that may be put on it **in use**; the second, optional, the most it takes **without harm**, as the table of absolute maximum ratings of its
+  document says. Over the first it is out of what its maker allows, and over the second it breaks. Without `abs_max_v`, or with a null, it is not known which of the two its `max_v` is. Of the supply of
+  a whole part, the same with `supply_max_v` and `supply_abs_max_v`.
+- **`electrical.max_a_at`**: optional, what a part lets through without stopping with each temperature around it, such as a fuse: a list of `temp_c`, `value` (amperes), `source` and `at`, from the
+  coldest to the hottest. `max_a` does not change: it is its rating. One without `source` is assumed.
 - **`shared_limits`**: what several pins give between them all, such as the USB ports of a computer. With `raised`, the limit is another one when that setting is `true`.
 - **`efficiency`** or **`linear`** of a regulator: what gets in is worked out with it. A linear one takes as many amperes as it gives.
 - **`own_switches`**: those of the board itself, in parallel with two of its pins. In the `settings` of the component, by their `id`: `false`, open; `true`, closed.
@@ -197,7 +202,7 @@ published**: it can be written, and the rules use it as one that is assumed and 
 In a part of a project the three may be missing; in those of the library, not.
 
 **A source for each figure of a pin.** The `origin`, `source` and `at` of a pin are those of its name and its line, and of each of its figures that is not in its `figures_from`: there,
-`level_v`, `max_v`, `max_a`, `peak_a` and `alternates` can say where each one comes from, in the words of a figure. The rules and the page take each figure as what it says there.
+`level_v`, `max_v`, `abs_max_v`, `max_a`, `peak_a` and `alternates` can say where each one comes from, in the words of a figure. The rules and the page take each figure as what it says there.
 
 **What has to be so for a figure to hold** goes in its `condition`, in the two languages: a temperature, a time, what it leaves out. Also in that of a pin, when it is not of a figure
 («kept for the memory of a HAT»), and in the `conditions` of the part, when it is of neither. The page shows it always, beside the figure. No rule reads it. `note` is another thing: how the

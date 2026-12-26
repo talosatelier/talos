@@ -38,10 +38,14 @@ function inUnit({ value }: Figure, unit: 'v' | 'a'): string | null {
   // What a board takes for itself may be a fraction of a milliampere: it is not «0 A».
   return unit === 'a' && value !== 0 && Math.abs(value) < 0.01 ? t('electronics.unit.ma', { n: numero(value * 1000, 3) }) : t(`electronics.unit.${unit}`, { n: numero(value, 3) })
 }
-/** All those of a part: the five every one has, that of a regulator, and those that several pins share. */
+/** All those of a part: the five every one has, what it lets through when it is hot, that of a regulator, and those that several pins share. */
 export function figuresOf(part: Part): Stated[] {
   const e = part.electrical
   const all: Stated[] = FIGURES.map((k) => ({ key: k, name: t(ROWS[k]), short: t(`electronics.figure.${k}`), value: inUnit(e[k], k.endsWith('_v') ? 'v' : 'a'), figure: e[k] }))
+  for (const { temp_c, value, ...from } of e.max_a_at ?? []) {
+    const [figure, temp] = [{ value, origin: from.source === undefined ? 'assumed' : 'source', ...from } satisfies Figure, numero(temp_c, 1)]
+    all.push({ key: `max_a:${temp_c}`, name: t('electronics.card.maxAt', { temp }), short: t('electronics.figure.maxAt', { temp }), value: inUnit(figure, 'a'), figure })
+  }
   if (e.efficiency) all.push({ key: 'efficiency', name: t('electronics.card.efficiency'), short: t('electronics.figure.efficiency'), value: e.efficiency.value === null ? null : t('electronics.look.percent', { n: numero(e.efficiency.value * 100, 1) }), figure: e.efficiency })
   for (const l of part.shared_limits ?? []) {
     const shared = { name: say(l.name) }
@@ -54,13 +58,15 @@ export function figuresOf(part: Part): Stated[] {
   return all
 }
 
-const OF_A_PIN = { level_v: ['electronics.card.level', 'v'], max_v: ['electronics.card.maxVolts', 'v'], max_a: ['electronics.card.maxAmps', 'a'], peak_a: ['electronics.card.peakAmps', 'a'] } as const satisfies Partial<Record<PinFigure, readonly [string, 'v' | 'a']>>
+const OF_A_PIN = { level_v: ['electronics.card.level', 'v'], max_v: ['electronics.card.maxVolts', 'v'], abs_max_v: ['electronics.card.absolute', 'v'], max_a: ['electronics.card.maxAmps', 'a'], peak_a: ['electronics.card.peakAmps', 'a'] } as const satisfies Partial<Record<PinFigure, readonly [string, 'v' | 'a']>>
 export interface StatedOfPin { key: PinFigure; name: string; value: string | null; from: Omit<Figure, 'value'> | null }
 /** Those of a pin: the ones it has, and the ones of which it is said that nobody knows them. `from`: null, it comes from where the pin does. */
 export function figuresOfPin(pin: Pin): StatedOfPin[] {
   return (Object.keys(OF_A_PIN) as (keyof typeof OF_A_PIN)[]).flatMap((key) => {
     const [value, from, [name, unit]] = [pin[key] ?? null, pin.figures_from?.[key] ?? null, OF_A_PIN[key]]
-    return value === null && from === null ? [] : [{ key, name: t(name), value: value === null ? null : t(`electronics.unit.${unit}`, { n: numero(value, 3) }), from }]
+    // Only when it is said what breaks it is it known that the other one is what it takes in use.
+    const called = key === 'max_v' && typeof pin.abs_max_v === 'number' ? 'electronics.card.inUse' : name
+    return value === null && from === null ? [] : [{ key, name: t(called), value: value === null ? null : t(`electronics.unit.${unit}`, { n: numero(value, 3) }), from }]
   })
 }
 

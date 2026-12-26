@@ -78,6 +78,9 @@ class Library(unittest.TestCase):
                     if f["origin"] == "source":                     # a document of the maker, which one of its revisions, and where in it
                         self.assertIn(f.get("source"), makers, f)
                         self.assertTrue(f.get("at", "").strip(), f)
+                for f in p["electrical"].get("max_a_at", ()):       # it has no origin: without its document it would be assumed
+                    self.assertIn(f.get("source"), makers, f)
+                    self.assertTrue(f.get("at", "").strip(), f)
                 for f in [*p.get("summary_from", ()), *(c for c in p.get("conditions", ()) if "source" in c)]:
                     self.assertIn(f["source"], makers, f)
                     self.assertTrue(f.get("at", "").strip(), f)
@@ -114,7 +117,7 @@ class Library(unittest.TestCase):
             line = {p: k for k in say["lines"].values() if "id" in k and "pin" in k for x in part["links"] if x["id"] == k["id"] for p in x["pins"]}
             for p in part["pins"]:
                 wanted = {**line.get(p["id"], {}).get("pin", {}), **say["pins"].get(p["id"], {})}
-                for field in {"max_a", "peak_a", "max_v", "level_v", "type", "needed", "source", "alternates"} & set(wanted):
+                for field in {"max_a", "peak_a", "max_v", "abs_max_v", "level_v", "type", "needed", "source", "alternates"} & set(wanted):
                     with self.subTest(ident, pin=p["id"], field=field):
                         self.assertEqual(p[field], wanted[field])
                         seen += 1

@@ -20,6 +20,9 @@ export interface Source { id: string; title: string; url: string; read: string; 
  */
 export interface Figure { value: number | null; origin: Origin; source?: string; at?: string; note?: string; condition?: Text }
 
+/** What a part lets through without stopping with `temp_c` around it. Without a `source`, it is assumed. */
+export interface AtTemperature { temp_c: number; value: number; source?: string; at?: string }
+
 /** How a pin behaves, for the electrical rules. */
 export type PinType = 'in' | 'out' | 'bidir' | 'open_drain' | 'passive' | 'power_in' | 'power_out' | 'not_connected'
 
@@ -34,8 +37,10 @@ export interface Pin {
   alternates: string[]
   /** Its high level if it gives a signal, or the voltage it gives if it is `power_out`. */
   level_v: number | null
-  /** The most it takes without harm. */
+  /** The most that may be put on it in use. Without `abs_max_v` it is not known whether it is that, or what it takes without harm. */
   max_v: number | null
+  /** The most it takes without harm: over it, it breaks. */
+  abs_max_v?: number | null
   /** The most current it gives or takes without stopping. */
   max_a: number | null
   /** The most it gives or takes for a moment: no rule takes it for a current that goes on. */
@@ -53,7 +58,7 @@ export interface Pin {
   figures_from?: Partial<Record<PinFigure, Omit<Figure, 'value'>>>
 }
 /** What of a pin may have a document of its own. */
-export type PinFigure = 'level_v' | 'max_v' | 'max_a' | 'peak_a' | 'alternates'
+export type PinFigure = 'level_v' | 'max_v' | 'abs_max_v' | 'max_a' | 'peak_a' | 'alternates'
 
 /** A chip or a part soldered on a board: what is drawn on it, and where the heat comes out. */
 export interface Placed {
@@ -125,6 +130,8 @@ export interface Part {
   electrical: {
     supply_min_v: Figure; supply_max_v: Figure; supply_abs_max_v: Figure
     typical_a: Figure; max_a: Figure
+    /** From the coldest to the hottest; `max_a` goes on being the rating. */
+    max_a_at?: AtTemperature[]
     /** Of a regulator. */
     efficiency?: Figure
     linear?: boolean

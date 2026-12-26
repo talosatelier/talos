@@ -59,7 +59,7 @@ class SameAsTheTypes(unittest.TestCase):
     def places(self):
         d, p, o = self.design, self.part, self.opened
         return {"Design": d, "Component": d["$defs"]["component"], "Net": d["$defs"]["net"], "Wire": d["$defs"]["wire"], "Part": p, "Figure": p["$defs"]["figure"],
-                "Pin": p["$defs"]["pin"], "Placed": p["$defs"]["placed"], "Connector": p["$defs"]["connector"], "Device": p["properties"]["devices"]["items"],
+                "AtTemperature": p["properties"]["electrical"]["properties"]["max_a_at"]["items"], "Pin": p["$defs"]["pin"], "Placed": p["$defs"]["placed"], "Connector": p["$defs"]["connector"], "Device": p["properties"]["devices"]["items"],
                 "Link": p["properties"]["links"]["items"], "Source": p["properties"]["sources"]["items"], "Opened": o,
                 "Check": o["$defs"]["check"], "Finding": o["$defs"]["check"]["properties"]["findings"]["items"]}
 
