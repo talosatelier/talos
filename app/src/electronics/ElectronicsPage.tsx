@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncEx
 import { Luego } from '../componentes/Apagado.tsx'
 import { Ficha, IconElectronics, IconoCerrar, IconoCodigo, IconoCubo, IconoAviso, IconoRotulo, IconoVolver, IconSchematic, IconThermal } from '../componentes/iconos.tsx'
 import { t } from '../idioma/idioma.ts'
-import { assumedIn, assumedTexts } from './facts.ts'
+import { assumedIn, assumedTexts, dangersOf } from './facts.ts'
 import { mechanicsNote, type OpenAssembly } from './mechanics.ts'
 import { say } from './names.ts'
 import { IN_SIGHT, noticesOf } from './notices.ts'
@@ -133,7 +133,8 @@ function OnPaper({ state, design }: { state: ElectronicsState; design: OpenDesig
   const id = useId()
   return (
     <div className="electronics-paper" data-built={built} data-view={state.view}>
-      {opened.check === null && <p className="electronics-paper__nobody" id="electronics-nobody" data-nobody><b className="insignia insignia--falla"><IconoAviso />{t('electronics.nobody')}</b> {t('electronics.nobody.text')}</p>}
+      {opened.check === null && <p className="electronics-paper__first electronics-paper__nobody" id="electronics-nobody" data-nobody><b className="insignia insignia--falla"><IconoAviso />{t('electronics.nobody')}</b> {t('electronics.nobody.text')}</p>}
+      {opened.check !== null && <Testing check={opened.check} />}
       <p>
         {built ? t('electronics.built') : <><b className="insignia insignia--mirar">{t('electronics.unbuilt')}</b> {t('electronics.unbuilt.text')}</>}
         {assumed.length > 0 && <> <span id={`${id}n`}>{t('electronics.assumed.count', { n: assumed.length })}</span> <button type="button" className="boton boton--texto boton--peq" aria-expanded={which} aria-controls={id} aria-describedby={`${id}n`} onClick={() => setWhich(!which)} data-hace="electronics-assumed">{which ? t('electronics.assumed.hide') : t('electronics.assumed.which', { n: assumed.length })}</button></>}
@@ -141,6 +142,28 @@ function OnPaper({ state, design }: { state: ElectronicsState; design: OpenDesig
       {opened.check !== null && <Found check={opened.check} />}
       {assumed.length > 0 && <ul id={id} hidden={!which} aria-label={t('electronics.assumed')} data-assumed>{assumedTexts(assumed).map((what) => <li key={what}>{what}</li>)}</ul>}
     </div>
+  )
+}
+
+/** The keyboard goes to the findings, and `title` (or, without it, where they begin) to the top of the column. */
+function toFindings(title: string): void {
+  const all = document.getElementById('electronics-findings')
+  ;(document.getElementById(title) ?? all)?.scrollIntoView({ block: 'start' })
+  all?.focus({ preventScroll: true })
+}
+
+/**
+ * First of all, as without the rules: that they are in testing, and how many things that may hurt somebody nobody looks at. The list is in
+ * the column, and in a low window it was under its edge, with nothing in sight that said that it was there.
+ */
+function Testing({ check }: { check: Check }): ReactElement {
+  const n = dangersOf(check).length
+  return (
+    <p className="electronics-paper__first" data-testing>
+      <b className="insignia insignia--mirar"><IconoAviso />{t('electronics.testing')}</b> {n === 0 ? t('electronics.testing.short') : (
+        <>{t('electronics.dangers', { n })} <button type="button" className="boton boton--texto boton--peq" onClick={() => toFindings('electronics-dangers')} data-hace="electronics-to-dangers">{t('electronics.dangers.see', { n })}</button></>
+      )}
+    </p>
   )
 }
 
@@ -154,15 +177,9 @@ function Found({ check: { findings, not_checked: never, checked } }: { check: Ch
     findings.length === 0 && t('electronics.findings.nothing'), errors > 0 && t('electronics.findings.error', { n: errors }), warnings > 0 && t('electronics.findings.warning', { n: warnings }),
     unchecked > 0 && t('electronics.notChecked.count', { n: unchecked }), never.length > 0 && t(unchecked > 0 ? 'electronics.notChecked.never' : 'electronics.notChecked.never.alone', { n: never.length }),
   ].filter(Boolean).join(' · ')
-  const go = () => {
-    // To what it counts: in a low window, what nobody looks at, which goes before, left it out of sight.
-    ;(document.getElementById('electronics-found') ?? document.getElementById('electronics-findings'))?.scrollIntoView({ block: 'start' })
-    document.getElementById('electronics-findings')?.focus({ preventScroll: true })
-  }
+  // To what it counts: in a low window, what nobody looks at, which goes before, left it out of sight.
+  const go = () => toFindings('electronics-found')
   return (
-    <span className="electronics-paper__checks">
-      <button type="button" className={`boton boton--contorno boton--peq${failed || errors > 0 ? ' estado--falla' : ''}`} onClick={go} data-hace="electronics-to-findings">{counts}</button>
-      <span className="insignia insignia--contorno" data-testing>{t('electronics.testing')}</span>
-    </span>
+    <button type="button" className={`boton boton--contorno boton--peq${failed || errors > 0 ? ' estado--falla' : ''}`} onClick={go} data-hace="electronics-to-findings">{counts}</button>
   )
 }

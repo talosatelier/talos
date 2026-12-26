@@ -1,7 +1,8 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { IconInfo, IconoAviso } from '../componentes/iconos.tsx'
 import { t } from '../idioma/idioma.ts'
 import { Card, Swatch } from './Card.tsx'
+import { dangersOf } from './facts.ts'
 import { batteryNets } from './lines.ts'
 import { functionName, say, selectionName, voltageName, written } from './names.ts'
 import { cutAt } from './quoted.ts'
@@ -55,8 +56,7 @@ export function SidePanel({ store, state }: { store: Electronics; state: Electro
 
 /** What has been found and what nobody has looked at, one beside the other. */
 function Findings({ check, store, state }: { check: Check; store: Electronics; state: ElectronicsState }): ReactElement {
-  const harm = check.not_checked.flatMap((n) => n.danger ?? [])
-  const id = useId()
+  const harm = dangersOf(check)
   return (
     <section className="seccion" id="electronics-findings" tabIndex={-1} aria-label={t('electronics.findings')}>
       <div className="seccion__cabecera"><h2 className="rotulo-gris">{t('electronics.findings')} <span className="rotulo-gris__cuenta">{check.findings.length}</span></h2></div>
@@ -65,8 +65,8 @@ function Findings({ check, store, state }: { check: Check; store: Electronics; s
       {/* Beside what is found, with nothing to unfold: it is where somebody may get hurt, and it is not in the findings. */}
       {harm.length > 0 && (
         <>
-          <h3 className="rotulo-gris" id={id}>{t('electronics.notChecked.danger')}</h3>
-          <ul className="lista-puntos electronics-dangers" aria-labelledby={id} data-dangers>{harm.map((text, i) => <li key={i}><Long text={written(text)} /></li>)}</ul>
+          <h3 className="rotulo-gris" id="electronics-dangers">{t('electronics.notChecked.danger')}</h3>
+          <ul className="lista-puntos electronics-dangers" aria-labelledby="electronics-dangers" data-dangers>{harm.map((text, i) => <li key={i}><Long text={written(text)} /></li>)}</ul>
         </>
       )}
       {check.findings.length === 0 ? <p className="parrafo">{t(check.checked.length === 0 ? 'electronics.findings.failed' : 'electronics.findings.none')}</p> : (

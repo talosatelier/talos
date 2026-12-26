@@ -2,7 +2,7 @@
 
 import { numero, t } from '../idioma/idioma.ts'
 import { say } from './names.ts'
-import type { Component, Figure, Part, Pin, PinFigure, Source } from './types.ts'
+import type { Check, Component, Figure, Part, Pin, PinFigure, Source, Text } from './types.ts'
 
 // ------------------------------------------------------------------------------------------------ where it comes from
 /**
@@ -174,3 +174,6 @@ export function settingsOf(part: Part, { settings }: Component): Setting[] {
   const said = new Set<string>([...SETTINGS, ...switches.map((s) => s.key), ...(part.electrical.can_termination === 'selectable' ? ['can_termination'] : [])])
   return [...known, ...switches, ...Object.keys(settings).filter((k) => !said.has(k)).map((key) => ({ key, name: key, value: settingText(settings[key]!), unused: !raises.has(key) }))]
 }
+
+/** Of what nobody looks at, what may burn, break or not stop: the harm of each, in one line. */
+export const dangersOf = (check: Check): Text[] => check.not_checked.flatMap((n) => n.danger ?? [])

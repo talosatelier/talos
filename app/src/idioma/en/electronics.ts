@@ -119,6 +119,9 @@ export const ELECTRONICS: Traduccion<typeof ES> = {
 
   'electronics.findings': 'Findings',
   'electronics.testing': 'Rules in testing',
+  'electronics.testing.short': 'They may miss a danger or warn for no reason.',
+  'electronics.dangers': { one: 'Nobody checks {n} thing that can burn, break or fail to stop.', other: 'Nobody checks {n} things that can burn, break or fail to stop.' },
+  'electronics.dangers.see': { one: 'See it', other: 'See them' },
   'electronics.testing.text': 'These rules are in testing: they may miss a danger or warn for no reason. They look at connections, polarity, voltages, currents and buses, as the design and the datasheets give them. They do not replace a multimeter or someone who knows electronics: before you connect the battery, test the wiring and have someone look at the design.',
   'electronics.findings.found': 'What the rules find',
   'electronics.findings.none': "The rules that ran find nothing. That doesn't mean it works: see what hasn't been checked.",

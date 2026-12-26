@@ -45,10 +45,9 @@
 /* A design with many parts does not take the room of the drawing. */
 .electronics-paper ul { flex: 1 0 100%; max-height: 12rem; overflow: auto; margin: 0; padding: 0 0 0 1.1rem; user-select: text; }
 .electronics-paper [hidden] { display: none; }
-.electronics-paper__checks { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--esp-1) var(--esp-2); }
 .electronics-paper b { font-weight: var(--peso-fuerte); }
-/* Without the rules: it goes first and at the whole width, and stays there whatever is looked at. */
-.electronics-paper .electronics-paper__nobody { flex: 1 0 100%; color: var(--tinta); }
+/* That nobody has checked it, or what the rules leave out: it goes first and at the whole width, and stays there whatever is looked at. */
+.electronics-paper .electronics-paper__first { flex: 1 0 100%; color: var(--tinta); }
 .electronics-paper__nobody .insignia { color: color-mix(in srgb, var(--falla) 88%, var(--tinta)); }  /* AA on --fondo-falla, as in machining-plan.css */
 
 /* ---------------------------------------------------------------- body */

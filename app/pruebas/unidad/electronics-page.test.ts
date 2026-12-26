@@ -338,7 +338,34 @@ test('what may burn, break or not stop and nobody looks at is in sight with noth
     assert.match(text(/data-not-checked[^>]*>(.*?)<\/ul>/s.exec(s)![1]!), /Largo 0.*Largo 9.*El ruido/s)
   }
   const none = page(stateOf(openedOf({}, { not_checked: [both('The noise', 'El ruido')] })))
-  assert.doesNotMatch(none, /data-dangers|puede quemar/)
+  assert.doesNotMatch(none, /data-dangers|puede quemar|pueden quemar|electronics-to-dangers/)
+})
+
+test('how many of those there are is said in the first line of the band, which is always in sight, with a button that leads to them', async () => {
+  const both = (en: string, es: string) => ({ en, es })
+  const harm = (n: number) => Array.from({ length: n }, (_, i) => ({ ...both(`Long ${i}`, `Largo ${i}`), danger: both(`Harm ${i}`, `Daño ${i}`) }))
+  const fell = { code: 'rules_failed', level: 'error' as const, text: both('It fell', 'Se ha caído'), at: [] }
+  const first = (o: Opened, view: 'wiring' | 'schematic') => text(/<div class="electronics-paper"[^>]*><p[^>]*>(.*?)<\/p>/s.exec(seen(page(stateOf(o, { view }))))![1]!)
+  const { ponerIdioma } = (await vite.ssrLoadModule('/src/idioma/idioma.ts')) as { ponerIdioma: (i: string) => void }
+  try {
+    for (const [language, many, one, none] of [
+      ['es', ' | Reglas en pruebas | Hay 11 cosas que pueden quemar, romper o no parar, y que nadie mira. | Verlas | ', ' | Reglas en pruebas | Hay 1 cosa que puede quemar, romper o no parar, y que nadie mira. | Verla | ', ' | Reglas en pruebas | Pueden callar un peligro o avisar sin motivo.'],
+      ['en', ' | Rules in testing | Nobody checks 11 things that can burn, break or fail to stop. | See them | ', ' | Rules in testing | Nobody checks 1 thing that can burn, break or fail to stop. | See it | ', ' | Rules in testing | They may miss a danger or warn for no reason.'],
+    ] as const) {
+      ponerIdioma(language)
+      for (const view of ['wiring', 'schematic'] as const) {
+        // Whatever they have found, and also with the rules fallen.
+        for (const check of [{}, { findings: [] }, { findings: [], checked: [], wires: {} }, { findings: [fell], checked: [], wires: {} }]) {
+          const its = (n: number) => first(openedOf({}, { ...check, not_checked: [...harm(n), both('The noise', 'El ruido')] }), view).trimEnd()
+          assert.deepEqual([its(11), its(1), its(0)], [many.trimEnd(), one.trimEnd(), none], `${language} ${view}`)
+        }
+      }
+    }
+  } finally {
+    ponerIdioma('es')
+  }
+  // Where the button leads: to the title of the list, that is there.
+  assert.match(page(stateOf(openedOf({}, { not_checked: harm(2) }))), /<h3[^>]*id="electronics-dangers"[^>]*>No lo mira nadie, y puede quemar, romper o no parar<\/h3><ul[^>]*aria-labelledby="electronics-dangers"[^>]*data-dangers/)
 })
 
 test('without the rules, it is always said that nobody has checked the design, and nothing that they say is anywhere, nor anything that looks like a «right»', async () => {
@@ -364,7 +391,7 @@ test('without the rules, it is always said that nobody has checked the design, a
           const s = page(stateOf(o, x, false))
           const at = JSON.stringify([tongue, o.check.findings.length, x])
           // The first thing under the head, and not hidden.
-          const band = /<div class="electronics-paper"[^>]*><p class="electronics-paper__nobody"[^>]*>(.*?)<\/p>/s.exec(seen(s))
+          const band = /<div class="electronics-paper"[^>]*><p class="electronics-paper__first electronics-paper__nobody"[^>]*>(.*?)<\/p>/s.exec(seen(s))
           assert.equal(text(band![1]!), ` | ${said} | ${whole}`, at)
           assert.match(s, /aria-describedby="electronics-nobody"/, at)
           assert.doesNotMatch(s, theirs, at)
@@ -406,7 +433,7 @@ test('without the rules, it is always said that nobody has checked the design, a
 test('the band says in one line that nobody has built it and how many parts have something assumed; which, one button away', () => {
   const band = (o: Opened) => { const s = page(stateOf(o)); return s.slice(s.indexOf('<div class="electronics-paper"'), s.indexOf('<div class="electronics__body"')) }
   const s = band(openedOf())
-  assert.match(text(seen(s)), /^ \| Nadie lo ha construido \| Es un diseño sobre el papel: aquí nada se ha medido en un robot de verdad\. \| 6 modelos de pieza llevan datos supuestos o sin confirmar \| Ver cuáles \| 1 error · /)
+  assert.match(text(seen(s)), /^ \| Reglas en pruebas \| Hay 1 cosa que puede quemar, romper o no parar, y que nadie mira\. \| Verla \| Nadie lo ha construido \| Es un diseño sobre el papel: nada se ha medido en un robot de verdad\. \| 6 modelos de pieza llevan datos supuestos o sin confirmar \| Ver cuáles \| 1 error · /)
   assert.doesNotMatch(seen(s), /Raspberry|FunFly/)
   assert.match(s, /<button[^>]*aria-expanded="false"[^>]*data-hace="electronics-assumed"/)
   const list = /<ul[^>]*data-assumed="true"[^>]*>.*<\/ul>/s.exec(s)![0]

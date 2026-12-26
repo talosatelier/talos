@@ -75,7 +75,7 @@ export const ELECTRONICS = {
   'electronics.start.back': 'Volver a «{name}»',
 
   'electronics.unbuilt': 'Nadie lo ha construido',
-  'electronics.unbuilt.text': 'Es un diseño sobre el papel: aquí nada se ha medido en un robot de verdad.',
+  'electronics.unbuilt.text': 'Es un diseño sobre el papel: nada se ha medido en un robot de verdad.',
   'electronics.built': 'Construido, según quien lo diseñó. TALOS no ha medido nada en él.',
   'electronics.nobody': 'Este diseño no lo ha comprobado nadie',
   'electronics.nobody.text': 'TALOS solo lo dibuja: no dice si está bien ni si es peligroso. Antes de conectar la batería, mide con un polímetro y pide que lo mire alguien que sepa de electrónica.',
@@ -116,6 +116,9 @@ export const ELECTRONICS = {
 
   'electronics.findings': 'Avisos',
   'electronics.testing': 'Reglas en pruebas',
+  'electronics.testing.short': 'Pueden callar un peligro o avisar sin motivo.',
+  'electronics.dangers': { one: 'Hay {n} cosa que puede quemar, romper o no parar, y que nadie mira.', other: 'Hay {n} cosas que pueden quemar, romper o no parar, y que nadie mira.' },
+  'electronics.dangers.see': { one: 'Verla', other: 'Verlas' },
   'electronics.testing.text': 'Estas reglas están en pruebas: pueden callar un peligro o avisar sin motivo. Miran conexiones, polaridad, voltajes, corrientes y buses, tal como los dicen el diseño y las fichas. No sustituyen a un polímetro ni a alguien que sepa de electrónica: antes de conectar la batería, mide y pide que lo miren.',
   'electronics.findings.found': 'Lo que encuentran las reglas',
   'electronics.findings.none': 'Las reglas que han corrido no encuentran nada. Eso no quiere decir que funcione: mira lo que no se ha comprobado.',

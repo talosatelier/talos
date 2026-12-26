@@ -72,6 +72,12 @@ test('the first time: what it is for, the example said to be one, how to have on
 
 /** What has been found, from the band: beside it, what nobody looks at. */
 async function toFindings(page: Page): Promise<void> {
+  // The list of what may burn is under the edge of the column in a small window: the first line of the band leads to it.
+  await expect(page.locator('[data-dangers] li').first()).not.toBeInViewport()
+  await hace(page, 'electronics-to-dangers').click()
+  await expect(page.locator('#electronics-dangers')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('[data-dangers] li').first()).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('#electronics-findings')).toBeFocused()
   // In a low window, what nobody looks at does not leave what has been pressed out of sight.
   const whole = page.viewportSize()!
   await page.setViewportSize({ width: 1280, height: 420 })
@@ -101,6 +107,10 @@ test('with a design open it is said in sight that nobody has built it, what is a
       await expect(paper).toContainText('Nadie lo ha construido')
       if (!RULES) {
         await expect(paper.locator('p').first()).toContainText('Este diseño no lo ha comprobado nadie')
+        await expect(paper.locator('p').first()).toBeInViewport({ ratio: 1 })
+      }
+      else {
+        await expect(paper.locator('p').first()).toHaveText('Reglas en pruebas Hay 1 cosa que puede quemar, romper o no parar, y que nadie mira. Verla')
         await expect(paper.locator('p').first()).toBeInViewport({ ratio: 1 })
       }
       await expect(paper.locator('p').last()).toContainText('6 modelos de pieza llevan datos supuestos o sin confirmar')
