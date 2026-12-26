@@ -72,3 +72,25 @@
 .nota-baja { margin: var(--esp-4) 0 0; font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-3); }
 .cuentas-equipo__fila { padding-top: 0; }
 .cuentas-equipo .tabla { margin: var(--esp-2) 0 var(--esp-3); }
+/* The Nemotron models (src/cuentas/NemotronView.tsx): a row of the table, its notice on size and its detail are read as one thing. */
+/* Its name reaches under the search box of the sheet: a little lower. */
+.nemotron-path { padding-top: var(--esp-2); }
+.nemotron-memory { margin-bottom: var(--esp-1); color: var(--tinta); }
+.nemotron-table th { white-space: normal; }
+/* The headings stay while the list goes by, at the very edge of the sheet: `top` takes away the padding of `.hoja-cuerpo`, which
+   would leave rows to be seen above them. The line under them is a shadow: a border of the table would not go with them. */
+.nemotron-table thead th { position: sticky; top: -2.875rem; z-index: 1; border-bottom: 0; background: var(--fondo); box-shadow: inset 0 -1px var(--raya-tabla); }
+.nemotron-table tbody :is(tr, button, code) { scroll-margin-top: 3rem; }
+.nemotron-table .nemotron-goes-on td { border-bottom: 0; }
+.nemotron-table .nemotron-larger td { padding-top: 0; }
+.nemotron-figure, .nemotron-get { white-space: nowrap; }
+.nemotron-get { text-align: right; }
+.nemotron-detail { padding: 0 var(--esp-3); border-radius: var(--radio-control); background: var(--fondo-suave); }
+.nemotron-detail .ajuste { align-items: start; }
+.nemotron-detail .ajuste__texto { color: var(--tinta-2); overflow-wrap: anywhere; user-select: text; }
+.nemotron-detail ul { margin: var(--esp-1) 0; padding-left: 1.1rem; }
+.nemotron-detail p { margin: var(--esp-1) 0; }
+.nemotron-detail .codigo-linea { background: var(--fondo); overflow-wrap: anywhere; user-select: text; }
+.nemotron-copy { display: flex; align-items: center; gap: var(--esp-2); margin: var(--esp-1) 0; }
+.nemotron-copy .codigo-linea { min-width: 0; }
+.nemotron-copy .boton { flex: none; }

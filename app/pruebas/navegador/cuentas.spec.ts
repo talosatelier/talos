@@ -5,7 +5,9 @@
 // consola, en lo que contesta el lanzador ni en su carpeta de datos. Ningún texto se corta.
 import type { Page } from '@playwright/test'
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { totalmem } from 'node:os'
 import { join } from 'node:path'
+import NEMOTRON from '../../src/cuentas/nemotron.json' with { type: 'json' }
 import { ponerIdioma } from '../../src/idioma/idioma.ts'
 import { expect, test, trasPrimeraImagen } from './ayuda.ts'
 import { ponerPuenteFalso } from './puente-ajustes.ts'
@@ -428,6 +430,182 @@ for (const idioma of ['en', 'es'] as const) {
       expect(await cortados(page, '[data-cuentas]'), 'textos cortados sin almacén').toEqual([])
       expect(c.disco().includes(BUENA)).toBe(false)
       expect(c.disco()).not.toContain('"proveedor": "deepseek"')
+    } finally {
+      await c.cerrar()
+    }
+  })
+}
+
+// ---------------------------------------------------------------- the NVIDIA Nemotron models
+
+const NEMOTRON_TEXTS = {
+  es: {
+    entry: `${NEMOTRON.models.length} modelos abiertos, de`, title: 'Modelos NVIDIA Nemotron', untried: 'no se ha probado con ninguno', memory: /Este equipo: 8 GB de memoria gráfica \(NVIDIA Test Card\), .* de memoria principal\./, unknownMemory: 'memoria gráfica desconocida',
+    onlyMain: 'solo con la memoria principal', slower: 'Más grande que tu tarjeta gráfica: una parte correría desde la memoria principal', all: 'Más grande que la memoria de este equipo', main: 'Más grande que la memoria principal de este equipo',
+    copied: 'Copiado', mine: 'En tu Ollama', back: 'Cuentas', backToAdd: 'Añadir cuenta', trademark: 'NVIDIA y Nemotron son marcas de NVIDIA Corporation. TALOS no está afiliado a NVIDIA ni cuenta con su respaldo.',
+  },
+  en: {
+    entry: `${NEMOTRON.models.length} open models, from`, title: 'NVIDIA Nemotron models', untried: 'has not been tried with any', memory: /This computer: 8 GB of graphics memory \(NVIDIA Test Card\), .* of main memory\./, unknownMemory: 'graphics memory unknown',
+    onlyMain: 'only with the main memory', slower: 'Larger than your graphics card: part of it would run from main memory, much slower', all: "Larger than this computer's memory", main: "Larger than this computer's main memory",
+    copied: 'Copied', mine: 'In your Ollama', back: 'Accounts', backToAdd: 'Add account', trademark: 'NVIDIA and Nemotron are trademarks of NVIDIA Corporation. TALOS is not affiliated with or endorsed by NVIDIA.',
+  },
+} as const
+const WITH_OLLAMA = NEMOTRON.models.find((m) => m.ollama !== null)!
+const LARGEST = NEMOTRON.models.at(-1)!
+const model = (page: Page, id: string) => cuentas(page).locator(`[data-nemotron-model="${id}"]`)
+const detail = (page: Page, id: string) => cuentas(page).locator(`[data-nemotron-detail="${id}"]`)
+
+for (const idioma of ['en', 'es'] as const) {
+  const T = NEMOTRON_TEXTS[idioma]
+
+  test(`(${idioma}) Nemotron: from the list, the models with what is known, one detail, copy, «Add with Ollama» takes to its form with that model`, async ({ page, abrir, context }) => {
+    const c = await lanzadorDePrueba({ graphics: 'NVIDIA Test Card, 8192\n', tags: [WITH_OLLAMA.ollama!.tag] })
+    try {
+      await context.grantPermissions(['clipboard-read'])
+      await abrirConCuentas(page, abrir, c, idioma)
+      await page.locator('[data-hace="modelos-del-equipo"]').click()
+      const entry = cuentas(page).locator('[data-bloque="cuentas-equipo"] [data-nemotron-entry]')
+      await expect(entry).toContainText(T.entry)
+      expect(c.llegado.filter((x) => x.tipo === 'equipo.memoria'), 'the memory is only looked at in the view').toEqual([])
+      await entry.locator('[data-hace="cuentas-nemotron"]').click()
+      await expect(cuentas(page)).toHaveAttribute('data-vista', 'nemotron')
+      await expect(cuentas(page).locator('h1')).toHaveText(T.title)
+      await expect(cuentas(page).locator('[data-nemotron-tried]')).toContainText(T.untried)
+      await expect(cuentas(page).locator('[data-nemotron-memory="known"]')).toHaveText(T.memory)
+      await expect(cuentas(page).locator('[data-nemotron-model]')).toHaveCount(NEMOTRON.models.length)
+      await expect(cuentas(page).locator('[data-nemotron-trademark]')).toHaveText(T.trademark)
+      // The one that is in Ollama, and only that one.
+      await expect(cuentas(page).locator('[data-nemotron-in-ollama]')).toHaveCount(1)
+      await expect(model(page, WITH_OLLAMA.id)).toContainText(T.mine)
+      // Each one with its notice, or without it, by its size; no button is off.
+      const graphics = 8192 * 1024 * 1024
+      const ram = totalmem()
+      for (const m of NEMOTRON.models) {
+        const bytes = m.download.gb * 1e9
+        const notice = cuentas(page).locator(`[data-nemotron-model="${m.id}"] + [data-nemotron-larger]`)
+        if (bytes > graphics + ram) await expect(notice).toHaveText(T.all)
+        // The rest runs from main memory only when what is compared is Ollama's or llama.cpp's.
+        else if (bytes > graphics && [m.ollama, m.llama_cpp].some((w) => w?.gb === m.download.gb)) await expect(notice).toContainText(T.slower)
+        else if (bytes > graphics) {
+          await expect(notice).toHaveAttribute('data-nemotron-larger', 'onlyGraphics')
+          await expect(notice).not.toContainText(T.slower)
+        }
+        else await expect(notice).toHaveCount(0)
+        await expect(model(page, m.id).locator('[data-hace="nemotron-how"]')).toBeEnabled()
+      }
+
+      // At the end of the list, the headings are still there, over the rows and with none of them above.
+      await cuentas(page).locator('[data-nemotron-trademark]').scrollIntoViewIfNeeded()
+      const heading = cuentas(page).locator('[data-nemotron-table] th').first()
+      await expect(heading).toBeInViewport()
+      expect(await heading.evaluate((th) => Math.abs(th.getBoundingClientRect().top - th.closest('.hoja-cuerpo')!.getBoundingClientRect().top))).toBeLessThan(1.5)
+      expect(await heading.evaluate((th) => { const b = th.getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) === th })).toBe(true)
+
+      const how = model(page, WITH_OLLAMA.id).locator('[data-hace="nemotron-how"]')
+      await expect(how).toHaveAttribute('aria-expanded', 'false')
+      await how.click()
+      await expect(how).toHaveAttribute('aria-expanded', 'true')
+      const d = detail(page, WITH_OLLAMA.id)
+      const copy = d.locator('[data-nemotron-way="ollama"] [data-hace="nemotron-copy"]')
+      await copy.click()
+      await expect(copy).toHaveText(T.copied)
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`ollama pull ${WITH_OLLAMA.ollama!.tag}`)
+      await expect(d.locator('[data-nemotron-way="license"]')).toContainText(WITH_OLLAMA.license.url)
+      await expect(d.locator('a')).toHaveCount(0)
+      await how.click()
+      await expect(d).toHaveCount(0)
+
+      await how.click()
+      await d.locator('[data-hace="nemotron-add"][data-valor="ollama"]').click()
+      await expect(cuentas(page)).toHaveAttribute('data-proveedor', 'ollama')
+      await expect(cuentas(page).locator(`[data-modelo-local="${WITH_OLLAMA.ollama!.tag}"] input`)).toBeChecked()
+      await expect(cuentas(page).locator('[data-hace="cuentas-guardar"]')).toBeEnabled()
+    } finally {
+      await c.cerrar()
+    }
+  })
+
+  test(`(${idioma}) Nemotron: «Add with Ollama» for a model that is not downloaded says so, and no other is chosen in its place`, async ({ page, abrir }) => {
+    const c = await lanzadorDePrueba()
+    try {
+      await abrirConCuentas(page, abrir, c, idioma)
+      await page.locator('[data-hace="modelos-del-equipo"]').click()
+      await cuentas(page).locator('[data-hace="cuentas-nemotron"]').click()
+      await model(page, WITH_OLLAMA.id).locator('[data-hace="nemotron-how"]').click()
+      await detail(page, WITH_OLLAMA.id).locator('[data-hace="nemotron-add"][data-valor="ollama"]').click()
+      await expect(cuentas(page).locator('[data-resultado="local-missing"]')).toContainText(WITH_OLLAMA.ollama!.tag)
+      await expect(cuentas(page).locator('[data-modelo-local]').first()).toBeVisible()
+      await expect(cuentas(page).locator('[data-modelo-local] input:checked')).toHaveCount(0)
+      await expect(cuentas(page).locator('[data-hace="cuentas-guardar"]')).toBeDisabled()
+      expect(await cortados(page, '[data-cuentas]')).toEqual([])
+      await cuentas(page).locator('[data-modelo-local] input').first().check()
+      await expect(cuentas(page).locator('[data-resultado="local-missing"]')).toHaveCount(0)
+      await expect(cuentas(page).locator('[data-hace="cuentas-guardar"]')).toBeEnabled()
+    } finally {
+      await c.cerrar()
+    }
+  })
+
+  test(`(${idioma}) Nemotron: with the keyboard from «Add an account», and back to where it came from; the largest one can be added too`, async ({ page, abrir }) => {
+    const c = await lanzadorDePrueba({ ollama: false })
+    try {
+      await abrirConCuentas(page, abrir, c, idioma)
+      await page.locator('[data-hace="anadir-cuenta"]').click()
+      const enter = cuentas(page).locator('[data-hace="cuentas-nemotron"]')
+      await enter.focus()
+      await page.keyboard.press('Enter')
+      await expect(cuentas(page)).toHaveAttribute('data-vista', 'nemotron')
+      // No `nvidia-smi`: unknown, and it says with what it compares.
+      await expect(cuentas(page).locator('[data-nemotron-memory="known"]')).toContainText(T.unknownMemory)
+      await expect(cuentas(page).locator('[data-nemotron-memory="known"]')).toContainText(T.onlyMain)
+      await expect(cuentas(page).locator('[data-nemotron-larger]:not([data-nemotron-larger="knownMain"])')).toHaveCount(0)
+      if (LARGEST.download.gb * 1e9 > totalmem()) await expect(cuentas(page).locator(`[data-nemotron-model="${LARGEST.id}"] + [data-nemotron-larger]`)).toHaveText(T.main)
+      const back = cuentas(page).locator('[data-hace="nemotron-volver"]')
+      await expect(back).toBeFocused()
+      await expect(back).toHaveText(T.backToAdd)
+      await page.keyboard.press('Tab')
+      const first = model(page, NEMOTRON.models[0]!.id).locator('[data-hace="nemotron-how"]')
+      await expect(first).toBeFocused()
+      await page.keyboard.press('Space')
+      await expect(first).toHaveAttribute('aria-expanded', 'true')
+      await page.keyboard.press('Tab')
+      expect(await detail(page, NEMOTRON.models[0]!.id).evaluate((e) => e.contains(document.activeElement)), 'the detail comes right after its button').toBe(true)
+      await back.focus()
+      await page.keyboard.press('Enter')
+      await expect(cuentas(page)).toHaveAttribute('data-vista', 'elegir')
+      await expect(enter).toBeFocused()
+
+      // The largest one, which does not fit here: its button takes to the form all the same.
+      await page.keyboard.press('Enter')
+      await model(page, LARGEST.id).locator('[data-hace="nemotron-how"]').click()
+      await detail(page, LARGEST.id).locator('[data-hace="nemotron-add"][data-valor="compatible"]').click()
+      await expect(cuentas(page)).toHaveAttribute('data-proveedor', 'compatible')
+      await cuentas(page).locator('[data-hace="cuentas-cancelar"]').click()
+      await cuentas(page).locator('[data-hace="cuentas-nemotron"]').click()
+      await expect(back).toHaveText(T.back)
+      await back.click()
+      await expect(cuentas(page)).toHaveAttribute('data-vista', 'lista')
+      await expect(cuentas(page).locator('[data-hace="cuentas-nemotron"]')).toBeFocused()
+    } finally {
+      await c.cerrar()
+    }
+  })
+
+  test(`(${idioma}) Nemotron: nothing is cut in the narrowest window, with every detail open, also with large letters`, async ({ page, abrir }) => {
+    const c = await lanzadorDePrueba({ graphics: 'NVIDIA Test Card, 8192\nNVIDIA Test Card With A Much Longer Name Laptop GPU, 24576\n', tags: NEMOTRON.models.flatMap((m) => (m.ollama ? [m.ollama.tag] : [])) })
+    try {
+      await page.setViewportSize({ width: 1100, height: 640 })
+      await abrirConCuentas(page, abrir, c, idioma)
+      await page.locator('[data-hace="modelos-del-equipo"]').click()
+      expect(await cortados(page, '[data-cuentas]'), 'the row of the list').toEqual([])
+      await cuentas(page).locator('[data-hace="cuentas-nemotron"]').click()
+      await expect(cuentas(page).locator('[data-nemotron-memory="known"]')).toBeVisible()
+      for (const m of NEMOTRON.models) await model(page, m.id).locator('[data-hace="nemotron-how"]').click()
+      await expect(cuentas(page).locator('[data-nemotron-detail]')).toHaveCount(NEMOTRON.models.length)
+      for (const letter of ['normal', 'grande']) {
+        await page.evaluate((l) => document.documentElement.setAttribute('data-letra', l), letter)
+        expect(await cortados(page, '[data-cuentas]'), `letter ${letter}`).toEqual([])
+      }
     } finally {
       await c.cerrar()
     }
