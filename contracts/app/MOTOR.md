@@ -145,7 +145,8 @@ not work, `sin_encierro`, which the launcher reports as `sin_motor`), no spend i
 not finish starting: it does not say `inicio`, does not call the model, closes `talos-mcp` and exits with 0; what was
 waiting in the queue is not done and it says so with an `error` `aviso` («No se ha leído tu mensaje…»), with how many
 in `unread` (D-272). The launcher counts what it writes before `inicio`: if the engine ends before that, it says that
-those messages were not sent, less the ones in `unread` (D-475).
+those messages were not sent, less the ones in `unread`; if it reads `inicio` when it has already killed the engine, it
+says so of what it still held, and of the rest that it is not known whether they were read (D-475).
 
 If the engine says `status: terminado` (the key is not valid, the context is full or, with `small_window`, the window does
 not hold TALOS's instructions, D-471), it is not going to wait for a message
@@ -190,9 +191,9 @@ sets them): `inicio` {modelo, herramientas, mcp}, `texto_parcial`, `texto`, `usa
 - **Context:** counted with what the provider returns. At 85 % of the declared window, the engine stops and says so;
   carrying on is another agent that reads `PROJECT.md` (the skill is already made for that). Summarising on its own,
   later. If the instructions of TALOS and the first message already reach that 85 %, another agent would do the same: it
-  says how to raise the window instead (D-471). The output asked for never goes over what is left of the window; if a
-  server of one's own refuses it all the same and says its figures, those are counted on from then on, and `maximo` in
-  `contexto` can go down (D-472).
+  says how to raise the window instead (D-471). The output asked for never goes over what is left of the window, except in
+  the cloud when the window is only assumed; if a server of one's own refuses it all the same and says its figures, those
+  are counted on from then on, up to four times in one call, and `maximo` in `contexto` can go down (D-472).
 - **Empty response:** if the model finishes without text and without calls (e.g. it only thinks), the engine says so with
   an `error` `aviso` and does not save that message; what was charged counts all the same. Thinking apart from the text
   is not shown (D-274). On a server of one's own, thinking that comes inside the text is taken out of the answer and kept

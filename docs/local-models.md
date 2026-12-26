@@ -154,7 +154,7 @@ show up here instead. None of these three ways has been tried with TALOS.
 | The server doesn't take an answer of up to … tokens | It limits the length of the answers. TALOS goes on with shorter ones; if they come out cut, raise the limit in the server |
 | The server works with … tokens, fewer than … | It states one window and takes another: SGLang does it when the graphics card does not hold it all. TALOS goes on with the smaller one. To raise it, give the server more memory or a smaller model |
 | The server doesn't accept this account's key | It answered 401 or 403 while loading the model. Check the key the server was started with |
-| Your message wasn't sent | The agent was stopped before it started. Write it again |
+| Your message wasn't sent, or it isn't known whether the agent read it | The agent was stopped before it started, or just as it did. Write it again |
 | The model didn't reply: it thought without replying | Ask again. See `force_nonempty_content`, below |
 
 ## Known gaps
