@@ -2233,6 +2233,88 @@ def _goes_back(c: Circuit) -> list:
     return out
 
 
+def _goes_back_by(c: Circuit, joined: list) -> list:
+    """[(amperes, the wires of ground by which all of them go back, for there is no other way)]. Each part gives what it takes back to the minus of what feeds it, by whatever wires of ground there
+    are, also those of a signal or of a USB. Of what goes by several ways, nobody knows how much goes by each one. What goes by a line that lacks wires, and that of a supply under the
+    ground, are not known either. `joined`: [(two pins)] that are looked at as if they were joined."""
+    if not c.design["wires"] or c.stands_on or any((v := c.volts(n)) and v[0] < 0 for n in c.nets if c.takers(n)):
+        return []
+    one = Joined()                                                  # what is one ground, with no wire in between
+
+    def at(p: str) -> str:
+        return c.one_ground(p) if c.pin[p]["function"] == "ground" and c.kind(p) not in PASSES else c.rail[p]
+    grounds, blank = [n for n in c.whole.values() if n["function"] == "ground"], {n["id"] for n, _ in _without_wires(c)}
+    for pins in (*(n["pins"] for n in grounds if n["id"] in blank), *c.back, *joined):
+        one.join(map(at, pins))
+    ids, between = {n["id"] for n in grounds}, defaultdict(list)
+    for w in c.design["wires"]:
+        if w["net"] in ids and w["from"] in c.pin and w["to"] in c.pin and (a := one.of(at(w["from"]))) != (b := one.of(at(w["to"]))):
+            between[frozenset((a, b))].append(w)
+    rings, near, whole = in_rings([tuple(pair) for pair in between]), defaultdict(list), Joined()
+    for pair in between:
+        if pair in rings:
+            whole.join(pair)
+    for pair in between:
+        if pair not in rings:
+            a, b = map(whole.of, pair)
+            near[a].append((b, pair))
+            near[b].append((a, pair))
+    back, tree, order = {}, {}, []
+    for start in near:
+        if start not in tree:
+            tree[start], left = start, [start]
+            for here in left:                                       # it grows as it is gone through
+                order.append(here)
+                for there, pair in near[here]:
+                    if there not in tree:
+                        tree[there], back[there] = start, (here, pair)
+                        left.append(there)
+    by, out = defaultdict(float), []                                # where it is → what goes from there on towards the root
+    for n in c.nets:
+        ends = {m and whole.of(one.of(at(m))) for q in c.sources(n) for m in [c.minus_of(q)]} if c.nets[n]["function"] == "power" and c.takers(n) else ()
+        for x in c.takers(n) if len(ends) == 1 and None not in ends else ():
+            starts, end = {whole.of(one.of(at(r))) for p in c.pins_in(x, n) if (r := c.minus_of(p))}, next(iter(ends))
+            if len(starts) == 1 and c.part[x]["kind"] not in PASSES and (start := starts.pop()) != end and tree.get(start, start) == tree.get(end, end):
+                by[start] += c.takes(x, n)
+                by[end] -= c.takes(x, n)
+    for here in reversed(order):
+        if here in back:
+            ahead, pair = back[here]
+            if abs(by[here]) > 1e-9 and len(between[pair]) == 1:    # two wires side by side are two ways
+                out.append((abs(by[here]), between[pair]))
+            by[ahead] += by[here]
+    return out
+
+
+def _minus_by_others(c: Circuit) -> tuple[list, list]:
+    """([(part, the pin of its plus, that of its ground, amperes, the wires)] of what takes its plus as it should, and has the ground that goes with it joined to nothing: what it takes goes back by other parts
+    and by thin wires, that are not made for it; and what goes by each wire of ground once those, and the ones of `_lone_grounds`, are joined where they are told to), as `_goes_back_by` gives it."""
+    if c.returns is None:
+        def thin(ways: list) -> dict:
+            """Those that take less than what goes by them, by the cautious table, or in the open if they are too thin to be in it: their names → (amperes, the wires)."""
+            return {tuple(w["id"] for w in wires): (amps, wires) for amps, wires in ways
+                    if any((most := takes(CAUTIOUS, w["awg"]) or takes(AMPACITY, w["awg"])) and over(amps, most[0] * len(wires)) for w in wires)}
+
+        def minus(p: str) -> list:
+            return [m for n in c.on[p] for q in c.sources(n) if (m := c.minus_of(q))]
+        wired, joined = {p for w in c.design["wires"] for p in (w["from"], w["to"])}, [(its[0], *minus(p)) for _, p, its in _lone_grounds(c)]
+        now, said = _goes_back_by(c, joined), []
+        for x in c.part if (left := thin(now)) else ():
+            for p in c.ways_in(x) if c.part[x]["kind"] not in HANDS_ON else ():
+                plug, g = p.rpartition(".")[0], c.minus_of(p)
+                free = [q for q in c.with_rail[g] if q in c.outer and c.pin[q]["function"] == "ground" and q not in wired and (q.rpartition(".")[0] == plug or c.pin[q]["needed"])] if g and c.type[p] == "power_in" and p in wired else []
+                if not free or not minus(p):
+                    continue
+                pin = min(free, key=lambda q: (not c.pin[q]["needed"], q.rpartition(".")[0] != plug))
+                ways = _goes_back_by(c, [*joined, (pin, *minus(p))])
+                if gone := left.keys() - thin(ways).keys():
+                    amps, wires = max((left[k] for k in sorted(gone)), key=lambda a: max(-1 if w["awg"] is None else w["awg"] for w in a[1]))
+                    said.append((x, p, pin, amps, wires))
+                    joined, left, now = [*joined, (pin, *minus(p))], thin(ways), ways
+        c.returns = said, now
+    return c.returns
+
+
 def _too_much_current(c: Circuit):
     of = set()
     yield from _gives_too_much(c, of)
@@ -2255,6 +2337,9 @@ def _too_much_current(c: Circuit):
             yield found(f"The {amps:.1f} A of {en} go back by {len(wires)} wires, {names}, that take {whole:g} A between them all in the open (PowerStream, assumed): one of them, at least, carries more than what it takes. Use thicker ones.",
                         f"Los {amps:.1f} A de {es} vuelven por {len(wires)} hilos, {names_es}, que entre todos aguantan {whole:g} A al aire (PowerStream, supuesto): por alguno pasa más de lo que aguanta. Ponlos más gruesos.",
                         ("component", x), *(("wire", w) for w in ids))
+    for amps, wires in _minus_by_others(c)[1]:
+        for w in wires:
+            back[w["id"]] = max(amps, back.get(w["id"], (0,))[0]), w
     for amps, w in back.values():
         most, careful = takes(AMPACITY, w["awg"]), takes(BUNDLED if live[w["cable"]] > 1 else CAUTIOUS, w["awg"])
         if most and over(amps, most[0]):
@@ -2735,6 +2820,20 @@ def _its_own_ground(c: Circuit):
                     ("component", x), ("pin", one), ("pin", p), *(("pin", q) for q in by), *(("wire", w) for w in wires))
 
 
+def _back_by_others(c: Circuit):
+    """What takes its plus by a wire as it should, and has the ground that goes with it free: what it takes goes back by other parts, and by a wire that is thin for it."""
+    for x, plus, pin, amps, wires in _minus_by_others(c)[0]:
+        thin = max(wires, key=lambda w: -1 if w["awg"] is None else w["awg"])
+        most, careful, (en, es) = takes(AMPACITY, thin["awg"]), takes(CAUTIOUS, thin["awg"]), both([c.name(x)])
+        too_much = most and over(amps, most[0] * len(wires))
+        table, table_es = (f"{most[0]:g} A in the open (PowerStream, assumed)", f"{most[0]:g} A al aire (PowerStream, supuesto)") if too_much else (f"{careful[0]:g} A in a cautious table, that of NASA", f"{careful[0]:g} A en una tabla prudente, la de la NASA")
+        yield found(f"{en} takes its plus by {plus}, and no wire gets to the minus that goes with it, {pin}: {amps:.1f} A go back by other parts, by «{thin['id']}», of {gauge_en(thin['awg'], thin['awg'])}, which takes {table}. "
+                    f"Join {pin} to the minus of what feeds it, with a wire as thick as that of its plus.",
+                    f"{es} toma su positivo por {plus}, y ningún hilo llega al negativo que va con él, {pin}: {amps:.1f} A vuelven por otras piezas, por «{thin['id']}», de {gauge_es(thin['awg'], thin['awg'])}, que aguanta {table_es}. "
+                    f"Une {pin} al negativo de lo que la alimenta, con un hilo tan grueso como el de su positivo.",
+                    ("component", x), ("pin", pin), ("pin", plus), *(("wire", w["id"]) for w in wires), level=None if too_much else "warning")
+
+
 def _half_a_bus(c: Circuit):
     """Two parts that are joined by one line of a bus that has two, or by the data of an SPI without its clock."""
     joined = joined_to_something(c)
@@ -2777,6 +2876,7 @@ def needed_pin_free(c: Circuit):
     yield from _loose_poles(c)
     yield from _feeds_nobody(c)
     yield from _its_own_ground(c)
+    yield from _back_by_others(c)
     yield from _nobody_talks(c)
     yield from _half_a_bus(c)
     yield from _goes_nowhere(c)
@@ -3178,10 +3278,10 @@ NOT_CHECKED = [
     Text("Electrical noise, and whether the signals get there clean at their speed.", "El ruido eléctrico, y si las señales llegan limpias a su velocidad."),
     Text("The voltage that is lost along the wires and in the diodes, and what the motors give back when they brake.",
          "El voltaje que se pierde por los hilos y en los diodos, y lo que devuelven los motores al frenar."),
-    Text("How the current is shared out among the ground wires, and what goes by the plugs and the fuses in them: only what a battery gives, and what a part takes, is looked at against all the wires of its minus "
-         "together, and what goes by a contact that cuts the ground.",
-         "Cómo se reparte la corriente entre los hilos de masa, y la que pasa por los enchufes y fusibles que haya en ellos: solo se mira lo que da una batería, y lo que consume una pieza, contra todos los hilos de su "
-         "negativo juntos, y lo que pasa por un contacto que corte la masa."),
+    Text("How the current is shared out among the ground wires when it has more than one way back, and what goes by the plugs and the fuses in them. What has a single way back is looked at, wire by wire; and what a "
+         "battery gives, and what a part takes, against all the wires of its minus together, and what goes by a contact that cuts the ground.",
+         "Cómo se reparte la corriente entre los hilos de masa cuando puede volver por más de un camino, y la que pasa por los enchufes y fusibles que haya en ellos. La que solo tiene un camino de vuelta sí se mira, hilo a "
+         "hilo; y lo que da una batería, y lo que consume una pieza, contra todos los hilos de su negativo juntos, y lo que pasa por un contacto que corte la masa."),
     Text("Whether a driver or a sensor with its enable (`EN`) on the ground is on: with some 0 V turns it on, and with others it turns it off. Its sheet says it.",
          "Si un driver o un sensor con su patilla de encendido (`EN`) en la masa está encendido: en unos, 0 V lo enciende, y en otros lo apaga. Lo dice su hoja."),
     Text("What the coil of a relay, or any other one, gives back when it is switched off: with no diode across it, it may damage what drives it.",

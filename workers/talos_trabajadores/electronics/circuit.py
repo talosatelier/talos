@@ -206,7 +206,7 @@ class Circuit:
         self.role = {p: x["role"] for p, x in self.pin.items()}     # which line of its bus each pin is: what it says, or what its name or its other uses do
         for nets in self.buses.values():
             self._roles(nets)
-        self._carried, self._fed, self._signs, self.gone_round, self.lone = {}, {}, None, None, None      # worked out once
+        self._carried, self._fed, self._signs, self.gone_round, self.lone, self.returns = {}, {}, None, None, None, None      # worked out once
         self._downstream()
         self.put_right = defaultdict(list)                          # rule → what it has said of what was wrong, and is not in this one
         self.turned = set()                                         # the pins of what still is
@@ -495,6 +495,16 @@ class Circuit:
             if self.type[p] == "passive":
                 self.type[p] = self.pin[p]["type"]
 
+    def minus_of(self, pin: str) -> str | None:
+        """The rail of the ground by which what gets in, or out, by this pin comes back: that of its part, or that of its own plug if its part has several and does not join them, though something
+        else does outside. None if it is not known."""
+        rails = list(self.grounds.get(pin.split(":")[0], ()))
+        if len(rails) > 1 and len({self.one_ground(r) for r in rails}) > 1:
+            plug = f"{pin.rsplit('.', 1)[0]}."
+            rails = [r for r in rails if any(q.startswith(plug) and self.pin[q]["function"] == "ground" for q in self.with_rail[r])]
+            return rails[0] if len(rails) == 1 else None
+        return next(iter(rails), None)
+
     def ground_of(self, pin: str) -> str | None:
         """The rail of the ground of its part that what this pin says is against, or None if it is not known: a part may have several that it does
         not join, as an isolated converter has, and then it is that of its own connector."""
@@ -685,6 +695,10 @@ class Circuit:
             for p in self.on:
                 self._on_node[self.node.of(p)].append(p)
         return self._on_node.get(self.node.of(it), []) if it in self.on or it in self.nets else []
+
+    def pins_in(self, component: str, net: str) -> list:
+        """The pins by which a component takes from this line."""
+        return self._pins_in[component, net]
 
     def feeders(self, net: str) -> list:
         """The pins that give voltage to this line."""

@@ -160,12 +160,12 @@ class Biped(unittest.TestCase):
         self.assertGreaterEqual(kinds["fuse"], 1)
 
     def test_no_error_and_the_warnings_that_are_true(self):
-        """Over what a cautious table gives, in a cable with others: those of the phases and that of the 5 V."""
+        """Over what a cautious table gives, in a cable with others: those of the phases, and that of the 5 V with that of its minus, which takes back the same."""
         found = self.bench.check()["findings"]
         self.assertEqual([f["text"]["en"] for f in found if f["level"] == "error"], [])
         self.assertEqual({f["code"] for f in found if f["level"] == "warning"}, {"too_much_current"})
         self.assertEqual({a["id"] for f in found if f["level"] == "warning" for a in f["at"]},
-                         {"five_volts_1", *(w["id"] for w in self.design["wires"] if "_phases_" in w["id"])})
+                         {"five_volts_1", "five_volts_2", *(w["id"] for w in self.design["wires"] if "_phases_" in w["id"])})
 
     def test_the_wires_fit_in_the_contacts_they_go_to(self):
         """What each family takes, from the sheets of JST (PH, SH, GH and ZH), and the terminals of the emergency stop, from that of Schneider."""

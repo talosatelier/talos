@@ -1341,6 +1341,23 @@ def a_regulator_with_its_enable_on_the_ground():
     yield kit
 
 
+def by_the_usb(gauge, minus=None):
+    """A computer and the board of the servos, each one with its regulator, the ground of a signal between the two, of this gauge, and the minus of the second regulator by a wire of that one."""
+    kit = Kit(b=battery(volts=(11, 12)), r=regulator("small", efficiency=figure(0.9)), big=regulator("big", amps=8, efficiency=figure(0.9)), pc=board("pc", pin("U.1", "ground", "passive", 0), volts=(4, 6), links=(("ground", "J.2", "U.1"),)),
+              s=board("s", pin("U.1", "ground", "passive", 0), volts=(4, 6), amps=6, links=(("ground", "J.2", "U.1"),))).net("v", "power", "b:X.1", "r:I.1", "big:I.1").net("five", "power", "r:O.1", "pc:J.1").net("servos", "power", "big:O.1", "s:J.1")
+    kit.net("g", "ground", "b:X.2", "r:I.2", "r:O.2", "pc:J.2", "pc:U.1", "s:U.1", "s:J.2", "big:O.2", *(["big:I.2"] if minus else []))
+    for net, a, b in (("v", "b:X.1", "r:I.1"), ("v", "b:X.1", "big:I.1"), ("five", "r:O.1", "pc:J.1"), ("servos", "big:O.1", "s:J.1"), ("g", "b:X.2", "r:I.2"), ("g", "r:O.2", "pc:J.2"), ("g", "s:J.2", "big:O.2")):
+        kit.wire(net, a, b, 12)
+    kit.wire("g", "pc:U.1", "s:U.1", gauge)
+    return kit.wire("g", "b:X.2", "big:I.2", minus) if minus else kit
+
+
+@case("needed_pin_free", "Join big:I.2 to the minus of what feeds it, with a wire as thick as that of its plus", None)
+def the_minus_of_a_regulator_by_the_usb():
+    yield by_the_usb(26)
+    yield by_the_usb(26, 12)
+
+
 @case("too_much_current", "Put a fuse in the plus, beside the battery")
 def a_battery_with_no_fuse():
     kit = Kit(b=battery(cuts=None), l=board()).net("v", "power", "b:X.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2")

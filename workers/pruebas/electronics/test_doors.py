@@ -2,7 +2,7 @@
 right. Beside each wrong one, the right one that is like it, which is told nothing."""
 import unittest
 
-from .kit import Kit, battery, board, motor, part, pin, regulator, two_ways
+from .kit import Kit, battery, board, figure, motor, part, pin, regulator, two_ways
 
 
 def supply(ident="mains", level=24, amps=6, kind="regulator", **more):
@@ -133,6 +133,67 @@ class PastItsProtection(Told):
         self.quiet(kit)
         self.assertNotIn("too_much_current", kit.codes())
         self.assertIn("«r»", kit.said("not_checkable"))              # how much goes on by there, nobody says
+
+
+class ByAThinWire(Told):
+    """What a part takes goes back to what feeds it by some wire: if there is only one way, and it is that of a USB or of a signal, all of it goes by there."""
+    def kit(self, gauge=26):
+        """A battery that feeds a computer by one regulator and the board of the servos by another one; and the USB between the two."""
+        kit = Kit(b=battery(volts=(11, 12)), r=regulator("small", level=5, amps=3, efficiency=figure(0.9)), big=regulator("big", level=5, amps=8, efficiency=figure(0.9)),
+                  pc=board("pc", pin("U.1", "ground", "passive", 0), volts=(4, 6), kind="sbc", links=(("ground", "J.2", "U.1"),)), s=board("servos", pin("U.1", "ground", "passive", 0), volts=(4, 6), amps=6, links=(("ground", "J.2", "U.1"),)))
+        kit.net("v", "power", "b:X.1", "r:I.1", "big:I.1").net("five", "power", "r:O.1", "pc:J.1").net("servos", "power", "big:O.1", "s:J.1")
+        kit.net("g", "ground", "b:X.2", "r:I.2", "r:O.2", "pc:J.2", "pc:U.1", "s:U.1", "s:J.2", "big:O.2", "big:I.2")
+        for net, a, b in (("v", "b:X.1", "r:I.1"), ("v", "b:X.1", "big:I.1"), ("five", "r:O.1", "pc:J.1"), ("servos", "big:O.1", "s:J.1"), ("g", "b:X.2", "r:I.2"), ("g", "r:O.2", "pc:J.2"), ("g", "s:J.2", "big:O.2"), ("g", "b:X.2", "big:I.2")):
+            kit.wire(net, a, b, 12)
+        return kit.wire("g", "pc:U.1", "s:U.1", gauge)
+
+    def without(self, kit, *ends):
+        kit.design["wires"] = [w for w in kit.design["wires"] if {w["from"], w["to"]} != set(ends)]
+        return kit
+
+    def test_the_minus_of_the_regulator_that_nobody_joined(self):
+        self.quiet(self.kit())
+        for gauge, level in ((26, "error"), (20, None)):
+            with self.subTest(gauge):
+                kit = self.without(self.kit(gauge), "b:X.2", "big:I.2")
+                said = kit.said("needed_pin_free", "error")
+                self.assertEqual("«big» takes its plus" in said and "«w8»" in said, level is not None, said)
+                self.assertNotIn("too_much_current", kit.codes())
+        kit = self.kit()
+        next(n for n in kit.design["nets"] if n["id"] == "g")["pins"].remove("big:I.2")
+        self.assertIn("«big»", self.without(kit, "b:X.2", "big:I.2").said("needed_pin_free", "error"))     # off its line too
+
+    def test_a_ground_that_its_line_names_and_no_wire_gets_to(self):
+        """Its line says that they are joined: so does the wire of the USB, by another plug."""
+        kit = self.without(self.kit(), "s:J.2", "big:O.2")
+        self.assertIn("«s» takes its plus by s:J.1, and no wire gets to the minus that goes with it, s:J.2: 6.0 A go back by other parts, by «w8», of 26 AWG", kit.said("needed_pin_free", "error"))
+        self.assertIn("s:J.2", kit.lit("needed_pin_free", "error"))
+
+    def test_the_servos_by_the_ground_of_the_signal(self):
+        """Nothing else joins them to the ground: 28 AWG for all that they take."""
+        def kit(gauge):
+            return Kit(b=battery(volts=(5, 6)), pc=board("pc", pin("K.1", "servo", "out", 3.3), pin("K.2", "ground", "passive", 0), links=(("ground", "J.2", "K.2"),)), h=part("hub", "distribution", [pin("P.1", "power", "power_in"), pin("P.2", "ground", "passive", 0), pin("Q.1", "power", "passive"), pin("Q.2", "ground", "passive", 0)],
+                       ("power", "P.1", "Q.1"), ("ground", "P.2", "Q.2"), amps=20), s=board("s", pin("J.3", "servo", "in", None, 5), kind="servo_bus", volts=(4, 7), amps=4)).net("v", "power", "b:X.1", "pc:J.1", "h:P.1").net("w", "power", "h:Q.1", "s:J.1").net(
+                       "g", "ground", "b:X.2", "pc:J.2").net("k", "ground", "pc:K.2", "h:P.2").net("m", "ground", "h:Q.2", "s:J.2").net("d", "servo", "pc:K.1", "s:J.3").wire("v", "b:X.1", "pc:J.1", 14).wire("v", "b:X.1", "h:P.1", 14).wire(
+                       "w", "h:Q.1", "s:J.1", 14).wire("g", "b:X.2", "pc:J.2", 14).wire("k", "pc:K.2", "h:P.2", gauge).wire("m", "h:Q.2", "s:J.2", 14).wire("d", "pc:K.1", "s:J.3", 28)
+        self.quiet(kit(14))
+        self.assertIn("«w4»", (bad := kit(28)).said("too_much_current", "error"))
+        self.assertIn("w4", bad.lit("too_much_current", "error"))
+
+    def test_a_part_with_two_grounds_that_it_does_not_join(self):
+        """What a driver takes from the battery comes back by the ground of that plug, and not by the one of its isolated logic."""
+        d = part("drv", "foc_driver", [pin("L.1", "ground", "power_in", 0), pin("L.2", "power", "power_in", 5), pin("P.1", "power", "power_in"), pin("P.2", "ground", "power_in", 0), pin("P.3", "ground", "passive", 0)], ("ground", "P.2", "P.3"), volts=(8, 30), amps=20)
+        d["connectors"][0]["family"] = d["connectors"][1]["family"] = "JST-PH"
+        kit = Kit(b=battery(volts=(11, 12)), r=regulator(efficiency=figure(0.9)), d=d).net("v", "power", "b:X.1", "r:I.1", "d:P.1").net("five", "power", "r:O.1", "d:L.2").net("g", "ground", "b:X.2", "r:I.2", "r:O.2", "d:P.2", "d:L.1")
+        for net, a, b, gauge in (("v", "b:X.1", "r:I.1", 20), ("v", "b:X.1", "d:P.1", 12), ("five", "r:O.1", "d:L.2", 24), ("g", "b:X.2", "d:P.2", 12), ("g", "b:X.2", "r:I.2", 20), ("g", "r:O.2", "d:L.1", 24)):
+            kit.wire(net, a, b, gauge)
+        self.quiet(kit)
+
+    def test_by_two_ways_it_is_not_known(self):
+        kit = self.kit()
+        kit.design["wires"] = [{**w, "id": f"x{i}"} for i, w in enumerate(self.without(kit, "b:X.2", "big:I.2").design["wires"])]
+        kit.wire("g", "pc:J.2", "big:I.2", 12)
+        self.quiet(kit)
 
 
 if __name__ == "__main__":
