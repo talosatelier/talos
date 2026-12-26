@@ -128,10 +128,11 @@ TALOS is a **beta**. Before you try it:
 - **Languages.** The app's interface is in English and Spanish: choose in *Settings → Appearance* (until you choose, it
   follows the system). The terminal, the receipts and the names in the files are in English only.
 - **Packages.** Linux x86_64 only; not signed and no automatic updates. Tested on Ubuntu 22.04 and 24.04 (official
-  images in virtual machines, with the Ubuntu Desktop packages and a virtual display, not a real desktop session) with
-  the `v0.1.0-beta` packages: the app opens, `talos setup` sets up CadQuery, and the agent's sandbox reaches
-  TALOS's own commands and that Python. Not tried with a real model on those machines. The `v0.2.0-beta` packages have not
-  been through that test yet.
+  images in virtual machines, with the Ubuntu Desktop packages and a virtual display: not a real desktop session, and no
+  graphics card): they install, the app opens, `talos setup` sets up its Python and Bambu Studio, the five checks run on
+  the example, the app makes a machining plan with its G-code, the example is exported as MJCF, and they uninstall. Agents
+  have not been tried on those machines with this version; with `v0.1.0-beta`, the agent's sandbox reached TALOS's own
+  commands and that Python there, without a real model.
 - **Simulations are demos.** Stress fields are shown to help you look, never as proof. The proof is the receipt.
 - **Machining plans have only been simulated.** The simulation sees the material, the tool and what holds the part, not
   forces: bending, vibration or a part that slips are not in it. Start slowly, over the block first, with a hand on the
@@ -196,6 +197,7 @@ needs Bambu Studio (AppImage).
 **`.deb`** (recommended on Ubuntu 24.04):
 
 ```sh
+sudo apt update                                           # with an old list of packages, the next line can fail
 sudo apt install ./TALOS-0.2.0-amd64.deb
 talos setup --bambu <path to Bambu_Studio….AppImage>    # its own Python and libraries (asks first); --bambu can wait
 talos doctor                                              # what is installed, what is missing

@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from .. import __version__
 from . import cutting
 from .model import Text, to_json
 from .post import tool_name
@@ -288,7 +289,7 @@ class _Page:
                  (self.w("time"), f"{duration(times['total'])} ({self.w('cut').lower()} {duration(times['cut'])})")]
         if p.get("cost"):
             facts.append((self.w("cost"), f"{self.n(p['cost']['total_eur'], 2)} €"))
-        facts.append((self.w("made"), f"{self.t(p.get('made_at', ''))[:16].replace('T', ' ')} UTC · TALOS {self.t(p['version'])}"))
+        facts.append((self.w("made"), f"{self.t(p.get('made_at', ''))[:16].replace('T', ' ')} UTC · TALOS {__version__}"))
         facts = "".join(f"<div><dt>{k}</dt><dd>{v}</dd></div>" for k, v in facts)
         out = (f"<header><p class=kind>{self.w('sheet')}</p><h1>{self.t(p['part']['name'])}</h1>"
                f"<p class=id>{self.t(p.get('id', ''))}</p></header>")

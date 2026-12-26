@@ -9,6 +9,7 @@ from html.parser import HTMLParser
 import numpy as np
 from manifold3d import Manifold
 
+from talos_trabajadores import __version__
 from talos_trabajadores.machining import cutting, pipeline, sheet as S
 from talos_trabajadores.machining.model import Features, Hole, Machine, Notice, Operation, PartRef, Request, Setup, Text, Tool, to_json
 
@@ -108,6 +109,12 @@ class Page(unittest.TestCase):
                                     "No está aquí.")}[lang]:
                     self.assertIn(word, r.text)
                 self.assertIn("servo_plate-al6061", r.text)
+
+    def test_it_says_which_talos_made_it_and_not_the_version_of_this_program(self):
+        for lang in ("en", "es"):
+            out = S.html({**plan(), "version": "9.9.9"}, lang)
+            self.assertIn(f"UTC · TALOS {__version__}<", out)
+            self.assertNotIn("9.9.9", out)
 
     def test_it_opens_nothing_from_outside(self):
         page = S.html(plan(), "es")
