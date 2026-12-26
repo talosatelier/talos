@@ -259,13 +259,18 @@ class Circuit:
             for p in n["pins"]:
                 if self.pin[p]["function"] == "power" and self.type[p] in ("power_out", "bidir") and self.node.of(p) != self.ground_at(p):
                     gives[self.node.of(n["id"])].append(p)
+        around = defaultdict(lambda: defaultdict(list))             # the same with every contact closed
         for n in self.whole.values():
             for p in n["pins"]:
                 if p not in self.goes_through and self.type[p] != "not_connected":
                     says[one.of(n["id"])][self.pin[p]["function"]].append(p)
+                    around[self.node.of(p)][self.pin[p]["function"]].append(p)
+        self.drawn = one                                            # what is one line past its plugs and its fuses, and not past a contact
         self.misread, self.written = {}, {i: n["function"] for i, n in self.whole.items()}
         for i, n in list(self.whole.items()):
             on, written, there = says[one.of(i)], n["function"], gives[self.node.of(i)]
+            if not on and written in CATEGORIES and not around[self.node.of(i)].keys() & set(CATEGORIES):
+                on = around[self.node.of(i)]                        # between two contacts, and none of what is past them is of a supply
             supplies = all(self.kind(p) == "battery" for p in on.get("ground", ()))     # only the minus of some batteries: no part has its ground here
             signals = {f: ps for f, ps in on.items() if f not in CATEGORIES}
             if on.get("power"):
