@@ -1,5 +1,5 @@
-"""The designs of the blind review of the rules, of 26-12-2026, in short: 33 right ones and 74 with one fault each, as somebody who knows electronics and had
-not seen the rules drew them. `blind_designs.txt` says how they are written, and `blind_parts.txt`, the parts that are not of the library."""
+"""The designs of the blind reviews of the rules, of 26-12-2026, in short, as somebody who knows electronics and had not seen the rules drew them. Those of the third one, 33 right and 74 with one fault each, in `blind_designs.txt`,
+which says how they are written; those of the fourth, in `blind_designs_4.txt`. The parts that are not of the library, in `blind_parts.txt` and `blind_parts_4.txt`."""
 import copy
 import functools
 import re
@@ -33,7 +33,7 @@ def _part(head, rows):
     for row in rows:
         first, *words = shlex.split(row)
         if first == "=":
-            links.append((tuple(w for w in words if "=" not in w), next((number(w[6:]) for w in words if w.startswith("level=")), None)))
+            links.append((tuple(w for w in words if "=" not in w), {k: number(x) if k == "level_v" else x for k, x in (w.replace("level=", "level_v=").split("=", 1) for w in words if "=" in w)}))
             continue
         name, function, kind_of_pin, *words = words
         level, most, amps = ([number(x) for x in words.pop(0).split("/")] + [None, None])[:3] if words and re.match(r"[-\d]", words[0]) else (None, None, None)
@@ -49,9 +49,9 @@ def _part(head, rows):
         first, *others = map(int, addresses.split(","))
         i2c = {"default_address": first, "addresses": others, "pullup_ohm": number(pull_up)}
     p = part(ident, kind, pins, *(x for x, _ in links), termination=more.get("termination"), i2c=i2c, **({"linear": True} if "linear" in rest else {}))
-    for link, (_, level) in zip(p["links"], links):
-        link["level_v"] = level
-    for field, x in (("supply_min_v", volts[0]), ("supply_max_v", volts[1]), ("supply_abs_max_v", more.get("abs")), ("max_a", more.get("max")), ("typical_a", more.get("typical")), ("efficiency", more.get("efficiency"))):
+    for link, (_, how) in zip(p["links"], links):                   # `level=5` and `position=NO`
+        link.update(how)
+    for field, x in (("supply_min_v", volts[0]), ("supply_max_v", volts[1]), ("supply_abs_max_v", more.get("abs")), ("max_a", more.get("max")), ("typical_a", more.get("typical")), ("efficiency", more.get("efficiency")), ("max_charge_a", more.get("charge"))):
         if said(x):
             p["electrical"][field] = said(x)
     for plugs, family in (x.split(":") for x in more.get("plugs", "").split(",") if x):
@@ -62,6 +62,8 @@ def _part(head, rows):
         p["electrical"]["max_a_at"] = [{"temp_c": number(t), "value": number(a), "source": "sheet"} for t, a in (x.split(":") for x in more["hot"].split(","))]
     if "cuts" in more:                                              # `cuts=yes` or `cuts=no`, as its sheet says
         p["electrical"].update(cuts_itself=more["cuts"] == "yes", cuts_itself_from={"origin": "source", "source": "sheet"})
+    if "own" in more:                                               # `own=SW1:J2.3+J2.4`
+        p["own_switches"] = [{"id": x.partition(":")[0], "pins": x.partition(":")[2].split("+")} for x in more["own"].split(",")]
     if "says" in more:
         p["conditions"] = [{"text": text(more["says"]), "source": "sheet"}]
     return p
@@ -70,9 +72,19 @@ def _part(head, rows):
 @functools.cache
 def parts():
     out = []
-    for x in lines("blind_parts.txt"):
+    for x in (*lines("blind_parts.txt"), *lines("blind_parts_4.txt")):
         out[-1][1].append(x) if x.startswith(" ") else out.append((x, []))
     return {(p := _part(*x))["id"]: p for x in out}
+
+
+def every(row, how):
+    """The row of a line with no voltage, with no wire, or with that of a supply or a ground written as one of control."""
+    head, _, there = row.partition(" |")
+    ident, function, *volts = head.split()
+    function = "control" if "control" in how and function in ("power", "ground") else function
+    if "no-wires" in how:
+        there = "".join(f" {p}" for p in dict.fromkeys(re.findall(r"[\w-]+:[\w+-]+\.\w+", there)))
+    return f"{' '.join([ident, function, *([] if 'no-volts' in how else volts)])} |{there}"
 
 
 class Written:
@@ -97,6 +109,8 @@ class Written:
                 for n, there in self.nets.items():
                     head, _, pins = there.partition(" |")
                     self.nets[n] = head + " |" + re.sub(r"[\w-]+:[\w+-]+\.\d+", lambda m: go.get(m[0], m[0]), pins)
+            elif row.startswith("all "):                            # `all no-volts no-wires control`: every line of it so
+                self.nets = {n: every(there, row.split()[1:]) for n, there in self.nets.items()}
             elif row.startswith("without "):
                 for x in row.split()[1:]:                           # `@bat` is the line, if there is a component called so too
                     del (self.parts if x in self.parts else self.nets)[x.lstrip("@")]
@@ -137,9 +151,9 @@ class Written:
 
 
 @functools.cache
-def designs():
+def designs(name="blind_designs.txt"):
     out, read = {}, []
-    for x in lines("blind_designs.txt"):
+    for x in lines(name):
         read.append((x, [])) if x.startswith("== ") else read[-1][1].append(x)
     for x in read:
         d = Written(*x, out)

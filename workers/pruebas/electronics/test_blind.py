@@ -75,6 +75,43 @@ class TheDesigns(Blind):
         self.assertGreater(done, 65)
 
 
+class TheFourthReview(Blind):
+    """The 250 designs of the fourth review, sealed by who drew them before looking at what the rules said, and the doors that were tried after: without the ones that were only another name for each thing."""
+    @classmethod
+    def setUpClass(cls):
+        every = blind.designs("blind_designs_4.txt").values()
+        cls.right, cls.wrong, cls.doors = ([d for d in every if d.id[0] == x] for x in "bmp")
+
+    def told(self, d):
+        kit = d.kit()
+        self.same(kit, d.says)
+        for mark, x in d.says:
+            if mark == "?":
+                self.assertTrue(any(set(x.split()) <= lit(f) for f in kit.findings if f["code"] == "not_checkable"), [f["text"]["en"] for f in kit.findings])
+
+    def test_they_are_all_there(self):
+        self.assertEqual((len(self.right), len(self.wrong), len(self.doors)), (43, 138, 19))
+
+    def test_the_right_ones_are_told_nothing(self):
+        """But one, of which the plugs of a board that does not say how much they give between them all are asked for more than the 3 A of one."""
+        for d in self.right:
+            with self.subTest(d.id, what=d.title):
+                self.assertEqual(bool(d.says), d.id == "b08")
+                self.told(d)
+
+    def test_each_wrong_one_is_told_of_its_fault(self):
+        for d in self.wrong:
+            with self.subTest(d.id, what=d.title):
+                self.assertTrue(d.says)
+                self.told(d)
+
+    def test_the_doors(self):
+        for d in self.doors:
+            with self.subTest(d.id, what=d.title):
+                self.assertEqual(not d.says, d.id in ("p8", "p18", "p21", "p23"))
+                self.told(d)
+
+
 class OneThingAtATime(Blind):
     """In the right ones. What is alike in two designs, such as the lead of a joint, is done once."""
     def setUp(self):
@@ -232,7 +269,7 @@ class OneThingAtATime(Blind):
 
     def test_each_one_with_another_battery(self):
         """What takes less than the new one gives, or needs more, is told so, and what it is good for is not. How much each one takes is read here from its sheet."""
-        batteries = [p for p in ({**library.parts(), **blind.parts()}).values() if p["kind"] == "battery" and p["electrical"]["supply_max_v"]["value"] is not None]
+        batteries = [p for p in ({**library.parts(), **blind.parts()}).values() if p["kind"] == "battery" and p["electrical"]["supply_max_v"]["value"] is not None and sorted(x["function"] for x in p["pins"]) == ["ground", "power"]]
         told = right = 0
         for d in self.right:
             cells = [c for c in d.kit().design["components"] if self.part(d.kit(), c["id"])["kind"] == "battery"]
