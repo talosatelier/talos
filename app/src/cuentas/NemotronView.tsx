@@ -93,7 +93,7 @@ export function NemotronView({ bridge, ollama, backTo, onBack, onAdd }: {
                     {m.tried && <> <span className="insignia insignia--bien">{t('nemotron.tried.badge')}</span></>}
                     {inOllama(m, ollama) && <> <span className="insignia insignia--bien" data-nemotron-in-ollama>{t('nemotron.inOllama')}</span></>}
                   </td>
-                  <td><span className="nemotron-figure">{sizeText(m.download.gb)}</span><div className="sec">{m.download.format}</div>{m.vllm?.smaller && <div className="sec" data-nemotron-smaller>{t('nemotron.alsoSmaller', { format: m.vllm.smaller.format, size: sizeText(m.vllm.smaller.gb) })}</div>}</td>
+                  <td><span className="nemotron-figure">{sizeText(m.download.gb)}</span><div className="sec">{m.download.format}</div>{m.vllm?.smaller && <div className="sec" data-nemotron-smaller>{t('nemotron.alsoSmaller', { format: m.vllm.smaller.format, size: sizeText(m.vllm.smaller.gb).replace(' ', '\u00a0') })}</div>}</td>
                   <td className={lines ? undefined : 'sec'}>{lines ? lines.map((l, i) => <div key={i}>{l.text} <span className="sec">{l.format}</span></div>) : t('nemotron.memory.notStated')}</td>
                   <td className="nemotron-figure">{miles(m.context.tokens)}</td>
                   <td className={m.images.value === null ? 'sec' : undefined}>{imagesText(m)}</td>
