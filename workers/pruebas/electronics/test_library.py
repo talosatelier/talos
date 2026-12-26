@@ -8,21 +8,91 @@ from talos_trabajadores.electronics import library
 from talos_trabajadores.electronics.library.boards import BOARDS
 
 
-# What its maker warns of, word for word: before it is joined, or it breaks.
+# What its maker warns of before it is joined, or it breaks: its words, and whole sentences of ours, which are the ones that are read, in the two languages.
 WARNED = {
-    "xl330-m288-t": ("Do not connect or disconnect DYNAMIXEL cables while power is being supplied", "Check input polarity before installing or energizing wiring or cables"),
-    "openrb-150": ("Do not connect or disconnect DYNAMIXEL cables while power is being supplied", "Incorrect polarity can permanently damage the microcontroller",
-                   "Do not charge the battery when connected to the controller", "Resetting the microcontroller will also reset the power of any connected DYNAMIXELs"),
-    "moteus-c1": ("It is important to never hot plug an XT30 connector", "Polarity should be triple checked before applying power",
-                  "The voltage can increase without bound", "It is recommended to use T-spliced power"),
-    "mjpower-ss": ("Do not connect or disconnect while the connector and wiring are energized",),
-    "tattu-funfly-6s-1300": ("Never charge Batteries inside of the model", "Never allow the temperature of Batteries to exceed 140° F during discharge", "Always disconnect Batteries when not in use"),
-    "raspberry-pi-5": ("check the orientation and alignment of the GPIO header before applying power", "leaving it vulnerable to damage in the event of a power surge"),
-    "raspberry-pi-zero-2-w": ("check the orientation and alignment of the GPIO header before applying power",),
-    "adafruit-4754-bno085": ("leave it be or risk damaging your sensor",),
-    "pololu-4091-d36v50f5": ("be careful to avoid installing header pins in a way that shorts EN to PG", "this product can get hot enough to burn you"),
-    "schneider-xb5as8442": ("10 A cartridge fuse type gG",),
+    "xl330-m288-t": (
+        ("Do not connect or disconnect DYNAMIXEL cables while power is being supplied",
+         "Turn the power off before plugging a servo in or out.", "Corta la corriente antes de enchufar o desenchufar un servo."),
+        ("Check input polarity before installing or energizing wiring or cables",
+         "Check which is the plus and which is the minus before giving it power.", "Comprueba cuál es el positivo y cuál el negativo antes de darle corriente.")),
+    "openrb-150": (
+        ("Do not connect or disconnect DYNAMIXEL cables while power is being supplied",
+         "Turn the power off before plugging a servo in or out.", "Corta la corriente antes de enchufar o desenchufar un servo."),
+        ("Incorrect polarity can permanently damage the microcontroller",
+         "Check which is the plus and which is the minus before giving it power: backwards, it breaks.", "Comprueba cuál es el positivo y cuál el negativo antes de darle corriente: al revés se estropea."),
+        ("Make sure to set the Jumper correctly depending on the power source",
+         "On «VIN(DXL)» it is fed from the green terminal or the XT60; on «+5V», from the USB or its VIN pin.",
+         "En «VIN(DXL)» come de la clema verde o del XT60; en «+5V», del USB o de su patilla VIN."),
+        ("Do not charge the battery when connected to the controller", "Take the battery off the board to charge it.", "Quita la batería de la placa para cargarla."),
+        ("Resetting the microcontroller will also reset the power of any connected DYNAMIXELs",
+         "When it is reset, the servos lose their power: what they hold up falls.", "Al reiniciarla, los servos se quedan sin corriente: lo que sujetan se cae."),
+        ("only reset the microcontroller when the acutators are in a safe postion",
+         "Reset it only with the servos where nothing falls and nobody gets hurt.", "Reiníciala solo con los servos en una postura en la que nada se caiga ni haga daño.")),
+    "moteus-c1": (
+        ("It is important to never hot plug an XT30 connector",
+         "Turn the power off before joining or taking apart its power plug (XT30).", "Corta la corriente antes de unir o separar su enchufe de potencia (XT30)."),
+        ("the system should be powered off until the connectors can be replaced",
+         "If its power plug sparks, turn everything off, and do not turn it on again until you have changed the plugs and what made it spark.",
+         "Si su enchufe de potencia echa chispas, apágalo todo, y no lo enciendas hasta haber cambiado los enchufes y arreglado lo que las causó."),
+        ("Polarity should be triple checked before applying power",
+         "Check them with a multimeter before joining the battery: backwards, nothing protects it.", "Compruébalos con un polímetro antes de unir la batería: al revés, nada la protege."),
+        ("The voltage can increase without bound",
+         "Limit how hard it brakes, and charge the battery up to 75 or 80 %, no more, so that it can take that current.",
+         "Limita lo fuerte que frena, y carga la batería hasta el 75 u 80 %, no más, para que pueda tragarse esa corriente."),
+        ("It is recommended to set this to no less than 5V above the maximum expected supply voltage",
+         "Never set `servo.max_voltage` over 51 V, which is what breaks the board: it comes at 54.", "No pongas nunca `servo.max_voltage` por encima de 51 V, que es lo que rompe la placa: viene a 54."),
+        ("it is recommended not to exceed 8S (33.6V peak)",
+         "If it brakes hard and there is not always a battery joined to it that can take charge, do not go over 8 cells in series, 33.6 V.",
+         "Si frena fuerte y no hay siempre unida una batería que pueda cargarse, no pases de 8 celdas en serie, 33,6 V."),
+        ("It is recommended to use T-spliced power",
+         "With more than three in a row, share the power out in branches and do not take it from one to the next, and twist the CAN wires.",
+         "Con más de tres seguidas, reparte la potencia en ramales en vez de pasarla de una a otra, y trenza los hilos del CAN.")),
+    "mjpower-ss": (
+        ("Do not connect or disconnect while the connector and wiring are energized",
+         "Turn it off before joining or taking apart what goes on its six outputs (XT30).", "Apágala antes de unir o separar lo que va en sus seis salidas (XT30)."),),
+    "tattu-funfly-6s-1300": (
+        ("Never charge Batteries inside of the model", "Take it out of the robot to charge it, at 1.3 A at most,", "Sácala del robot para cargarla, a 1,3 A como mucho,"),
+        ("Don’t charge without monitoring", "Do not leave it alone while it charges.", "No la dejes sola mientras se carga."),
+        ("Never allow the temperature of Batteries to exceed 140° F during discharge", "Do not let it go over 60 °C while it works.", "Que no pase de 60 °C mientras trabaja."),
+        ("Always disconnect Batteries when not in use and store Batteries in a non-conductive and fireproof container",
+         "Take it off the robot when it is not in use, and keep it in a box that does not burn and does not conduct.", "Desenchúfala del robot cuando no se use, y guárdala en una caja que no arda ni conduzca.")),
+    "raspberry-pi-5": (
+        ("check the orientation and alignment of the GPIO header before applying power",
+         "Check that what goes on its 40 pins is not turned round or one pin off before giving it power", "Comprueba que lo que va en sus 40 patillas no está girado ni corrido una patilla antes de darle corriente"),
+        ("leaving it vulnerable to damage in the event of a power surge",
+         "Do not let a USB hub with its own supply feed it by the USB", "Que un hub USB con su propia fuente no la alimente por el USB"),
+        ("Output drive strength of 2mA, 4mA, 8mA or 12mA",
+         "Count on 4 mA from each GPIO, which is how its chip starts. Its program can raise it to 12 mA, and no more.", "Cuenta con 4 mA de cada GPIO, que es como arranca su chip. Su programa lo puede subir a 12 mA, y no más."),
+        ("all GPIO pins combined can supply a maximum total current of 50 mA", "All its GPIO together give 50 mA at most.", "Todas sus GPIO juntas dan 50 mA como mucho.")),
+    "raspberry-pi-zero-2-w": (
+        ("check the orientation and alignment of the GPIO header before applying power",
+         "Check that what goes on its 40 pins is not turned round or one pin off before giving it power", "Comprueba que lo que va en sus 40 patillas no está girado ni corrido una patilla antes de darle corriente"),),
+    "adafruit-4754-bno085": (("leave it be or risk damaging your sensor", "Leave its BT pin alone:", "No toques su patilla BT:"),),
+    "pololu-4091-d36v50f5": (
+        ("be careful to avoid installing header pins in a way that shorts EN to PG",
+         "EN is at the voltage that gets in: do not let a pin or a drop of solder join them.", "EN está al voltaje de entrada: que no las una un pin ni una gota de estaño."),
+        ("this product can get hot enough to burn you", "Working, it can burn you if you touch it.", "Funcionando, puede quemarte si lo tocas.")),
+    "schneider-xb5as8442": (("10 A cartridge fuse type gG", "Its maker asks for a fuse of 10 A, of the gG kind, before it", "Su fabricante pide un fusible de 10 A, del tipo gG, antes de ella"),),
 }
+AMOUNT = re.compile(r"(\d+(?:[.,]\d+)?)\s?(kΩ|µF|mA|mm|°C|%|Hz|kHz|V|A|W)(?![A-Za-z(])")
+
+
+def amounts(text: str) -> list[tuple[float, str]]:
+    return sorted((float(n.replace(",", ".")), unit) for n, unit in AMOUNT.findall(text))
+
+
+def in_two(x, at=""):
+    """Everything of a part that is said in the two languages, with where it is."""
+    if isinstance(x, dict):
+        if set(x) == {"en", "es"}:
+            yield at, x
+        for k, v in x.items():
+            yield from in_two(v, f"{at}.{x.get('id', '')}.{k}")
+    elif isinstance(x, list):
+        for i, v in enumerate(x):
+            yield from in_two(v, f"{at}[{i}]")
+
+
 PINS = {ident: {q["id"]: q for q in [*p["pins"], *(q for d in p["devices"] for q in d["pins"])]} for ident, p in library.parts().items()}
 
 
@@ -154,11 +224,37 @@ class Library(unittest.TestCase):
                 with self.subTest(ident, pin=p["id"]):
                     f = p["figures_from"]
                     self.assertEqual((p["source"], f["max_v"]["source"], f["alternates"]["source"]), ("pcb", "mcu", "mcu_pins"))
-                    self.assertRegex(f["max_v"]["at"], r"^p\. \d+, table 12; p\. 84, table 17$")
+                    self.assertRegex(f["max_v"]["at"], r"^p\. \d+, table 12(, note 5)?; p\. 84, table 17(, note 3)?$")
                                                                     # those of 3.6 V too: with the board off they take less
-                    self.assertIn({5: "3.6 V", 3.6: "0.3 V"}[p["max_v"]], f["max_v"]["condition"]["en"])
+                    pulled = p["name"] in ("PA13", "PA14", "PA15")
+                    self.assertIn("with the board off. Once its program takes the resistor off, with the board on, 5 V" if pulled else {5: "3.6 V", 3.6: "0.3 V"}[p["max_v"]], f["max_v"]["condition"]["en"])
                     self.assertEqual(p["abs_max_v"], 5.5 if p["name"] in ("PB4", "PB6") else 7.3 if p["max_v"] == 5 else 4)
-                    self.assertEqual((f["abs_max_v"]["source"], f["abs_max_v"]["at"]), ("mcu", "p. 82, table 14"))
+                    self.assertEqual(f["abs_max_v"]["source"], "mcu")
+                    self.assertRegex(f["abs_max_v"]["at"], r"^p\. 82, table 14")
+                    if pulled:                                      # these start with the resistor inside the chip on (table 12, note 5): until its program takes it off, they take less
+                        self.assertEqual((p["max_v"], p["abs_max_v"]), (3.6, 4))
+
+    def test_the_ways_of_a_plug_that_go_to_the_chip_take_what_the_chip_takes(self):
+        part = library.parts()["moteus-c1"]
+        for way, chip in (("AUX1.2", ("PA15",)), ("AUX1.3", ("PB3", "PB9")), ("AUX2.3", ("PF1",)), ("AUX2.4", ("PF0", "PA10")), ("AUX2.5", ("PC4", "PA11")), ("AUX2.6", ("PB7",))):
+            line = next(k["pins"] for k in part["links"] if way in k["pins"])
+            with self.subTest(way):
+                self.assertEqual(line, [way, *(f"U3.{c}" for c in chip)])
+                q = PINS["moteus-c1"][way]
+                self.assertEqual((q["max_v"], q["abs_max_v"]), tuple(min(PINS["moteus-c1"][i][k] for i in line[1:]) for k in ("max_v", "abs_max_v")))
+                for language in ("en", "es"):
+                    self.assertIn({"en": "ith the board off", "es": "pagada"}[language], q["figures_from"]["abs_max_v"]["condition"][language])
+
+    def test_every_pin_of_the_chip_of_the_openrb_breaks_over_3_3_and_with_the_board_off_far_before(self):
+        """Its manual, 3.3 V; and the sheet of the chip, 0.6 V over its supply (p. 907, table 37-2): with no supply, 0.6."""
+        ones = {i: q for i, q in PINS["openrb-150"].items() if q.get("abs_max_v") is not None}
+        self.assertEqual(len(ones), 51)
+        for i, q in ones.items():
+            with self.subTest(pin=i):
+                self.assertEqual((q["max_v"], q["abs_max_v"]), (2.7 if i in ("J6.1", "U1.PA03") else 3.3, 3.3))
+                when = q["figures_from"]["abs_max_v"]["condition"]
+                self.assertIn("With the board on. With the board off, 0.6 V", when["en"])
+                self.assertIn("Con la placa encendida. Apagada, 0,6 V", when["es"])
 
     def test_what_is_only_for_a_moment_is_not_what_it_gives_without_stopping(self):
         parts = library.parts()
@@ -172,9 +268,18 @@ class Library(unittest.TestCase):
     def test_what_breaks_it_when_it_is_joined_is_said_in_the_words_of_its_maker(self):
         for ident, warnings in WARNED.items():
             said = library.parts()[ident].get("conditions", ())
-            for words in warnings:
+            for words, *ours in warnings:
                 with self.subTest(ident, words=words):
-                    self.assertTrue([c for c in said if f"«{words}" in c.get("at", "")])
+                    text = [c["text"] for c in said if words in re.sub(r"^[^«]*", "", c.get("at", ""))]
+                    self.assertTrue(text)
+                    for language, sentence in zip(("en", "es"), ours):
+                        self.assertIn(sentence, [t[language] for t in text][0] if len(text) == 1 else " ".join(t[language] for t in text))
+
+    def test_an_amount_is_the_same_in_the_two_languages(self):
+        for ident, part in library.parts().items():
+            for at, text in in_two(part):
+                with self.subTest(ident, at=at):
+                    self.assertEqual(amounts(text["en"]), amounts(text["es"]))
 
     def test_what_may_be_put_on_it_is_not_what_breaks_it(self):
         """51 V break a moteus-c1: its maker asks for no more than 12 cells, 50.4 V."""
@@ -183,13 +288,19 @@ class Library(unittest.TestCase):
         for ident, pin, most, breaks in (("moteus-c1", "J1.1", 50.4, 51), ("moteus-c1", "VP1.1", 50.4, 51), ("openrb-150", "J6.1", 2.7, 3.3), ("openrb-150", "U1.PA03", 2.7, 3.3), ("openrb-150", "J6.2", 3.3, 3.3)):
             with self.subTest(ident, pin=pin):
                 self.assertEqual((PINS[ident][pin]["max_v"], PINS[ident][pin]["abs_max_v"]), (most, breaks))
+        room = figures["supply_abs_max_v"]["value"] - 5             # its maker asks for 5 V over the supply, and that is all there is
+        for language, words in (("en", f"that only fits up to {room:g} V of supply; with more, leave it at 51"), ("es", f"eso solo cabe hasta {room:g} V de alimentación; con más, déjalo en 51")):
+            self.assertTrue([c for c in library.parts()["moteus-c1"]["conditions"] if words in c["text"][language]], words)
         self.assertIsNone(PINS["openrb-150"]["J6.1"]["level_v"])        # it gives nothing: it is what the others are measured against
 
     def test_what_a_fuse_lets_through_when_it_is_hot_is_that_of_its_sheet(self):
         """Littelfuse 287, page 3, «Max. allowed current load (A) at ambient temperature»."""
         for ident, amps in (("fuse-ato-30a", (30, 29, 27, 23, 21, 18, 15)), ("fuse-ato-5a", (5, 5, 5, 4, 4, 3, 3))):
             with self.subTest(ident):
-                self.assertEqual([(f["temp_c"], f["value"]) for f in library.parts()[ident]["electrical"]["max_a_at"]], list(zip((-40, 0, 20, 65, 85, 110, 125), amps)))
+                own = library.parts()[ident]["electrical"]
+                self.assertEqual([(f["temp_c"], f["value"]) for f in own["max_a_at"]], list(zip((-40, 0, 20, 65, 85, 110, 125), amps)))
+                self.assertIn("and on its wire and its terminals", own["max_a"]["condition"]["en"])
+                self.assertIn("y de su hilo y sus bornes", own["max_a"]["condition"]["es"])
 
     def test_what_a_plug_takes_goes_with_its_wire(self):
         for ident, pins, words in (("moteus-c1", ("J1.1",), "16 AWG"), ("mjpower-ss", tuple(f"P{i}.1" for i in range(1, 7)), "with 20 AWG, 10 A")):
@@ -203,8 +314,21 @@ class Library(unittest.TestCase):
         """In the KiCad file, J2.4 is on the battery through R8, of 3.3 kΩ; the way back goes to the ground by R6 and R7, 639 kΩ."""
         swp = PINS["mjpower-ss"]["J2.4"]
         self.assertIsNone(swp["level_v"])                           # it is that of the battery: there is no one figure
-        for text in (swp["condition"]["en"], " ".join(c["text"]["en"] for c in library.parts()["mjpower-ss"]["conditions"])):
-            self.assertIn("voltage of the battery", text)
+        for language, words, touches in (("en", "at the voltage of the battery, through 3.3 kΩ", "touches the minus, 7.6 mA go by with a battery at 25.2 V"),
+                                         ("es", "voltaje de la batería, a través de 3,3 kΩ", "toca el negativo, pasan 7,6 mA con una batería a 25,2 V")):
+            whole = " ".join(c["text"][language] for c in library.parts()["mjpower-ss"]["conditions"])
+            self.assertIn(words, swp["condition"][language])
+            self.assertIn(words, whole)
+            self.assertIn(touches, whole)
+        self.assertAlmostEqual(25.2 / 3300 * 1000, 7.6, delta=0.05)
+
+    def test_what_a_regulator_gives_goes_with_what_gets_in_and_with_the_air(self):
+        when = library.parts()["pololu-4091-d36v50f5"]["electrical"]["max_a"]["condition"]
+        for language, words in (("en", ("some 3.5 A with 50 V and 7 A with 25 V", "at room temperature, in still air and with no heat sink")),
+                                ("es", ("unos 3,5 A con 50 V y 7 A con 25 V", "a temperatura ambiente, con el aire quieto y sin disipador"))):
+            for w in words:
+                with self.subTest(language, words=w):
+                    self.assertIn(w, when[language])
 
     def test_none_of_the_three_supplies_of_the_openrb_is_the_one_it_needs(self):
         """«OpenRB-150 can be powered with three sources»: with USB alone it works."""
@@ -216,8 +340,6 @@ class Library(unittest.TestCase):
             for words in ("no sheet of the plug marks it", "a few milliamperes"):
                 with self.subTest(part["id"], words=words):
                     self.assertNotIn(words, said)
-        chip = [c for c in library.parts()["raspberry-pi-5"]["conditions"] if c["source"] == "rp1"]
-        self.assertTrue(any("12 mA" in c["text"]["en"] for c in chip))
         self.assertEqual({q["source"] for i, q in PINS["can-terminator-ph3"].items() if i != "P1.3"}, {"pcb"})     # that text does not say which contacts
 
     def test_no_figure_is_taken_from_a_shop(self):

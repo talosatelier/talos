@@ -66,14 +66,28 @@ ASLEEP = ("With the board on. With the board off, 0.3 V.", "Con la placa encendi
 BREAKS = {3.6: (4, None), 5: (7.3, ("With the board on and the resistors inside the chip off: 4 V over its 3.3. With the board off, 4 V.",
                                     "Con la placa encendida y sin las resistencias internas del chip: 4 V por encima de sus 3,3. Apagada, 4 V."))}
 FT_C, FT_C_BREAKS = ("PB4", "PB6"), 5.5
+# These start with a resistor inside the chip on (table 12, note 5), and with it on they take less (table 14, note 4; table 17, note 3).
+STARTS_PULLED = ("PA13", "PA14", "PA15")
+PULLED = {"max_v": (3.6, "table 12, note 5; p. 84, table 17, note 3", (
+              "As the chip starts, with a resistor inside it on; and with the board off. Once its program takes the resistor off, with the board on, 5 V.",
+              "Tal como arranca el chip, con una resistencia interna puesta; y con la placa apagada. Cuando su programa quita la resistencia, con la placa encendida, 5 V.")),
+          "abs_max_v": (4, "p. 82, table 14, note 4", (
+              "As the chip starts, with a resistor inside it on; and with the board off. Once its program takes the resistor off, with the board on, 7.3 V.",
+              "Tal como arranca el chip, con una resistencia interna puesta; y con la placa apagada. Cuando su programa quita la resistencia, con la placa encendida, 7,3 V."))}
 WAITS = ("It is for a moment: its maker does not say how long, nor how much it gives without stopping.", "Es de un momento: su fabricante no dice cuánto, ni cuánto da sin parar.")
 PHASE = {"type": "out", "peak_a": 20, "figures_from": {
     "max_a": of(None, None, "Only the peak is published", origin="not_published"), "peak_a": of("hardware", "Electrical Limits, Peak Output", condition=WAITS)}}
 
 
-def aux(*others):
-    return {"type": "bidir", "max_v": 5, "alternates": list(others),
-            "figures_from": {"max_v": of("encoders", C1_PINS + ", column 5VT", condition=AWAKE), "alternates": of("encoders", C1_PINS)}}
+def aux(*others, pulled=False):
+    """A way of AUX1 or AUX2, that goes straight to the chip. `pulled`: to one of `STARTS_PULLED`; mjbots has it as fit for 5 V, and the sheet of the chip only once its program has started."""
+    if pulled:
+        most, breaks = (PULLED[k] for k in ("max_v", "abs_max_v"))
+        volts, came = (most[0], breaks[0]), (of("mcu", f"p. 72, {most[1]}", "mjbots marks it as fit for 5 V (`encoders`, column 5VT)", most[2]), of("mcu", breaks[1], condition=breaks[2]))
+    else:
+        volts, came = (5, BREAKS[5][0]), (of("encoders", C1_PINS + ", column 5VT", condition=AWAKE), of("mcu", "p. 82, table 14", condition=BREAKS[5][1]))
+    return {"type": "bidir", "max_v": volts[0], "abs_max_v": volts[1], "alternates": list(others),
+            "figures_from": {"max_v": came[0], "abs_max_v": came[1], "alternates": of("encoders", C1_PINS)}}
 
 
 TWELVE, CELLS = "Electrical Limits, Abs Max Voltage, «<= 12S»", "Twelve cells of 4.2 V, as its «Electrical Setup» counts them (10S, 42 V; 8S, 33.6 V)"
@@ -111,7 +125,7 @@ _C1_LINES = {
     "/H Bridge A/OUTX": {"id": "PHASE_A", "function": "phase", "name": "A", "pin": PHASE},
     "/H Bridge B/OUTX": {"id": "PHASE_B", "function": "phase", "name": "B", "pin": PHASE},
     "/H Bridge C/OUTX": {"id": "PHASE_C", "function": "phase", "name": "C", "pin": PHASE},
-    "/aux1/AUX1P_D": {"id": "AUX1_D", "function": "gpio", "level_v": 3.3, "name": "D", "pin": aux("I2C SCL", "UART RX", "QUAD/PWM 2.1")},
+    "/aux1/AUX1P_D": {"id": "AUX1_D", "function": "gpio", "level_v": 3.3, "name": "D", "pin": aux("I2C SCL", "UART RX", "QUAD/PWM 2.1", pulled=True)},
     "/aux1/AUX1P_E": {"id": "AUX1_E", "function": "gpio", "level_v": 3.3, "name": "E", "pin": aux("I2C SDA", "UART TX", "QUAD/PWM 2.2")},
     "/aux2/AUX2P_A": {"id": "AUX2_A", "function": "gpio", "level_v": 3.3, "name": "A", "pin": aux("SPI CLK", "ADC")},
     "/aux2/AUX2P_B": {"id": "AUX2_B", "function": "gpio", "level_v": 3.3, "name": "B", "pin": aux("SPI MISO", "ADC", "I2C SDA", "UART RX")},
@@ -139,14 +153,24 @@ BOARDS = {
             such("Turn the power off before joining or taking apart its power plug (XT30). If it sparks, it was joined in the wrong order.",
                  "Corta la corriente antes de unir o separar su enchufe de potencia (XT30). Si salta una chispa, se ha unido en mal orden.",
                  "setup", "Power, Hot plugging: «It is important to never hot plug an XT30 connector»"),
+            such("If its power plug sparks, turn everything off, and do not turn it on again until you have changed the plugs and what made it spark.",
+                 "Si su enchufe de potencia echa chispas, apágalo todo, y no lo enciendas hasta haber cambiado los enchufes y arreglado lo que las causó.",
+                 "setup", "Power Connectorization: «the system should be powered off until the connectors can be replaced and mitigations made for what led to that event»"),
             such("The plus and the minus of its power plug are marked on it with «+» and «−». Check them with a multimeter before joining the battery: backwards, nothing protects it.",
                  "El positivo y el negativo de su enchufe de potencia van marcados en él con «+» y «−». Compruébalos con un polímetro antes de unir la batería: al revés, nada la protege.",
                  "setup", "Power: «Polarity should be triple checked before applying power, or irreversible damage may result»"),
-            such("When it brakes, the motor gives current back and the voltage goes up: it can break this board and what else is on its line. Lower `servo.max_voltage`, to no less than 5 V over your supply, "
-                 "limit how hard it brakes, and charge the battery up to 75 or 80 %, no more, so that it can take that current.",
-                 "Al frenar, el motor devuelve corriente y el voltaje sube: puede romper esta placa y lo demás que haya en su línea. Baja `servo.max_voltage`, a no menos de 5 V por encima de tu alimentación, "
-                 "limita lo fuerte que frena, y carga la batería hasta el 75 u 80 %, no más, para que pueda tragarse esa corriente.",
+            such("When it brakes, the motor gives current back and the voltage goes up: it can break this board and what else is on its line. "
+                 "Limit how hard it brakes, and charge the battery up to 75 or 80 %, no more, so that it can take that current.",
+                 "Al frenar, el motor devuelve corriente y el voltaje sube: puede romper esta placa y lo demás que haya en su línea. "
+                 "Limita lo fuerte que frena, y carga la batería hasta el 75 u 80 %, no más, para que pueda tragarse esa corriente.",
                  "setup", "Regenerative braking safety: «The voltage can increase without bound»"),
+            such("Never set `servo.max_voltage` over 51 V, which is what breaks the board: it comes at 54. Its maker asks for 5 V or more over your supply, and that only fits up to 46 V of supply; with more, leave it at 51.",
+                 "No pongas nunca `servo.max_voltage` por encima de 51 V, que es lo que rompe la placa: viene a 54. Su fabricante pide 5 V o más por encima de tu alimentación, y eso solo cabe "
+                 "hasta 46 V de alimentación; con más, déjalo en 51.",
+                 "setup", "Hardware design considerations: «It is recommended to set this to no less than 5V above the maximum expected supply voltage»"),
+            such("If it brakes hard and there is not always a battery joined to it that can take charge, do not go over 8 cells in series, 33.6 V.",
+                 "Si frena fuerte y no hay siempre unida una batería que pueda cargarse, no pases de 8 celdas en serie, 33,6 V.",
+                 "setup", "Hardware design considerations: «it is recommended not to exceed 8S (33.6V peak)»"),
             such("With more than three in a row, share the power out in branches and do not take it from one to the next, and twist the CAN wires.",
                  "Con más de tres seguidas, reparte la potencia en ramales en vez de pasarla de una a otra, y trenza los hilos del CAN.",
                  "setup", "Long daisy chains: «It is recommended to use T-spliced power instead of using the daisy chained power connectors»"),
@@ -256,10 +280,10 @@ BOARDS = {
         "summary_from": [{"source": "readme", "at": "introduction; Specifications"}, {"source": "reference", "at": "C, Onboard Switch"}],
         "conditions": [
             such("Turn it off before joining or taking apart what goes on its six outputs (XT30).", "Apágala antes de unir o separar lo que va en sus seis salidas (XT30).", "xt30", f"p. 3, Precautions: {WIRED}"),
-            such("The two wires of its external switch, and those of an emergency stop on them, are at the voltage of the battery, through 3.3 kΩ, though little current goes by them: under 0.1 mA. "
-                 "Do not join them to a pin of a computer.",
-                 "Los dos hilos de su interruptor de fuera, y los de una seta de emergencia puesta en ellos, están al voltaje de la batería, a través de 3,3 kΩ, aunque pasa poca corriente: menos de 0,1 mA. "
-                 "No los unas a una patilla de un ordenador.", "pcb", "J2, pads 3 and 4; R8, R6 and R7"),
+            such("The two wires of its external switch, and those of an emergency stop on them, are at the voltage of the battery, through 3.3 kΩ, though little current goes by them with the switch closed: under 0.1 mA. "
+                 "If the one of J2.4 touches the minus, 7.6 mA go by with a battery at 25.2 V. Do not join them to a pin of a computer.",
+                 "Los dos hilos de su interruptor de fuera, y los de una seta de emergencia puesta en ellos, están al voltaje de la batería, a través de 3,3 kΩ, aunque con el interruptor cerrado pasa poca corriente: menos de 0,1 mA. "
+                 "Si el de J2.4 toca el negativo, pasan 7,6 mA con una batería a 25,2 V. No los unas a una patilla de un ordenador.", "pcb", "J2, pads 3 and 4; R8, R6 and R7"),
             such("The capacitors of what is joined to its six outputs may add up to 4000 µF, and no more.",
                  "Los condensadores de lo que se une a sus seis salidas pueden sumar 4000 µF, y no más.",
                  "readme", "Specifications, Max load capacitance")],

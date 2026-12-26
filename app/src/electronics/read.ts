@@ -69,11 +69,22 @@ const figure: Read<Figure> = obj<Figure>({ value: maybe(num()), ...from } as Fie
 /** Where something comes from, without its value. */
 const stated: Read<Omit<Figure, 'value'>> = obj<Omit<Figure, 'value'>>(from as Fields<Omit<Figure, 'value'>>)
 const ofPin = missing(stated)
-const pin: Read<Pin> = obj<Pin>({
+const fieldsOfPin: Read<Pin> = obj<Pin>({
   id: matching(PIN), name, function: fn, type: oneOf(['in', 'out', 'bidir', 'open_drain', 'passive', 'power_in', 'power_out', 'not_connected']), alternates: list(name, 200),
-  level_v: maybe(num()), max_v: maybe(num()), abs_max_v: missing(maybe(num())), max_a: maybe(num()), role: maybe(str(40)), peak_a: missing(maybe(num())), needed: bool, origin: oneOf(ORIGINS), source: missing(name), at: missing(name), condition: missing(text),
+  level_v: maybe(num()), max_v: maybe(num()), abs_max_v: missing(maybe(num(-1000, 1000))), max_a: maybe(num()), role: maybe(str(40)), peak_a: missing(maybe(num())), needed: bool, origin: oneOf(ORIGINS), source: missing(name), at: missing(name), condition: missing(text),
   figures_from: missing(obj<NonNullable<Pin['figures_from']>>({ level_v: ofPin, max_v: ofPin, abs_max_v: ofPin, max_a: ofPin, peak_a: ofPin, alternates: ofPin } as Fields<NonNullable<Pin['figures_from']>>)),
 } as Fields<Pin>)
+/** What breaks it is never under what may be put on it. */
+const pin: Read<Pin> = (x, at) => {
+  const p = fieldsOfPin(x, at)
+  return typeof p.abs_max_v === 'number' && p.max_v !== null && p.abs_max_v < p.max_v ? bad(`${at}.abs_max_v`) : p
+}
+const points = list(obj<AtTemperature>({ temp_c: num(-273, 1000), value: num(0, 1e4), source: missing(name), at: missing(name) } as Fields<AtTemperature>), 50)
+/** From the coldest to the hottest, and each temperature once. */
+const heat: Read<AtTemperature[]> = (x, at) => {
+  const all = points(x, at)
+  return all.length > 0 && all.every((p, i) => i === 0 || p.temp_c > all[i - 1]!.temp_c) ? all : bad(at)
+}
 const shape: Read<PartShape> = (x, at) => {
   const looks = { colour: matching(COLOUR), metal: bool }
   return isObject(x) && x.kind === 'cylinder' ? obj<Extract<PartShape, { kind: 'cylinder' }>>({ kind: oneOf(['cylinder']), at: vec3, axis: vec3, d_mm: above0, length_mm: above0, ...looks })(x, at)
@@ -95,7 +106,7 @@ const part: Read<Part> = obj<Part>({
   own_switches: missing(list(obj<{ id: string; pins: string[] }>({ id: name, pins: list(name) }))),
   shared_limits: missing(list(obj<NonNullable<Part['shared_limits']>[number]>({ id: name, name: text, pins: list(name), max_a: figure, raised: missing(obj<{ setting: string; max_a: Figure }>({ setting: name, max_a: figure })) } as Fields<NonNullable<Part['shared_limits']>[number]>))),
   electrical: obj<Part['electrical']>({
-    supply_min_v: figure, supply_max_v: figure, supply_abs_max_v: figure, typical_a: figure, max_a: figure, max_a_at: missing(list(obj<AtTemperature>({ temp_c: num(), value: num(), source: missing(name), at: missing(name) } as Fields<AtTemperature>))), efficiency: missing(figure), linear: missing(bool), can_termination: maybe(oneOf(['fixed', 'selectable', 'none'])),
+    supply_min_v: figure, supply_max_v: figure, supply_abs_max_v: figure, typical_a: figure, max_a: figure, max_a_at: missing(heat), efficiency: missing(figure), linear: missing(bool), can_termination: maybe(oneOf(['fixed', 'selectable', 'none'])),
     can_termination_from: ofPin,
     i2c: maybe(obj<NonNullable<Part['electrical']['i2c']>>({ default_address: int(0, 127), addresses: list(int(0, 127)), pullup_ohm: maybe(above0) })),
   } as Fields<Part['electrical']>),

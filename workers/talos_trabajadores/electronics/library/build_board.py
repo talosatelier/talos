@@ -206,7 +206,7 @@ def alternates(file: Path) -> dict:
 
 
 def build(ident: str, folder: Path, firmware: Path | None, mcu: Path | None, limits: Path | None) -> dict:
-    from boards import ASLEEP, AWAKE, BOARDS, BREAKS, FT_C, FT_C_BREAKS, of
+    from boards import ASLEEP, AWAKE, BOARDS, BREAKS, FT_C, FT_C_BREAKS, PULLED, STARTS_PULLED, of
     say = BOARDS[ident]
     board, lines, merged = Board(folder), say["lines"], say["merged"]
     can_be = alternates(mcu) if mcu else {}
@@ -259,6 +259,9 @@ def build(ident: str, folder: Path, firmware: Path | None, mcu: Path | None, lim
                     came["max_v"] = of("mcu", f"p. {page}, table 12; p. 84, table 17", note, AWAKE if pin["max_v"] == 5 else ASLEEP, "assumed" if note else "source")
                     pin["abs_max_v"], when = (FT_C_BREAKS, None) if plain in FT_C else BREAKS[pin["max_v"]]
                     came["abs_max_v"] = of("mcu", "p. 82, table 14", condition=when)
+                    if plain in STARTS_PULLED:
+                        for k, (volts, where, when) in PULLED.items():
+                            pin[k], came[k] = volts, of("mcu", f"p. {page}, {where}" if k == "max_v" else where, note, when, "assumed" if note else "source")
                 if can_be:
                     where, pin["alternates"] = can_be[plain]
                     if where != number:

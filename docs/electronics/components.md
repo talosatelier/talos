@@ -147,6 +147,7 @@ D24V50F5 with a battery of two lithium cells: it may need up to 6.5 V at its inp
 **(d) "The STM32G474 tolerates 5 V." ONLY SOME PINS, ONLY POWERED.** [doc] [DS12288 Rev 6](https://www.st.com/resource/en/datasheet/stm32g474re.pdf)
 - Pins marked FT take up to the lower of supply + 3.6 V and 5.5 V, **with the chip powered and the internal pull-ups and pull-downs off**. PB4 and PB6: 5.0 V maximum.
 - **Never 5 V on:** PA0, PA1, PA3–PA7, PB0–PB2, PB10–PB15, PC1, PC3, PC5, nor on reset (NRST). They stop at supply + 0.3 V.
+- **PA13, PA14 and PA15 start with a resistor inside the chip on** (table 12, note 5): until the program takes it off, 3.6 V, and 4 V breaks them (table 17, note 3; table 14, note 4). PA15 comes out at AUX1 D of the moteus-c1.
 - With the chip off, the limit of those of 5 V is 3.6 V (4 V breaks them), and that of the others, 0.3 V. With it on, 4 V breaks the others (tables 14 and 17, p. 82 and 84).
 
 **(e) "Raspberry Pi 5 and Zero 2 W GPIOs do not tolerate 5 V." TRUE.** [doc] "Raspberry Pi GPIO pins operate at 3.3 V and aren't 5 V tolerant … this can cause permanent damage" ([Raspberry Pi](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html)). On the Pi 5, the [RP1](https://datasheets.raspberrypi.com/rp1/rp1-peripherals.pdf) (§3.1.3) admits faults only below 3.63 V.
@@ -159,7 +160,8 @@ D24V50F5 with a battery of two lithium cells: it may need up to 6.5 V at its inp
 | moteus n1 continuous current | page: 9 / 26 A | 2023 log: 10 / 20 A | the page |
 | moteus c1 height | drawing: 8.85 mm | table: 9 mm | the drawing |
 | moteus c1 AUX pull-ups | schematic: 2.0 kΩ | docs: 2.2 kΩ | the schematic |
-| Pi 5 current per GPIO | general page: 16 mA per pin, 50 mA total | RP1: 12 mA maximum drive | both; design for the lower |
+| Pi 5 current per GPIO | general page: 16 mA per pin, 50 mA total | RP1: 4 mA as it starts, 12 mA at most | both; design for the lower |
+| moteus c1, AUX1 D | mjbots: it takes 5 V | STM32G474: not until its program has started | 3.6 V, and both said |
 | Pi Zero 2 W supply | brief: 2.5 A | docs: 2 A | the brief |
 | OpenRB-150 mounting holes | drawing: 2.5 mm | schematic: 2.25 mm | the drawing: measure |
 | OpenRB-150 pin A1 | schematic label: PB03 | core variant: PB02 | the variant (it is what runs) |

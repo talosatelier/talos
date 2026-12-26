@@ -51,6 +51,20 @@ test('what is not understood is said with its place', () => {
   assert.match(broken((o) => { o.mechanics[0].file = '../x.stl' }), /mechanics\[0\]\.file/)
 })
 
+test('what breaks a pin and what goes by with the heat are read as strictly as the program does', () => {
+  const at = (temp_c: number, value = 5) => ({ temp_c, value })
+  const heat = (points: unknown) => broken((o) => { o.parts['moteus-c1'].electrical.max_a_at = points })
+  assert.equal(heat([at(-40), at(20), at(85, 0)]), 'it was read')
+  assert.match(heat([]), /electrical\.max_a_at/)
+  for (const points of [[at(65), at(20)], [at(20), at(20)], [at(20), at(65, -1)], [at(-300)], [at(1001)], [at(20, 10_001)], Array.from({ length: 51 }, (_, i) => at(i))]) assert.match(heat(points), /electrical\.max_a_at/, JSON.stringify(points))
+  const volts = (where: (part: any) => any, max_v: number | null, abs_max_v: number | null) => broken((o) => { Object.assign(where(o.parts['moteus-c1']), { max_v, abs_max_v }) })
+  for (const [where, said] of [[(p: any) => p.pins[2], /pins\[2\]\.abs_max_v/], [(p: any) => p.devices[0].pins[1], /devices\[0\]\.pins\[1\]\.abs_max_v/]] as const) {
+    for (const [most, breaks] of [[5, 5], [5, 7.3], [null, 4], [5, null]] as const) assert.equal(volts(where, most, breaks), 'it was read')
+    assert.match(volts(where, 5, 4.9), said)
+    assert.match(volts(where, null, -2000), said)
+  }
+})
+
 test('no broken byte gets through as anything but «not understood»', () => {
   const text = JSON.stringify(openedOf())
   let read = 0
