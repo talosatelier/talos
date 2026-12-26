@@ -18,8 +18,7 @@ ALL = {
                        "maker of the drivers asks: the CAN cables carry none, and the USB ones do, since it is the only ground of the CAN adapters. How thick "
                        "the wires are comes from datasheets: silicone up to 20 AWG, and from 24 to 28 AWG others with a thinner insulation, since the small "
                        "connectors do not take that of silicone. "
-                       "The wires go inside the shells as it is drawn, standing. With the knee and the hip moved nothing is checked: neither whether "
-                       "they have enough length, nor whether they rub.",
+                       "It is only drawn standing, with the wires inside the shells. With the knee and the hip moved they may be too short, or rub.",
                        "Diez articulaciones con un driver en cada motor, dos buses CAN-FD, una Raspberry Pi y un sensor inercial. La seta de emergencia no "
                        "corta la corriente de los motores: le dice a la placa de potencia que lo haga, y deja encendido el ordenador. El interruptor "
                        "pequeño de esa placa tiene que quedarse apagado, o la seta no hace nada. Es un ejemplo: nadie lo ha construido. Los motores no "
@@ -28,8 +27,8 @@ ALL = {
                        "no salta, y llevan cinco veces lo que les da una tabla prudente en un cable. La masa va por un solo camino, el de la alimentación, como "
                        "pide el fabricante de los drivers: los cables CAN no la llevan, y los USB sí, porque es la única masa de los adaptadores CAN. El "
                        "grueso de los hilos sale de hojas de datos: silicona hasta AWG 20, y de AWG 24 a 28 otros con la funda más fina, porque en los conectores "
-                       "pequeños no cabe la de silicona. Los hilos van por dentro de las carcasas en la postura dibujada, de pie. Con la rodilla y la "
-                       "cadera movidas no se comprueba nada: ni si les llega el largo, ni si rozan.")),
+                       "pequeños no cabe la de silicona. Solo está dibujado de pie, con los hilos por dentro de las carcasas. Con la rodilla y la "
+                       "cadera movidas, puede que no les llegue el largo, o que rocen.")),
 }
 
 
