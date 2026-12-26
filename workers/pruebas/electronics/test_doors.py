@@ -1,6 +1,7 @@
 """The doors of the fourth review of the rules, made without looking at them (26-12-2026): each one a small design that kept silent about a danger, or whose advice broke what was
 right. Beside each wrong one, the right one that is like it, which is told nothing."""
 import copy
+import re
 import unittest
 
 from talos_trabajadores.electronics import library
@@ -630,7 +631,9 @@ class CalledAnotherThing(Told):
                 for net, pins in lines.items():
                     kit.net(net, "ground" if net == "g" else "power", *pins)
                 with self.subTest(name, kind=kind):
-                    self.assertTrue(kit.check()["checked"])
+                    result = kit.check()
+                    self.assertTrue(result["checked"])
+                    self.assertEqual([t for f in result["findings"] for t in f["text"].values() if re.search(r", [:.,]|: [.,]|  |«»|\(\)", t)], [])      # an empty list in the middle of a sentence
                     done += 1
         self.assertGreater(done, 100)
 
@@ -800,10 +803,14 @@ class OnTheWayOfTheGround(Told):
                           ("power", "S.1", "S.2"), volts=(3, 5.5), amps=most)
             kit = Kit(b=battery(volts=(11, 12)), f=two_ways("fuse", "fuse"), r=regulator(), c=board("computer", pin("O.1", "power", "power_out", 3.3, None, 0.5), volts=(4, 6), amps=1), t=sensor, l=board(volts=(6, 30), amps=8))
             kit.net("a", "power", "b:X.1", "f:A.1").net("v", "power", "f:B.1", "l:J.1", "r:I.1").net("five", "power", "r:O.1", "c:J.1").net("three", "power", "c:O.1", "t:J.1").net("h", "ground", "t:S.2", "l:J.2")
-            return kit.net("g", "ground", "b:X.2", "t:S.1", "r:I.2", "c:J.2", "t:J.2").wired(10)
+            kit.net("g", "ground", "b:X.2", "t:S.1", "r:I.2", "c:J.2", "t:J.2")
+            for net, a, z in (("a", "b:X.1", "f:A.1"), ("v", "f:B.1", "l:J.1"), ("v", "f:B.1", "r:I.1"), ("five", "r:O.1", "c:J.1"), ("three", "c:O.1", "t:J.1"), ("h", "l:J.2", "t:S.2"),
+                              ("g", "b:X.2", "t:S.1"), ("g", "b:X.2", "r:I.2"), ("g", "r:I.2", "c:J.2"), ("g", "c:J.2", "t:J.2")):
+                kit.wire(net, a, z, 10)
+            return kit
         self.assertIn("«t», which is on the way of the ground, may come back 8.0 A, and it takes 3.2 A", make(3.2).said("too_much_current", "error"))
         self.quiet(make(20))
-        self.assertNotIn("ground_rings", make(20).codes())
+        self.assertEqual([f["text"]["en"] for f in make(20).findings if f["code"] == "ground_rings"], [])
 
 
 class WhatIsLeft(Told):

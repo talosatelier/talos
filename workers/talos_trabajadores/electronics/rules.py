@@ -3372,7 +3372,7 @@ def _loose_contacts(c: Circuit):
     ends = {p for n in c.whole.values() for p in n["pins"] if there[past.of(c.drawn.of(n["id"]))] - {c.rail[p]}}
     for x, part in c.part.items():
         lots = [list(dict.fromkeys(p for k in lot for q in k["pins"] if (p := f"{x}:{q}") in c.goes_through)) for lot in poles(c.made[x])]
-        lots = [lot for lot in lots if lot]
+        lots = [lot for lot in lots if len(lot) > 1]               # with one end that a wire can get to, it is no contact
         on = {i: [p for p in lot if p in ends] for i, lot in enumerate(lots)}
         (en, es) = both([c.name(x)])
         if part["kind"] in CONTACTS and any(p in c.on and p not in c.goes_through and c.pin[p]["type"] == "passive" and not (lots and COIL.search(c.pin[p]["name"].upper())) for p in c.pin_of[x]):
