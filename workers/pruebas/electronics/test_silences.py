@@ -8,6 +8,7 @@ from unittest import mock
 from talos_trabajadores.electronics import examples, library, rules
 from talos_trabajadores.electronics.circuit import Circuit
 
+from . import right
 from .kit import CAN, CAN_LINKS, I2C, POWER, SPI, UART, Kit, battery, board, driver, figure, motor, part, pin, regulator, text, two_ways
 
 
@@ -276,6 +277,69 @@ class TheOtherWayRound(Quiet):
         found, = kit.of("short_circuit", "error")
         self.assertIn("Take r:I.2 off that line", found["text"]["en"])
         self.assertNotIn("voltage_differs", kit.codes())
+
+
+class PastAContact(Quiet):
+    """Two supplies on the two sides of a contact are on one line as soon as somebody closes it."""
+    def two(self, contact, one=(18, 25.2), other=(12, 16.8), takes=(9, 30)):
+        kit = Kit(b=battery("one", one, 30), z=battery("two", other, 30), s=contact, l=board("l", volts=takes), m="l")
+        return kit.net("v", "power", "b:X.1", "s:A.1", "l:J.1").net("u", "power", "z:X.1", "s:B.1", "m:J.1").net("g", "ground", "b:X.2", "z:X.2", "l:J.2", "m:J.2")
+
+    def test_two_batteries(self):
+        """With their voltages written, and without them; of the same one, and of two."""
+        for kind in ("switch", "estop"):
+            for one, volts in (((18, 25.2), (22.2, 14.8)), ((18, 25.2), (None, None)), ((12, 16.8), (14.8, 14.8))):
+                with self.subTest(kind, one=one, volts=volts):
+                    kit = self.two(two_ways("s", kind, amps=30), one)
+                    for n, v in zip(kit.design["nets"], volts):
+                        n["voltage_v"] = v
+                    found, = [f for f in kit.wired(12).findings if f["level"] != "info"]
+                    self.assertEqual((found["code"], found["level"]), ("supplies_in_parallel", "error"))
+                    self.assertIn("As soon as «s» is closed, «b» and «z» feed the same line", found["text"]["en"])
+                    self.assertEqual("«z» gives 12 to 16.8 V" in found["text"]["en"], one != (12, 16.8))
+
+    def test_what_does_not_take_the_other_one_is_named(self):
+        kit = self.two(two_ways("s", "switch", amps=30), takes=(9, 20))
+        kit.parts["l2"] = {**board("l2", volts=(9, 30))}
+        kit.design["components"][3]["part"] = "l2"
+        self.assertEqual(kit.wired(12).codes(), {"supplies_in_parallel"})
+        self.assertIn("«m» would get 25.2 V and takes up to 20 V", kit.said("supplies_in_parallel"))
+
+    def test_the_rail_that_a_board_makes(self):
+        """5 V, by a switch, on the 3.3 V that a small computer gives. It is no way in, and a diode puts nothing right."""
+        pico = board("pico", pin("K.1", "power", "power_out", 3.3, 3.6, 0.3), volts=(1.8, 5.5), amps=0.1)
+        for fed in (True, False):
+            with self.subTest(fed=fed):
+                kit = Kit(b=battery(volts=(5, 5)), p=pico, s=two_ways("s", "switch"), i=board("i", volts=(3, 3.6), amps=0.01))
+                kit.net("v", "power", "b:X.1", "s:A.1", *(["p:J.1"] if fed else [])).net("o", "power", "s:B.1", "p:K.1", "i:J.1").net("g", "ground", "b:X.2", "p:J.2", "i:J.2").wired()
+                self.assertLessEqual({"p:K.1", "b:X.1", "s"}, kit.lit("supplies_in_parallel", "error"))
+                self.assertNotIn("diode", kit.said("supplies_in_parallel"))
+
+    def test_a_battery_on_the_way_out_of_a_regulator(self):
+        kit = Kit(b=battery(volts=(9, 12.6)), r=regulator(efficiency=figure(0.9)), s=two_ways("s", "switch"), l=board("l", volts=(4.5, 5.5)))
+        kit.net("v", "power", "b:X.1", "r:I.1", "s:A.1").net("o", "power", "r:O.1", "s:B.1", "l:J.1", volts=5).net("g", "ground", "b:X.2", "r:I.2", "r:O.2", "l:J.2").wired(14)
+        self.assertEqual(kit.codes("error"), {"supplies_in_parallel"})
+        self.assertIn("«l» would get 12.6 V and takes up to 5.5 V", kit.said("supplies_in_parallel"))
+
+    def test_the_two_throws_of_one_are_never_closed_at_once(self):
+        """And a contact that joins the three of them is."""
+        self.quiet(right.one_battery_or_the_other())
+        kit = right.one_battery_or_the_other()
+        kit.parts["two"]["links"] = [{"id": "L0", "function": "power", "level_v": None, "pins": ["A.1", "B.1", "C.1"]}]
+        self.assertEqual(kit.codes("error"), {"supplies_in_parallel"})
+
+    def test_two_contacts_have_to_be_closed_at_once(self):
+        """Each battery by a switch of its own to one line: with only one of them closed, it is right."""
+        for more in (False, True):
+            kit = Kit(b=battery("one", (18, 25.2), 30), z=battery("two", (12, 16.8), 30), s=two_ways("s", "switch", amps=30), t="s", l=board("l", volts=(9, 30)))
+            kit.net("v", "power", "b:X.1", "s:A.1").net("u", "power", "z:X.1", "t:A.1").net("w", "power", "s:B.1", "t:B.1", "l:J.1").net("g", "ground", "b:X.2", "z:X.2", "l:J.2")
+            if more:                                                # and a third one beside the first
+                kit.put("x", "s")
+                kit.design["nets"][0]["pins"].append("x:A.1")
+                kit.design["nets"][2]["pins"].append("x:B.1")
+            found, = [f for f in kit.wired(10).findings if f["code"] == "supplies_in_parallel"]
+            self.assertEqual(found["level"], "warning")
+            self.assertIn("With «s» and «t» closed at once", found["text"]["en"])
 
 
 class SupplyOnAnotherLine(Quiet):

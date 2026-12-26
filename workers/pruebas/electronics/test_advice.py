@@ -946,6 +946,39 @@ def two_batteries_on_one_line_and_one_left():
     yield kit
 
 
+@case("supplies_in_parallel", "Leave one: with a diode in each, all that hangs from there would get the most of them")
+def two_batteries_on_a_line_that_does_not_take_both():
+    kit = two_supplies((18, 25.2), (12, 16.8)).net("o", "power", "b:X.1", "z:X.1", "l:J.1")
+    yield kit
+    without(kit, "b")
+    yield kit
+
+
+@case("supplies_in_parallel", "take «b» off it, and to the pin by which «l» takes its supply")
+def a_supply_on_what_a_board_makes():
+    """The 5 V of a regulator on the 3.3 V that a small computer gives to its sensors."""
+    pico = board("pico", pin("K.1", "power", "power_out", 3.3, 3.6, 0.3), volts=(1.8, 5.5), amps=0.1)
+    kit = Kit(b=battery(volts=(5, 5)), l=pico, s=board("s", volts=(3, 3.6), amps=0.01)).net("o", "power", "b:X.1", "l:K.1", "s:J.1").net("g", "ground", "b:X.2", "l:J.2", "s:J.2")
+    kit.net("u", "power", "l:J.1", volts=None)
+    off(kit, "l:J.1")
+    yield kit
+    off(kit, "b:X.1")
+    kit.net("u", "power", "b:X.1", "l:J.1")
+    yield kit
+
+
+@case("supplies_in_parallel", "As soon as «s» is closed, «b» and «z» feed the same line")
+def two_batteries_on_the_two_sides_of_a_switch():
+    kit = two_supplies((18, 25.2), (12, 16.8)).put("s", two_ways("s", "switch", amps=30)).put("k", board("k", volts=(9, 30))).net("a", "power", "b:X.1", "s:A.1", "k:J.1").net("o", "power", "s:B.1", "z:X.1", "l:J.1")
+    on(kit, "g", "k:J.2")
+    yield kit
+    off(kit, "s:A.1", "z:X.1", "s:B.1")
+    without(kit, "b", "k")
+    kit.net("c", "power", "z:X.1", "s:A.1")
+    on(kit, "o", "s:B.1")
+    yield kit
+
+
 # ------------------------------------------------------------------------------------------------ currents
 @case("too_much_current", "gives 2 A. Lower the limits, or change it", 10)
 def more_than_what_the_battery_gives():

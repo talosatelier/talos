@@ -136,6 +136,11 @@ class Circuit:
                     inside.join(pins)
                 elif k["pins"][0] in ours:
                     diodes += [(pins[0], p) for p in pins[1:]]
+        self.beside = defaultdict(set)                              # pin of a contact → those it is joined to when it is closed: of one that has its middle in two links, not both ends at once
+        for c, part in self.part.items():
+            for k in part["links"] if part["kind"] in CONTACTS else ():
+                for p in k["pins"]:
+                    self.beside[f"{c}:{p}"].update(f"{c}:{q}" for q in k["pins"])
         self.rail = {p: inside.of(p) for p in self.pin}             # pins with the same one are one line inside their part
         self.leads, self.comes = defaultdict(dict), defaultdict(dict)   # through a diode: a rail → those the current goes on to, and the other way
         for a, b in diodes:
@@ -181,7 +186,7 @@ class Circuit:
             self.buses[self.bus_of.of(n)].append(n)
         self._carried, self._fed, self._signs = {}, {}, None                           # worked out once
         self._downstream()
-        self.put_right = []                                         # what has been said of what was the other way round, and is not in this one
+        self.put_right = defaultdict(list)                          # rule → what it has said of what was wrong, and is not in this one
         self.turned = set()                                         # the pins of what still is
         self.shorted = set()                                        # and what is one line with a short circuit, the same
         self.open = {}                                              # (question, whom) → whether it still has no answer
@@ -428,7 +433,7 @@ class Circuit:
                     if r in self.leads:
                         left += ahead(r, p)
                     for q in same if p in same else ():
-                        out = q != p and not lines[q] & lines[p] and (self.kind(q) in PASSES or not given & lines[q])
+                        out = q != p and (self.kind(q) not in CONTACTS or q in self.beside[p]) and not lines[q] & lines[p] and (self.kind(q) in PASSES or not given & lines[q])
                         self.type[q] = "power_out" if out else "power_in"
                         if out:
                             self.handed.add(q)

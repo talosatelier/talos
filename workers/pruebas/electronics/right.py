@@ -190,6 +190,25 @@ def stop_of_two_poles():
     return kit.net("gb", "ground", "b:X.2", "e:A2.1").net("g", "ground", "e:B2.1", "l:J.2").wired(10)
 
 
+def two_throws():
+    """Its middle goes to one side or to the other, and never to both."""
+    return part("two", "switch", [pin(p, "power", "passive", None, 60, 30) for p in ("A.1", "C.1", "B.1")], ("power", "A.1", "C.1"), ("power", "B.1", "C.1"), volts=(None, 60), amps=30)
+
+
+@right
+def one_battery_or_the_other():
+    """A switch of two throws chooses which one feeds it all: they are never joined."""
+    kit = Kit(b=battery(), z=battery("small", volts=(18, 25.2), amps=30), s=two_throws(), l=board(amps=20))
+    return kit.net("v", "power", "b:X.1", "s:A.1").net("u", "power", "z:X.1", "s:B.1").net("w", "power", "s:C.1", "l:J.1").net("g", "ground", "b:X.2", "z:X.2", "l:J.2").wired(10)
+
+
+@right
+def two_batteries_with_a_switch_for_what_each_one_feeds():
+    kit = Kit(b=battery(), z=battery("small", volts=(18, 25.2), amps=30), s=two_ways("sw", "switch", amps=30), t="sw", l=board(amps=20), m="board")
+    kit.net("v", "power", "b:X.1", "s:A.1").net("u", "power", "z:X.1", "t:A.1").net("w", "power", "s:B.1", "l:J.1").net("x", "power", "t:B.1", "m:J.1")
+    return kit.net("g", "ground", "b:X.2", "z:X.2", "l:J.2", "m:J.2").wired(10)
+
+
 def relay(*more):
     """Of 40 A, its coil at 12 V and to an open-drain pin of a board, and 20 A by its contact."""
     coil = part("relay", "switch", [pin("C.1", "power", "power_in", 12, 14), pin("C.2", "control", "in", 12, 14), pin("A.1", "power", "passive", None, 60, 40), pin("B.1", "power", "passive", None, 60, 40)],
