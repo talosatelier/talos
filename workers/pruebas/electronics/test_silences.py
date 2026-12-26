@@ -1440,6 +1440,50 @@ class OutOfPlace(Quiet):
         self.quiet(kit)
 
 
+class OnlyWhatIs(unittest.TestCase):
+    """What was found by changing the program on purpose, and that no test had noticed."""
+    def test_a_board_with_a_diode_inside_on_its_own_ground(self):
+        one = part("one", "mcu_board", [pin("J.1", "power", "power_in"), pin("J.2", "ground", "power_in", 0), pin("N.1", "power", "passive")], ("power", "J.1", "N.1", "one_way"), volts=(4, 6), amps=1)
+        kit = Kit(b=battery(volts=(5, 5)), l=one, k=board("k")).fed("k")
+        kit.design["nets"][1]["pins"] += ["l:J.1", "l:J.2"]
+        self.assertIn("l:J.1", kit.wired().lit("short_circuit", "error"))
+
+    def test_a_switch_of_its_own_with_nothing_beside_it(self):
+        power = board("power", pin("K.1", "control", "in", 3.3, 5), pin("K.2", "control", "out", 3.3), own_switches=[{"id": "SW1", "pins": ["K.1", "K.2"]}])
+        kit = Kit(b=battery(), p=power).fed("p").net("k", "control", "p:K.1").net("z", "control", "p:K.2")
+        self.assertNotIn("own_switch_in_parallel", kit.wired().codes())
+
+    def test_the_speed_of_a_board_that_also_has_a_serial_port(self):
+        """Of which of the two is its `baud`, nobody says."""
+        both, alone = board("both", *CAN, *({**p, "id": f"S.{k}"} for k, p in enumerate(UART, 1)), links=CAN_LINKS, kind="imu", termination="fixed"), board("alone", *CAN, links=CAN_LINKS, kind="imu", termination="fixed")
+        for talks in (True, False):
+            kit = Kit(b=battery(), x=both, y=alone, z=board("z", *UART)).set("x", can_id=1, baud=115200).set("y", can_id=2, baud=1000000).fed("x", "y", "z")
+            kit.net("h", "can", "x:C1.1", "y:C1.1").net("l", "can", "x:C1.2", "y:C1.2")
+            if talks:
+                kit.net("s", "uart", "x:S.1", "z:J.4").net("t", "uart", "x:S.2", "z:J.3")
+            with self.subTest(talks):
+                self.assertEqual("baud_differs" in kit.wired().codes(), not talks)
+
+    def test_a_way_in_that_is_needed_is_said_once(self):
+        kit = Kit(b=battery(), l=board(), k=board("k")).fed("k")
+        kit.design["nets"][1]["pins"].append("l:J.2")
+        self.assertEqual(kit.wired().codes("error") | kit.codes("warning"), {"needed_pin_free"})
+
+    def test_two_drivers_on_one_motor_are_said_once(self):
+        kit = Kit(b=battery(), d=driver(), e="drv", m=motor()).set("d", max_phase_a=5, max_a=5).set("e", max_phase_a=9, max_a=5).fed("d", "e")
+        for n in (1, 2, 3):
+            kit.net(f"a{n}", "phase", f"d:X{n}.1", f"e:X{n}.1", f"m:PH.{n}")
+        self.assertEqual(kit.wired(14).codes(), {"output_against_output"})
+
+    def test_two_grounds_of_one_connector_that_are_not_said_to_be_joined(self):
+        """Over which of the two is what gets to it, nobody knows: it is looked at over the one of all, whichever comes first."""
+        two = part("two", "imu", [pin("J.1", "power", "power_in"), pin("J.2", "ground", "passive", 0), pin("J.3", "ground", "passive", 0)], volts=(4, 6), amps=0.1)
+        for high, low in ((2, 3), (3, 2)):
+            kit = Kit(b=battery("one", (5, 5)), z=battery("two5", (5, 5)), l=two, k=board("k", volts=(4, 11))).net("v", "power", "b:X.1", "l:J.1", "k:J.1").net("m", "power", "b:X.2", "z:X.1", f"l:J.{high}")
+            with self.subTest(high=high):
+                self.assertIn("l:J.1", kit.net("g", "ground", "z:X.2", f"l:J.{low}", "k:J.2").wired().lit("supply_out_of_range", "error"))
+
+
 class TheSameWhateverTheOrder(unittest.TestCase):
     def test_the_example(self):
         """Its things in another order, and each wire drawn from the other end: not a word changes. With some things broken, for there to be what to say."""

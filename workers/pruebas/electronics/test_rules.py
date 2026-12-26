@@ -1,4 +1,5 @@
 """Each rule is broken on purpose, starting from the example, which breaks none."""
+import sys
 import time
 import unittest
 
@@ -671,8 +672,36 @@ class OneNameOrSeveral(unittest.TestCase):
 
 
 class LongChains(unittest.TestCase):
-    """One after another, as many as a design may have. On two busy cores of a laptop, 0.1 s the first one and 0.3 s the second. Before, one
-    went out of the stack and the other took more than 100 s."""
+    """One after another, as many as a design may have. On two busy cores of a laptop, 0.2 s the first one and 0.5 s the second. Before, one
+    went out of the stack and the other took more than 100 s. And twice as many take twice as long, and not four times: what is worked out once
+    for each point of the design, and goes through the whole of it, is seen here."""
+    def test_twice_as_many_take_twice_as_long(self):
+        """By what is called, and not by the clock, which goes as the machine is."""
+        def calls(n):
+            b, count = Bench(empty=True), 0
+            b.put("battery", "tattu-funfly-6s-1300")
+            back = "battery:XT60.1"
+            for i in range(n):
+                b.put(f"r{i}", "pololu-4091-d36v50f5")
+                b.net(f"n{i}", "power", back, f"r{i}:J1.4")
+                back = f"r{i}:J1.1"
+                b.put(f"s{i}", "xl330-m288-t", servo_id=i)
+            for net, function, way, first in (("v", "power", 2, back), ("d", "servo", 3, None), ("g", "ground", 1, "battery:XT60.2")):
+                b.net(net, function, *filter(None, [first]), *(f"s{i}:TTL-A.{way}" for i in range(n)))
+
+            def each(frame, event, arg):
+                nonlocal count
+                count += 1
+            before = sys.getprofile()
+            sys.setprofile(each)
+            try:
+                b.check()
+            finally:
+                sys.setprofile(before)
+            return count
+        few, many = calls(60), calls(240)
+        self.assertLess(many, 5 * few, f"{few} and {many}")
+
     def test_regulators(self):
         b = Bench(empty=True)
         b.put("battery", "tattu-funfly-6s-1300")

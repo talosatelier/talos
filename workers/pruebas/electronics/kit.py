@@ -27,7 +27,7 @@ def pin(ident, function, kind, level=None, max_v=None, max_a=None, role=None, ne
 
 def part(ident, kind, pins, *links, volts=(None, None), amps=None, typical=None, termination=None, i2c=None, **more):
     """`links`: (function, pin, pin…), or (function, pin, pin, "one_way"). `more`: other fields, of `electrical` or of the part."""
-    ways = {}
+    pins, ways = [{**p} for p in pins], {}                          # its own: whoever changes one does not change that of the others
     for p in pins:
         plug, way = p["id"].split(".")
         ways[plug] = max(ways.get(plug, 0), int(way))

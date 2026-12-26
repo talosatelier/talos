@@ -39,6 +39,7 @@ WITH_ROLE = ("can", "i2c", "uart", "spi", "usb")                    # functions 
 ONE_OF_TWO = {"canh": "canl", "canl": "canh", "sda": "scl", "scl": "sda", "dp": "dm", "dm": "dp"}    # a bus of two lines: the other one of each
 CALLED = {"canh": "CAN_H", "canl": "CAN_L", "dp": "D+", "dm": "D-"}  # the others, in capitals
 ANSWER = ("foc_driver", "servo_bus", "imu", "encoder", "motor", "regulator", "distribution")   # on a CAN bus, those that have an identifier of their own
+MOTORS = ("motor",)
 COMPUTERS = ("mcu_board", "sbc")                                    # on an SPI bus, those that choose and are not chosen
 OTHER_BUS = ("power", "ground", "spi", "uart")                      # lines where a pin that could be of I2C is not
 WHY = {"assumed": (" (assumed)", " (supuesto)"), "other": (" (not of its maker)", " (no es de su fabricante)")}    # beside a figure
@@ -304,22 +305,18 @@ def no_common_ground(c: Circuit):
                     *(("component", x) for x in (*who, *opens)), *(("net", n) for n in talk), level="warning")
 
 
-def _gets_there(c: Circuit, start: list, but: str) -> bool:
-    """Whether from these pins, by the lines and through the parts but this one, any battery or anything that gives of itself is got to."""
-    rails, nets = list(dict.fromkeys(c.rail[p] for p in start)), set()
-    seen = set(rails)
-    for r in rails:                                                 # it grows as it is gone through
+def _got_to(c: Circuit, but: str = "") -> dict:
+    """The rails that are got to from the batteries and from all that gives of itself, by the lines and through the parts but this one, the nearest first."""
+    rails, nets = {c.rail[p]: None for p in c.on if owner(p) != but and (p in c.supplies or c.kind(p) == "battery")}, set()
+    left = list(rails)
+    for r in left:                                                  # it grows as it is gone through
         ahead = [*c.leads.get(r, ()), *c.comes.get(r, ())]
-        for n in {n for p in c.with_rail[r] for n in c.on.get(p, ())} - nets:
+        for n in [n for p in c.with_rail[r] for n in c.on.get(p, ()) if n not in nets]:
             nets.add(n)
-            for p in c.nets[n]["pins"]:
-                if owner(p) != but:
-                    if p in c.supplies or c.kind(p) == "battery":
-                        return True
-                    ahead.append(c.rail[p])
-        rails += [a for a in dict.fromkeys(ahead) if a not in seen]
-        seen.update(ahead)
-    return False
+            ahead += [c.rail[p] for p in c.nets[n]["pins"] if owner(p) != but]
+        left += [a for a in dict.fromkeys(ahead) if a not in rails]
+        rails.update(dict.fromkeys(ahead))
+    return rails
 
 
 def _turned(c: Circuit):
@@ -334,10 +331,14 @@ def _turned(c: Circuit):
         ways[x] = {p: volts for p in pins if ground[p] is not None and (volts := c.volts_between(c.node.of(p), ground[p]))}
         if low := [p for p, volts in ways[x].items() if over(0, volts[1]) and (c.pin[p]["level_v"] or 0) >= 0 and ground[p] in c.live]:
             under[x] = low
-    after = {x: [y for y in under if y != x and not _gets_there(c, under[x], y)] for x in under} if len(under) > 1 else {}
-    hang = {x: [y for y in under if x in after.get(y, ())] for x in under}
+    hang, behind = {x: [] for x in under}, set()                    # x → those that get it by this one alone; and all of them
+    for y in dict.fromkeys(owner(r) for r in _got_to(c)) if len(under) > 1 else ():
+        if y in under and y not in behind and any(len({n for p in pins for n in c.on.get(p, ())}) > 1 or r in c.leads for r, pins in c.rails_of(y)):    # it goes on from there
+            there = _got_to(c, y)
+            hang[y] = [x for x in under if x != y and x not in behind and not any(c.rail[p] in there for p in under[x])]
+            behind.update(hang[y])
     # with another way in that is right, it is one of a voltage under its ground, unless something that is not made for it hangs from there; and a strip of terminals takes it either way
-    first = [x for x in under if not after.get(x) and (hang[x] or (len(under[x]) == len(ways[x]) and not all(p in c.goes_through and c.pin[p]["type"] == "passive" for p in under[x])))]
+    first = [x for x in under if x not in behind and (hang[x] or (len(under[x]) == len(ways[x]) and not all(p in c.goes_through and c.pin[p]["type"] == "passive" for p in under[x])))]
     batteries = [x for x, part in c.part.items() if part["kind"] == "battery" and any(p in c.on for p in c.pin_of[x])]
     if len(first) > 1 and len(batteries) == 1 and all(x in under and len(under[x]) == len(ways[x]) for x in ways if ways[x]):
         first, hang = batteries, {batteries[0]: list(under)}
@@ -425,7 +426,7 @@ def _out_of_place(c: Circuit):
             x = c.pin[p]
             if x["type"] == "not_connected" or p in c.goes_through:
                 continue
-            if x["function"] == "phase" and c.kind(p) == "motor":
+            if x["function"] == "phase" and c.kind(p) in MOTORS:
                 motors[owner(p)].append((p, n))
             elif x["type"] != "out" and (x["role"] in ONE_OF_TWO or x["function"] in ("servo", "rs485")):
                 buses[owner(p), n["function"]].append((p, n))
@@ -862,6 +863,7 @@ def level_too_high(c: Circuit):
         said = max(((c.nets[n]["voltage_v"], n) for n in nets if c.nets[n]["voltage_v"] is not None and c.nets[n]["function"] != "ground"), default=None)
         inside = [q for q, x in pins if x["function"] == "power"] if supplied and c.written[c.line(nets[0])] != "power" else []
         pulled, up = _pulled(c, pins)
+        rails, told = {c.rail[q] for q in dark}, None               # of those, which ones have been said: all but those of one rail, or all
         for p, x in pins:
             if x["function"] in CATEGORIES and x["type"] != "not_connected" and not (p in c.goes_through and x["function"] == "power" and not supplied):
                 continue
@@ -872,7 +874,7 @@ def level_too_high(c: Circuit):
                 if (first := next((a for a in ones if c.rail[a[1]] != c.rail[p]), None)) and (offset := c.volts_between(ground, c.ground_at(p))):
                     reach.append((first[0] + offset[1], first[1]))
             gets, by_whom = max(reach, key=lambda a: a[0], default=(None, None))
-            most, breaks, unknown = x["max_v"], x.get("abs_max_v"), [q for q in dark if c.rail[q] != c.rail[p]]
+            most, breaks, unknown = x["max_v"], x.get("abs_max_v"), bool(rails - {c.rail[p]} if len(rails) == 1 else rails)
             if p in c.goes_through or (c.kind(p) in PASSES and x["type"] == "passive"):     # a plug or a contact in a signal: of one that does not say it, `NOT_CHECKED` does
                 most = widest_of((most, c.figure(owner(p), "supply_max_v")))
                 if most is None:
@@ -892,7 +894,9 @@ def level_too_high(c: Circuit):
                 else:
                     c.lack("pullup", *(nets if up else []), of=("volts", p))
                 continue
-            c.lack("level_v", *unknown, of=("volts", *([p] if unknown else [])))
+            if unknown:
+                c.lack("level_v", *(() if told is True or told == c.rail[p] else [q for q in dark if c.rail[q] != c.rail[p]]), of=("volts", p))
+                told = c.rail[p] if told is None else told if told == c.rail[p] else True
             if not reach and not said:                              # nothing puts a voltage there of itself: it is that of its pull-ups, or none
                 if up:
                     c.lack("pullup", *nets, of=("volts", p))
@@ -1319,10 +1323,10 @@ def _phases(c: Circuit) -> tuple[list, dict]:
         if told is not None and most is not None and over(told, most):
             said.append(("driver", x, None, told, most, brief, sure, [p]))
         for q in pins:
-            if c.kind(q) != "motor" and c.kind(q) not in PASSES:
+            if c.kind(q) not in MOTORS and c.kind(q) not in PASSES:
                 continue
             takes, for_a_moment, unsure = _takes_by_phase(c, q)
-            if takes is None and c.kind(q) == "motor":
+            if takes is None and c.kind(q) in MOTORS:
                 c.lack("phase_takes", owner(q), of=("phase", owner(q)))
             elif not c.holds("phase", owner(q), told or most, takes):
                 said.append(("told" if told is not None else "brief" if brief else "peak", owner(q), x, told or most, takes, for_a_moment, unsure, [q]))

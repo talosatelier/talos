@@ -175,7 +175,7 @@ class Circuit:
         self.buses = defaultdict(list)
         for n in self.nets:
             self.buses[self.bus_of.of(n)].append(n)
-        self._carried = {}                                          # worked out once
+        self._carried, self._fed = {}, {}                           # worked out once
         self._downstream()
         self.turned = set()                                         # the pins of what has its supply the other way round, once it is said
         self.open = {}                                              # (question, whom) → whether it still has no answer
@@ -191,10 +191,11 @@ class Circuit:
             if len({self.rail[p] for p in n["pins"]}) > 1:
                 self.ask("volts", *(p for p in pins if self.pin[p]["function"] != "phase" or is_a - {"phase"}))
                 self.ask("phase", *(p.split(":")[0] for p in pins if self.pin[p]["function"] == "phase" and self.kind(p) not in PASSES))
-        for w in self.design["wires"]:
-            n = self.whole[w["net"]]                                # the plus of a supply that is on the ground, to give a voltage under it, is one more ground
-            if {"power", "phase"} & {n["function"], *(self.pin[p]["function"] for p in (*n["pins"], w["from"], w["to"]) if p not in self.goes_through and p not in self.supplies)}:
-                self.ask("amps", w["id"])
+
+        def carries(pins) -> bool:                                  # the plus of a supply that is on the ground, to give a voltage under it, is one more ground
+            return any(self.pin[p]["function"] in ("power", "phase") and p not in self.goes_through and p not in self.supplies for p in pins)
+        lines = {n["id"] for n in self.whole.values() if n["function"] in ("power", "phase") or carries(n["pins"])}
+        self.ask("amps", *(w["id"] for w in self.design["wires"] if w["net"] in lines or carries((w["from"], w["to"]))))
         self.ask("gives", *(c for c, lines in self._given_by.items() if any(self.takers(n) for n in lines)))
 
     def ask(self, question: str, *who: str):
@@ -521,6 +522,10 @@ class Circuit:
     def kind(self, pin: str) -> str:
         return self.part[pin.split(":")[0]]["kind"]
 
+    def rails_of(self, component: str) -> list:
+        """(rail, its pins) of a part."""
+        return [(r, self.with_rail[r]) for r in dict.fromkeys(self.rail[p] for p in self.pin_of[component])]
+
     def pins_of(self, nets) -> list:
         return [(p, self.pin[p]) for n in nets for p in self.nets[n]["pins"]]
 
@@ -608,7 +613,10 @@ class Circuit:
 
     def fed(self, net: str) -> bool:
         """Whether voltage gets to it from something that has it, and not only from a fuse with nothing before it."""
-        return self.node.of(net) in self._known.live or any(self.type[p] == "power_out" and self.pin[p]["function"] == "ground" for p in self.on_node(net))
+        at = self.node.of(net)
+        if at not in self._fed:
+            self._fed[at] = at in self._known.live or any(self.type[p] == "power_out" and self.pin[p]["function"] == "ground" for p in self.on_node(net))
+        return self._fed[at]
 
     def gets(self, pin: str) -> tuple | None:
         """(least, most) volts that the supplies put on this pin over the ground of its own part, or None if they are not known."""
