@@ -176,7 +176,8 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
   line, the voltage it has when nobody talks is worked out.
 - **Which line of a bus a pin is**: its `role`; without it, the other uses that its sheet gives it (`alternates`: «I2C1 SDA», «UART1 TX»); of an RS485, also its name (A, B, D+, D-).
 - **What turns a part on** is told by the names of its pins: `EN`, `ENABLE`, `SHDN`, `ON/OFF` of a regulator; `nSLEEP`, `STBY`, `RESET`, `RUN` of any part. So is the coil of a
-  relay: `COIL`, `A1` and `A2`.
+  relay: `COIL`, `A1` and `A2`. And a board with a relay, which has its supply, its ground and its pin of command, is where its coil takes it if it has its supply **and** something tells it: a voltage, a ground or a pin that a program moves. With its command in the air, it is at rest.
+  By the diode across a coil the current of that coil only goes round: it is no way back to the minus of a supply.
 - **`servo_id`** in the `settings` of a component: its identifier on a `servo` or `rs485` bus, from 0 to 253. That of a DYNAMIXEL goes up to 252 and leaves the
   factory as 1 ([ROBOTIS](https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/)): of servos that share a bus and do not say it, `not_checkable` does.
 - **`voltage_v`** of a line is what its author says. It is only used if what feeds the line does not say it; if it does, the two have to agree

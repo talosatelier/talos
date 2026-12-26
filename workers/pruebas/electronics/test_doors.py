@@ -293,13 +293,13 @@ def mover():
     return board("mover", kind="foc_driver", volts=(3, 50))
 
 
-def relay(ident="relay", rest=None, names=("COM", "NO", "NC"), coil=("A1", "A2"), aux=False, both=True, amps=30):
-    """A relay: `K.1` with `K.2` when its coil has voltage, and with `K.3`, if it has `both`, when it has not. `rest`: whether its part says which one is closed then. `aux`: one more contact, X.1 and X.2."""
+def relay(ident="relay", rest=None, names=("COM", "NO", "NC"), coil=("A1", "A2"), aux=False, both=True, amps=30, more=()):
+    """A relay: `K.1` with `K.2` when its coil has voltage, and with `K.3`, if it has `both`, when it has not. `rest`: whether its part says which one is closed then. `aux`: one more contact, X.1 and X.2. `more`: other pins of it."""
     pins = [pin(f"K.{i}", "power", "passive", None, 60, amps) for i in range(1, 4 if both else 3)] + [pin("C.1", "power", "power_in", None, 60), pin("C.2", "ground", "power_in", 0)]
     pins += [pin(f"X.{i}", "control", "passive", None, 60, 5) for i in (1, 2)] if aux else []
-    p = part(ident, "switch", pins, ("power", "K.1", "K.2"), *([("power", "K.1", "K.3")] if both else []), *([("control", "X.1", "X.2")] if aux else []), volts=(None, 60), amps=amps)
+    p = part(ident, "switch", [*pins, *more], ("power", "K.1", "K.2"), *([("power", "K.1", "K.3")] if both else []), *([("control", "X.1", "X.2")] if aux else []), volts=(None, 60), amps=amps)
     for q in p["pins"]:
-        q["name"] = {**{f"K.{i}": n for i, n in enumerate(names, 1)}, "C.1": coil[0], "C.2": coil[1], "X.1": "13", "X.2": "14"}[q["id"]]
+        q["name"] = {**{f"K.{i}": n for i, n in enumerate(names, 1)}, "C.1": coil[0], "C.2": coil[1], "X.1": "13", "X.2": "14"}.get(q["id"], q["name"])
     if rest:
         p["links"][0]["position"], p["links"][1]["position"] = "on", "rest"
     return p
@@ -462,6 +462,59 @@ class Stopping(Told):
     def test_the_coil_by_the_numbers_of_a_car(self):
         """`85` and `86`: it is a coil, and what it gives back is said."""
         self.assertIn("No diode is drawn across the coil of «k»", self.hanging(both=False, coil=("86", "85")).said("not_checkable"))
+
+
+class ABoardWithARelay(Told):
+    """A board with a relay, its supply, its ground and its pin of command: it is moved if it has its supply and something tells it. And the diode across a coil, by which the current of the coil does not come back."""
+    def kit(self, side="K.2", stop="command", channels=1, tells="plus"):
+        mod = relay("mod", rest=True, coil=("VCC", "GND"), more=[{**pin(f"I.{i}", "control", "in", 5, 5.5), "name": f"IN{i}"} for i in range(1, channels + 1)])
+        next(p for p in mod["pins"] if p["id"] == "C.1").update(level_v=5, max_v=5.5)
+        kit = Kit(b=battery(), f=two_ways("fuse", "fuse"), r=regulator(), e=two_ways("e", "estop", "control"), k=mod, l=mover()).net("bat", "power", "b:X.1", "f:A.1").net("v", "power", "f:B.1", "k:K.1", "r:I.1")
+        kit.net("w", "power", f"k:{side}", "l:J.1").net("g", "ground", "b:X.2", "r:I.2", "l:J.2", *(["e:B.1"] if tells == "minus" and stop == "command" else ["k:C.2"] if stop != "minus" else ["e:B.1"]), *(["k:C.2"] if tells == "minus" and stop == "command" else []))
+        rest = [f"k:I.{i}" for i in range(2, channels + 1)]
+        if stop == "command":
+            return kit.net("five", "power", "r:O.1", "k:C.1", *(["e:A.1"] if tells == "plus" else []), *rest).net("in", "control", "e:B.1" if tells == "plus" else "e:A.1", "k:I.1")
+        if stop == "minus":
+            return kit.net("five", "power", "r:O.1", "k:C.1", "k:I.1", *rest).net("back", "ground", "k:C.2", "e:A.1")
+        return kit.net("five", "power", "r:O.1", "e:A.1").net("s5", "power", "e:B.1", "k:C.1", "k:I.1", *rest)
+
+    WAYS = (("command", "plus"), ("command", "minus"), ("supply", "plus"), ("minus", "plus"))
+
+    def test_on_the_side_that_is_closed_at_rest(self):
+        for stop, tells in self.WAYS:
+            with self.subTest(stop, tells=tells):
+                self.assertIn("Opening «e» turns «l» on: it hangs from k:K.3 («NC»), that «k» joins when its coil has no voltage", self.kit("K.3", stop, tells=tells).said("own_switch_in_parallel", "error"))
+
+    def test_right(self):
+        for stop, tells in self.WAYS:
+            with self.subTest(stop, tells=tells):
+                self.assertEqual(self.kit("K.2", stop, tells=tells).of("own_switch_in_parallel"), [])
+
+    def test_two_of_them_in_one_board(self):
+        """Which contact each command moves is not said: it is told, and neither that it stops nor that it does not."""
+        kit = self.kit("K.2", channels=2)
+        self.assertEqual(kit.of("own_switch_in_parallel"), [])
+        self.assertIn("Which contact of «k» each of its pins of command moves its part does not say", kit.said("not_checkable"))
+        self.assertNotIn("Which contact of", self.kit("K.2").said("not_checkable"))
+
+    def low_side(self, across=True, round_it=False):
+        """The stop in the minus of the coil, after it, with its diode across the coil; and a wire that goes round the stop."""
+        kit = Kit(b=battery(), f=two_ways("fuse", "fuse"), e=two_ways("e", "estop", "control"), k=relay(rest=True), l=mover()).net("bat", "power", "b:X.1", "f:A.1")
+        for ident in ["y"] * across + ["z"] * round_it:
+            kit.put(ident, diode("fly", 1))
+        kit.net("v", "power", "f:B.1", "k:K.1", "k:C.1", *(["y:K.1"] if across else [])).net("w", "power", "k:K.2", "l:J.1").net("back", "ground", "k:C.2", "e:A.1", *(["y:A.1"] if across else []), *(["z:A.1"] if round_it else []))
+        return kit.net("g", "ground", "b:X.2", "l:J.2", "e:B.1", *(["z:K.1"] if round_it else []))
+
+    def test_the_stop_in_the_minus_of_a_coil(self):
+        for across in (False, True):
+            with self.subTest(across):
+                self.assertEqual(self.low_side(across).of("own_switch_in_parallel"), [])
+
+    def test_and_something_goes_round_it(self):
+        """By a diode that goes to the ground the current of the coil does come back."""
+        for across in (False, True):
+            with self.subTest(across):
+                self.assertNotEqual(self.low_side(across, True).of("own_switch_in_parallel"), [])
 
 
 class BesideADiode(Told):

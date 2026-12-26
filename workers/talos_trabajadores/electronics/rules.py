@@ -1907,6 +1907,14 @@ def _coil(c: Circuit, x: str) -> list:
     return [f"{x}:{p['id']}" for p, name in zip(left, names) if not LIGHT.search(name)] if moves and part["kind"] == "switch" else []
 
 
+def _board_of_a_relay(c: Circuit, x: str) -> tuple[list, list, list]:
+    """Of a contact that is moved by a board with its supply, its ground and its command: (the pins of its supply that are on a line, those of its ground, those of its command). Three empty lists if it is not one, or if its command is on no line."""
+    its = [p for p in _coil(c, x) if p in c.on]
+    feeds, minus = ([p for p in its if c.pin[p]["function"] == f] for f in ("power", "ground"))
+    told = [p for p in its if c.pin[p]["function"] not in CATEGORIES and c.pin[p]["type"] not in ("out", "power_out")]
+    return (feeds, minus, told) if feeds and minus and told else ([], [], [])
+
+
 def _bare_coils(c: Circuit):
     """The relays whose coil has no diode across it, by the names of their pins: what it gives back when it is switched off has nowhere to go."""
     across = {frozenset((c.node.of(a), c.node.of(b))) for a, ahead in c.leads.items() for b in ahead}
@@ -3214,28 +3222,55 @@ class _Off:
 
     def _look(self):
         c, self.dead = self.c, {x for group in self.c.unpowered() for x in group}
-        self.lit, self.tied = set(), Joined()                       # the points that something puts a voltage on; and those that are of one circuit
+        self.lit, self.tied, self.ends = set(), Joined(), set()     # the points that something puts a voltage on; those that are of one circuit; and the minus of each supply, where what goes round ends
         for p, minus in c.supplies.items():
             if owner(p) not in self.dead:
                 self.lit.add(c.node.of(p))
                 self.tied.join([c.node.of(p), *([c.node.of(minus)] if minus else [])])
+                self.ends.update([c.node.of(minus)] if minus else [])
         ways = [(c.node.of(a), c.node.of(b)) for a, ahead in c.leads.items() for b in ahead]
         for _ in ways:
             more = {b for a, b in ways if a in self.lit} - self.lit
             self.lit |= more
             if not more:
                 break
-        for pair in ways:
-            self.tied.join(pair)
+        self.onward = defaultdict(list)                             # through a diode, one way alone
+        for a, b in ways:
+            self.tied.join((a, b))
+            self.onward[a].append(b)
         self.told = {c.node.of(p) for p in c.on if c.pin[p]["type"] in ("out", "bidir") and c.pin[p]["function"] not in ("power", "ground", "phase") and c.kind(p) not in PASSES and owner(p) not in self.dead}
 
     def between(self, pins: list) -> bool:
         """Whether something goes by between two of these pins: one has voltage, and by the other one it goes back, also by a pin that a program moves."""
         at = {self.c.node.of(p) for p in pins if any(q in self.c.on for q in self.c.with_rail.get(self.c.rail[p], ()))}
-        return any(a != b and (a in self.lit and (b in self.told or b not in self.lit and self.tied.of(a) == self.tied.of(b)) or a in self.told and any(self.tied.of(b) == self.tied.of(x) for x in self.lit)) for a in at for b in at)
+        return any(a != b and (a in self.lit and (b in self.told or b not in self.lit and self.tied.of(a) == self.tied.of(b) and self.goes_back(b, a)) or a in self.told and any(self.tied.of(b) == self.tied.of(x) for x in self.lit))
+                   for a in at for b in at)
+
+    def goes_back(self, b: str, a: str) -> bool:
+        """Whether what gets to `b` from `a` gets to the minus of a supply. By the diode across a coil it only goes round, back to where it came from."""
+        left = [b]
+        for x in left:                                              # it grows as it is gone through
+            if x in self.ends:
+                return True
+            left += [y for y in self.onward[x] if y not in left and y != a]
+        return False
 
     def moved(self, x: str) -> bool:
-        return self.between(_coil(self.c, x))
+        """Whether this relay is where its coil takes it. A board with a relay is, if it has its supply and something tells it: with its wire of command in the air it is as if it had none."""
+        its = _coil(self.c, x)
+        feeds, minus, told = _board_of_a_relay(self.c, x)
+        if not told:
+            return self.between(its)
+        return all(self.between([p, *minus]) for p in feeds) and any(map(self.governed, told))
+
+    def governed(self, p: str) -> bool:
+        """Whether something says to this pin what to do: a voltage, the ground, or what a program moves."""
+        at = self.c.node.of(p)
+        return at in self.lit or at in self.told or any(self.c.pin[q]["function"] == "ground" or self.c.pin[q]["type"] == "open_drain" for q in self.c.on_node(p) if owner(q) != owner(p))
+
+    def half_told(self, x: str) -> bool:
+        """Whether some of the pins of command of this relay say something, and others do not: which of its contacts each one moves is not known."""
+        return len({self.governed(p) for p in _board_of_a_relay(self.c, x)[2]}) > 1
 
     def fed(self, x: str) -> bool:
         """Whether what moves has the supply of its motor."""
@@ -3266,6 +3301,9 @@ def _stops(c: Circuit):
         let_go = [x for x in relays if x in run.on and x not in hit.on]
         if doubt := [x for x in unknown if run.moved(x) and not hit.moved(x)]:
             c.lack("rest", *doubt)
+        if several := [x for x in relays if x in hit.on and hit.half_told(x) and not run.half_told(x)]:
+            c.lack("channels", *several)
+            doubt = [*doubt, *several]
         for x in sorted(after - before, key=movers.index):
             (what, what_es), at = both([c.name(x)]), {hit.c.node.of(p) for p in c.pin_of[x] if p in c.on}
             by = next(((y, k, p) for y in let_go for i, k in enumerate(c.made[y]["links"]) if i in relays[y][0] - relays[y][1] for q in reversed(k["pins"]) if (p := f"{y}:{q}") in c.on and run.c.node.of(p) in {run.c.node.of(q) for q in c.pin_of[x] if q in c.on}), None)
@@ -3979,6 +4017,8 @@ LACKS = {
              "Por qué hilos de masa vuelve lo que consume {who} no se sabe: no se ha podido comprobar si lo aguantan. Dibuja los hilos de su negativo hasta el negativo de lo que la alimenta, y di en su pieza cuáles de sus masas están unidas."),
     "rest": ("Which side of {who} is closed with no voltage on its coil its part does not say: whether the emergency stop turns on what hangs from there has not been checked. Look at it in its sheet, and say it in its part.",
              "La pieza de {who} no dice qué lado está cerrado sin voltaje en su bobina: no se ha podido comprobar si la parada de emergencia enciende lo que cuelga de ahí. Míralo en su hoja, y dilo en su pieza."),
+    "channels": ("Which contact of {who} each of its pins of command moves its part does not say, and the emergency stop leaves some of them in the air: what it cuts and what it turns on has not been checked. Look at it in its sheet, and write in the design a relay for each one.",
+                 "La pieza de {who} no dice qué contacto mueve cada una de sus patillas de mando, y la parada de emergencia deja alguna en el aire: no se ha podido comprobar qué corta ni qué enciende. Míralo en su hoja, y pon en el diseño un relé por cada una."),
     "poles": ("Which pole of {who} is its minus its part does not say: neither its voltage nor whether it is the other way round has been checked. Say it in its part: that pin is a ground.",
               "La pieza de {who} no dice cuál de sus polos es el negativo: no se ha podido comprobar ni su voltaje ni si está al revés. Dilo en su pieza: esa patilla es una masa."),
     "charger_v": ("At what voltage {who} ends the charge is not known: whether it is that of its battery has not been checked, and one of more burns it. Look at it on its label, and say it in its part.",
