@@ -1470,10 +1470,10 @@ class OnlyWhatIs(unittest.TestCase):
         self.assertEqual(kit.wired().codes("error") | kit.codes("warning"), {"needed_pin_free"})
 
     def test_two_drivers_on_one_motor_are_said_once(self):
-        kit = Kit(b=battery(), d=driver(), e="drv", m=motor()).set("d", max_phase_a=5, max_a=5).set("e", max_phase_a=9, max_a=5).fed("d", "e")
+        kit = Kit(b=battery(), d=driver(amps=None), e="drv", m=motor()).set("d", max_a=5).set("e", max_a=5).fed("d", "e")     # what each one gives is not known, and it is the least of it
         for n in (1, 2, 3):
             kit.net(f"a{n}", "phase", f"d:X{n}.1", f"e:X{n}.1", f"m:PH.{n}")
-        self.assertEqual(kit.wired(14).codes(), {"output_against_output"})
+        self.assertEqual(kit.wired(14).codes("error", "warning", "info"), {"output_against_output"})
 
     def test_two_grounds_of_one_connector_that_are_not_said_to_be_joined(self):
         """Over which of the two is what gets to it, nobody knows: it is looked at over the one of all, whichever comes first."""

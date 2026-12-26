@@ -165,6 +165,35 @@ def a_battery_the_other_way_round():
     yield kit
 
 
+@case("short_circuit", "Swap the two wires of «b», and no other ones")
+def a_battery_the_other_way_round_with_a_regulator():
+    """What hangs from the regulator goes with the ground of this one, and is right: it would not be, with the wires of the others swapped."""
+    kit = Kit(b=battery(volts=(12, 12)), r=regulator(efficiency=figure(0.9)), c=board("c"), l=board("l", volts=(4, 6))).net("v", "power", "b:X.2", "r:I.1", "c:J.1").net("g", "ground", "b:X.1", "r:I.2", "c:J.2", "l:J.2")
+    yield kit.net("o", "power", "r:O.1", "l:J.1")
+    swap(kit, "b:X.1", "b:X.2")
+    yield kit
+
+
+@case("short_circuit", "Swap the two wires of «b», and no other ones")
+def a_battery_the_other_way_round_with_a_regulator_alone():
+    kit = Kit(b=battery(volts=(12, 12)), r=regulator(efficiency=figure(0.9)), l=board("l", volts=(4, 6))).net("v", "power", "b:X.2", "r:I.1").net("g", "ground", "b:X.1", "r:I.2", "l:J.2").net("o", "power", "r:O.1", "l:J.1")
+    yield kit
+    swap(kit, "b:X.1", "b:X.2")
+    yield kit
+
+
+@case("no_common_ground", "Join its GND pin to the ground")
+def a_ground_on_a_signal():
+    """That line is not to be written as a ground, though there is one on it."""
+    kit = fed(board("a", *UART), board("c", *UART)).net("s", "uart", "l1:J.3", "l2:J.4")
+    move(kit, "l2:J.2", "s")
+    assert "supply_on_another_line" not in kit.codes()
+    kit.__dict__.pop("findings", None)
+    yield kit
+    move(kit, "l2:J.2", "g")
+    yield kit
+
+
 @case("short_circuit", "What hangs from it would burn")
 def a_strip_the_other_way_round():
     strip = part("strip", "distribution", [pin(f"{s}{k}.1", f, "passive", *a) for s, f, a in (("P", "power", (None, 60)), ("N", "ground", (0,))) for k in (1, 2)], ("power", "P1.1", "P2.1"), ("ground", "N1.1", "N2.1"), volts=(None, 60))
@@ -1087,6 +1116,7 @@ class Advice(unittest.TestCase):
                     findings = self.looked(kit, 14).findings
                     self.assertTrue([f for f in findings if f["level"] == "error"])
                     self.assertNotIn("supply_on_another_line", {f["code"] for f in findings})
+                    self.assertNotIn("level_too_high", {f["code"] for f in findings}, "what it gives over a ground that is on a plus is of no level shifter")
                     for f in findings:
                         if any(words in f["text"]["en"] for words in ("Swap the two wires", "Take its ground to the minus", "Take it to its supply")):
                             self.assertEqual({a["id"].split(":")[0] for a in f["at"] if a["kind"] in ("component", "pin")}, {x}, f["text"]["en"])

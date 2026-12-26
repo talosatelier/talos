@@ -340,8 +340,12 @@ def _turned(c: Circuit):
     # with another way in that is right, it is one of a voltage under its ground, unless something that is not made for it hangs from there; and a strip of terminals takes it either way
     first = [x for x in under if x not in behind and (hang[x] or (len(under[x]) == len(ways[x]) and not all(p in c.goes_through and c.pin[p]["type"] == "passive" for p in under[x])))]
     batteries = [x for x, part in c.part.items() if part["kind"] == "battery" and any(p in c.on for p in c.pin_of[x])]
-    if len(first) > 1 and len(batteries) == 1 and all(x in under and len(under[x]) == len(ways[x]) for x in ways if ways[x]):
-        first, hang = batteries, {batteries[0]: list(under)}
+    # what a regulator feeds goes with the ground of this one, and says nothing of the battery
+    straight = [x for x in ways if any(owner(q) in batteries for p in ways[x] for n in c.on[p] for q in c.sources(n))]
+    if len(batteries) == 1 and first and all(x in under and len(under[x]) == len(ways[x]) for x in straight):
+        there = _got_to(c, first[0]) if len(first) == 1 else {}     # one alone, and with its wires swapped the ground of what it feeds would be on the plus
+        if len(first) > 1 or any(ways[x] and any(c.rail[p] in there for p in minus[x]) for x in ways if x not in under):
+            first, hang = batteries, {batteries[0]: list(under)}
     for x in first:
         through = c.part[x]["kind"] in PASSES
         pins = [p for y in (x, *hang[x]) for p in (*under.get(y, ()), *(minus[y] if c.part[y]["kind"] in PASSES else ()))]
@@ -391,6 +395,7 @@ def short_circuit(c: Circuit):
             yield found(f"Short circuit: {few(list(bad), 4)}, that gives voltage, is joined to the ground of {gnd} on {names}. It may burn {en}, and the wires. Take one of the two off that line.",
                         f"Cortocircuito: {few(list(bad), 4)}, que da voltaje, está unida a la masa de {gnd_es} en {names_es}. Puede quemar {es}, y los hilos. Saca una de las dos de esa línea.",
                         *(("pin", p) for p in (*bad, *pins)), *light)
+            c.shorted.add(at)
             c.seen("volts", *(p for n in there[at] for p in c.nets[n]["pins"]))
             c.seen("amps", *(w["id"] for w in c.wires_of(there[at])))
             continue
@@ -403,6 +408,7 @@ def short_circuit(c: Circuit):
             c.seen("volts", *low)
         fed = [q for q in gives[at] for p in outs[at] if c.rail[q] != c.rail[p]]
         if fed:
+            c.shorted.add(at)
             en, es = both([c.name(x) for x in dict.fromkeys(map(owner, outs[at]))])
             yield found(f"{few(outs[at], 4)}, an output of {en}, is joined to a supply on {names}: each time it says 0 it is a short circuit, and it may burn. Take it off that line.",
                         f"{few(outs[at], 4)}, una salida de {es}, está unida a una alimentación en {names_es}: cada vez que dice 0 hay un cortocircuito, y se puede quemar. Sácala de esa línea.",
@@ -487,11 +493,11 @@ NAMED = {"power": ("a supply", "una alimentación"), "ground": ("a ground", "una
 
 def _written_as_another(c: Circuit):
     """A line that is written as one thing and is another by its pins. The rules go by the pins; who reads the drawing, by what is written."""
-    turned = {c.node.of(p) for p in c.turned}
+    wrong = {c.node.of(p) for p in c.turned} | c.shorted            # what is on them is not what should be there, and it is said
     for n in c.whole.values():
         written, is_a = c.written[n["id"]], c.misread.get(n["id"])
-        if is_a is None or c.node.of(n["id"]) in turned or (is_a == "power" and any(c.pin[p]["function"] == "power" and p not in c.supplies and p not in c.goes_through for p in n["pins"])):
-            continue                                                # of what takes a supply from it, below; and of what is the other way round, there
+        if is_a is None or c.node.of(n["id"]) in wrong or (is_a == "power" and any(c.pin[p]["function"] == "power" and p not in c.supplies and p not in c.goes_through for p in n["pins"])):
+            continue                                                # of what takes a supply from it, below
         (en, es), signal = NAMED.get(is_a, (f"a line of `{is_a}`", f"una línea de `{is_a}`")), {written, is_a}.isdisjoint(CATEGORIES)
         yield found(f"«{n['name']}» is written as `{written}`, and by its pins it is {en}. " + (f"Write it as `{is_a}`." if signal else f"It has been looked at as what it is: write it as `{is_a}`."),
                     f"«{n['name']}» está escrita como `{written}`, y por sus patillas es {es}. " + (f"Escríbela como `{is_a}`." if signal else f"Se ha mirado como lo que es: escríbela como `{is_a}`."),
@@ -857,6 +863,7 @@ def _drives(c: Circuit, nets: list) -> tuple[dict, list]:
 @rule("error")
 def level_too_high(c: Circuit):
     unsure = []                                                     # (volts, who gives them, pin whose level is under them and that does not say what it takes)
+    upside = {owner(p) for p in c.turned}                           # what these get and give goes with their ground, which is on a plus: once turned, it is another one
     for nets in c.buses.values():
         at, (by, dark), pins = c.node.of(nets[0]), _drives(c, nets), c.pins_of(nets)
         supplied = at in c.live and c.nets[nets[0]]["function"] != "ground"
@@ -865,13 +872,16 @@ def level_too_high(c: Circuit):
         pulled, up = _pulled(c, pins)
         rails, told = {c.rail[q] for q in dark}, None               # of those, which ones have been said: all but those of one rail, or all
         for p, x in pins:
+            if owner(p) in upside:
+                c.seen("volts", p)
+                continue
             if x["function"] in CATEGORIES and x["type"] != "not_connected" and not (p in c.goes_through and x["function"] == "power" and not supplied):
                 continue
             reach = []                                              # what puts a voltage there: (volts, pin)
             if supplied and (volts := c.gets(p)) and c.given(nets[0])[0]:
                 reach = [(max(volts, key=abs), q) for q in c.sources(nets[0])[:1]]
             for ground, ones in by.items():
-                if (first := next((a for a in ones if c.rail[a[1]] != c.rail[p]), None)) and (offset := c.volts_between(ground, c.ground_at(p))):
+                if (first := next((a for a in ones if c.rail[a[1]] != c.rail[p] and owner(a[1]) not in upside), None)) and (offset := c.volts_between(ground, c.ground_at(p))):
                     reach.append((first[0] + offset[1], first[1]))
             gets, by_whom = max(reach, key=lambda a: a[0], default=(None, None))
             most, breaks, unknown = x["max_v"], x.get("abs_max_v"), bool(rails - {c.rail[p]} if len(rails) == 1 else rails)

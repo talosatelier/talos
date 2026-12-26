@@ -178,6 +178,7 @@ class Circuit:
         self._carried, self._fed = {}, {}                           # worked out once
         self._downstream()
         self.turned = set()                                         # the pins of what has its supply the other way round, once it is said
+        self.shorted = set()                                        # and what is one line with a short circuit, the same
         self.open = {}                                              # (question, whom) → whether it still has no answer
         self._ask()
 
