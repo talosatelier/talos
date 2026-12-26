@@ -1485,6 +1485,71 @@ class OwnSwitch(Quiet):
         self.quiet(kit)
 
 
+class GoneRound(Quiet):
+    """A contact with another way between its two ends cuts nothing."""
+    def cut(self, kind, *more):
+        """A battery, a fuse, this contact and a board; the contact has another way round it."""
+        kit = Kit(b=battery(), f=two_ways("f", "fuse", amps=30), c=two_ways("c", kind, amps=40), l=board(amps=20), **dict(more))
+        return kit.net("v", "power", "b:X.1", "f:A.1").net("u", "power", "f:B.1", "c:A.1").net("w", "power", "c:B.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2")
+
+    def both_sides(self, kit, x, one="A.1", other="B.1"):
+        for n in kit.design["nets"]:
+            n["pins"] += [f"{x}:{way}" for way, net in ((one, "u"), (other, "w")) if n["id"] == net]
+        return kit.wired(10)
+
+    def test_each_kind_of_contact_and_each_kind_of_way(self):
+        """Another contact, a plug, or a board that joins two of its pins."""
+        ways = {"switch": two_ways("s", "switch", amps=40), "connector": two_ways("s", "connector", amps=40),
+                "board": part("s", "distribution", [pin("A.1", "power", "passive", None, 60, 40), pin("B.1", "power", "passive", None, 60, 40)], ("power", "A.1", "B.1"), volts=(None, 60), amps=40)}
+        for kind, level in (("estop", "error"), ("switch", "warning")):
+            self.quiet(self.cut(kind).wired(10))
+            for way, x in ways.items():
+                with self.subTest(kind, way=way):
+                    kit = self.both_sides(self.cut(kind, ("x", x)), "x")
+                    found, = [f for f in kit.findings if f["code"] == "own_switch_in_parallel"]
+                    self.assertEqual(found["level"], level)
+                    self.assertIn("Opening «c» cuts nothing", found["text"]["en"])
+                    self.assertIn("«x»", found["text"]["en"])
+                    self.assertLessEqual({"c", "c:A.1", "c:B.1"}, kit.lit("own_switch_in_parallel"))
+
+    def test_past_two_contacts_one_after_the_other(self):
+        kit = self.cut("estop", ("s", two_ways("s", "switch", amps=40)), ("t", "s"))
+        next(n for n in kit.design["nets"] if n["id"] == "u")["pins"].append("s:A.1")
+        next(n for n in kit.design["nets"] if n["id"] == "w")["pins"].append("t:B.1")
+        self.assertIn("while «s» and «t» are closed", kit.net("x", "power", "s:B.1", "t:A.1").wired(10).said("own_switch_in_parallel", "error"))
+
+    def test_a_diode_round_it(self):
+        """From the side of the battery it feeds what the stop has to cut; from the other one, it only takes back what the motors give."""
+        diode = part("d", "connector", [pin("A.1", "power", "passive", None, 60, 40), pin("K.1", "power", "passive", None, 60, 40)], ("power", "A.1", "K.1", "one_way"), volts=(None, 60), amps=40)
+        self.assertEqual(self.both_sides(self.cut("estop", ("d", diode)), "d", "A.1", "K.1").codes("error"), {"own_switch_in_parallel"})
+        self.assertNotIn("own_switch_in_parallel", self.both_sides(self.cut("estop", ("d", diode)), "d", "K.1", "A.1").codes())
+
+    def test_the_relay_that_a_stop_lets_go(self):
+        """The stop opens its coil, and it is the relay that has to cut."""
+        for level, stop in (("error", True), ("warning", False)):
+            kit = right.relay().put("x", two_ways("x", "connector", amps=40))
+            for n in kit.design["nets"]:
+                n["pins"] += {"v": ["x:A.1"], "w": ["x:B.1"]}.get(n["id"], [])
+            if stop:
+                kit.put("e", two_ways("e", "estop", "control", amps=1)).net("k", "control", "e:B.1", "r:C.2")
+                n = next(n for n in kit.design["nets"] if n["id"] == "c")
+                n["pins"] = ["o:D.1", "e:A.1"]
+            kit.design["wires"] = []
+            self.assertIn("Opening «r» cuts nothing", kit.wired(10).said("own_switch_in_parallel", level))
+
+    def test_the_two_ends_on_one_line_without_wires(self):
+        """Its line keeps its name on both sides, and nobody has drawn its wires: it is not known, and it is said."""
+        kit = Kit(b=battery(), e=two_ways("es", "estop", amps=40), l=board(amps=20)).net("v", "power", "b:X.1", "e:A.1", "e:B.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2")
+        self.assertNotIn("own_switch_in_parallel", kit.codes())
+        self.assertIn("on both sides, and it lacks the wires", kit.said("not_checkable"))
+
+    def test_the_two_poles_of_one_stop_side_by_side(self):
+        """They open at once: together they take twice the current, and they cut."""
+        two = part("e2", "estop", [pin(f"{s}{k}.1", "power", "passive", None, 60, 40) for k in (1, 2) for s in "AB"], ("power", "A1.1", "B1.1"), ("power", "A2.1", "B2.1"), volts=(None, 60), amps=40)
+        kit = Kit(b=battery(), e=two, l=board(amps=20)).net("v", "power", "b:X.1", "e:A1.1", "e:A2.1").net("w", "power", "e:B1.1", "e:B2.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2").wired(10)
+        self.assertNotIn("own_switch_in_parallel", kit.codes())
+
+
 class LeftLoose(Quiet):
     """What is there and does nothing: a contact with an end in the air, a bus with one of its two lines."""
     def cut(self, *ends, plug=False, way=("p:K.2", "p:K.1")):

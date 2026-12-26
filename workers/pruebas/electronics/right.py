@@ -209,6 +209,29 @@ def two_batteries_with_a_switch_for_what_each_one_feeds():
     return kit.net("g", "ground", "b:X.2", "z:X.2", "l:J.2", "m:J.2").wired(10)
 
 
+@right
+def stop_after_the_main_switch():
+    kit = Kit(b=battery(), s=two_ways("sw", "switch", amps=40), e=two_ways("es", "estop", amps=40), l=board(amps=20))
+    return kit.net("v", "power", "b:X.1", "s:A.1").net("u", "power", "s:B.1", "e:A.1").net("w", "power", "e:B.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2").wired(10)
+
+
+@right
+def two_buttons_on_one_pin():
+    """Either of them says the same: beside each other, they are right."""
+    kit = Kit(b=battery(volts=(5, 5)), c=board("c", pin("K.1", "gpio", "in", 3.3, 3.6), volts=(4, 6)), s=two_ways("button", "switch", "gpio", 30, 1), t="button")
+    return kit.net("v", "power", "b:X.1", "c:J.1").net("g", "ground", "b:X.2", "c:J.2", "s:B.1", "t:B.1").net("k", "gpio", "c:K.1", "s:A.1", "t:A.1").wired(18)
+
+
+@right
+def stop_of_both_poles_with_the_ground_of_the_signals():
+    """The minus goes back by the signals too, and it does not matter: its other pole cuts the plus."""
+    two = part("e2", "estop", [pin(f"{s}{k}.1", "control", "passive", None, 60, 40) for k in (1, 2) for s in "AB"], ("control", "A1.1", "B1.1"), ("control", "A2.1", "B2.1"), volts=(None, 60), amps=40)
+    drv = part("drv", "foc_driver", [pin("J.1", "power", "power_in", needed=True), pin("J.2", "ground", "power_in", 0, needed=True), pin("K.1", "ground", "passive", 0), pin("K.2", "control", "in", 3.3, 5.5)],
+               ("ground", "J.2", "K.1"), volts=(10, 51), amps=10)
+    kit = Kit(b=battery(), e=two, d=drv, c=board("c", pin("K.1", "control", "out", 3.3), volts=(5, 30))).net("v", "power", "b:X.1", "e:A1.1", "c:J.1").net("w", "power", "e:B1.1", "d:J.1")
+    return kit.net("gb", "ground", "b:X.2", "e:A2.1", "c:J.2", "d:K.1").net("g", "ground", "e:B2.1", "d:J.2").net("s", "control", "c:K.1", "d:K.2").wired(10)
+
+
 def relay(*more):
     """Of 40 A, its coil at 12 V and to an open-drain pin of a board, and 20 A by its contact."""
     coil = part("relay", "switch", [pin("C.1", "power", "power_in", 12, 14), pin("C.2", "control", "in", 12, 14), pin("A.1", "power", "passive", None, 60, 40), pin("B.1", "power", "passive", None, 60, 40)],
@@ -420,6 +443,7 @@ LIBRARY = "its library does not have that figure, or it is assumed"
 # What the right ones say besides, and why. All of it is `info`; what is of the library, as many lines as there are
 SAYS = {
     "two_regulators_with_a_diode_each": "two feed one line, and what each wire of it carries cannot be told",
+    "stop_of_both_poles_with_the_ground_of_the_signals": "the ground goes back by two ways",
     "terminal_strip": "two wires feed it side by side, and how they share the current cannot be told",
     "can_of_three_with_one_connector_each": "its CAN pins do not say what voltage they take",
     "library_can_bus_with_the_ground_of_its_cable": "the ground goes back by two ways; and " + LIBRARY,

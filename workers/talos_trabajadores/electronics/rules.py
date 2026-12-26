@@ -1853,9 +1853,115 @@ def breaks_too_much(c: Circuit):
                             "Haz que abra la bobina de un contactor, o la entrada que apaga la placa de potencia.", ("component", x), *(("net", n) for n in nets))
 
 
+def _around(c: Circuit) -> tuple[dict, dict, Joined]:
+    """(pin → those it is joined to by a wire, or by its line if nobody has drawn its wires, with the line; pin → those it is joined to by its part, but for a contact; what is one
+    with every contact open). The grounds of a part are one, unless it says otherwise."""
+    lines, parts, one = defaultdict(list), defaultdict(list), Joined()
+    for n in c.nets.values():
+        wires = [(w["from"], w["to"]) for w in c.wires.get(n["id"], ()) if w["from"] in c.pin and w["to"] in c.pin]
+        for a, b in wires or [(n["pins"][0], p) for p in n["pins"][1:]]:
+            lines[a].append((b, n))
+            lines[b].append((a, n))
+            one.join((a, b))
+    within = defaultdict(list)
+    for p in c.on:
+        if c.kind(p) not in CONTACTS or p not in c.goes_through:
+            within[c.one_ground(p) if c.pin[p]["function"] == "ground" and c.kind(p) not in PASSES else c.rail[p]].append(p)
+    for pins in within.values():
+        for a, b in zip(pins, pins[1:]):
+            parts[a].append(b)
+            parts[b].append(a)
+        one.join(pins)
+    return lines, parts, one
+
+
+def _still_joined(c: Circuit):
+    """(contact, its two ends, the way there is between them with it open: [(pin, the line by which it is got to, or None)]) of each one that something goes round."""
+    lines, parts, one = _around(c)
+    between, of = defaultdict(set), defaultdict(list)               # the two sides of a contact → the parts that join them; and of each part, its ends
+    for x, pins in _throws(c):
+        for a, b in zip(pins, pins[1:]):
+            between[frozenset((one.of(a), one.of(b)))].add(x)
+            of[x].append((a, b))
+    closed = in_rings([tuple(pair) for pair in between if len(pair) == 2])
+    ahead = defaultdict(list)                                       # through a diode, one way alone
+    for r, after in c.leads.items():
+        for p in c.with_rail[r]:
+            ahead[p] += [q for s in after for q in c.with_rail[s] if q in c.on]
+
+    def way(x: str, a: str, b: str, diodes: bool) -> list:
+        back, left = {a: None}, [a]
+        for p in left:                                              # it grows as it is gone through
+            if p == b:
+                out = [p]
+                while back[out[-1]]:
+                    out.append(back[out[-1]][0])
+                return [(q, back[q] and back[q][1]) for q in reversed(out)]
+            throws = [q for q in c.beside.get(p, ()) if q in c.on] if owner(p) != x else []
+            for q, n in (*lines.get(p, ()), *((q, None) for q in (*parts.get(p, ()), *throws, *(ahead.get(p, ()) if diodes else ())))):
+                if q not in back:
+                    back[q] = (p, n)
+                    left.append(q)
+        return []
+    held = {one.of(p) for p in c.supplies}
+    for x, ends in of.items():
+        found_ = []
+        for a, b in ends:
+            pair = frozenset((one.of(a), one.of(b)))
+            if len(pair) == 1 or pair in closed or len(between[pair]) > 1:
+                found_.append((a, b, way(x, a, b, False)))
+            elif ahead and (one.of(a) in held) != (one.of(b) in held):     # from the side that has a supply, by a diode, to the other one
+                found_.append((a, b, way(x, a, b, True) if one.of(a) in held else way(x, b, a, True)))
+            else:
+                found_.append((a, b, []))
+        grounds = [all(c.nets[n]["function"] == "ground" for p in (a, b) for n in c.on[p]) for a, b, _ in found_]
+        if not all(by for (*_, by), g in zip(found_, grounds) if not g) or (any(grounds) and not all(grounds)):
+            found_ = [f for f, g in zip(found_, grounds) if not g and f[2]]     # it cuts the plus as well: how the ground goes back does not matter
+        yield from ((x, a, b, by) for a, b, by in found_ if by)
+
+
+def _cuts_nothing(c: Circuit):
+    """A contact that something goes round: a wire, another contact, a part, or the grounds of the signals. With this one open, all goes on."""
+    said = set()
+    for x, a, b, way in _still_joined(c):
+        n = next((n for p, q in ((a, b),) if (n := next((n for n in c.on[p] if n in c.on[q]), None))), None)
+        if n is not None and not c.wires.get(n):
+            c.blind.setdefault(n, []).append(x) if x not in c.blind.get(n, ()) else None     # its two ends are on one line and nobody has drawn its wires: it is not known
+            continue
+        stop, cuts = c.part[x]["kind"] == "estop", {c.nets[n]["function"] for p in (a, b) for n in c.on[p]}
+        coil = [q for p in c.pin_of[x] if p in c.on and p not in c.goes_through for q in c.on_node(p)]
+        held = any(c.kind(q) == "estop" for q in coil)              # the stop opens the coil of this one, and it is this one that cuts
+        if not (stop or held) and not cuts <= {"power", "ground"}:
+            continue                                                # two buttons that say the same to a pin are right
+        by = list(dict.fromkeys(owner(p) for p, m in way[1:] if m is None))     # what it goes through, and not what it goes past
+        others = [y for y in by if c.part[y]["kind"] in CONTACTS]
+        if not (stop or held) and any(frozenset((x, y)) in said for y in others):
+            continue                                                # one beside the other: it is said once
+        said.update(frozenset((x, y)) for y in others)
+        nets = list(dict.fromkeys(m["id"] for _, m in way if m))
+        (en, es), (names, names_es) = both([c.name(x)]), c.called(nets)
+        if others:
+            (who, who_es), closed = both([c.name(y) for y in others]), f"{'is' if len(others) == 1 else 'are'} closed"
+            why, why_es = f"while {who} {closed}, its two ends go on being joined by there", f"mientras {who_es} {'esté cerrado' if len(others) == 1 else 'estén cerrados'}, sus dos extremos siguen unidos por ahí"
+            do, do_es = f"Put {en} after {who}, one behind the other, and not beside.", f"Pon {es} detrás de {who_es}, uno a continuación del otro, y no al lado."
+        elif by:
+            grounds = all(c.nets[m]["function"] == "ground" for m in nets)
+            who, who_es = both([c.name(y) for y in by if not grounds or c.part[y]["kind"] not in PASSES] or [c.name(y) for y in by])
+            why, why_es = f"its two ends go on being joined by way of {'the grounds of ' if grounds else ''}{who}, on {names}", f"sus dos extremos siguen unidos por {'las masas de ' if grounds else ''}{who_es}, en {names_es}"
+            do, do_es = ("The current goes back by there, also by the wires of the signals: cut the plus instead of the ground.", "La corriente vuelve por ahí, también por los hilos de las señales: corta el positivo en vez de la masa.") if grounds else \
+                ("Take that way out, or put it on the other side.", "Quita ese camino, o ponlo al otro lado.")
+        else:
+            why, why_es = f"a wire of {names} goes from one of its ends to the other", f"un hilo de {names_es} va de uno de sus extremos al otro"
+            do, do_es = "Take that wire to one side of it alone.", "Lleva ese hilo solo a un lado de él."
+        yield found(f"Opening {en} cuts nothing: {why}. {do}", f"Abrir {es} no corta nada: {why_es}. {do_es}",
+                    ("component", x), *(("component", y) for y in others), *(("pin", p) for p, _ in way), *(("net", m) for m in nets), level="error" if stop or held else "warning")
+
+
 @rule("warning")
 def own_switch_in_parallel(c: Circuit):
-    """A contact joined to the pins of a board that has a switch of its own between those same pins: with this one closed, it opens nothing."""
+    """What goes on having voltage with a contact open: because something goes round it, or because the board it is joined to has a switch of its own between
+    those same pins, and it is closed."""
+    yield from _cuts_nothing(c)
     for x, part in c.part.items():
         for s in part.get("own_switches", ()):
             pins = [f"{x}:{p}" for p in s["pins"]]
