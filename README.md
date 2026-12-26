@@ -96,6 +96,15 @@ On `main`, and not in the `v0.2.0-beta` packages:
   *Settings → Accounts* lists 14 **NVIDIA Nemotron** models with what each one asks for and how to get it. All of it is
   prepared from their documentation and tested with stand-in servers: **no Nemotron model has been run with TALOS yet**.
   If you have one, the [guide to local models](docs/local-models.md) says how to set it up and how to tell us how it went.
+- **Electronics.** *Electronics*, in the left column: the boards, motors, battery and wires of a robot, seen through its parts in
+  3D, and the same design as a schematic with the pins of each board and chip. Choose a board, a pin or a wire in one view and
+  it lights up in the others, with where each of its figures comes from: a document of its maker, or *assumed*. It opens an
+  example, a biped with ten FOC motors, and the designs that an agent leaves in the `electronics` folder of your project
+  ([format](contracts/electronics/README.md)), with a library of 16 parts or your own.
+  **The electrical rules are in testing: they may miss a danger or warn for no reason.** They go over connections, polarity,
+  voltages, currents and buses as the design and the datasheets state them, and the page lists what nobody has looked at. They
+  replace neither a multimeter nor someone who knows electronics: have both before you connect a battery. Nobody has built the
+  example. The thermal and firmware views are *Coming soon*.
 - **Fixes.** What you write to an agent before it has started is no longer lost without a word if you stop it then: TALOS says
   it was not sent, or that it is not known whether the agent read it, if you stopped it just as it started.
 
