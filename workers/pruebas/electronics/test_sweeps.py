@@ -207,7 +207,7 @@ class TheExample(unittest.TestCase):
 
     # Figures that some rule uses and that may be missing in silence: datum → why
     MAY_LACK = {
-        "own_switches": "of a part that says nothing of them, nobody can know that it has one",
+        "the link of its grounds": "the grounds of a part that says nothing of them are one, as the README says: of an isolated one, it is said if something hangs on it",
         "shared_limits": "the same: a part that does not say it is taken to give by each pin what this says",
         "max_a of a pin": "what a plug lets through, of which `not_checked` says that it is not looked at if its part does not say it",
         "typical_a": "what is looked at is the most it takes, and of the one that does not say it, that is said already",
@@ -260,7 +260,7 @@ class TheExample(unittest.TestCase):
                     yield ident, key, {k: v for k, v in part.items() if k != key}
             for i, link in enumerate(part["links"]):
                 if len(used[ident] & set(link["pins"])) > 1:
-                    yield ident, "links", {**part, "links": part["links"][:i] + part["links"][i + 1:]}
+                    yield ident, "the link of its grounds" if link["function"] == "ground" else "links", {**part, "links": part["links"][:i] + part["links"][i + 1:]}
 
     def test_each_figure_that_a_rule_uses_taken_away(self):
         silent, tried = collections.defaultdict(set), 0

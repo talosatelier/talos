@@ -202,7 +202,7 @@ class ShortCircuits(Quiet):
     def test_a_pin_that_does_not_say_that_it_is_of_a_voltage_under_the_ground(self):
         kit = self.split(level=None)
         self.assertEqual((kit.codes("error"), kit.lit("supply_out_of_range")), ({"supply_out_of_range"}, {"l:J.3", "neg"}))
-        self.assertIn("`level_v`", kit.said("supply_out_of_range"))
+        self.assertIn("write in its part the voltage of that pin, with its minus sign", kit.said("supply_out_of_range"))
         for f in kit.findings:                                      # its board is well joined: to swap its two wires would burn it
             self.assertNotIn("wap the two wires", f["text"]["en"])
         self.assertEqual(self.split(level=-8).codes("warning"), {"supply_out_of_range"})        # one of -8 V that gets -12
@@ -504,7 +504,8 @@ class SupplyOnAnotherLine(Quiet):
         for function in ("power", "control", "gpio", "ground", "phase"):
             with self.subTest(function):
                 kit = Kit(b=battery(), l=board(volts=(3, 5.5))).net("v", function, "b:X.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2").wired()
-                self.assertEqual(kit.codes("error"), {"supply_out_of_range"} | ({"supply_on_another_line"} if function != "power" else set()))
+                self.assertEqual(kit.codes("error"), {"supply_out_of_range"})
+                self.assertEqual(kit.codes("warning"), {"supply_on_another_line"} if function != "power" else set())     # what a line is written as is never above a danger
 
     def test_only_a_line_with_nothing_but_pins_that_listen_may_be_written_as_a_signal(self):
         """A 3.3 V that chooses the address of a chip feeds nobody. With a pin that also speaks, or that feeds something, it is not only that."""
@@ -547,7 +548,7 @@ class SupplyOnAnotherLine(Quiet):
         self.assertEqual(self.fed_by_a_pin(0.002, 0.016, level=1.8).codes(), {"supply_on_another_line"})
         both = self.fed_by_a_pin(0.05, 0.016, level=1.8)
         self.assertEqual(len(both.of("supply_on_another_line")), 1)    # what to do is the same
-        for words in ("1.8 V", "2.7 V", "0.05 A", "0.016 A"):
+        for words in ("1.8 V", "2.7 V", "50 mA", "16 mA"):
             self.assertIn(words, both.said("supply_on_another_line"))
 
     def test_a_sensor_fed_by_a_pin_that_does_not_say_how_much_it_gives(self):
@@ -835,7 +836,7 @@ class MissingFigures(Quiet):
         kit.parts["sensor"]["electrical"]["i2c"]["pullup_ohm"] = None
         kit.net("sda", "i2c", "h:J.3", "s:J.3").net("scl", "i2c", "h:J.4", "s:J.4").wired()
         self.assertIn("to 3.3 V, the lowest", kit.said("i2c_no_pullup"))
-        self.assertIn("`pullup_ohm`", kit.said("i2c_no_pullup"))
+        self.assertIn("write it there, with its ohms", kit.said("i2c_no_pullup"))
         kit.parts["host"]["electrical"]["i2c"]["pullup_ohm"] = 4700
         del kit.findings
         self.assertNotIn("i2c_no_pullup", kit.codes())
@@ -989,7 +990,7 @@ class Edges(Quiet):
         stop = two_ways("s", "estop", "control", 125, 1)
         stop["links"] = []
         kit = Kit(p=board("power", pin("K.1", "control", "in", 3.3, 5), pin("K.2", "control", "out", 3.3)), b=battery(), s=stop).fed("p").net("a", "control", "p:K.2", "s:A.1").net("z", "control", "p:K.1", "s:B.1").wired()
-        self.assertIn("`links`", kit.said("not_checkable"))
+        self.assertIn("Which of the pins of «s» are joined by its contact is not said, in its part", kit.said("not_checkable"))
         self.assertIn("s", kit.lit("not_checkable"))
 
     def test_a_battery_is_looked_at_full_and_empty(self):
@@ -1140,7 +1141,7 @@ class Phases(Quiet):
     def test_a_wire_thinner_than_what_the_driver_may_give(self):
         """What a driver gives at most is a peak: it is an error only against what it has been told to give."""
         self.assertEqual({(f["code"], f["level"]) for f in self.robot(28).findings if f["level"] != "info"}, {("too_much_current", "warning")})
-        self.assertIn("max_phase_a", self.robot(28).said("too_much_current"))
+        self.assertIn("tell the driver how much to give, in its firmware and here", self.robot(28).said("too_much_current"))
         self.assertEqual(self.robot(28, told=5).codes("error"), {"too_much_current"})
         self.quiet(self.robot(20, told=5))
 
@@ -1172,7 +1173,7 @@ class Phases(Quiet):
         self.assertEqual(kit.of("too_much_current"), [])
         self.assertIn("known only for a moment", kit.said("not_checkable"))
         self.assertIn("solo para un momento", kit.said("not_checkable", tongue="es"))
-        self.assertIn("max_phase_a", kit.said("not_checkable"))
+        self.assertIn("Say in its settings what it is told to give by each phase", kit.said("not_checkable"))
         self.assertIn("d", kit.lit("not_checkable"))
 
     def test_told_how_much_the_wires_are_looked_at(self):
@@ -1393,7 +1394,7 @@ class Diodes(Quiet):
 
     def test_what_the_finding_asks_for_can_be_written(self):
         kit = Kit(b1=battery(), b2="cell", l=board(amps=8)).net("w", "power", "b1:X.1", "b2:X.1", "l:J.1").net("g", "ground", "b1:X.2", "b2:X.2", "l:J.2").wired(10)
-        self.assertIn("`one_way`", kit.said("supplies_in_parallel", "error"))
+        self.assertIn("put a diode in each", kit.said("supplies_in_parallel", "error"))
         for types in (("passive", "passive"), ("power_in", "power_out")):
             for kind in ("connector", "distribution", "regulator", "mcu_board"):
                 with self.subTest(types, kind=kind):
@@ -1790,7 +1791,8 @@ class ThinMinus(Quiet):
                 if alone:
                     kit.net("h", "ground", "l:J.2")
                 kit.wire("v", "b:X.1", "l:J.1", 10).wire("g", "b:X.2", "l:S.1", 26)
-                self.assertIn("all that it takes comes back by l:S.1" if one_inside else "Join it to the ground", kit.said("needed_pin_free", "error"))
+                self.assertIn("all that it takes comes back by l:S.1", kit.said("needed_pin_free", "error"))
+                self.assertIn("Join l:J.2 to the ground", kit.said("needed_pin_free", "error"))
                 self.assertNotIn("«w1» may carry", kit.said("too_much_current"))
 
     def test_what_feeds_others_is_not_asked(self):
@@ -2536,7 +2538,7 @@ class LeftLoose(Quiet):
         dumb = [{**p, "role": None} for p in CAN]
         kit = Kit(b=battery(), a=board("a", *dumb, links=CAN_LINKS), z=board("z", *dumb, links=CAN_LINKS)).fed("a", "z")
         kit.net("h", "can", "a:C1.1", "z:C1.2").net("l", "can", "a:C1.2", "z:C1.1").wired()
-        self.assertIn("`role`", kit.said("not_checkable"))
+        self.assertIn("Pins of a bus that do not say which of its lines they are", kit.said("not_checkable"))
         self.assertLessEqual({"a:C1.1", "z:C1.2"}, kit.lit("not_checkable"))
 
 

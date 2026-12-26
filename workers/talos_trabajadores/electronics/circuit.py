@@ -87,7 +87,11 @@ def tidy_part(part: dict) -> dict:
         first = 1 if k.get("one_way") else 0
         return {**k, "pins": k["pins"][:first] + sorted(k["pins"][first:], key=by_name)}
     more = {k: sorted(({**x, "pins": sorted(x["pins"], key=by_name)} for x in part[k]), key=lambda x: by_name(x["id"])) for k in ("own_switches", "shared_limits") if k in part}
-    return {**part, "pins": sorted(part["pins"], key=lambda p: by_name(p["id"])), "links": sorted(map(link, part["links"]), key=lambda k: [by_name(p) for p in k["pins"]]), **more}
+    pins = part["pins"]
+    if part["kind"] == "battery" and not any(p["function"] == "ground" for p in pins):      # its minus, called a supply by who thinks that it is not on the ground: what gives is the plus, and it is the other one
+        gives = {p["id"] for p in pins if p["function"] == "power" and p["type"] == "power_out"}
+        pins = [{**p, "function": "ground"} if gives and p["function"] == "power" and p["id"] not in gives and (p["level_v"] or 0) <= 0 else p for p in pins]
+    return {**part, "pins": sorted(pins, key=lambda p: by_name(p["id"])), "links": sorted(map(link, part["links"]), key=lambda k: [by_name(p) for p in k["pins"]]), **more}
 
 
 def _named(use: str, bus: str) -> list:
@@ -211,10 +215,15 @@ class Circuit:
         for lot in (self.with_rail.values(), ((n["id"], *n["pins"]) for n in self.whole.values())):
             for together in lot:
                 self.node.join(together)
-        ground = {p for n in self.whole.values() if n["function"] == "ground" for p in n["pins"]}
-        self.back = [(a, b) for a, b in diodes if a in ground and b in ground]     # a diode in the minus, by which the current goes back: its two sides are one ground, less what it loses
+        is_a, written = defaultdict(set), defaultdict(set)          # what each node is: by the pins of what is on it, and if there is nothing but ways through, by what its line is written as
+        for n in self.whole.values():
+            is_a[self.node.of(n["id"])].update(self.pin[p]["function"] for p in n["pins"] if self.part[p.split(":")[0]]["kind"] not in PASSES and self.pin[p]["type"] != "not_connected")
+            written[self.node.of(n["id"])].add(n["function"])
+        ground = {x for x in written if (is_a[x] if len(is_a[x]) == 1 else written[x]) == {"ground"}}
+        self.back = [(a, b) for a, b in diodes if self.node.of(a) in ground and self.node.of(b) in ground]     # a diode in the minus, by which the current goes back: its two sides are one ground, less what it loses
         for pair in self.back:
             self.node.join(pair)
+        self._isolated({x for x, there in is_a.items() if "ground" in there and "power" not in there})
         self._pins()
         plus, minus = ({self.node.of(p) for p in self.pin if self.type[p] == kind and self.pin[p]["function"] == f and (f == "power" or self.kind(p) == "battery")}
                        for kind, f in (("power_out", "power"), ("passive", "ground")))
@@ -295,6 +304,24 @@ class Circuit:
     def unanswered(self, question: str) -> list:
         return [x for (q, x), still in self.open.items() if still and q == question]
 
+    def _isolated(self, grounds: set):
+        """An input that is isolated from the rest of its board has its way back in its own plug, and its part may not call it a ground: `IN+` and `IN-`. It is one if it is on the ground of others, in a plug
+        with no supply and no ground, beside another pin that is not; and the ground of its part is on another one. `grounds`: the points where there is a ground, and no supply."""
+        at = {p: self.node.of(n["id"]) for n in self.whole.values() for p in n["pins"]}
+        for x, part in self.part.items():
+            if part["kind"] in PASSES or part["kind"] == "battery":
+                continue
+            plugs = defaultdict(list)
+            for p in self.pin_of[x]:
+                plugs[p.rsplit(".", 1)[0]].append(p)
+            own = {at[p] for p in self.pin_of[x] if p in at and self.pin[p]["function"] == "ground"}
+            for pins in plugs.values() if own else ():
+                if any(self.pin[p]["function"] in ("power", "ground", "phase") for p in pins):
+                    continue
+                back = [p for p in pins if at.get(p) in grounds - own and self.pin[p]["type"] in ("passive", "in")]
+                if back and any(p in at and at[p] not in grounds for p in pins):
+                    self.pin.update({p: {**self.pin[p], "function": "ground", "level_v": 0} for p in back})
+
     def _pins(self):
         """What each supply pin does, by all those that are one line with it inside its part, and not by what each one is written as. A rail that its
         part makes, such as its 3.3 V, gives by any of its pins. One that has a way in only hands on what gets in. And of one of which nothing is
@@ -345,6 +372,7 @@ class Circuit:
                 if p not in self.goes_through and self.type[p] != "not_connected":
                     says[one.of(n["id"])][self.pin[p]["function"]].append(p)
                     around[self.node.of(p)][self.pin[p]["function"]].append(p)
+        under = {x for x, on in around.items() if any((self.pin[p]["level_v"] or 0) < 0 for p in on.get("power", ())) and all(self.kind(p) == "battery" for p in on.get("ground", ()))}     # where somebody takes a voltage under its ground
         self.drawn = one                                            # what is one line past its plugs and its fuses, and not past a contact
         self.misread, self.written = {}, {i: n["function"] for i, n in self.whole.items()}
         for i, n in list(self.whole.items()):
@@ -354,14 +382,14 @@ class Circuit:
             supplies = all(self.kind(p) == "battery" for p in on.get("ground", ()))     # only the minus of some batteries: no part has its ground here
             signals = {f: ps for f, ps in on.items() if f not in CATEGORIES}
             if on.get("power"):
-                if on.get("ground") and not (there and supplies):
+                if on.get("ground") and not ((there or self.node.of(i) in under) and supplies):
                     is_a = written if written in ("power", "ground") else "power" if there else "ground"
                 elif there or not any(self.type[p] in ("out", "bidir") for ps in signals.values() for p in ps):
                     is_a = "power"
                 else:                                               # a part so small that a signal feeds it: `supply_on_another_line` looks at it
                     is_a = written if written in signals else max(sorted(signals), key=lambda f: len(signals[f]))
             elif on.get("ground"):
-                is_a = "power" if there and supplies else "ground"
+                is_a = "power" if supplies and (there or self.node.of(i) in under) else "ground"
             elif on.get("phase"):
                 is_a = "phase"
             elif signals and written in CATEGORIES:
@@ -783,7 +811,7 @@ class Circuit:
         return self._takers[net]
 
     def sources(self, net: str) -> list:
-        """The pins whose voltage gets to this line of themselves, also through a fuse or a diode."""
+        """The pins whose voltage gets to this line of themselves, also through a fuse or a diode, up to `MOST_NAMED` of them."""
         points = [self.node.of(net)]
         for x in points:                                            # it grows as it is gone through
             points += [a for a in self._known.comes.get(x, ()) if a not in points]

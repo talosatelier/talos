@@ -74,7 +74,7 @@ def one_way(ident="diode"):
 
 
 # ------------------------------------------------------------------------------------------------ grounds
-@case("no_common_ground", "Join its GND pin to the ground")
+@case("no_common_ground", "Join its ground, l3:J.2, to «g»")
 def one_without_the_ground_of_the_others():
     kit = fed(board("a", *UART), board("c")).put("z", battery("other", (5, 5))).put("l3", "a").net("v3", "power", "z:X.1", "l3:J.1").net("g3", "ground", "z:X.2", "l3:J.2").net("s", "uart", "l1:J.3", "l3:J.4")
     yield kit
@@ -83,7 +83,7 @@ def one_without_the_ground_of_the_others():
     yield kit
 
 
-@case("no_common_ground", "Join their GND pins")
+@case("no_common_ground", "Join their grounds to each other")
 def two_that_talk_and_share_no_ground():
     kit = fed(board("a", *UART)).put("z", battery("other", (5, 5))).put("l3", "a").net("v3", "power", "z:X.1", "l3:J.1").net("g3", "ground", "z:X.2", "l3:J.2").net("s", "uart", "l1:J.3", "l3:J.4")
     yield kit
@@ -92,7 +92,7 @@ def two_that_talk_and_share_no_ground():
     yield kit
 
 
-@case("no_common_ground", "say it in its `links`")
+@case("no_common_ground", "say in its part that they are joined")
 def a_regulator_that_does_not_say_whether_it_is_isolated():
     kit = Kit(b=battery(volts=(12, 12)), r=regulator(efficiency=figure(0.9)), h=board("h", *UART, volts=(9, 20)), s=board("s", *UART, volts=(4, 6)))
     kit.parts["reg"]["links"] = []
@@ -195,7 +195,7 @@ def a_battery_the_other_way_round_with_a_regulator_alone():
     yield kit
 
 
-@case("no_common_ground", "Join its GND pin to the ground")
+@case("no_common_ground", "Join its ground, l2:J.2, to «g»")
 def a_ground_on_a_signal():
     """That line is not to be written as a ground, though there is one on it."""
     kit = fed(board("a", *UART), board("c", *UART)).net("s", "uart", "l1:J.3", "l2:J.4")
@@ -375,7 +375,7 @@ def the_way_out_of_a_board_by_its_diode_on_the_ground():
 
 
 # ------------------------------------------------------------------------------------------------ lines written as another thing, and what is fed by a signal
-@case("supply_on_another_line", "write it as `phase`")
+@case("supply_on_another_line", "by its pins it is a phase of a motor. It has been looked at as what it is: write it so")
 def a_phase_written_as_control():
     kit = right.phases(Kit(b=battery(), d=driver(), m=motor()).set("d", max_phase_a=5, max_a=5).fed("d"))
     write(kit, "a1", function="control")
@@ -384,7 +384,7 @@ def a_phase_written_as_control():
     yield kit
 
 
-@case("supply_on_another_line", "Write it as `can`")
+@case("supply_on_another_line", "by its pins it is a line of CAN. Write it as what it is")
 def a_bus_written_as_another_one():
     kit = can_bus()
     write(kit, "h", function="i2c")
@@ -393,7 +393,7 @@ def a_bus_written_as_another_one():
     yield kit
 
 
-@case("supply_on_another_line", "write it as `power`")
+@case("supply_on_another_line", "write it as a supply")
 def a_supply_written_as_control():
     kit = fed(board("a"))
     write(kit, "v", function="control")
@@ -418,7 +418,7 @@ def fed_by_two_signal_pins():
     yield kit
 
 
-@case("supply_on_another_line", "gives 0.02 A. Feed it from a supply")
+@case("supply_on_another_line", "gives 20 mA. Feed it from a supply")
 def fed_by_a_signal_pin_that_gives_less():
     kit = by_a_pin(0.02, takes=0.5)
     yield kit
@@ -540,7 +540,7 @@ def a_bus_on_a_phase():
     yield kit
 
 
-@case("bus_lines_crossed", "of `control`: they do not understand each other")
+@case("bus_lines_crossed", "of control: they do not understand each other")
 def a_bus_on_the_line_of_a_stop():
     kit = turned_on_by_a_stop(SW1=False).put("n", board("n", *CAN, links=CAN_LINKS, kind="imu", termination="fixed"), can_id=1).put("m", "n", can_id=2)
     on(kit, "v", "n:J.1", "m:J.1")
@@ -593,7 +593,7 @@ def the_same_address():
     yield kit.set("l3", i2c_address=65)
 
 
-@case("i2c_no_pullup", "`pullup_ohm`, in its `i2c`")
+@case("i2c_no_pullup", "write it there, with its ohms")
 def no_pull_ups():
     kit = i2c_bus(None)
     yield kit
@@ -656,7 +656,7 @@ def a_chip_select_on_the_supply():
     yield spi_bus("cs1", "cs2")
 
 
-@case("can_termination", "Say it in the settings (`can_termination`)", None)
+@case("can_termination", "Say it in its settings", None)
 def a_termination_nobody_speaks_of():
     kit = can_bus("fixed", None)
     yield kit
@@ -695,7 +695,7 @@ def the_same_can_identifier():
     yield kit.set("n1", can_id=8)
 
 
-@case("baud_differs", "Give them the same `baud`", None)
+@case("baud_differs", "Set them all to the same one", None)
 def two_speeds():
     kit = can_bus(rates=(1000000, 500000))
     yield kit
@@ -796,7 +796,7 @@ def a_linear_regulator_that_raises():
     yield kit
 
 
-@case("supply_out_of_range", "write its voltage in the part (`level_v`)")
+@case("supply_out_of_range", "write in its part the voltage of that pin, with its minus sign")
 def a_negative_supply_that_the_part_does_not_speak_of():
     kit = right.split_supply()
     of(kit, "l", "J.3")["level_v"] = None
@@ -1063,7 +1063,7 @@ def two_ports(amps):
     return Kit(b=battery(), p=ports, l=board("l", volts=(3, 6), amps=amps), k="l").net("v", "power", "b:X.1", "p:J.1").net("x", "power", "p:P.1", "l:J.1").net("y", "power", "p:Q.1", "k:J.1").net("g", "ground", "b:X.2", "p:J.2", "l:J.2", "k:J.2")
 
 
-@case("too_much_current", "say what goes in by each pin (`max_a`)", 14)
+@case("too_much_current", "say in its part what goes in by each pin", 14)
 def a_driver_that_does_not_say_by_which_pin():
     d = part("d", "foc_driver", [pin("J.1", "power", "power_in", needed=True), pin("J.2", "ground", "power_in", 0, needed=True), pin("L.1", "power", "power_in")], volts=(3, 35), amps=2)
     kit = Kit(b=battery(volts=(12, 12)), d=d, c=board("c", pin("K.1", "power", "power_out", 3.3, None, 0.3), volts=(7, 30), amps=0.5)).net("v", "power", "b:X.1", "d:J.1", "c:J.1")
@@ -1072,7 +1072,7 @@ def a_driver_that_does_not_say_by_which_pin():
     yield kit
 
 
-@case("too_much_current", "write what they give together in its `shared_limits`", 10)
+@case("too_much_current", "write in its part what they give together", 10)
 def what_two_ports_give_together():
     kit = two_ports(4)
     yield kit
@@ -1352,6 +1352,83 @@ def by_the_usb(gauge, minus=None):
     return kit.wire("g", "b:X.2", "big:I.2", minus) if minus else kit
 
 
+@case("own_switch_in_parallel", "Put it in the plus that feeds it, after the fuse")
+def a_stop_that_only_turns_the_computer_off():
+    for of_the_motors in (False, True):
+        kit = Kit(b=battery(), f=two_ways("f", "fuse", amps=60), e=two_ways("e", "estop", amps=60), m=board("mover", kind="foc_driver"), c=board()).net("bat", "power", "b:X.1", "f:A.1").net("g", "ground", "b:X.2", "m:J.2", "c:J.2")
+        yield kit.net("v", "power", "f:B.1", "e:A.1", "c:J.1" if of_the_motors else "m:J.1").net("w", "power", "e:B.1", "m:J.1" if of_the_motors else "c:J.1")
+
+
+@case("bus_lines_crossed", "Change the two wires over at one end", None)
+def a_transceiver_with_its_two_wires_changed_over():
+    for one, two in (("t:S.2", "t:S.1"), ("t:S.1", "t:S.2")):
+        kit = Kit(b=battery(volts=(5, 5)), m=board("m", pin("S.1", "can", "out", 3.3, 3.6, role="tx"), pin("S.2", "can", "in", 3.3, 3.6, role="rx"), volts=(3, 5.5)),
+                  t=board("t", pin("S.1", "can", "in", 3.3, 3.6, role="tx"), pin("S.2", "can", "out", 3.3, 3.6, role="rx"), kind="can_transceiver", volts=(3, 5.5)))
+        yield kit.net("v", "power", "b:X.1", "m:J.1", "t:J.1").net("g", "ground", "b:X.2", "m:J.2", "t:J.2").net("tx", "can", "m:S.1", one).net("rx", "can", "m:S.2", two)
+
+
+@case("supply_out_of_range", "Swap the two wires of what gives it")
+def the_battery_of_under_the_ground_the_other_way_round():
+    for plus, minus in (("low:X.2", "low:X.1"), ("low:X.1", "low:X.2")):
+        kit = Kit(b=battery(volts=(9, 12.6)), low=battery("low", volts=(9, 12.6)), f=two_ways("f", "fuse"), h=two_ways("h", "fuse"), a=board("amp", pin("V.1", "power", "power_in", -12, None, 1), volts=(8, 15)))
+        yield kit.net("p", "power", "b:X.1", "f:A.1").net("q", "power", "f:B.1", "a:J.1").net("n", "power", minus, "h:A.1").net("m", "power", "h:B.1", "a:V.1").net("g", "ground", "b:X.2", plus, "a:J.2")
+
+
+@case("own_switch_in_parallel", "or use the way in that has the diode alone")
+def a_module_that_goes_round_its_own_diode():
+    d = part("d", "connector", [pin(p, "power", "passive", None, 45, 30) for p in ("D.1", "D.2", "D.3")], ("power", "D.1", "D.3"), ("power", "D.1", "D.2", "one_way"), volts=(None, 45), amps=30)
+    for more in (["d:D.3"], []):
+        yield Kit(b=battery(), d=d, f=two_ways("f", "fuse"), l=board()).net("a", "power", "b:X.1", "f:A.1").net("v", "power", "f:B.1", "d:D.1").net("r", "power", "d:D.2", *more, "l:J.1").net("g", "ground", "b:X.2", "l:J.2")
+
+
+@case("too_much_current", "Put one of 7 A or less where that wire begins, or use a wire that takes 30 A", None)
+def a_thin_wire_after_a_big_fuse():
+    for awg, second in ((22, None), (22, 7), (12, None)):
+        kit = Kit(b=battery(), f=two_ways("f", "fuse", amps=30), l=board(amps=1), h=two_ways("h", "fuse", amps=second or 30)).net("a", "power", "b:X.1", "f:A.1").net("g", "ground", "b:X.2", "l:J.2").wire("a", "b:X.1", "f:A.1", 10).wire("g", "b:X.2", "l:J.2", 10)
+        yield kit.net("v", "power", "f:B.1", "h:A.1").net("w", "power", "h:B.1", "l:J.1").wire("v", "f:B.1", "h:A.1", 10).wire("w", "h:B.1", "l:J.1", awg)
+
+
+@case("short_circuit", "Swap the two wires of «low», and no other ones")
+def a_stack_with_one_the_other_way_round():
+    for plus, minus in (("low:X.2", "low:X.1"), ("low:X.1", "low:X.2")):
+        kit = Kit(low=battery("low", volts=(9, 12.6)), top=battery("top", volts=(9, 12.6)), f=two_ways("f", "fuse"), l=board(volts=(15, 30)))
+        yield kit.net("t", "power", "top:X.1", "f:A.1").net("v", "power", "f:B.1", "l:J.1").net("mid", "power", "top:X.2", plus).net("g", "ground", minus, "l:J.2")
+
+
+@case("short_circuit", "Turn it, or put its wires in the opposite order")
+def a_plug_of_four_ways_the_other_way_round():
+    ways = (("ground", "power_in", 0), ("power", "power_in", None), ("rs485", "bidir", None), ("rs485", "bidir", None))
+    for turned in (True, False):
+        talker, servo = (part(x, k, [pin(f"P.{i}", f, t, v, 14 if f == "power" else None, role=[None, None, "dp", "dm"][i - 1]) for i, (f, t, v) in enumerate(ways, 1)], volts=(10, 14), amps=1) for x, k in (("u", "can_transceiver"), ("s", "servo_bus")))
+        kit = Kit(b=battery(volts=(12, 12)), f=two_ways("f", "fuse"), u=talker, s=servo, t="s").net("a", "power", "b:X.1", "f:A.1")
+        for (net, f, *pins), way in zip((("g", "ground", "b:X.2"), ("v", "power", "f:B.1"), ("dp", "rs485"), ("dm", "rs485")), (4, 3, 2, 1) if turned else (1, 2, 3, 4)):
+            i = ("g", "v", "dp", "dm").index(net) + 1
+            kit.net(net, f, *pins, f"u:P.{i}", f"t:P.{i}", f"s:P.{way}")
+        yield kit
+
+
+@case("no_common_ground", "and its way in to the plus of «top», with its fuse")
+def a_regulator_on_the_one_of_below():
+    for ground, way in (("n", "g"), ("g", "tf")):
+        kit = Kit(low=battery("low", volts=(9, 12.6)), top=battery("top", volts=(9, 12.6)), r=regulator(), l=board(volts=(4, 6)), f=two_ways("f", "fuse"), h=two_ways("h", "fuse"), fan=board("fan", volts=(8, 14)), m=two_ways("m", "fuse"),
+                  low_fan=board("low_fan", volts=(8, 14)))
+        lines = {"tf": ["f:B.1", "fan:J.1"], "g": ["low:X.1", "top:X.2", "l:J.2", "fan:J.2", "m:A.1"], "n": ["low:X.2", "low_fan:J.2"]}
+        lines[ground].append("r:I.2")
+        lines[way].append("h:A.1")
+        for net, f in (("tf", "power"), ("g", "ground"), ("n", "ground")):
+            kit.net(net, f, *lines[net])
+        yield kit.net("t", "power", "top:X.1", "f:A.1").net("i", "power", "h:B.1", "r:I.1").net("five", "power", "r:O.1", "l:J.1").net("lf", "power", "m:B.1", "low_fan:J.1")
+
+
+@case("too_much_current", "side by side, may come back 20.0 A", None)
+def two_thin_wires_side_by_side_in_the_ground():
+    for awg in (22, 14):
+        hub = part("hub", "distribution", [pin(f"P.{i}", "ground", "passive", 0) for i in (1, 2, 3)], ("ground", "P.1", "P.2", "P.3"), amps=50)
+        kit = Kit(b=battery(), f=two_ways("f", "fuse", amps=30), l=board(amps=20), h=hub, i="hub").net("a", "power", "b:X.1", "f:A.1").wire("a", "b:X.1", "f:A.1", 8).net("v", "power", "f:B.1", "l:J.1").wire("v", "f:B.1", "l:J.1", 8)
+        kit.net("g", "ground", "b:X.2", "l:J.2", *(f"{x}:P.{i}" for x in "hi" for i in (1, 2, 3))).wire("g", "b:X.2", "h:P.1", 8).wire("g", "l:J.2", "i:P.1", 8)
+        yield kit.wire("g", "h:P.2", "i:P.2", awg).wire("g", "h:P.3", "i:P.3", awg)
+
+
 def charging(full=16.8, amps=2, switch=True, fuse=30, before=True):
     """A battery and its charger, by a switch and a fuse; `before`: on the side of the battery of the diode there is before what it feeds, or on the other."""
     b = battery(volts=(12, 16.8))
@@ -1459,7 +1536,7 @@ def its_own_switch_closed():
     yield turned_on_by_a_stop(SW1=False)
 
 
-@case("own_switch_in_parallel", "say so in its settings: `SW1`: false")
+@case("own_switch_in_parallel", "say in its settings that it is")
 def its_own_switch_that_nobody_speaks_of():
     yield turned_on_by_a_stop()
     yield turned_on_by_a_stop(SW1=False)
@@ -1582,7 +1659,7 @@ def two_wires_drawn_each_in_the_hole_of_the_other():
     yield kit
 
 
-@case("contact_in_the_air", "Correct where the connector is (`at`)")
+@case("contact_in_the_air", "Correct where the connector is")
 def a_connector_away_from_its_part():
     kit = fed(board("a"))
     at = kit.parts["a"]["connectors"][0]["at"]
@@ -1629,7 +1706,7 @@ class Advice(unittest.TestCase):
         def named(c, text, *more):
             """The same, with the name of each pin."""
             new = with_names(c, text, *more)
-            sites[new["en"]] = sites.get(text["en"])
+            sites[new["en"]] = sites[f"Do this first: {new['en']}"] = sites.get(text["en"])
             return new
         with mock.patch.object(rules, "found", found), mock.patch.object(rules, "named", named):
             for name, code, words, awg, make in CASES:

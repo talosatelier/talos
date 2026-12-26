@@ -433,6 +433,8 @@ s_vdd power 7.4 | rb:J10.2>s1:TTL-A.2/22 s1:TTL-B.2>s2:TTL-A.2/22
 s_data servo | rb:J10.3>s1:TTL-A.3/22 s1:TTL-B.3>s2:TTL-A.3/22
 == m02 < b06 encoder fed from the battery, its outputs on a Pico
 ? mot_l mot_r
+! warning too_much_current fuse
+> vm power 11.1 | fuse:OUT.1>plus:W1.1/14 plus:W4.1>reg:J1.4/20 plus:W2.1>drv_l:P.1/18 plus:W3.1>drv_r:P.1/18 drv_l:P.1>mot_l:E.2/22 drv_r:P.1>mot_r:E.2/22
 without shift 3v3 enc5_l1 enc3_l1 enc5_l2 enc3_l2 enc5_r1 enc3_r1 enc5_r2 enc3_r2
 vm power 11.1 | fuse:OUT.1>plus:W1.1/14 plus:W4.1>reg:J1.4/20 plus:W2.1>drv_l:P.1/18 plus:W3.1>drv_r:P.1/18 drv_l:P.1>mot_l:E.2/26 drv_r:P.1>mot_r:E.2/26
 gnd ground 0 | bat:P.2>minus:W1.1/14 minus:W4.1>reg:J1.3/20 reg:J1.2>sig:W1.1/20 sig:W2.1>pico:J2.18/22 minus:W2.1>drv_l:P.2/18 minus:W3.1>drv_r:P.2/18 sig:W4.1>mot_l:E.1/26 sig:W5.1>mot_r:E.1/26
@@ -461,6 +463,7 @@ gnd ground 0 | bat:P.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:J8.9>imu:CONN3.1/28
 ! error supply_out_of_range lf
 ! warning supply_out_of_range reg
 > ! warning supply_out_of_range reg
+> ! warning too_much_current lf
 > fuse=a17-fuse-60v lf=a17-fuse-60v
 without a_minus
 bat_a=tattu-funfly-6s-1300 bat_b=tattu-funfly-6s-1300 fuse=fuse-ato-30a reg=pololu-4091-d36v50f5 lf=fuse-ato-5a pi=raspberry-pi-5
@@ -639,7 +642,8 @@ m4_c phase | m4:X3.1>m4_m:PH.1/18
 m4_b phase | m4:X2.1>m4_m:PH.2/18
 m4_a phase | m4:X1.1>m4_m:PH.3/18
 == m22 < m16 AWG 28 branch behind a 30 A fuse
-~ Whether each fuse blows before the wires after it are damaged
+! warning too_much_current fuse
+> vm power 22.2 | fuse:OUT.1>pd:P7.1/12 fuse:OUT.1>reg2:J1.4/18
 reg2=pololu-4091-d36v50f5 pico=a17-pico
 vm power 22.2 | fuse:OUT.1>pd:P7.1/12 fuse:OUT.1>reg2:J1.4/28
 gnd ground 0 | bat:XT60.2>pd:P7.2/12 bat:XT60.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pd:P1.2>m1:J1.2/18 pi:USB1.4>can:J2.4/28 bat:XT60.2>reg2:J1.3/28 reg2:J1.2>pico:J2.18/26
@@ -754,6 +758,7 @@ gp16 gpio 3.3 | pico:J2.1>s1:W.2/26
 pulse pwm 3.3 | pico:J1.20>s1:W.3/26
 == m31 < m16 0.6 A servo on a 0.1 A auxiliary output
 ! error too_much_current m1
+> ! warning own_switch_in_parallel estop m1 s1
 > without aux5
 > pi=raspberry-pi-5{max_a=4.5}
 > 5v power 5 | reg:J1.1>pi:USBC.1/20 reg:J2.1>s1:W.2/22
@@ -877,7 +882,7 @@ stop_a control | pd:J2.4>estop:T11.1>sw:T2.1/24
 stop_b control | estop:T12.1>pd:J2.3/24 estop:T12.1>sw:T3.1/24
 == m44 < m42 mushroom that only cuts the computer
 ! error breaks_too_much estop
-~ nor whether it cuts all that moves
+! warning own_switch_in_parallel estop m1 m2
 > without vl2
 > pd=mjpower-ss{SW1=false}
 > bat_fuse_logic power 22.2 | fuse_logic:OUT.1>reg:J1.4/20
@@ -1046,7 +1051,7 @@ g_d servo | a2:TTL-B.3>grip:TTL-A.3/22
 g_g ground 0 | a2:TTL-B.1>grip:TTL-A.1/22
 == m64 < m12 3-way servo cable turned round: GND on DATA
 ! error short_circuit ext
-! error supply_on_another_line s1
+! warning supply_on_another_line s1
 ! warning supply_on_another_line @b1
 > swap ext:B.1 ext:B.3
 > b1 ground 0 | ext:B.3>s1:TTL-A.1/22
@@ -1063,6 +1068,8 @@ a3 servo | rb:J10.3>ext:A.3/22
 b3 control | ext:B.3>s1:TTL-A.3/22
 == m65 < m26 own driver with no figures
 ? drv
+! warning too_much_current fuse
+> vd power 22.2 | pd:P1.1>drv:P.1/22
 without m1 m1_m m2 m2_m m3 m3_m m4 m4_m row m1_c m1_b m1_a m2_c m2_b m2_a m3_c m3_b m3_a m4_c m4_b m4_a
 fuse=a17-fuse-10a drv=a17-custom-driver mot=bldc-60
 gnd ground 0 | bat:XT60.2>pd:P7.2/12 pd:P1.2>drv:P.2/26

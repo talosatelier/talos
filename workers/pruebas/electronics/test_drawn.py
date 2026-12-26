@@ -120,7 +120,7 @@ class InTheAir(unittest.TestCase):
         found, = kit.findings
         self.assertEqual((found["code"], found["level"]), ("contact_in_the_air", "warning"))
         self.assertEqual(kit.lit("contact_in_the_air"), {"b", "b:X.1", "b:X.2"})
-        for tongue, words in (("en", ("«b»", "X", "8.1 mm", "assumed", "`shapes`")), ("es", ("«b»", "X", "8,1 mm", "supuesto", "`shapes`"))):
+        for tongue, words in (("en", ("«b»", "X", "8.1 mm", "assumed", "draw what holds it")), ("es", ("«b»", "X", "8,1 mm", "supuesto", "dibuja lo que lo sujeta"))):
             for word in words:
                 self.assertIn(word, found["text"][tongue])
 

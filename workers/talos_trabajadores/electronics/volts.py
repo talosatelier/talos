@@ -138,7 +138,7 @@ class Volts:
 
     def _from(self, to) -> tuple[dict, set, tuple]:
         """The voltage of each point of its isle over this one, and that of the ground of all."""
-        known, dark, isle = {to: (0.0, 0.0)}, set(), self._isle.get(to)
+        known, dark, isle = {to: (0.0, 0.0), **({None: (0.0, 0.0)} if to in self.grounds else {})}, set(), self._isle.get(to)     # any ground, over one of them
         self._settle(known, dark, isle)
         back, before = [to] if to not in self.under else [], len(known)     # past a diode: it is at what gets to it, and from there the rest is known
         for b in back:
@@ -147,13 +147,13 @@ class Volts:
                 back += [a for a in new if a not in self.under]
         if len(known) > before:
             self._settle(known, dark, isle)
-        low = widest(known[x] for x in self._ground.get(isle, ()) if x in known) or widest(known[x] for x in self._low.get(isle, ()) if x in known) or (0.0, 0.0)
+        low = (0.0, 0.0) if to is None else widest(known[x] for x in self._ground.get(isle, ()) if x in known) or widest(known[x] for x in self._low.get(isle, ()) if x in known) or (0.0, 0.0)
         return *self._rest(isle, known, dark, low), low
 
     def _rest(self, isle, known: dict, dark: set, low: tuple) -> tuple[dict, set]:
         """Two grounds that no supply joins are taken as one: that they are not is of another rule."""
         for lot in (self._ground, self._base):
-            if rest := [x for x in lot.get(isle, ()) if x not in known] if isle is not None else ():
+            if rest := [x for x in lot.get(isle, ()) if x not in known and not any(volts is None and p in known for p, volts in self.above.get(x, ()))] if isle is not None else ():      # under one that is known by nobody knows how much, it is not known
                 known.update(dict.fromkeys(rest, low))
                 self._settle(known, dark, isle)
         return known, dark

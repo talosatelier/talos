@@ -268,9 +268,9 @@ class EachRule(unittest.TestCase):
     def test_not_checkable_of_servos_that_do_not_say_who_they_are(self):
         self.b = chain(2)
         self.b.components["s1"]["settings"]["servo_id"] = 1
-        self.assertTrue(any("servo_id" in f["text"]["en"] for f in self.breaks("not_checkable", "s2", level="info")))
+        self.assertTrue(any("The identifier of" in f["text"]["en"] for f in self.breaks("not_checkable", "s2", level="info")))
         self.b.components["s2"]["settings"]["servo_id"] = 2
-        self.assertFalse(any("servo_id" in f["text"]["en"] for f in self.b.of("not_checkable")))
+        self.assertFalse(any("The identifier of" in f["text"]["en"] for f in self.b.of("not_checkable")))
 
     def test_level_too_high(self):
         self.b.net("pull", "gpio", "computer:J8.11", "computer:J8.1")
@@ -486,7 +486,7 @@ class EachRule(unittest.TestCase):
 
     def test_supply_on_another_line(self):
         self.b.nets["motors_l_b"]["function"] = "control"
-        self.breaks("supply_on_another_line", "hip_pitch_l:J1.1", "motors_l_b")
+        self.breaks("supply_on_another_line", "hip_pitch_l:J1.1", "motors_l_b", level="warning")      # nothing is wrong but the word
 
     def test_baud_differs(self):
         for x, speed in (("knee_l", 1_000_000), ("ankle_l", 1_000_000), ("knee_r", 500_000)):
@@ -660,7 +660,7 @@ class OneNameOrSeveral(unittest.TestCase):
     def test_a_plug_carries_what_hangs_from_it(self):
         """The servos ask for 3 A and the computer for 2: the first plug, of 3 A, does not let the 5 through, and the one of the computer does."""
         b = self.robot(True)
-        found = [f for f in b.of("too_much_current") if any(a["kind"] == "component" for a in f["at"]) and "no fuse" not in f["text"]["en"]]
+        found = [f for f in b.of("too_much_current") if any(a["kind"] == "component" for a in f["at"]) and "no fuse" not in f["text"]["en"] and "before the fuse blows" not in f["text"]["en"]]     # its fuse, of 8 A, is too big for the wire after it, and that is another matter
         self.assertEqual([{a["id"] for a in f["at"]} for f in found], [{"main", "v0"}])
         self.assertIn("5.0 A at once", found[0]["text"]["en"])
         self.assertFalse(any("ring" in f["text"]["en"] for f in b.of("not_checkable")))
