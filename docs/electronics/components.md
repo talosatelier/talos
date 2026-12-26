@@ -161,7 +161,7 @@ D24V50F5 with a battery of two lithium cells: it may need up to 6.5 V at its inp
 | moteus c1 height | drawing: 8.85 mm | table: 9 mm | the drawing |
 | moteus c1 AUX pull-ups | schematic: 2.0 kΩ | docs: 2.2 kΩ | the schematic |
 | Pi 5 current per GPIO | general page: 16 mA per pin, 50 mA total | RP1: 4 mA as it starts, 12 mA at most | both; design for the lower |
-| moteus c1, AUX1 D | mjbots: it takes 5 V | STM32G474: not until its program has started | 3.6 V, and both said |
+| moteus c1, AUX1 D | mjbots: it takes 5 V | STM32G474: not until its program has started | 5 V, what the maker of the board says of its contact; its condition says the rest |
 | Pi Zero 2 W supply | brief: 2.5 A | docs: 2 A | the brief |
 | OpenRB-150 mounting holes | drawing: 2.5 mm | schematic: 2.25 mm | the drawing: measure |
 | OpenRB-150 pin A1 | schematic label: PB03 | core variant: PB02 | the variant (it is what runs) |

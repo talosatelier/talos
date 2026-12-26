@@ -80,14 +80,15 @@ PHASE = {"type": "out", "peak_a": 20, "figures_from": {
 
 
 def aux(*others, pulled=False):
-    """A way of AUX1 or AUX2, that goes straight to the chip. `pulled`: to one of `STARTS_PULLED`; mjbots has it as fit for 5 V, and the sheet of the chip only once its program has started."""
-    if pulled:
-        most, breaks = (PULLED[k] for k in ("max_v", "abs_max_v"))
-        volts, came = (most[0], breaks[0]), (of("mcu", f"p. 72, {most[1]}", "mjbots marks it as fit for 5 V (`encoders`, column 5VT)", most[2]), of("mcu", breaks[1], condition=breaks[2]))
-    else:
-        volts, came = (5, BREAKS[5][0]), (of("encoders", C1_PINS + ", column 5VT", condition=AWAKE), of("mcu", "p. 82, table 14", condition=BREAKS[5][1]))
-    return {"type": "bidir", "max_v": volts[0], "abs_max_v": volts[1], "alternates": list(others),
-            "figures_from": {"max_v": came[0], "abs_max_v": came[1], "alternates": of("encoders", C1_PINS)}}
+    """A way of AUX1 or AUX2, that goes straight to the chip. `pulled`: to one of `STARTS_PULLED`. What the contact takes is what mjbots, who made the board and its program,
+    says of it; the sheet of the chip gives two figures of what breaks it, so there is no one to put."""
+    on = ("Only with the board on and its program running. With the board off, 3.6 V.", "Solo con la placa encendida y su programa en marcha. Apagada, 3,6 V.") if pulled else AWAKE
+    breaks = of(None, None, "The sheet of the chip gives two figures: DS12288 Rev 6, p. 72, table 12, note 5; p. 82, table 14, note 4", (
+        "By the sheet of the chip, 4 V while the resistor it starts with is on, and 7.3 V after, with the board on: there is no one figure.",
+        "Según la hoja del chip, 4 V mientras tiene puesta la resistencia con la que arranca, y 7,3 V después, con la placa encendida: no hay una sola cifra."),
+        "not_published") if pulled else of("mcu", "p. 82, table 14", condition=BREAKS[5][1])
+    return {"type": "bidir", "max_v": 5, "abs_max_v": None if pulled else BREAKS[5][0], "alternates": list(others),
+            "figures_from": {"max_v": of("encoders", C1_PINS + ", column 5VT", condition=on), "abs_max_v": breaks, "alternates": of("encoders", C1_PINS)}}
 
 
 TWELVE, CELLS = "Electrical Limits, Abs Max Voltage, «<= 12S»", "Twelve cells of 4.2 V, as its «Electrical Setup» counts them (10S, 42 V; 8S, 33.6 V)"

@@ -7,6 +7,9 @@ import unittest
 from talos_trabajadores.electronics import library
 from talos_trabajadores.electronics.library.boards import BOARDS
 
+from . import kit
+from .bench import Bench
+
 
 # What its maker warns of before it is joined, or it breaks: its words, and whole sentences of ours, which are the ones that are read, in the two languages.
 WARNED = {
@@ -236,7 +239,7 @@ class Library(unittest.TestCase):
 
     def test_the_ways_of_a_plug_that_go_to_the_chip_take_what_the_chip_takes(self):
         part = library.parts()["moteus-c1"]
-        for way, chip in (("AUX1.2", ("PA15",)), ("AUX1.3", ("PB3", "PB9")), ("AUX2.3", ("PF1",)), ("AUX2.4", ("PF0", "PA10")), ("AUX2.5", ("PC4", "PA11")), ("AUX2.6", ("PB7",))):
+        for way, chip in (("AUX1.3", ("PB3", "PB9")), ("AUX2.3", ("PF1",)), ("AUX2.4", ("PF0", "PA10")), ("AUX2.5", ("PC4", "PA11")), ("AUX2.6", ("PB7",))):
             line = next(k["pins"] for k in part["links"] if way in k["pins"])
             with self.subTest(way):
                 self.assertEqual(line, [way, *(f"U3.{c}" for c in chip)])
@@ -244,6 +247,29 @@ class Library(unittest.TestCase):
                 self.assertEqual((q["max_v"], q["abs_max_v"]), tuple(min(PINS["moteus-c1"][i][k] for i in line[1:]) for k in ("max_v", "abs_max_v")))
                 for language in ("en", "es"):
                     self.assertIn({"en": "ith the board off", "es": "pagada"}[language], q["figures_from"]["abs_max_v"]["condition"][language])
+
+    def test_the_way_of_a_plug_that_its_maker_has_as_fit_for_5_v_takes_5_and_not_12(self):
+        """AUX1 D goes to PA15, that starts with a resistor on: who made the board says what its contact takes, and what the sheet of the chip says is told, with no one figure of what breaks it."""
+        q, chip = PINS["moteus-c1"]["AUX1.2"], PINS["moteus-c1"]["U3.PA15"]
+        self.assertEqual((q["max_v"], q["abs_max_v"], chip["max_v"], chip["abs_max_v"]), (5, None, 3.6, 4))
+        most, breaks = (q["figures_from"][k] for k in ("max_v", "abs_max_v"))
+        self.assertEqual((most["origin"], most["source"], breaks["origin"]), ("source", "encoders", "not_published"))
+        self.assertIn("column 5VT", most["at"])
+        for language, on, off, two in (("en", "Only with the board on and its program running.", "With the board off, 3.6 V.", "4 V while the resistor it starts with is on, and 7.3 V after"),
+                                       ("es", "Solo con la placa encendida y su programa en marcha.", "Apagada, 3,6 V.", "4 V mientras tiene puesta la resistencia con la que arranca, y 7,3 V después")):
+            for words, text in ((on, most), (off, most), (two, breaks)):
+                self.assertIn(words, text["condition"][language])
+        for volts, wrong in ((5, False), (12, True)):
+            b = Bench(empty=True)
+            b.put("bat", "tattu-funfly-6s-1300"), b.put("m", "moteus-c1"), b.put("reg", "pololu-4091-d36v50f5")
+            b.parts["sensor"] = kit.board("sensor", kit.pin("S.1", "control", "out", volts), volts=(4.5, 5.5), amps=0.02)
+            b.put("s", "sensor")
+            b.net("vbat", "power", "bat:XT60.1", "m:J1.1", "reg:J1.4")
+            b.net("gnd", "ground", "bat:XT60.2", "m:J1.2", "reg:J1.2", "s:J.2")
+            b.net("v5", "power", "reg:J1.1", "s:J.1")
+            b.net("signal", "control", "s:S.1", "m:AUX1.2")
+            with self.subTest(volts=volts):
+                self.assertEqual([f["level"] for f in b.check()["findings"] if f["code"] == "level_too_high"], ["error"] if wrong else [])
 
     def test_every_pin_of_the_chip_of_the_openrb_breaks_over_3_3_and_with_the_board_off_far_before(self):
         """Its manual, 3.3 V; and the sheet of the chip, 0.6 V over its supply (p. 907, table 37-2): with no supply, 0.6."""
