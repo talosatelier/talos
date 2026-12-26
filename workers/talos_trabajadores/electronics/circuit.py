@@ -391,8 +391,8 @@ class Circuit:
                     is_a = written if written in signals else max(sorted(signals), key=lambda f: len(signals[f]))
             elif on.get("ground"):
                 is_a = "power" if supplies and (there or self.node.of(i) in under) else "ground"
-            elif on.get("phase"):
-                is_a = "phase"
+            elif on.get("phase"):                                   # what feeds it may be past a contact: it is a phase on a supply, and not one of a driver
+                is_a = "power" if there else "ground" if around[self.node.of(i)].get("ground") else "phase"
             elif signals and written in CATEGORIES:
                 is_a = max(sorted(signals), key=lambda f: len(signals[f]))
             else:

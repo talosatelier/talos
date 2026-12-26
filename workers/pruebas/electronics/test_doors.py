@@ -7,7 +7,7 @@ import unittest
 
 from talos_trabajadores.electronics import library
 
-from .kit import Kit, battery, board, figure, motor, part, pin, regulator, two_ways
+from .kit import Kit, battery, board, driver, figure, motor, part, pin, regulator, two_ways
 
 
 def supply(ident="mains", level: float | None = 24, amps: float | None = 6, kind="regulator", **more):
@@ -699,6 +699,41 @@ class APlugTheOtherWayRound(Told):
         kit = self.kit(True)
         self.assertIn("The plug z:P of «z» is turned round: its first wire goes to its last way", kit.said("short_circuit", "error"))
         self.assertEqual([(f["level"], f["code"]) for f in kit.findings if f["level"] != "info"], [("error", "short_circuit")])
+
+
+class APhaseOnASupply(Told):
+    """A phase of a motor past the stop or a switch, on what the battery feeds, or on its minus: it is a short circuit by the driver, whatever is written on that line."""
+    def kit(self, written="power", way="estop", pole="plus"):
+        kit = Kit(b=battery(volts=(22, 25)), f=two_ways("fuse", "fuse"), q=two_ways("q", way, amps=40), d=driver(), m=motor(amps=25)).net("a", "power", "b:X.1", "f:A.1")
+        kit.net("v", "power", "f:B.1", "d:J.1", *(["q:A.1"] if pole == "plus" else [])).net("g", "ground", "b:X.2", "d:J.2", *(["q:A.1"] if pole == "minus" else [])).net("mot", written, "q:B.1", "m:PH.1")
+        return kit.net("p2", "phase", "d:X2.1", "m:PH.2").net("p3", "phase", "d:X3.1", "m:PH.3")
+
+    def test_said(self):
+        for way in ("estop", "switch", "fuse", "connector"):
+            for pole in ("plus", "minus"):
+                for written in ("power", "phase", "control", "ground"):
+                    with self.subTest(way, pole=pole, written=written):
+                        self.assertIn("«m» has m:PH.1, of its phases, on «mot»", self.kit(written, way, pole).said("short_circuit", "error"))
+
+    def test_a_contact_between_the_driver_and_the_motor(self):
+        kit = Kit(b=battery(volts=(22, 25)), f=two_ways("fuse", "fuse"), d=driver(), m=motor(amps=25), **{f"q{i}": two_ways(f"q{i}", "switch", "phase", amps=40) for i in (1, 2, 3)})
+        kit.net("a", "power", "b:X.1", "f:A.1").net("v", "power", "f:B.1", "d:J.1").net("g", "ground", "b:X.2", "d:J.2")
+        for i in (1, 2, 3):
+            kit.net(f"p{i}", "phase", f"d:X{i}.1", f"q{i}:A.1").net(f"m{i}", "phase", f"q{i}:B.1", f"m:PH.{i}")
+        self.quiet(kit)
+
+    def test_one_with_brushes_goes_on_a_supply(self):
+        """And its line, past a switch, is one: it is not told to be written as a phase."""
+        brushed = part("m", "motor", [pin("PH.1", "phase", "passive", needed=True), pin("PH.2", "phase", "passive", needed=True)], volts=(6, 30), amps=3)
+        for pole in ("plus", "minus"):
+            with self.subTest(pole):
+                kit = Kit(b=battery(), f=two_ways("fuse", "fuse"), q=two_ways("q", "switch", amps=10), m=brushed).net("a", "power", "b:X.1", "f:A.1")
+                if pole == "plus":
+                    kit.net("v", "power", "f:B.1", "q:A.1").net("w", "power", "q:B.1", "m:PH.1").net("g", "ground", "b:X.2", "m:PH.2")
+                else:
+                    kit.net("v", "power", "f:B.1", "m:PH.1").net("w", "ground", "q:B.1", "m:PH.2").net("g", "ground", "b:X.2", "q:A.1")
+                self.assertEqual([f["text"]["en"] for f in kit.of("supply_on_another_line")], [])
+                self.assertEqual([f["text"]["en"] for f in kit.of("short_circuit")], [])
 
 
 class TwoWaysOfAFuse(Told):
