@@ -15,8 +15,9 @@ export interface Met { triangle: number; twin: number; at: THREE.Vector3; far: n
 /** Two triangles are in one place, for a ray, up to this. */
 const TOGETHER_MM = 0.01
 
-/** The first of some triangles, from `from` up to `until`, that a ray meets from either side; null if it goes by all of them. `drawn`: if what has that vertex is drawn now. */
-export function firstMet(position: ArrayLike<number>, index: ArrayLike<number>, ray: THREE.Ray, from = 0, until = index.length / 3, drawn: ((vertex: number) => boolean) | null = null): Met | null {
+/** The first of some triangles, from `from` up to `until`, that a ray meets from either side; null if it goes by all of them. `drawn`: if what has that vertex is drawn now.
+ * `cut`: how near a camera stops drawing: with it, only what is seen, that is by its front and from there on. */
+export function firstMet(position: ArrayLike<number>, index: ArrayLike<number>, ray: THREE.Ray, from = 0, until = index.length / 3, drawn: ((vertex: number) => boolean) | null = null, cut = 0): Met | null {
   const { origin: o, direction: d } = ray
   let far = Infinity
   let triangle = -1
@@ -39,7 +40,7 @@ export function firstMet(position: ArrayLike<number>, index: ArrayLike<number>, 
     const py = d.z * vx - d.x * vz
     const pz = d.x * vy - d.y * vx
     const det = ux * px + uy * py + uz * pz
-    if (det === 0) continue
+    if (det === 0 || (cut > 0 && det < 0)) continue
     const sx = o.x - ax
     const sy = o.y - ay
     const sz = o.z - az
@@ -51,7 +52,7 @@ export function firstMet(position: ArrayLike<number>, index: ArrayLike<number>, 
     const v = (d.x * qx + d.y * qy + d.z * qz) / det
     if (v < 0 || u + v > 1) continue
     const here = (vx * qx + vy * qy + vz * qz) / det
-    if (here <= 0 || here >= far + TOGETHER_MM || (drawn && !drawn(index[t]!))) continue
+    if (here <= cut || here >= far + TOGETHER_MM || (drawn && !drawn(index[t]!))) continue
     if (here >= far) {
       twin = t / 3
       continue

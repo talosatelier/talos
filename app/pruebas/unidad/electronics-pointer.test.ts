@@ -1063,3 +1063,34 @@ test('beside something whose way nobody knows, the way of what is touched is sai
     assert.ok(said.inside[1]! >= 12 && said.inside[0] === said.inside[1] && said.outside[1]! >= 12 && said.outside[0] === 0, JSON.stringify(said))
   })
 })
+
+test('with the camera in a connector, or so near that it cuts it, the name is that of the one that is seen behind it, and with none there, none', async () => {
+  // One before the other, 20 mm apart, and the camera in the housing of the first one, or 0.1 mm before it, that is nearer than what the camera cuts.
+  const [near, far]: Connector[] = [{ ...GAP, id: 'J2', family: 'JST-XH', at: [0, -12, 7], pitch_mm: 2.5 }, { ...GAP, id: 'J3', family: 'JST-XH', at: [0, 12, 7], pitch_mm: 2.5 }]
+  for (const ks of [[near!, far!], [far!, near!]]) {
+    await show(wired(boardWith(...ks), near!, []), (v) => {
+      only(1)
+      const wall = -12 - 3.4 // the side of the housing of the first one that is whole: 5.75 mm thick, 2.35 of them on the side of its latch (sheet of the XH)
+      for (const [y, what] of [[wall + 0.3, 'in its wall'], [wall - 0.1, 'before it']] as const) {
+        const [seen, none] = [{ J3: 0, other: [] as string[] }, { n: 0, said: [] as string[] }]
+        lookFrom(v, new THREE.Vector3(0, y + 20, 3.4), [0, -1, 0], 20)
+        const { camera } = inside(v)
+        assert.ok(Math.abs(camera.position.y - y) < 1e-6 && camera.near > 0.3, `${camera.position.y}, ${camera.near}`)
+        for (let px = 40; px < 1200; px += 40) {
+          for (let py = 20; py < 800; py += 30) {
+            const { ray } = through(camera, px, py)
+            // Where it gets to the front of the second one, and if it goes over it all.
+            const at = ray.at((12 - 3.4 - y) / ray.direction.y, new THREE.Vector3())
+            const now = v.at(px, py)
+            assert.notEqual(now?.kind, 'pin')
+            const name = now?.kind === 'component' ? now.connector ?? null : null
+            if (Math.abs(at.x) > 4) continue // through the opening of the first one: at its sides, what is seen are its own flaps, from inside
+            if (at.z > 0.5 && at.z < 5) { if (name === 'J3') seen.J3++; else seen.other.push(`${name} at ${px},${py}`) } else if (at.z > 8.5) { none.n++; if (name !== null) none.said.push(`${name} at ${px},${py}`) }
+          }
+        }
+        assert.ok(seen.J3 > 20 && seen.other.length === 0, `${what}: J3 ${seen.J3} times, and ${seen.other.length} not: ${seen.other.slice(0, 3)}`)
+        assert.ok(none.n > 20 && none.said.length === 0, `${what}: of ${none.n} over it all, ${none.said.length} say one: ${none.said.slice(0, 3)}`)
+      }
+    })
+  }
+})

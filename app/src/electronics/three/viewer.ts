@@ -899,7 +899,11 @@ export class WiringViewer {
       ray.origin.sub(d.group.position) // where it was drawn, before being taken apart
       const local = ray.clone().applyMatrix4(home)
       if (!plug && !sockets.some((s) => local.intersectsBox(s.box))) return null
-      const met: (Met & { face?: Face | null }) | null = plug ? firstMet(this.cables!.solid.position, this.cables!.solid.index, ray, plug.from, plug.until, this.isDrawn) : this.metOf(d.part, local)
+      let met: (Met & { face?: Face | null }) | null = plug ? firstMet(this.cables!.solid.position, this.cables!.solid.index, ray, plug.from, plug.until, this.isDrawn) : this.metOf(d.part, local)
+      // From inside of something, or so near that it is cut, what is seen there is not what the ray meets, but what is behind: of that, only which connector it is.
+      const cut = this.camera.near / ray.direction.dot(this.camera.getWorldDirection(new THREE.Vector3()))
+      const within = met !== null && (met.back || met.far < cut)
+      if (within && !plug) met = this.metOf(d.part, local, cut)
       if (!met) return null
       const at = plug ? met.at.applyMatrix4(home) : met.at
       const on = plugged
@@ -908,8 +912,7 @@ export class WiringViewer {
       if (!on) return null
       const { k } = sockets.find((s) => s.k.id === on.connector)!
       if (k.ways > 1 && this.widthOf(k.pitch_mm, at.applyMatrix4(frameOf(d.c)).add(d.group.position)) < GRIP_PX) return null
-      // From inside of something, or so near that it is cut, what is seen there is not what the ray meets.
-      return met.back || met.far * ray.direction.dot(this.camera.getWorldDirection(new THREE.Vector3())) < this.camera.near ? { ...on, way: null } : on
+      return within ? { ...on, way: null } : on
     }
     const on = touch(0, 0)
     if (!on || on.way === null) return on
@@ -924,11 +927,11 @@ export class WiringViewer {
     return data[(width + this.cables!.solid.wire[vertex]!) * 4 + 1]! > 0.5
   }
 
-  /** The first thing of a part that a ray in its frame meets. `face`: the one of its board that it is on, or null if it is its solid. */
-  private metOf(part: Part, ray: THREE.Ray): (Met & { face: Face | null }) | null {
+  /** The first thing of a part that a ray in its frame meets. `face`: the one of its board that it is on, or null if it is its solid. `cut`: see `firstMet`. */
+  private metOf(part: Part, ray: THREE.Ray, cut = 0): (Met & { face: Face | null }) | null {
     const { solid, faces } = this.partsDrawn.get(part.id)!
     return [{ geometry: solid, face: null }, ...faces].reduce<(Met & { face: Face | null }) | null>((best, { geometry: g, face }) => {
-      const met = firstMet(g.getAttribute('position').array, g.index!.array, ray)
+      const met = firstMet(g.getAttribute('position').array, g.index!.array, ray, undefined, undefined, null, cut)
       return met && (!best || met.far < best.far) ? { ...met, face } : best
     }, null)
   }
