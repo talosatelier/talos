@@ -60,6 +60,6 @@ body:
     attributes:
       label: Version and system
       description: TALOS version or commit, how you installed it, and your Linux distribution.
-      placeholder: "e.g. TALOS v0.1.0-beta AppImage, Ubuntu 24.04"
+      placeholder: "e.g. TALOS v0.2.0-beta AppImage, Ubuntu 24.04"
     validations:
       required: true

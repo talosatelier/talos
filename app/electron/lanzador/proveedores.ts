@@ -3,13 +3,16 @@
 // en Ollama o LM Studio. La URL sale siempre de la lista, nunca de la página; solo `compatible` (y el puerto de los del
 // equipo) la da la persona, y se valida. Ninguna clave sale de aquí: ni en un texto devuelto ni en un registro.
 
+import { setTimeout as pause } from 'node:timers/promises'
+import { LOADING_LIMIT_MS, saysLoading } from '../motor/http.ts'
 import type { CampoProveedor, ComprobacionCuenta, ModeloLocal, ModelosLocales, OpcionesCuenta, ProveedorDeLista, SaldoCuenta } from '../../src/api/agentes.ts'
 import LISTA from './proveedores.json' with { type: 'json' }
 import { idioma, miles, t } from '../../src/idioma/idioma.ts'
 import { nombreDeProveedor } from '../../src/cuentas/textos.ts'
 
 export type Protocolo = 'anthropic' | 'openai'
-export type Cabecera = 'anthropic' | 'bearer' | 'x-api-key' | 'ninguna'
+/** `ambas` (only `compatible` with the Anthropic API): the key in `x-api-key` and in `Authorization: Bearer`; vLLM and SGLang only read the second. */
+export type Cabecera = 'anthropic' | 'bearer' | 'x-api-key' | 'ambas' | 'ninguna'
 export type Lectura = 'modelos' | 'modelos_lmstudio' | 'saldo_deepseek' | 'saldo_kimi' | 'clave_openrouter' | 'version_ollama'
 export type Campo = CampoProveedor
 
@@ -41,6 +44,13 @@ const CAMPOS: readonly Campo[] = ['clave', 'clave_opcional', 'acceso', 'espacio'
 const LECTURAS: readonly Lectura[] = ['modelos', 'modelos_lmstudio', 'saldo_deepseek', 'saldo_kimi', 'clave_openrouter', 'version_ollama']
 const CABECERAS: readonly Cabecera[] = ['anthropic', 'bearer', 'x-api-key', 'ninguna']
 export const RE_ID_MODELO = /^[A-Za-z0-9~][A-Za-z0-9._:/@~+-]{0,127}$/
+/**
+ * In `compatible`, a name can also be a path of the computer of the person (llama.cpp with `-m`, vLLM with a folder): letters and
+ * digits of any alphabet (with their combining marks: macOS writes «ñ» as two characters), spaces inside and brackets, up to 200. It
+ * is only the name asked of that server: it is never opened as a file nor put in a command.
+ */
+const RE_ID_MODELO_COMPATIBLE = /^(?!.*\p{Default_Ignorable_Code_Point})[\p{L}\p{N}~/.\\([](?:[\p{L}\p{M}\p{N}._:/@~+()[\]\\ -]{0,198}[\p{L}\p{M}\p{N}._:/@~+()[\]\\-])?$/u
+export const modelIdPattern = (id: string): RegExp => (id === 'compatible' ? RE_ID_MODELO_COMPATIBLE : RE_ID_MODELO)
 /** Identificador del espacio de trabajo de Alibaba: va dentro del nombre del servidor, así que es una etiqueta de DNS. */
 const RE_ESPACIO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/
 const LOCALES = new Set(['127.0.0.1', 'localhost', '[::1]'])
@@ -52,6 +62,10 @@ const MAX_CUERPO = 1024 * 1024
 const MAX_MODELOS = 300
 /** A cuántos modelos de Ollama sin cargar se les pregunta con cuánto contexto los servirá (una llamada por modelo). */
 const MAX_SHOW = 20
+/** What Ollama is given to load a model. A bit less than the 300 s `fetch` waits for the headers, which come once it is loaded. */
+const OLLAMA_LOAD_TIMEOUT_MS = 290_000
+/** Less than this left of the timeout does not give for another call. */
+const MIN_LEFT_MS = 50
 
 // ---------------------------------------------------------------- la lista
 
@@ -147,9 +161,11 @@ export function validarUrl(texto: string, o: { soloLocal: boolean; conClave: boo
   if (u.username || u.password) return { error: t('proveedores.url.usuario') }
   if (u.search || u.hash || texto.includes('?') || texto.includes('#')) return { error: t('proveedores.url.signos') }
   const local = LOCALES.has(u.hostname)
-  if (o.soloLocal && !local) return { error: t('proveedores.url.soloLocal') }
+  // The rule, and the way out for a server on another computer of theirs.
+  const rule = (text: string): ErrorOpciones => ({ error: `${text} ${t('proveedores.url.otroEquipo')}` })
+  if (o.soloLocal && !local) return rule(t('proveedores.url.soloLocal'))
   // Por http, solo este equipo, con clave o sin ella: si no, la página llegaría a toda la red de casa (H5).
-  if (u.protocol === 'http:' && !local) return { error: o.conClave ? t('proveedores.url.httpConClave') : t('proveedores.url.httpFuera') }
+  if (u.protocol === 'http:' && !local) return rule(o.conClave ? t('proveedores.url.httpConClave') : t('proveedores.url.httpFuera'))
   return u
 }
 
@@ -164,11 +180,13 @@ export interface Destino {
   opciones: Opciones
   /** La dirección la ha dado la página, no es la de la lista: lo que no contesta como se espera no se detalla (H5). */
   deLaPagina: boolean
+  /** `compatible` with the OpenAI API and an address without /v1: the same one with it, if what was given does not answer as expected. */
+  withV1: { url: string; comprobar: Comprobacion } | null
 }
 
 const sinBarra = (s: string) => s.replace(/\/+$/, '')
 /** Una cifra de contexto en el idioma de ahora; en español, con espacio fino que no parte la línea («64 000»). */
-const cifra = (n: number): string => miles(n, idioma(), '\u202f')
+export const cifra = (n: number): string => miles(n, idioma(), '\u202f')
 
 /** Comprueba que las opciones y la clave casan con lo que pide el proveedor, y da su destino. No toca la red. */
 export function resolver(id: string, clave: string | undefined, op: Opciones | undefined): Destino | ErrorOpciones {
@@ -186,6 +204,7 @@ export function resolver(id: string, clave: string | undefined, op: Opciones | u
   let comprobar = p.comprobar
   let protocolo = p.protocolo
   let deLaPagina = false
+  let withV1: Destino['withV1'] = null
   let cabecera = p.cabecera
   if (p.accesos) {
     const a = p.accesos.find((x) => x.id === o.acceso)
@@ -214,34 +233,37 @@ export function resolver(id: string, clave: string | undefined, op: Opciones | u
     if ('error' in u) return u
     if (o.protocolo !== 'anthropic' && o.protocolo !== 'openai') return { error: t('proveedores.eligeApi') }
     url = sinBarra(u.href)
+    // The Anthropic API puts its own /v1 (the engine too): with it or without it, it is the same address.
+    if (o.protocolo === 'anthropic') url = sinBarra(url.replace(/\/v1$/, ''))
     deLaPagina = true
     protocolo = o.protocolo
     guardar.url = url
     guardar.protocolo = o.protocolo
     // Sin verificar por servidor: la ruta de la lista de modelos de cada API (§4.3 de la investigación).
     // Se lanza con la misma cabecera con la que se comprueba (H8): la de la API que habla, no la de la lista.
-    cabecera = clave ? (o.protocolo === 'anthropic' ? 'x-api-key' : 'bearer') : 'ninguna'
+    cabecera = clave ? (o.protocolo === 'anthropic' ? 'ambas' : 'bearer') : 'ninguna'
     comprobar = { metodo: 'GET', url: o.protocolo === 'anthropic' ? `${url}/v1/models` : `${url}/models`, cabecera, lectura: 'modelos', fuente: 'not checked' }
+    if (o.protocolo === 'openai' && !url.endsWith('/v1')) withV1 = { url: `${url}/v1`, comprobar: { ...comprobar, url: `${url}/v1/models` } }
   }
   if (!url || !protocolo) return { error: t('proveedores.sinDireccion', { proveedor: nombre }) }
-  return { proveedor: p, protocolo, url, cabecera, comprobar, opciones: guardar, deLaPagina }
+  return { proveedor: p, protocolo, url, cabecera, comprobar, opciones: guardar, deLaPagina, withV1 }
 }
 
 // ---------------------------------------------------------------- la red
 
 export type Contestacion = { estado: number; cuerpo: string } | { fallo: 'plazo' | 'conexion' | 'grande' | 'otro' }
 /** Una petición GET con plazo. Las pruebas la cambian por un servidor de pega en el equipo. */
-/** GET; con `cuerpo`, POST con ese JSON (solo `/api/show` de Ollama, que no tiene GET). */
-export type Red = (url: string, cabeceras: Record<string, string>, plazoMs: number, cuerpo?: string) => Promise<Contestacion>
+/** GET; con `cuerpo`, POST con ese JSON (solo `/api/show` y `/api/generate` de Ollama, que no tienen GET). `signal` la corta antes del plazo. */
+export type Red = (url: string, cabeceras: Record<string, string>, plazoMs: number, cuerpo?: string, signal?: AbortSignal) => Promise<Contestacion>
 
 /**
  * La red de verdad: `fetch` sin seguir redirecciones (una redirección podría llevar la clave a otro sitio), con plazo y leyendo
  * como mucho 1 MiB. `redirigir` solo lo usan las pruebas, para mandar las direcciones de la lista a un servidor de pega.
  */
 export function redDeVerdad(redirigir?: (u: URL) => URL): Red {
-  return async (url, cabeceras, plazoMs, cuerpo) => {
+  return async (url, cabeceras, plazoMs, cuerpo, signal) => {
     const destino = redirigir ? redirigir(new URL(url)).href : url
-    const corte = AbortSignal.timeout(plazoMs)
+    const corte = signal ? AbortSignal.any([signal, AbortSignal.timeout(plazoMs)]) : AbortSignal.timeout(plazoMs)
     try {
       const metodo = cuerpo === undefined ? { method: 'GET', headers: cabeceras } : { method: 'POST', headers: { ...cabeceras, 'content-type': 'application/json' }, body: cuerpo }
       const r = await fetch(destino, { ...metodo, redirect: 'manual', signal: corte })
@@ -273,8 +295,8 @@ export function redDeVerdad(redirigir?: (u: URL) => URL): Red {
 function cabecerasDe(c: Cabecera, clave: string | undefined): Record<string, string> {
   const h: Record<string, string> = { accept: 'application/json' }
   if (!clave || c === 'ninguna') return h
-  if (c === 'bearer') h.authorization = `Bearer ${clave}`
-  if (c === 'x-api-key') h['x-api-key'] = clave
+  if (c === 'bearer' || c === 'ambas') h.authorization = `Bearer ${clave}`
+  if (c === 'x-api-key' || c === 'ambas') h['x-api-key'] = clave
   if (c === 'anthropic') {
     h['x-api-key'] = clave
     h['anthropic-version'] = '2023-06-01'
@@ -314,26 +336,26 @@ const num = (v: unknown): number | null => {
 }
 
 /** Los que llevan la clave dentro no se dan ni se cuentan. */
-function idsDeModelos(lista: unknown, campo: string, clave: string | undefined): string[] | null {
+function idsDeModelos(lista: unknown, campo: string, clave: string | undefined, pattern = RE_ID_MODELO): string[] | null {
   if (!Array.isArray(lista)) return null
   const ids = new Set<string>()
   for (const m of lista) {
     // Quitar la clave cuesta: con decenas de miles de modelos, mirarlos todos paraba la aplicación (K8-6).
     if (ids.size === MAX_MODELOS) break
     const id = (m as Record<string, unknown> | null)?.[campo]
-    if (typeof id === 'string' && !ids.has(id) && RE_ID_MODELO.test(id) && sinClave(id, clave) === id) ids.add(id)
+    if (typeof id === 'string' && !ids.has(id) && pattern.test(id) && sinClave(id, clave) === id) ids.add(id)
   }
   return [...ids]
 }
 
 /** Lo que dice la respuesta buena de cada llamada. null: no tiene la forma que dice su documentación. */
-function leer(lectura: Lectura, cuerpo: string, nombre: string, clave: string | undefined): Omit<Comprobado, 'vale'> | null {
+function leer(lectura: Lectura, cuerpo: string, nombre: string, clave: string | undefined, pattern: RegExp): Omit<Comprobado, 'vale'> | null {
   const j = json(cuerpo) as Record<string, unknown> | undefined
   if (!j || typeof j !== 'object') return null
   const d = j.data as Record<string, unknown> | undefined
   switch (lectura) {
     case 'modelos': {
-      const modelos = idsDeModelos(j.data, 'id', clave)
+      const modelos = idsDeModelos(j.data, 'id', clave, pattern)
       if (!modelos) return null
       return { texto: t('proveedores.ofreceModelos', { proveedor: nombre, n: modelos.length }), modelos }
     }
@@ -401,17 +423,32 @@ function sinContestarComoSeEspera(d: Destino): string {
 
 /** `cuenta.comprobar`: la llamada barata del proveedor, con plazo. No guarda nada y la clave no vuelve en ningún texto. */
 export async function comprobarCuenta(id: string, clave: string | undefined, op: Opciones | undefined, red: Red, plazoMs = PLAZO_COMPROBAR_MS): Promise<Comprobado | ErrorOpciones> {
+  const r = await checkAccount(id, clave, op, red, plazoMs)
+  return 'error' in r ? r : r.checked
+}
+
+/** The same, with the options to be saved: the address is the one that really answered (with /v1 or without it). */
+export async function checkAccount(id: string, clave: string | undefined, op: Opciones | undefined, red: Red, plazoMs = PLAZO_COMPROBAR_MS): Promise<{ checked: Comprobado; opciones: Opciones } | ErrorOpciones> {
   const d = resolver(id, clave, op)
   if ('error' in d) return d
+  let opciones = d.opciones
   const r = !d.deLaPagina ? await comprobarDestino(d, clave, red, plazoMs) : await aSuTurno(async (): Promise<Comprobado> => {
     const t0 = Date.now()
     const c = await comprobarDestino(d, clave, red, plazoMs)
     if (c.vale === true || (c.vale === null && c.motivo === 'sin_llamada')) return c
+    // One after the other and within the same timeout: from outside, it is still a single check (D-265).
+    const left = t0 + plazoMs - Date.now()
+    if (d.withV1 && left >= MIN_LEFT_MS) {
+      const second = await comprobarDestino({ ...d, ...d.withV1 }, clave, red, left)
+      if (second.vale === true) {
+        opciones = { ...opciones, url: d.withV1.url }
+        return second
+      }
+    }
     await esperarHasta(t0 + plazoMs)
     return { vale: null, motivo: 'no_contesta', texto: sinContestarComoSeEspera(d) }
   })
-  const limpio: Comprobado = { ...r, texto: sinClave(r.texto, clave) }
-  return limpio
+  return { checked: { ...r, texto: sinClave(r.texto, clave) }, opciones }
 }
 
 async function comprobarDestino(d: Destino, clave: string | undefined, red: Red, plazoMs: number): Promise<Comprobado> {
@@ -441,9 +478,71 @@ async function comprobarDestino(d: Destino, clave: string | undefined, red: Red,
   if (e === 429) return { vale: null, motivo: 'no_contesta', texto: t('proveedores.muchas', { proveedor: nombre }) }
   if (e >= 500) return { vale: null, motivo: 'no_contesta', texto: t('proveedores.fallaSuLado', { proveedor: nombre, codigo: e }) }
   if (e < 200 || e >= 300) return { vale: null, motivo: 'raro', texto: t('proveedores.contestaRaro', { proveedor: nombre, codigo: e }) }
-  const l = leer(c.lectura, r.cuerpo, nombre, clave)
+  const l = leer(c.lectura, r.cuerpo, nombre, clave, modelIdPattern(p.id))
   if (!l) return { vale: null, motivo: 'raro', texto: t('proveedores.formaRara', { proveedor: nombre }) }
   return { vale: true, ...l }
+}
+
+// ---------------------------------------------------------------- what a `compatible` server says of a model
+
+/** A window that can be given to the engine (`leerEntrada`: an integer of 1024 or more), or null. */
+const servedWindow = (v: unknown): number | null => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 1024 ? v : null)
+
+/**
+ * `contexto`: the window it serves the model with. `imagenes`: whether it sees images. null: the server does not say. `loading`: it is
+ * still loading the model (llama.cpp); only for launching, the page is not told (D-265).
+ */
+export interface ServedModel { contexto: number | null; imagenes: boolean | null; loading?: true }
+
+/**
+ * What the model list of a `compatible` server (the call it is checked with) says of one of its models: `max_model_len` (vLLM,
+ * SGLang) or `meta.n_ctx` and `architecture.input_modalities` (llama.cpp). `meta.n_ctx_train`, and `context_length` of llama.cpp with
+ * several models, are the maximum of its training: they are not used. What does not answer as expected takes the whole timeout (D-265).
+ */
+export async function askCompatible(model: string, clave: string | undefined, op: Opciones, red: Red, plazoMs = PLAZO_LOCAL_MS): Promise<ServedModel | ErrorOpciones> {
+  const d = resolver('compatible', clave, op)
+  if ('error' in d) return d
+  return aSuTurno(async () => {
+    const t0 = Date.now()
+    const { listed, served } = await readCompatible(d, model, clave, red, plazoMs)
+    if (listed === null) await esperarHasta(t0 + plazoMs)
+    return served
+  })
+}
+
+/** `listed`: whether the model is in the list; null if what came is not a list. `refused`: a 401 or a 403. */
+async function readCompatible(d: Destino, model: string, clave: string | undefined, red: Red, plazoMs: number, signal?: AbortSignal): Promise<{ listed: boolean | null; refused?: true; served: ServedModel }> {
+  const r = await red(d.comprobar!.url, cabecerasDe(d.cabecera, clave), plazoMs, undefined, signal)
+  if ('fallo' in r) return { listed: null, served: { contexto: null, imagenes: null } }
+  const body = json(r.cuerpo) as { data?: unknown; error?: { message?: unknown } | null } | null | undefined
+  if (r.estado === 401 || r.estado === 403) return { listed: null, refused: true, served: { contexto: null, imagenes: null } }
+  if (r.estado !== 200 || !Array.isArray(body?.data)) return { listed: null, served: { contexto: null, imagenes: null, ...(saysLoading(r.estado, String(body?.error?.message)) ? { loading: true as const } : {}) } }
+  const m = body.data.find((x) => (x as Record<string, unknown> | null)?.id === model) as { max_model_len?: unknown; meta?: { n_ctx?: unknown } | null; architecture?: { input_modalities?: unknown } | null } | undefined
+  const inputs = m?.architecture?.input_modalities
+  return { listed: m !== undefined, served: { contexto: servedWindow(m?.max_model_len) ?? servedWindow(m?.meta?.n_ctx), imagenes: Array.isArray(inputs) ? inputs.includes('image') : null } }
+}
+
+/**
+ * The same, of a server that has said it is loading the model: it is asked every few seconds until it lists it. A failure in between
+ * does not end the wait, only `failMs` in a row without a good answer, or a refused key. null: it is still loading after what the
+ * engine would wait, or `signal` has cut it. Only when launching an agent.
+ */
+export async function waitForCompatible(model: string, clave: string | undefined, op: Opciones, red: Red, signal: AbortSignal, everyMs = 5000, limitMs = LOADING_LIMIT_MS, failMs = 60_000): Promise<(ServedModel & { refused?: true }) | null> {
+  const d = resolver('compatible', clave, op)
+  if ('error' in d) return null
+  const until = Date.now() + limitMs
+  let failing: number | null = null
+  while (Date.now() < until) {
+    await pause(everyMs, undefined, { signal }).catch(() => undefined)
+    if (signal.aborted) return null
+    const { listed, refused, served } = await aSuTurno(() => readCompatible(d, model, clave, red, PLAZO_LOCAL_MS, signal))
+    if (signal.aborted) return null
+    if (listed) return served
+    if (refused) return { ...served, refused }
+    if (served.loading) failing = null
+    else if (Date.now() - (failing ??= Date.now()) >= failMs) return served
+  }
+  return null
 }
 
 // ---------------------------------------------------------------- modelos del equipo
@@ -451,9 +550,41 @@ async function comprobarDestino(d: Destino, clave: string | undefined, red: Red,
 export type Locales = ModelosLocales
 
 /** Lo que pide cada programa para trabajar como agente (su guía para Claude Code; §5.1 de la investigación). */
-const MINIMO = { ollama: 64_000, lmstudio: 25_000 }
+export const MINIMO = { ollama: 64_000, lmstudio: 25_000 }
 
 const txt = (v: unknown, max = 60): string | null => (typeof v === 'string' && v !== '' ? v.slice(0, max) : null)
+
+/** What Ollama has loaded (`/api/ps`), with the window it runs each one with. */
+async function loadedInOllama(base: string, h: Record<string, string>, red: Red, plazoMs: number): Promise<Map<string, number>> {
+  const ps = await red(`${base}/api/ps`, h, plazoMs)
+  const cargados = new Map<string, number>()
+  if (!('fallo' in ps) && ps.estado === 200) {
+    const l = (json(ps.cuerpo) as { models?: unknown } | undefined)?.models
+    if (Array.isArray(l)) for (const m of l) {
+      const n = txt((m as Record<string, unknown>)?.name, 200)
+      const c = num((m as Record<string, unknown>)?.context_length)
+      if (n && c !== null) cargados.set(n, c)
+    }
+  }
+  return cargados
+}
+
+/**
+ * Asks Ollama to load the model (`POST /api/generate` with only its name: «If an empty prompt is provided, the model will be loaded
+ * into memory», `docs/api.md` of v0.40.26) and gives the window it has been loaded with; null if it does not load or does not say.
+ * No options go in it, and `/v1/messages` does not set `num_ctx` either (`anthropic/anthropic.go`): both ask for the same window.
+ */
+export async function loadInOllama(base: string, model: string, red: Red, signal: AbortSignal, plazoMs = OLLAMA_LOAD_TIMEOUT_MS): Promise<number | null> {
+  const h = cabecerasDe('ninguna', undefined)
+  const r = await red(`${base}/api/generate`, h, plazoMs, JSON.stringify({ model }), signal)
+  if ('fallo' in r || r.estado !== 200 || signal.aborted) return null
+  return servedWindow((await loadedInOllama(base, h, red, PLAZO_LOCAL_MS)).get(model))
+}
+
+/** The `capabilities` of Ollama (`types/model/capability.go`); null if that version does not give them. */
+const capabilitiesOf = (v: unknown): unknown[] | null => (Array.isArray(v) && v.length > 0 ? v : null)
+/** The warnings of a model, together: first, that it does not use tools, which an agent needs. */
+const together = (...warnings: (string | null)[]): string | null => warnings.filter((x) => x !== null).join(' ') || null
 
 /** `modelos.locales`: qué hay instalado en Ollama o LM Studio, por su API local. Sin descargar nada. */
 export async function modelosLocales(id: string, clave: string | undefined, op: Opciones | undefined, red: Red, plazoMs = PLAZO_LOCAL_MS): Promise<Locales | ErrorOpciones> {
@@ -484,16 +615,7 @@ async function leerLocales(id: 'ollama' | 'lmstudio', d: Destino, clave: string 
     if (tags.estado !== 200) return raro(t('proveedores.listaDa', { proveedor: nombre, codigo: tags.estado }))
     const lista = (json(tags.cuerpo) as { models?: unknown } | undefined)?.models
     if (!Array.isArray(lista)) return raro(t('proveedores.listaForma', { proveedor: nombre }))
-    const ps = await red(`${base}/api/ps`, h, plazoMs)
-    const cargados = new Map<string, number>()
-    if (!('fallo' in ps) && ps.estado === 200) {
-      const l = (json(ps.cuerpo) as { models?: unknown } | undefined)?.models
-      if (Array.isArray(l)) for (const m of l) {
-        const n = txt((m as Record<string, unknown>)?.name, 200)
-        const c = num((m as Record<string, unknown>)?.context_length)
-        if (n && c !== null) cargados.set(n, c)
-      }
-    }
+    const cargados = await loadedInOllama(base, h, red, plazoMs)
     const esRemoto = (m: Record<string, unknown>, nombreM: string) => (typeof m.remote_host === 'string' && m.remote_host !== '') || /[:-]cloud$/.test(nombreM)
     const nombres = lista.flatMap((x) => {
       const m = (x ?? {}) as Record<string, unknown>
@@ -501,18 +623,19 @@ async function leerLocales(id: 'ollama' | 'lmstudio', d: Destino, clave: string 
     }).slice(0, MAX_MODELOS)
     // Los del equipo sin cargar: con cuánto los servirá, si una configuración lo fija (`serving_context_length`; 0 = no se
     // sabe), y el máximo de su arquitectura (`model_info.<arq>.context_length`). Lo que falle, se queda sin saber (D-275).
-    const servira = new Map<string, { servira: number | null; maximo: number | null }>()
-    await Promise.all(nombres.filter(({ m, nombre: n }) => !esRemoto(m, n) && !cargados.has(n)).slice(0, MAX_SHOW).map(async ({ nombre: n }) => {
+    // Also a loaded one whose list does not give its `capabilities` (whether it sees images, whether it uses tools).
+    const servira = new Map<string, { servira: number | null; maximo: number | null; capabilities: unknown[] | null }>()
+    await Promise.all(nombres.filter(({ m, nombre: n }) => !esRemoto(m, n) && (!cargados.has(n) || capabilitiesOf(m.capabilities) === null)).slice(0, MAX_SHOW).map(async ({ nombre: n }) => {
       const r = await red(`${base}/api/show`, h, plazoMs, JSON.stringify({ model: n }))
       if ('fallo' in r || r.estado !== 200) return
-      const o = json(r.cuerpo) as { serving_context_length?: unknown; model_info?: Record<string, unknown> } | undefined
+      const o = json(r.cuerpo) as { serving_context_length?: unknown; model_info?: Record<string, unknown>; capabilities?: unknown } | undefined
       const info = o?.model_info && typeof o.model_info === 'object' ? o.model_info : {}
       const arq = txt(info['general.architecture'], 100)
       const maximo = arq ? num(info[`${arq}.context_length`]) : null
       const s = num(o?.serving_context_length)
       const ok = (v: number | null) => (v !== null && Number.isSafeInteger(v) && v >= 1024 ? v : null)
       const v = ok(s)
-      servira.set(n, { servira: v !== null && ok(maximo) !== null ? Math.min(v, maximo!) : v, maximo: ok(maximo) })
+      servira.set(n, { servira: v !== null && ok(maximo) !== null ? Math.min(v, maximo!) : v, maximo: ok(maximo), capabilities: capabilitiesOf(o?.capabilities) })
     }))
     const modelos = nombres.map(({ m, nombre: nombreM }): ModeloLocal => {
       const det = (m.details ?? {}) as Record<string, unknown>
@@ -520,12 +643,13 @@ async function leerLocales(id: 'ollama' | 'lmstudio', d: Destino, clave: string 
       const cargado = cargados.get(nombreM) ?? null
       const sv = servira.get(nombreM)
       const contexto = cargado === null ? (sv?.servira ?? null) : null
+      const can = capabilitiesOf(m.capabilities) ?? sv?.capabilities ?? null
       let aviso: string | null = null
       if (remoto) aviso = t('proveedores.ollamaNube')
       else if (cargado !== null && cargado < MINIMO.ollama) aviso = t('proveedores.ollamaCargadoPoco', { n: cifra(cargado), minimo: cifra(MINIMO.ollama) })
       else if (cargado === null && contexto !== null) aviso = contexto < MINIMO.ollama ? t('proveedores.ollamaServiraPoco', { n: cifra(contexto), minimo: cifra(MINIMO.ollama) }) : null
       else if (cargado === null) aviso = sv?.maximo ? t('proveedores.ollamaAlCargarMaximo', { maximo: cifra(sv.maximo), minimo: cifra(MINIMO.ollama) }) : t('proveedores.ollamaAlCargar', { minimo: cifra(MINIMO.ollama) })
-      return { id: nombreM, en_equipo: !remoto, contexto, contexto_cargado: cargado, tamano_bytes: num(m.size), parametros: txt(det.parameter_size), cuantizacion: txt(det.quantization_level), aviso }
+      return { id: nombreM, en_equipo: !remoto, contexto, contexto_cargado: cargado, contexto_maximo: sv?.maximo ?? null, imagenes: can ? can.includes('vision') : null, tamano_bytes: num(m.size), parametros: txt(det.parameter_size), cuantizacion: txt(det.quantization_level), aviso: together(can && !can.includes('tools') ? t('proveedores.ollamaSinHerramientas') : null, aviso) }
     })
     return { en_marcha: true, modelos, texto: modelos.length ? t('proveedores.ollamaTiene', { n: modelos.length }) : t('proveedores.ollamaNinguno') }
   }
@@ -542,11 +666,13 @@ async function leerLocales(id: 'ollama' | 'lmstudio', d: Destino, clave: string 
     const inst = Array.isArray(m.loaded_instances) ? (m.loaded_instances[0] as Record<string, unknown> | undefined) : undefined
     const cargado = num((inst?.config as Record<string, unknown> | undefined)?.context_length)
     const q = m.quantization as Record<string, unknown> | string | undefined
+    // The maximum is not the window: not loaded, it is not known with which one LM Studio will load it.
     const maximo = num(m.max_context_length)
+    const can = (m.capabilities ?? {}) as { vision?: unknown; trained_for_tool_use?: unknown }
     let aviso: string | null = null
     if (cargado !== null && cargado < MINIMO.lmstudio) aviso = t('proveedores.lmstudioCargadoPoco', { n: cifra(cargado), minimo: cifra(MINIMO.lmstudio) })
     else if (maximo !== null && maximo < MINIMO.lmstudio) aviso = t('proveedores.lmstudioMaximoPoco', { maximo: cifra(maximo), minimo: cifra(MINIMO.lmstudio) })
-    return [{ id: key, en_equipo: true, contexto: maximo, contexto_cargado: cargado, tamano_bytes: num(m.size_bytes), parametros: txt(m.params_string), cuantizacion: typeof q === 'string' ? txt(q) : txt(q?.name), aviso }]
+    return [{ id: key, en_equipo: true, contexto: null, contexto_cargado: cargado, contexto_maximo: maximo, imagenes: typeof can.vision === 'boolean' ? can.vision : null, tamano_bytes: num(m.size_bytes), parametros: txt(m.params_string), cuantizacion: typeof q === 'string' ? txt(q) : txt(q?.name), aviso: together(can.trained_for_tool_use === false ? t('proveedores.lmstudioSinHerramientas') : null, aviso) }]
   }).slice(0, MAX_MODELOS)
   return { en_marcha: true, modelos, texto: modelos.length ? t('proveedores.lmstudioTiene', { n: modelos.length }) : t('proveedores.lmstudioNinguno') }
 }

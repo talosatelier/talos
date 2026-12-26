@@ -27,8 +27,10 @@ export interface ProveedorDelMotor {
   contexto: number | null
   imagenes: boolean
   precio_usd_mtok: PrecioMtok | null
-  /** Cómo va la clave: `Authorization: Bearer` o `x-api-key`; null sin clave (un modelo del equipo). */
-  cabecera: 'bearer' | 'x-api-key' | null
+  /** Cómo va la clave: `Authorization: Bearer`, `x-api-key` o las dos (`ambas`); null sin clave (un modelo del equipo). */
+  cabecera: 'bearer' | 'x-api-key' | 'ambas' | null
+  /** A model server of the person's own, wherever it is (`OWN_SERVERS`). The engine does not guess it. */
+  own: boolean
 }
 
 /** ¿Se puede poner precio a lo que gasta este modelo? Sin precio de entrada y de salida, no (§2: un precio desconocido es null). */
@@ -42,7 +44,7 @@ export interface Empezar {
   /** La carpeta de su sesión (`sesion.jsonl` dentro): sobrevive a parar, retomar y reiniciar la aplicación. */
   datos: string
   /** El motor exige el contexto (entero, 1024 o más): si la lista no lo trae, lo pone el lanzador (D-260). */
-  proveedor: Omit<ProveedorDelMotor, 'contexto'> & { contexto: number }
+  proveedor: Omit<ProveedorDelMotor, 'contexto'> & { contexto: number; window_assumed?: true }
   clave: string | null
   instrucciones: string
   herramientas_talos: { orden: string; args: string[]; env: Record<string, string> }
@@ -114,6 +116,8 @@ export interface TraduccionMotor {
   llamada: boolean
   /** Está haciendo algo (texto, herramienta, resultado): no espera un mensaje. */
   actividad: boolean
+  /** How many messages the engine itself says it has not read, on ending before `inicio`. */
+  unread: number
 }
 
 const ESTADOS_DEL_MOTOR = new Set(['trabajando', 'espera_mensaje', 'espera_permiso'])
@@ -126,7 +130,7 @@ const codigoDe = (v: unknown): string => (typeof v === 'string' && /^[a-z0-9_]{1
 
 /** Traduce una línea del motor. Una línea que no es JSON se dice (`linea_rota`) y no rompe nada. */
 export function traducirMotor(l: string): TraduccionMotor {
-  const r: TraduccionMotor = { eventos: [], fin: null, estado: null, permiso: null, permisoMalo: null, retirado: null, terminado: null, llamada: false, actividad: false }
+  const r: TraduccionMotor = { eventos: [], fin: null, estado: null, permiso: null, permisoMalo: null, retirado: null, terminado: null, llamada: false, actividad: false, unread: 0 }
   let v: unknown
   try {
     v = JSON.parse(l)
@@ -218,6 +222,7 @@ export function traducirMotor(l: string): TraduccionMotor {
       return r
     case 'error':
       r.eventos.push({ tipo: 'agente.error', codigo: codigoDe(m.codigo), texto: llano(m.texto, MAX.error) || tr('motor.flujo.sinDecir') })
+      if (typeof m.unread === 'number' && Number.isSafeInteger(m.unread) && m.unread > 0) r.unread = m.unread
       return r
     default:
       return r

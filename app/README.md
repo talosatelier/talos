@@ -236,7 +236,7 @@ the package (`pruebas/paquete/`); `--install-local` installs without administrat
   missing or cannot be run, the window says so. `--server` and the variable still take precedence.
 - And the `talos` and `talos-mcp` commands, the workers, the skill with its template, the datasheets, the contracts and
   the example, from the same commit, with the paths they have in the repo, in `resources/` (`talos-package.json` carries each
-  file's fingerprint; `install/montar_programa.py`). With a loose word in front (`TALOS….AppImage preparar`,
+  file's fingerprint; `install/montar_programa.py`). With a loose word in front (`TALOS….AppImage setup`,
   `talos doctor` with the .deb), the app opens no window: it is a terminal command (D-149). What is missing to run the
   tests (a Python with its libraries, a 416 MB download) is set up by `setup`, with permission:
   `install/README.md`.

@@ -3,7 +3,7 @@
 // la app), con su carpeta de datos temporal, un cifrador de pega y la red llevada a un proveedor de pega en 127.0.0.1;
 // lo demás, la pega de agentes de siempre. Ninguna clave de verdad ni ninguna llamada fuera del equipo.
 import type { Page } from '@playwright/test'
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -22,7 +22,7 @@ export const CIFRADOR: Cifrador = {
 }
 export const SIN_ALMACEN: Cifrador = { disponible: () => false, cifrar: () => Buffer.alloc(0), descifrar: () => '' }
 
-const DE_CUENTAS = ['proveedores.listar', 'cuenta.comprobar', 'cuenta.guardar', 'cuenta.borrar', 'cuentas.listar', 'modelos.locales', 'cuenta.estado', 'cuenta.uso']
+const DE_CUENTAS = ['proveedores.listar', 'cuenta.comprobar', 'cuenta.guardar', 'cuenta.borrar', 'cuentas.listar', 'modelos.locales', 'equipo.memoria', 'cuenta.estado', 'cuenta.uso']
 
 export interface ConCuentas {
   lanzador: Lanzador
@@ -38,7 +38,7 @@ export interface ConCuentas {
  * Un proveedor de pega que hace de todos: con la clave buena DeepSeek da saldo; OpenAI da tres modelos; Ollama (si
  * `ollama`) está en marcha con dos modelos, uno de su nube; con otra clave, 401 con la clave en el cuerpo, a propósito.
  */
-async function proveedorDePega(ollama: boolean, saldo: string): Promise<{ servidor: Server; puerto: number }> {
+async function proveedorDePega(ollama: boolean, saldo: string, tags: readonly string[]): Promise<{ servidor: Server; puerto: number }> {
   const servidor = createServer((req, res) => {
     const [, host = '', ...resto] = (req.url ?? '').split('/')
     const ruta = `/${resto.join('/')}`
@@ -52,6 +52,7 @@ async function proveedorDePega(ollama: boolean, saldo: string): Promise<{ servid
           { name: 'qwen3:4b', size: 2_600_000_000, details: { parameter_size: '4.0B', quantization_level: 'Q4_K_M' } },
           { name: 'qwen3-coder:30b', size: 18_600_000_000, details: { parameter_size: '30.5B', quantization_level: 'Q4_K_M' } },
           { name: 'gpt-oss:120b-cloud', remote_host: 'https://ollama.com:443', details: {} },
+          ...tags.map((name) => ({ name, size: 4_100_000_000, details: {} })),
         ] })
       }
       if (ruta === '/api/ps') return json(200, { models: [{ name: 'qwen3:4b', context_length: 4096 }] })
@@ -67,13 +68,25 @@ async function proveedorDePega(ollama: boolean, saldo: string): Promise<{ servid
   return { servidor, puerto: (servidor.address() as AddressInfo).port }
 }
 
-export async function lanzadorDePrueba(o: { cifrador?: Cifrador; ollama?: boolean; saldo?: string } = {}): Promise<ConCuentas> {
+/**
+ * `tags`: more models in the fake Ollama. `graphics`: what the fake `nvidia-smi` answers (without it there is none, and the graphics
+ * memory is unknown), or `this computer` to ask the real one (only for the screenshots).
+ */
+export async function lanzadorDePrueba(o: { cifrador?: Cifrador; ollama?: boolean; saldo?: string; tags?: readonly string[]; graphics?: string } = {}): Promise<ConCuentas> {
   const raiz = mkdtempSync(join(tmpdir(), 'talos-cuentas-navegador-'))
-  const { servidor, puerto } = await proveedorDePega(o.ollama !== false, o.saldo ?? '12.50')
+  const { servidor, puerto } = await proveedorDePega(o.ollama !== false, o.saldo ?? '12.50', o.tags ?? [])
   const datos = join(raiz, 'datos')
+  const real = o.graphics === 'this computer'
+  const bin = join(raiz, 'bin')
+  mkdirSync(bin)
+  if (o.graphics !== undefined && !real) {
+    writeFileSync(join(bin, 'answer'), o.graphics)
+    writeFileSync(join(bin, 'nvidia-smi'), `#!/bin/sh\nexec /bin/cat '${join(bin, 'answer')}'\n`)
+    chmodSync(join(bin, 'nvidia-smi'), 0o755)
+  }
   const lanzador = new Lanzador({
     datos, home: raiz, claude: () => null, relevo: { orden: process.execPath, args: [], env: {} },
-    aparte: { orden: process.execPath, args: [], env: {} }, talosMcp: () => null, habilidadTalos: null, proyecto: () => ({ carpeta: null, estado: null }), entorno: {},
+    aparte: { orden: process.execPath, args: [], env: {} }, talosMcp: () => null, habilidadTalos: null, proyecto: () => ({ carpeta: null, estado: null }), entorno: { PATH: real ? process.env.PATH : bin }, ...(real ? {} : { drm: join(raiz, 'no-drm') }),
     // Con el motor de TALOS, como la aplicación (D-230): `cuentas.listar` sin la sesión de Claude Code. El motor no hace
     // falta aquí (nada se lanza): sin él, `cuenta.estado` dice que falta, como en un equipo sin preparar.
     motor: () => null,

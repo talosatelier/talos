@@ -3,7 +3,7 @@
 trabajadores, la habilidad con su plantilla, los contratos, las fichas, el ejemplo y los manuales, con las mismas rutas que
 en el repo, y su `talos-package.json` (`talos-package/1`) con la huella de cada fichero.
 
-    python3 install/montar_programa.py --binaries core/target/release --version 0.1.0 --output <carpeta nueva>
+    python3 install/montar_programa.py --binaries core/target/release --version <la de app/package.json> --output <carpeta nueva>
 
 Solo entra lo que git lleva (nada suelto de la carpeta de trabajo) y falla si algo nombra una ruta de este equipo.
 Solo biblioteca estándar."""

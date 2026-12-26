@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { isAbsolute, join } from 'node:path'
 import type { CuentaDeLista } from '../../src/api/agentes.ts'
 import type { Cuenta } from './perfil.ts'
-import { comprobarCuenta, proveedor, redDeVerdad, resolver, RE_ID_MODELO, type Cabecera, type Comprobado, type Opciones, type Precio, type Protocolo, type Red } from './proveedores.ts'
+import { checkAccount, comprobarCuenta, modelIdPattern, proveedor, redDeVerdad, resolver, type Cabecera, type Comprobado, type Opciones, type Precio, type Protocolo, type Red } from './proveedores.ts'
 import { escribirEntero, leerEditable, textoDeRoto } from './procesos.ts'
 import { t } from '../../src/idioma/idioma.ts'
 
@@ -99,7 +99,7 @@ export class Cuentas {
   private porQueNoSirve(o: Record<string, unknown> & { id: string }): string | null {
     if (typeof o.proveedor === 'string' && !proveedor(o.proveedor)) return t('cuentas.fila.desconocido', { proveedor: o.proveedor })
     const noSeEntiende = t('cuentasLanzador.noSeEntiende')
-    if (typeof o.proveedor !== 'string' || typeof o.modelo !== 'string' || !RE_ID_MODELO.test(o.modelo) || typeof o.comprobada !== 'boolean') return noSeEntiende
+    if (typeof o.proveedor !== 'string' || typeof o.modelo !== 'string' || !modelIdPattern(o.proveedor).test(o.modelo) || typeof o.comprobada !== 'boolean') return noSeEntiende
     if (o.opciones !== undefined && (o.opciones === null || typeof o.opciones !== 'object' || Array.isArray(o.opciones))) return noSeEntiende
     const op = o.opciones as Record<string, unknown> | undefined
     if (op && Object.values(op).some((v) => typeof v !== 'string')) return noSeEntiende
@@ -202,14 +202,15 @@ export class Cuentas {
     if ('error' in d) return { error: d.error, codigo: 'mensaje_no_valido' }
     if (e.clave && !this.cifrador?.disponible()) return { error: sinAlmacen(), codigo: 'sin_almacen' }
     if (this.problema()) return { error: this.problema()!, codigo: 'interno' }
-    const r = await this.comprobar(e.proveedor, e.clave, e.opciones)
-    if ('error' in r) return { error: r.error, codigo: 'mensaje_no_valido' }
+    const c = await checkAccount(e.proveedor, e.clave, e.opciones, this.red)
+    if ('error' in c) return { error: c.error, codigo: 'mensaje_no_valido' }
+    const { checked: r, opciones } = c
     if (r.vale === false) return { error: t('cuentasLanzador.noSeGuarda', { texto: r.texto }), codigo: 'no_vale', comprobacion: r }
     if (r.vale === null && r.motivo !== 'sin_llamada') return { error: t('cuentasLanzador.noSeGuardaSinComprobar', { texto: r.texto }), codigo: 'no_vale', comprobacion: r }
     const f = this.paraEscribir()
     if ('error' in f) return { error: f.error, codigo: 'interno' }
     const id = `cta_${randomBytes(4).toString('hex')}`
-    const cuenta: CuentaGuardada = { id, nombre: e.nombre, tipo: 'proveedor', proveedor: e.proveedor, modelo: e.modelo, ...(Object.keys(d.opciones).length ? { opciones: d.opciones } : {}), comprobada: r.vale === true }
+    const cuenta: CuentaGuardada = { id, nombre: e.nombre, tipo: 'proveedor', proveedor: e.proveedor, modelo: e.modelo, ...(Object.keys(opciones).length ? { opciones } : {}), comprobada: r.vale === true }
     this.anadir(f, cuenta, e.clave)
     return { cuenta: this.listar().find((c) => c.id === id)!, comprobacion: r }
   }

@@ -6,7 +6,7 @@
 // What the person can cause by typing or attaching goes through the dictionary; the rest is a fault of the page, in English.
 
 import type { Esfuerzo, Foto, Funcion, NivelPermisos, OpcionesCuenta, Perfil, Peticion, Topes } from '../../src/api/agentes.ts'
-import { RE_ID_MODELO } from './proveedores.ts'
+import { modelIdPattern } from './proveedores.ts'
 import { t as tr } from '../../src/idioma/idioma.ts'
 
 export const LIMITES = {
@@ -231,6 +231,7 @@ export function validarPeticion(v: unknown): Resultado<Peticion> {
     case 'catalogo.listar':
     case 'cuentas.listar':
     case 'proveedores.listar':
+    case 'equipo.memoria':
     case 'perfiles.listar': {
       const o = forma([])
       if (typeof o === 'string') return malo(o)
@@ -375,9 +376,9 @@ export function validarPeticion(v: unknown): Resultado<Peticion> {
         const o = forma(['nombre', 'proveedor', 'modelo'], ['clave', 'opciones'])
         if (typeof o === 'string') return malo(o)
         if (!texto(o.nombre, 60) || o.nombre.trim() === '') return malo('invalid account name')
-        if (typeof o.modelo !== 'string' || !RE_ID_MODELO.test(o.modelo)) return malo('invalid model')
         const r = proveedorYClave(o)
         if (esFallo(r)) return r
+        if (typeof o.modelo !== 'string' || !modelIdPattern(r.proveedor).test(o.modelo)) return malo('invalid model')
         return { ok: true, peticion: { id, tipo, nombre: o.nombre, modelo: o.modelo, ...r } }
       }
       const o = forma(['nombre', 'clave_api'])

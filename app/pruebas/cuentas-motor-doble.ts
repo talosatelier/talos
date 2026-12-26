@@ -119,7 +119,7 @@ export function cuentasDelMotorDoble(dir: string, cifrador: Cifrador | null, pro
       }
       return {
         id: c.id, nombre: c.nombre, clave: k,
-        proveedor: { id: c.proveedor!, protocolo, url, modelo, contexto, imagenes: m?.imagenes ?? false, precio_usd_mtok: m?.precio_usd_mtok ?? null, cabecera: k === null ? null : p.cabecera },
+        proveedor: { id: c.proveedor!, protocolo, url, modelo, contexto, imagenes: m?.imagenes ?? false, precio_usd_mtok: m?.precio_usd_mtok ?? null, cabecera: k === null ? null : p.cabecera, own: ['ollama', 'lmstudio', 'local', 'compatible'].includes(c.proveedor!) },
       }
     },
   }

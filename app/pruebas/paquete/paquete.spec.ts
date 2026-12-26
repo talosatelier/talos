@@ -20,6 +20,8 @@ import { crearProyecto } from '../proyecto-sintetico.mjs'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 test.skip(!EJECUTABLE, 'sin TALOS_PACKAGE_EXECUTABLE (lo da `empaquetar.sh --test`)')
 
+/** The one of the app; the service inside has to say the same (core/Cargo.toml). */
+const VERSION = (JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8')) as { version: string }).version
 const SHA = process.env.TALOS_PACKAGE_SERVICE_SHA ?? ''
 const sha256 = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex')
 const recursos = (app: ElectronApplication) => app.evaluate(() => process.resourcesPath)
@@ -97,7 +99,7 @@ test('abrir un proyecto desde la pantalla vacía arranca el servicio que va dent
     // El AppImage se monta en /tmp/.mount_*: el servicio es el de dentro, no uno del disco.
     if (GEMELO!.endsWith('.AppImage')) expect(r).toMatch(/^\/tmp\/\.mount_[^/]+\/resources$/)
     if (SHA) expect(sha256(`/proc/${pid}/exe`)).toBe(SHA)
-    await expect(ventana.locator('[data-versiones]')).toContainText('servicio 0.1.0')
+    await expect(ventana.locator('[data-versiones]')).toContainText(`servicio ${VERSION}`)
     expect(errores).toEqual([])
     // El servicio no lleva rutas del equipo donde se construyó (las de las crates de cargo, en sus mensajes de pánico).
     const binario = readFileSync(join(r, 'talos-ventana'))
@@ -132,7 +134,7 @@ test('segundo arranque con un reciente: la pantalla vacía no abre el último so
     await dos.ventana.keyboard.press('Escape')
     await fila.getByRole('button').click()
     await esperarProyecto(dos.ventana, a.proyecto)
-    await expect(dos.ventana.locator('[data-versiones]')).toContainText('servicio 0.1.0')
+    await expect(dos.ventana.locator('[data-versiones]')).toContainText(`servicio ${VERSION}`)
   } finally {
     await dos.app.close()
   }
@@ -145,7 +147,7 @@ test('--project y --state funcionan igual que con `npx electron .`: dibuja con s
     await esperarDibujo(ventana)
     const e = await espacioDeLaPagina(ventana)
     expect([e.proyecto, e.estado, e.origenEstado]).toEqual([a.proyecto, a.estado, 'dado'])
-    await expect(ventana.locator('[data-versiones]')).toContainText('servicio 0.1.0')
+    await expect(ventana.locator('[data-versiones]')).toContainText(`servicio ${VERSION}`)
     await expect(ventana.locator('[data-versiones]')).not.toContainText('pega')
     expect(errores).toEqual([])
   } finally {
@@ -366,7 +368,7 @@ test('cuando el lanzador del AppImage ve que `unshare -Ur true` falla (como en U
   const restringe = existsSync('/proc/sys/kernel/apparmor_restrict_unprivileged_userns')
     && readFileSync('/proc/sys/kernel/apparmor_restrict_unprivileged_userns', 'utf8').trim() === '1'
   const parser = existsSync('/usr/sbin/apparmor_parser') || existsSync('/sbin/apparmor_parser')
-  expect(r.salida.includes('sudo apt install ./TALOS-0.1.0-amd64.deb'), 'orden del .deb').toBe(existsSync('/usr/bin/apt'))
+  expect(r.salida.includes(`sudo apt install ./TALOS-${VERSION}-amd64.deb`), 'orden del .deb').toBe(existsSync('/usr/bin/apt'))
   expect(r.salida.includes(ordenPerfilAppImage(realpathSync(EJECUTABLE!))!), 'orden del perfil').toBe(restringe && parser)
   expect(r.salida.includes('AppArmor no se lo deja'), 'culpa a AppArmor').toBe(restringe)
   expect(r.salida).not.toContain('listening on http://127.0.0.1')
@@ -547,7 +549,7 @@ test('una palabra suelta es una orden de la terminal: contesta el talos de dentr
   const r = correr('doctor', '--json')
   expect(r.status, r.stderr).toBe(1)
   const v = JSON.parse(r.stdout) as { format: string; version: string; items: { id: string; condition: string }[] }
-  expect([v.format, v.version, v.items.find((c) => c.id === 'setup')?.condition]).toEqual(['talos-doctor/1', '0.1.0', 'missing'])
+  expect([v.format, v.version, v.items.find((c) => c.id === 'setup')?.condition]).toEqual(['talos-doctor/1', VERSION, 'missing'])
   const p = correr('setup')
   expect(p.status, p.stdout).toBe(2)
   expect(p.stderr).toContain('--yes')
@@ -561,7 +563,7 @@ test('una palabra suelta es una orden de la terminal: contesta el talos de dentr
 test('la autocomprobación no da por bueno un paquete cuyo servicio no es el recién compilado: sale con 1 y dice qué huella no casa', async ({ carpeta }) => {
   test.skip(!existsSync(DEB), `sin ${DEB}`)
   test.setTimeout(300_000)
-  const r = spawnSync('node', [join(RAIZ, 'paquete', 'autocomprobacion.mjs'), '--appimage', EJECUTABLE!, '--deb', DEB, '--sha', '0'.repeat(64), '--version', '0.1.0', '--service-version', '0.1.0'], {
+  const r = spawnSync('node', [join(RAIZ, 'paquete', 'autocomprobacion.mjs'), '--appimage', EJECUTABLE!, '--deb', DEB, '--sha', '0'.repeat(64), '--version', VERSION, '--service-version', VERSION], {
     cwd: RAIZ, encoding: 'utf8', timeout: 280_000,
     env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', XDG_CONFIG_HOME: join(carpeta, 'config'), TMPDIR: carpeta },
   })

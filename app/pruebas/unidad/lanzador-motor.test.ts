@@ -134,7 +134,7 @@ test('lanza el motor con lo de §3: la clave solo por su entrada, TALOS con la r
   assert.equal(a!.proyecto, m.proyecto)
   assert.equal(a!.estado, m.estado)
   assert.equal(a!.datos, join(m.datos, 'motor', sesion))
-  assert.deepEqual(a!.proveedor, { protocolo: 'openai', url: 'http://127.0.0.1:9/v1', modelo: 'caro-1', contexto: 200_000, imagenes: true, precio_usd_mtok: { entrada: 1, salida: 2, cache_leida: 0.1 }, cabecera: 'bearer' })
+  assert.deepEqual(a!.proveedor, { protocolo: 'openai', url: 'http://127.0.0.1:9/v1', modelo: 'caro-1', contexto: 200_000, imagenes: true, precio_usd_mtok: { entrada: 1, salida: 2, cache_leida: 0.1 }, cabecera: 'bearer', own: false })
   assert.equal(a!.clave, CLAVE)
   // La clave no va en el entorno ni en los argumentos del motor, ni nada heredado de quien arranca la aplicación.
   assert.ok(!JSON.stringify(a!.env).includes(CLAVE) && !JSON.stringify(a!.argv).includes(CLAVE))

@@ -173,7 +173,7 @@ class Partes(C.ConCarpeta):
     def test_el_texto_agrupa_por_capas_y_dice_los_umbrales(self):
         f, s = self.cubo(capas=4, lineas_capa=lambda n: [] if n in (2, 3) else C.loop(100, 100, 110, 110))
         t = texto(analizar(f, [s], base=self.t))
-        self.assertIn("gcode_fino 0.1.0 — cubo.3mf", t)
+        self.assertIn(f"gcode_fino {talos_trabajadores.__version__} — cubo.3mf", t)
         self.assertIn("[detail] fails — 2 findings in 4 layers", t)
         self.assertIn("layers 2–3", t)
         self.assertIn("Thresholds: min_lines 3 beads", t)

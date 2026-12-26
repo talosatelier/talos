@@ -8,6 +8,7 @@ import { aOpenAI, type Llamada } from './conversacion.ts'
 import type { LlamadaModelo } from './cliente-anthropic.ts'
 import { estimarTokens } from './gasto.ts'
 import { ErrorProveedor, enviar, idDeLlamada, leerArgumentos, leerSSE, textoDeError, type Parada, type Respuesta } from './http.ts'
+import { splitLooseThinking, type KnownThinking } from './loose-output.ts'
 import type { Tokens } from './protocolo.ts'
 import { t as tr } from '../../src/idioma/idioma.ts'
 
@@ -60,7 +61,7 @@ interface Trozo {
 /** Lo que pensó aparte del texto: `reasoning` (Ollama) o `reasoning_content` (DeepSeek, vLLM), en un `delta` o en el `message`. */
 const razonamiento = (o: Record<string, unknown>): string => (typeof o.reasoning === 'string' ? o.reasoning : typeof o.reasoning_content === 'string' ? o.reasoning_content : '')
 
-function terminar(texto: string, trozos: Map<number, Trozo>, fin: unknown, uso: { tokens: Tokens; coste: number | null } | null, pensado: string): Respuesta {
+function terminar(texto: string, trozos: Map<number, Trozo>, fin: unknown, uso: { tokens: Tokens; coste: number | null } | null, pensado: string, known: KnownThinking | null): Respuesta {
   const llamadas: Llamada[] = []
   let n = 0
   for (const [, t] of [...trozos.entries()].sort((a, b) => a[0] - b[0])) {
@@ -72,13 +73,17 @@ function terminar(texto: string, trozos: Map<number, Trozo>, fin: unknown, uso: 
   const p = llamadas.length > 0 && parada(fin) !== 'salida_max' ? 'herramientas' : parada(fin)
   // Sin `usage`, lo pensado también cuenta en la salida: se ha escrito (y cobrado) aunque no se enseñe.
   const tokens = uso?.tokens ?? { entrada: 0, salida: estimarTokens(Buffer.byteLength(texto) + Buffer.byteLength(pensado) + [...trozos.values()].reduce((s, t) => s + t.args.length + t.nombre.length, 0)), cache_leida: 0, cache_creada: 0 }
-  return { texto, llamadas, tokens, sinUso: uso === null, parada: p, costeProveedor: uso?.coste ?? null, pensado: pensado.length }
+  const base = { llamadas, tokens, sinUso: uso === null, parada: p, costeProveedor: uso?.coste ?? null }
+  const split = splitLooseThinking(texto, parada(fin) === 'salida_max', pensado === '' ? known : 'apart')
+  if (split && (split.answer !== '' || llamadas.length > 0)) return { ...base, texto: split.answer, pensado: split.thought.length, looseThinking: split }
+  return { ...base, texto, pensado: pensado.length }
 }
 
 export async function llamarOpenAI(l: LlamadaModelo): Promise<Respuesta> {
+  const known = l.proveedor.own ? (l.thinking ?? null) : 'apart'
   const cab: Record<string, string> = { accept: 'text/event-stream' }
   if (l.clave !== null) cab.authorization = `Bearer ${l.clave}`
-  const r = await enviar({ url: urlChat(l.proveedor.url), cabeceras: cab, cuerpo: cuerpoOpenAI(l), clave: l.clave, senal: l.senal })
+  const r = await enviar({ url: urlChat(l.proveedor.url), cabeceras: cab, cuerpo: cuerpoOpenAI(l), clave: l.clave, own: l.proveedor.own, senal: l.senal })
   const tipo = r.headers.get('content-type') ?? ''
   if (!tipo.includes('text/event-stream')) {
     let o: Record<string, unknown>
@@ -96,8 +101,9 @@ export async function llamarOpenAI(l: LlamadaModelo): Promise<Respuesta> {
       const f = (x.function ?? {}) as Record<string, unknown>
       trozos.set(i, { id: typeof x.id === 'string' ? x.id : null, nombre: typeof f.name === 'string' ? f.name : '', args: typeof f.arguments === 'string' ? f.arguments : '' })
     })
-    if (texto !== '') l.alTexto(texto)
-    return terminar(texto, trozos, ch?.finish_reason, leerUso(o.usage), razonamiento(msg))
+    const x = terminar(texto, trozos, ch?.finish_reason, leerUso(o.usage), razonamiento(msg), known)
+    if (x.texto !== '') l.alTexto(x.texto)
+    return x
   }
   let texto = ''
   let pensado = ''
@@ -117,7 +123,7 @@ export async function llamarOpenAI(l: LlamadaModelo): Promise<Respuesta> {
   }
   // Sin `[DONE]` pero con el motivo de fin, la respuesta está entera (algún compatible no lo manda).
   if (!hecho && fin === null) throw cortado(tr('motor.cli.cortada'))
-  return terminar(texto, trozos, fin, uso, pensado)
+  return terminar(texto, trozos, fin, uso, pensado, known)
 
   async function leer(): Promise<void> {
     for await (const ev of leerSSE(r, l.senal, cortado)) {
@@ -134,7 +140,8 @@ export async function llamarOpenAI(l: LlamadaModelo): Promise<Respuesta> {
       if (d.error) {
         const e = (typeof d.error === 'object' ? d.error : { message: String(d.error) }) as Record<string, unknown>
         // Lo que dice el proveedor, sin la clave ni trozos de ella (H12).
-        throw new ErrorProveedor('reintentable', tr('motor.cli.haCortado', { error: textoDeError(String(e.message ?? 'error'), l.clave) }), { cobrado: empezado })
+        const error = textoDeError(String(e.message ?? 'error'), l.clave)
+        throw new ErrorProveedor('reintentable', tr('motor.cli.haCortado', { error }), { cobrado: empezado, refused: l.proveedor.own && !empezado && e.code === 400 ? error : null })
       }
       empezado = true
       const u = leerUso(d.usage)

@@ -22,7 +22,7 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
 
 function llamada(pega: Pega, protocolo: 'anthropic' | 'openai', o: Partial<LlamadaModelo> & { clave?: string | null } = {}): LlamadaModelo & { textos: string[] } {
   const textos: string[] = []
-  const proveedor: ProveedorMotor = { protocolo, url: protocolo === 'openai' ? `${pega.url}/v1` : pega.url, modelo: 'modelo-pega', contexto: 100_000, imagenes: true, precio_usd_mtok: null, cabecera: null }
+  const proveedor: ProveedorMotor = { protocolo, url: protocolo === 'openai' ? `${pega.url}/v1` : pega.url, modelo: 'modelo-pega', contexto: 100_000, imagenes: true, precio_usd_mtok: null, cabecera: null, own: false }
   return {
     proveedor, clave: 'sk-secreta-123', sistema: 'Eres un agente de pruebas.', historial: [{ rol: 'persona', partes: [{ texto: 'hola' }] }],
     herramientas: [{ nombre: 'leer', descripcion: 'Lee', esquema: { type: 'object', properties: { ruta: { type: 'string' } }, required: ['ruta'] } }],

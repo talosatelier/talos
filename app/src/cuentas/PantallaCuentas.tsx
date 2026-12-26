@@ -11,13 +11,15 @@ import { lista, t } from '../idioma/idioma.ts'
 import { useIdioma } from '../idioma/react.ts'
 import {
   accesoElegido, alCambiarCuentas, alPedirCuentas, avisarCambioDeCuentas, DIRECCION_DE_SERIE, esLocal, filaDeLocal, formularioDe, guardandoCuenta, hostDe, leerComprobacion, leerCuentas, leerGuardada, leerLocales,
-  leerNada, leerProveedores, lineaDeCuenta, lineaDeSaldo, LOCALES, MAX_NOMBRE, modelosParaElegir, paraMandar, pedir, pide, pideEspacio, PLAZO_MS, ponerGuardando, seComprueba, sinClave, sinPrecio,
+  leerNada, leerProveedores, lineaDeCuenta, lineaDeSaldo, localChoice, LOCALES, MAX_NOMBRE, modelosParaElegir, paraMandar, pedir, pide, pideEspacio, PLAZO_MS, ponerGuardando, seComprueba, sinClave, sinPrecio,
   suscribirGuardando, tomarDestino, type CampoFormulario, type Contestado, type Destino, type Formulario, type Local,
 } from './cuentas.ts'
+import { NemotronEntry, NemotronView } from './NemotronView.tsx'
 import { avisoDeProveedor, datosDeProveedor, nombreDeAcceso, nombreDeProveedor, notaDeAcceso, notaDeModelo, tarjetaDeProveedor } from './textos.ts'
 
 type Cargando<T> = { estado: 'cargando' } | { estado: 'listo'; dato: T } | { estado: 'mal'; texto: string }
-type Vista = { que: 'lista'; bajar?: boolean } | { que: 'elegir' } | { que: 'formulario'; proveedor: string }
+/** `nemotron`: back from the view of the Nemotron models, on the row that led to it. `modelo`: the one to pick if the program has it. */
+type Vista = { que: 'lista'; bajar?: boolean; nemotron?: boolean } | { que: 'elegir'; nemotron?: boolean } | { que: 'formulario'; proveedor: string; modelo?: string } | { que: 'nemotron'; desde: 'lista' | 'elegir' }
 
 const vistaDe = (d: Destino | null): Vista => (d === 'elegir' ? { que: 'elegir' } : { que: 'lista', bajar: d === 'modelos' })
 
@@ -84,12 +86,21 @@ function ConLanzador({ puente, alUsarDesdeTuAgente }: { puente: PuenteAgentes; a
     setVista({ que: 'lista' })
   }
 
+  if (vista.que === 'nemotron') {
+    return (
+      <div className="cuentas" data-cuentas data-vista="nemotron">
+        <NemotronView bridge={puente} ollama={locales.ollama.estado === 'listo' ? locales.ollama.dato : null} backTo={t(vista.desde === 'elegir' ? 'cuentas.migas.anadir' : 'cuentas.migas.volver')}
+          onBack={() => setVista({ que: vista.desde, nemotron: true })} onAdd={(proveedor, modelo) => setVista({ que: 'formulario', proveedor, modelo })} />
+      </div>
+    )
+  }
   if (vista.que === 'elegir') {
     return (
       <div className="cuentas" data-cuentas data-vista="elegir">
         <Migas paso={1} alVolver={() => setVista({ que: 'lista' })} />
         {cuentas.estado === 'mal' && <NoSeSabenCuentas texto={cuentas.texto} alReintentar={() => void leerSusCuentas()} />}
-        <Elegir proveedores={proveedores} locales={locales} alReintentar={() => void leerLista()} alElegir={(id) => setVista({ que: 'formulario', proveedor: id })} />
+        <Elegir proveedores={proveedores} locales={locales} alReintentar={() => void leerLista()} alElegir={(id) => setVista({ que: 'formulario', proveedor: id })}
+          alNemotron={() => setVista({ que: 'nemotron', desde: 'elegir' })} deNemotron={vista.nemotron === true} />
       </div>
     )
   }
@@ -98,7 +109,7 @@ function ConLanzador({ puente, alUsarDesdeTuAgente }: { puente: PuenteAgentes; a
     if (p) {
       return (
         <div className="cuentas" data-cuentas data-vista="formulario" data-proveedor={p.id}>
-          <FormularioCuenta key={p.id} puente={puente} p={p} alVolver={() => setVista({ que: 'lista' })} alElegirOtro={() => setVista({ que: 'elegir' })} alGuardar={alGuardar} />
+          <FormularioCuenta key={p.id} puente={puente} p={p} modelo={vista.modelo} alVolver={() => setVista({ que: 'lista' })} alElegirOtro={() => setVista({ que: 'elegir' })} alGuardar={alGuardar} />
         </div>
       )
     }
@@ -110,7 +121,8 @@ function ConLanzador({ puente, alUsarDesdeTuAgente }: { puente: PuenteAgentes; a
       <TusCuentas puente={puente} cuentas={cuentas} proveedores={lista} locales={locales} alReintentar={() => void leerSusCuentas()}
         alBorrada={(id) => { setGuardada(null); setCuentas((c) => (c.estado === 'listo' ? { estado: 'listo', dato: c.dato.filter((x) => x.id !== id) } : c)); avisarCambioDeCuentas(null) }}
         alAñadir={() => { setGuardada(null); setVista({ que: 'elegir' }) }} />
-      <ModelosDelEquipo proveedores={lista} locales={locales} alMirar={(id) => void mirarLocal(id)} bajar={vista.que === 'lista' && vista.bajar === true} />
+      <ModelosDelEquipo proveedores={lista} locales={locales} alMirar={(id) => void mirarLocal(id)} bajar={vista.que === 'lista' && vista.bajar === true}
+        alNemotron={() => setVista({ que: 'nemotron', desde: 'lista' })} deNemotron={vista.que === 'lista' && vista.nemotron === true} />
       <Bloque id="cuentas-claude" titulo={t('cuentas.claude.titulo')}>
         <div className="ajuste ajuste--primero">
           <div><div className="ajuste__nombre">{t('cuentas.claude.nombre')}</div><div className="ajuste__texto">{t('cuentas.claude.texto')}</div></div>
@@ -206,7 +218,9 @@ function TusCuentas({ puente, cuentas, proveedores, locales, alReintentar, alBor
   )
 }
 
-function ModelosDelEquipo({ proveedores, locales, alMirar, bajar }: { proveedores: ProveedorDeLista[]; locales: Record<Local, Cargando<ModelosLocales>>; alMirar: (id: Local) => void; bajar: boolean }): ReactElement {
+function ModelosDelEquipo({ proveedores, locales, alMirar, bajar, alNemotron, deNemotron }: {
+  proveedores: ProveedorDeLista[]; locales: Record<Local, Cargando<ModelosLocales>>; alMirar: (id: Local) => void; bajar: boolean; alNemotron: () => void; deNemotron: boolean
+}): ReactElement {
   const caja = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (bajar) caja.current?.scrollIntoView({ block: 'start' })
@@ -238,6 +252,7 @@ function ModelosDelEquipo({ proveedores, locales, alMirar, bajar }: { proveedore
             </div>
           )
         })}
+        <NemotronEntry onOpen={alNemotron} focus={deNemotron} />
       </Bloque>
     </div>
   )
@@ -291,7 +306,9 @@ function Migas({ paso, alVolver, alAñadir, quieto = false }: { paso: 1 | 2 | 3;
   )
 }
 
-function Elegir({ proveedores, locales, alReintentar, alElegir }: { proveedores: Cargando<ProveedorDeLista[]>; locales: Record<Local, Cargando<ModelosLocales>>; alReintentar: () => void; alElegir: (id: string) => void }): ReactElement {
+function Elegir({ proveedores, locales, alReintentar, alElegir, alNemotron, deNemotron }: {
+  proveedores: Cargando<ProveedorDeLista[]>; locales: Record<Local, Cargando<ModelosLocales>>; alReintentar: () => void; alElegir: (id: string) => void; alNemotron: () => void; deNemotron: boolean
+}): ReactElement {
   if (proveedores.estado === 'cargando') return <p className="ajustes-nota">{t('cuentas.elegir.preguntando')}</p>
   if (proveedores.estado === 'mal') {
     return (
@@ -333,6 +350,7 @@ function Elegir({ proveedores, locales, alReintentar, alElegir }: { proveedores:
       {grupo('equipo').length > 0 && <>
         <div className="rotulo-gris">{t('cuentas.grupo.equipo')} <span className="rotulo-gris__cuenta">{t('cuentas.grupo.equipoNota')}</span></div>
         <div className="tarjetas tarjetas--3" data-grupo="equipo">{grupo('equipo').map(tarjeta)}</div>
+        <NemotronEntry onOpen={alNemotron} focus={deNemotron} />
       </>}
       {grupo('otro').length > 0 && <>
         <div className="rotulo-gris">{t('cuentas.grupo.otro')}</div>
@@ -372,10 +390,10 @@ function Resultado({ tono, titulo, children, datos }: { tono: 'bien' | 'falla' |
   )
 }
 
-function FormularioCuenta({ puente, p, alVolver, alElegirOtro, alGuardar }: {
-  puente: PuenteAgentes; p: ProveedorDeLista; alVolver: () => void; alElegirOtro: () => void; alGuardar: (c: CuentaDeLista) => void
+function FormularioCuenta({ puente, p, modelo, alVolver, alElegirOtro, alGuardar }: {
+  puente: PuenteAgentes; p: ProveedorDeLista; modelo?: string; alVolver: () => void; alElegirOtro: () => void; alGuardar: (c: CuentaDeLista) => void
 }): ReactElement {
-  const [f, setF] = useState<Formulario>(() => formularioDe(p))
+  const [f, setF] = useState<Formulario>(() => ({ ...formularioDe(p), ...(modelo === undefined ? {} : { modelo }) }))
   /** Sube con cada cambio de lo que se comprueba (clave, acceso, espacio, dirección, API): un resultado de antes ya no vale. */
   const [version, setVersion] = useState(0)
   const [mal, setMal] = useState<Partial<Record<CampoFormulario, string>>>({})
@@ -420,11 +438,8 @@ function FormularioCuenta({ puente, p, alVolver, alElegirOtro, alGuardar }: {
     if (!vivo.current) return
     const loc = deContestado(l)
     setMirado({ version: v, locales: loc, comprobacion: c.ok ? c.dato : null })
-    if (loc.estado === 'listo') {
-      const enEquipo = loc.dato.modelos.find((x) => x.en_equipo) ?? loc.dato.modelos[0]
-      setF((x) => (loc.dato.modelos.some((mm) => mm.id === x.modelo) ? x : { ...x, modelo: enEquipo?.id ?? '' }))
-    }
-  }, [p, puente])
+    if (loc.estado === 'listo') setF((x) => ({ ...x, modelo: localChoice(x.modelo, modelo, loc.dato.modelos).model }))
+  }, [p, puente, modelo])
   const primera = useRef(true)
   useEffect(() => {
     if (local && primera.current) {
@@ -483,6 +498,7 @@ function FormularioCuenta({ puente, p, alVolver, alElegirOtro, alGuardar }: {
   // Qué se puede guardar ya.
   const hecho = comprobado && comprobado.version === version ? comprobado.r : null
   const loc = mirado && mirado.version === version && mirado.locales.estado === 'listo' ? mirado.locales.dato : null
+  const missing = local && loc !== null && loc.en_marcha && localChoice(f.modelo, modelo, loc.modelos).missing
   const comprobados = hecho?.modelos ?? null
   const elegibles = modelosParaElegir(p, comprobados)
   const escribirModelo = !local && p.modelos.length === 0 && hecho?.vale === true && elegibles.length === 0
@@ -578,6 +594,7 @@ function FormularioCuenta({ puente, p, alVolver, alElegirOtro, alGuardar }: {
         )
       )}
 
+      {missing && <Resultado tono="mirar" titulo={t('cuentas.local.missing', { model: f.modelo, provider: nombre })} datos="local-missing"><div className="resultado__texto">{t('cuentas.local.missingText')}</div></Resultado>}
       {local && <Locales p={p} mirado={mirado && mirado.version === version ? mirado : null} elegido={f.modelo} alElegir={(m) => poner('modelo', m)} alMirar={() => void mirar(f, version)} limpio={limpio} />}
 
       {!local && modeloDeLista && sinPrecio(modeloDeLista) && p.grupo === 'nube' && (

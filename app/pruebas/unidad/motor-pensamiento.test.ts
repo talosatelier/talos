@@ -13,7 +13,7 @@ import type { ProveedorMotor } from '../../electron/motor/protocolo.ts'
 
 type MensajeA = { role: string; content: Record<string, unknown>[] }
 
-const ANTHROPIC: ProveedorMotor = { protocolo: 'anthropic', url: 'https://api.anthropic.com', modelo: 'claude-opus-5-5', contexto: 200_000, imagenes: true, precio_usd_mtok: null, cabecera: 'x-api-key' }
+const ANTHROPIC: ProveedorMotor = { protocolo: 'anthropic', url: 'https://api.anthropic.com', modelo: 'claude-opus-5-5', contexto: 200_000, imagenes: true, precio_usd_mtok: null, cabecera: 'x-api-key', own: false }
 
 function llamada(historial: Mensaje[], o: Partial<LlamadaModelo> = {}): LlamadaModelo {
   return {
@@ -106,9 +106,9 @@ test('D-280: `pensarDesde` deja fuera el razonamiento de los mensajes anteriores
   l.historial = [persona('uno'), conPensamiento(l, 'toolu_a', 1), resultado('toolu_a'), conPensamiento(l, 'toolu_b', 2), resultado('toolu_b')]
   assert.equal(tipos(mensajes({ ...l, pensarDesde: 3 })), 'user[text] > assistant[tool_use] > user[tool_result] > assistant[thinking,redacted_thinking,tool_use] > user[tool_result]')
   assert.equal(tipos(mensajes({ ...l, pensarDesde: 5 })), 'user[text] > assistant[tool_use] > user[tool_result] > assistant[tool_use] > user[tool_result]')
-  assert.equal(mandaPensamiento(l.historial, origenAnthropic(l), 3), true)
-  assert.equal(mandaPensamiento(l.historial, origenAnthropic(l), 5), false)
-  assert.equal(mandaPensamiento(sesionReal(), origenAnthropic(l), 0), false, 'la sesión real, sin origen: no lleva nada que quitar')
+  assert.equal(mandaPensamiento(l.historial, { origen: origenAnthropic(l), pensarDesde: 3 }), true)
+  assert.equal(mandaPensamiento(l.historial, { origen: origenAnthropic(l), pensarDesde: 5 }), false)
+  assert.equal(mandaPensamiento(sesionReal(), { origen: origenAnthropic(l), pensarDesde: 0 }), false, 'la sesión real, sin origen: no lleva nada que quitar')
 })
 
 test('D-280: el origen cambia con la dirección, el modelo, las instrucciones y las herramientas; no con la clave ni con la cabecera, y no la lleva', () => {

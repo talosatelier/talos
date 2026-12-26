@@ -15,7 +15,8 @@ export const FICHERO_SESION = 'sesion.jsonl'
 export type Linea =
   | { t: number; tipo: 'cabecera'; formato: typeof FORMATO_SESION; sesion: string; modelo: string; protocolo: string }
   | { t: number; tipo: 'mensaje'; m: Mensaje }
-  | { t: number; tipo: 'llamada'; tokens: Tokens; coste_usd: number | null; sin_uso: boolean }
+  /** `loose_thinking`: what the server left inside the text and has been taken out of the answer. Kept here, it never goes back to the model from here. */
+  | { t: number; tipo: 'llamada'; tokens: Tokens; coste_usd: number | null; sin_uso: boolean; loose_thinking?: string }
   | { t: number; tipo: 'fin'; como: string }
 
 export class Sesion {
