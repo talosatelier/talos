@@ -1015,22 +1015,26 @@ test('the two pads for an XT60 of the OpenRB are seen and pointed at from both f
 })
 
 test('of an empty JST, the way is said on its contacts and on the walls of its housing beside each one, as deep as it goes: standing or lying, drawn by the page or with the solid of its maker', async () => {
-  // How deep the housing of each one goes, lying (the sheets of JST).
-  for (const [family, pitch_mm, deep] of [['JST-SH', 1, 4.25], ['JST-GH', 1.25, 4.05], ['JST-ZH', 1.5, 6], ['JST-PH', 2, 7.6], ['JST-EH', 2.5, 8.2], ['JST-XH', 2.5, 11.5]] as const) {
+  // How deep the housing of each one goes, lying (the sheets of JST), and how high its contacts are then, as in the parts of the library.
+  for (const [family, pitch_mm, deep, high] of [['JST-SH', 1, 4.25, 1.45], ['JST-GH', 1.25, 4.05, 1.3], ['JST-ZH', 1.5, 6, 2.45], ['JST-PH', 2, 7.6, 3.2], ['JST-EH', 2.5, 8.2, 2.1], ['JST-XH', 2.5, 11.5, 3.4]] as const) {
     for (const [lies, theirs] of [[true, false], [true, true], [false, family === 'JST-GH' || family === 'JST-EH']]) {
-      const k: Connector = lies ? { ...GAP, family, at: [0, -5, 2.5], out: [0, -1, 0], pitch_mm } : { ...GAP, family, at: [0, 0, 7], pitch_mm }
+      const k: Connector = lies ? { ...GAP, family, at: [0, -5, high], out: [0, -1, 0], along: [theirs ? -1 : 1, 0, 0], pitch_mm } : { ...GAP, family, at: [0, 0, 7], pitch_mm }
       const [out, along] = [k.out, k.along].map((u) => new THREE.Vector3(...u)) as [THREE.Vector3, THREE.Vector3]
       const across = out.clone().cross(along)
       const run = (v: WiringViewer): void => {
         only(1)
         const its = new Map<string, Tally>()
+        let board = 0
         for (const from of lies ? [[0.05, -1, 0.1], [0.4, -1, 0.9], [0, 0.05, 1], [-0.5, 1, 1]] : [[0, 0.05, 1], [0.3, 1, 0.5], [-0.3, -1, 0.5]]) {
           lookFrom(v, new THREE.Vector3(...k.at).addScaledVector(out, -3), from as Vec3, 30)
           const seenAt = sight(v)
           for (let x = 252; x < 950; x += 11) {
             for (let y = 102; y < 700; y += 11) {
               const at = seenAt(x, y)?.at
-              if (!at || at.z < 0.02) continue
+              if (!at) continue
+              // The face of the board around it is not of it: on the solid of a maker, it is only known by where it is.
+              if (theirs && Math.abs(at.z) < 1e-3) { board++; assert.notEqual(v.at(x, y)?.kind, 'pin', `${family}, on the board, at ${at.toArray()}`) }
+              if (at.z < 0.05) continue
               const way = nearestTo(k, at)
               const p = at.clone().sub(contact(k, way))
               const behind = -p.dot(out)
@@ -1043,7 +1047,7 @@ test('of an empty JST, the way is said on its contacts and on the walls of its h
           }
         }
         const where = `${family} ${lies ? 'lying' : 'standing'}, ${theirs ? 'of its maker' : 'of the page'}`
-        assert.ok(its.has('contact') && its.size >= 4, `${where}: ${[...its.keys()]}`)
+        assert.ok(its.has('contact') && its.size >= 4 && (!theirs || board > 100), `${where}: ${[...its.keys()]}, ${board}`)
         for (const [what, t] of its) {
           assert.deepEqual(t.wrong, [])
           assert.ok(t.right >= 8 * t.unsaid, `${where}, ${what}: ${t.right} said, ${t.unsaid} not`)

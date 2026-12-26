@@ -226,13 +226,16 @@ function jstHousing(s: Solid, h: Housing, w: number, low: number, top: number, d
   }
 }
 
+/** How high the housing of one that lies goes over its contacts, that are at `high` from the board. */
+const roofOf = (h: Housing, high: number): number => (h.roof === 'latch' ? 4.25 * (h.margin / 4.5) - high : high * 0.98)
+
 function jstSocket(s: Solid, h: Housing, ways: Vec2[], row: number, high: number, lying: boolean): Foot[] {
   const w = row / 2 + h.margin / 2
   const contacts = lined(ways)
   const xs = contacts.map((c) => c.x)
   if (lying) {
     const feet = soldered(h.lies, contacts)
-    jstHousing(s, h, w, -high, h.roof === 'latch' ? 4.25 * (h.margin / 4.5) - high : high * 0.98, h.deep, xs, 0)
+    jstHousing(s, h, w, -high, roofOf(h, high), h.deep, xs, 0)
     for (const f of feet.slice(xs.length)) s.block([f.x - Math.sign(f.x) * 0.3, -high, f.z - h.lies.tab![1] * 0.36], [Math.sign(f.x) * (w + 0.02), -high + 0.3, f.z + h.lies.tab![1] * 0.36], 0.04, TIN)
     const back = -h.deep * (h.roof === 'latch' ? 1 : 0.79)
     for (const { x, way } of contacts) {
@@ -511,8 +514,12 @@ export function sideOf(k: Connector, { thickness_mm: t }: Thick): 'top' | 'botto
 export const seatOf = (k: Connector, board: Thick): { high: number; lies: boolean } =>
   ({ high: sideOf(k, board) === 'bottom' ? -k.at[2] - board.thickness_mm : k.at[2], lies: Math.abs(k.out[2]) <= 0.5 })
 
-/** The walls of a housing are seen by their outer face, that is just where its box ends: with no more, by rounding, half of its points were out of it. */
+/** The walls of a housing are seen by their outer face, that is just where its box ends: with no more, by rounding, half of its points were out of it. And
+ * where it stands on its board, that much less: the face of the board is not of it. */
 const SKIN = 0.02
+
+/** Of one that lies: over 0 if Y of its frame (`mouthOf`) goes away from its board, and under 0 if it goes into it. */
+const risesOf = (k: Connector, board: Thick | null): number => (k.out[0] * k.along[1] - k.out[1] * k.along[0]) * (board && sideOf(k, board) === 'bottom' ? -1 : 1)
 
 /**
  * What of a connector is of one of its ways, to point at it: a box around its contact, in the frame of the connector, from a little out of the
@@ -527,17 +534,19 @@ export function gripOf(k: Connector, way: number, board: Thick | null = null): {
   switch (what) {
     case 'jst': {
       const h = JST[f]!
-      if (seat?.lies) return box(-seat.high - SKIN, seat.high + SKIN, h.deep + SKIN)
+      if (seat?.lies) {
+        const [foot, roof] = [SKIN - seat.high, Math.max(seat.high, roofOf(h, seat.high)) + SKIN]
+        return risesOf(k, board!) > 0 ? box(foot, roof, h.deep + SKIN) : box(-roof, -foot, h.deep + SKIN)
+      }
       const [low, top] = h.turned ? [-h.front, h.thick - h.front] : [h.front - h.thick, h.front]
-      return box(low - SKIN, top + SKIN, stands ? seat.high : h.deep)
+      return box(low - SKIN, top + SKIN, stands ? seat.high - SKIN : h.deep)
     }
     case 'xt': { const half = XT[f]!.high / 2 - 0.05; return box(-half, half, stands ? seat.high : XT[f]!.deep) }
     // Standing, down to its solder, on the other side of its board; and a bare pad, that is on both. That of a wire that leaves along its board is on one.
     case 'header': {
       if (stands) return box(-wide / 2, wide / 2, seat.high + board!.thickness_mm + 0.05)
       // Lying, up to its elbow. That of the row far from the board is behind that of the other one, and its leg goes down at the height of the pins of that one: no box takes it in.
-      const up = (k.out[0] * k.along[1] - k.out[1] * k.along[0]) * (board && sideOf(k, board) === 'bottom' ? -1 : 1)
-      return box(-wide / 2, wide / 2, 10.4 + (y * up > 0 ? 2.54 : 0))
+      return box(-wide / 2, wide / 2, 10.4 + (y * risesOf(k, board) > 0 ? 2.54 : 0))
     }
     case 'pads': { const half = padOf(k) / 2; return seat?.lies ? box(-0.3, 0.3, half, half, 2 * half) : box(-half, half, seat ? seat.high + board!.thickness_mm + 0.05 : 0.5, 0.9, 2 * half) }
     default: { const half = k.rows === 2 ? wide / 2 : Math.max(1.2, Math.min(wide * 0.8, 2.5)); return box(-half, half, 2.3, what === 'none' ? 2.7 : 0.9) }
