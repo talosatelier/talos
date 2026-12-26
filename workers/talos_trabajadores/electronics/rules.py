@@ -1625,6 +1625,16 @@ def no_supply(c: Circuit):
         pins = [p for x in group for p in c.pin_of[x] if p in c.on and c.pin[p]["function"] == "power"]
         nets = list(dict.fromkeys(c.line(n) for p in pins for n in c.on[p]))
         c.seen("volts", *pins)
+        there, minus = {c.node.of(p) for p in pins}, [p for x in group for p in c.pin_of[x] if p in c.on and c.pin[p]["function"] == "ground"]
+        poles = [{f: p for p in c.pin_of[x] if p in c.on for f in (c.pin[p]["function"],) if c.node.of(p) in (there if f == "ground" else map(c.node.of, minus))} for x, part in c.part.items() if part["kind"] == "battery"]
+        if cell := next((x for x in poles if len(x) == 2), None):   # one does get there, by its minus: what voltage there is is not known, for what it feeds gives on that line too
+            (by, by_es), gives = both([c.name(owner(cell["power"]))]), [p for p in pins if p in c.supplies and c.node.of(p) == c.node.of(cell["ground"])]
+            more, more_es = (f", and take {few(gives, 2)}, by which {both([c.name(x) for x in dict.fromkeys(map(owner, gives))])[0]} gives a voltage, off that line and to what it has to feed",
+                             f", y saca de esa línea {few(gives, 2)}, por la que da voltaje {both([c.name(x) for x in dict.fromkeys(map(owner, gives))])[1]}, y llévala a lo que tiene que alimentar") if gives else ("", "")
+            yield found(f"The minus of {by} is on the supply of {en}, and its plus on {'its' if one else 'their'} ground: it gets there the other way round, and {'it' if one else 'they'} may be damaged. Swap the two wires of {by}{more}.",
+                        f"El negativo de {by_es} está en la alimentación de {es}, y su positivo en la masa: {'le' if one else 'les'} llega al revés, y se {'puede' if one else 'pueden'} estropear. Cambia los dos hilos de {by_es}{more_es}.",
+                        *(("component", x) for x in group), *(("pin", p) for p in dict.fromkeys((*cell.values(), *pins, *(p for p in minus if c.node.of(p) == c.node.of(cell["power"]))))), *(("net", n) for n in nets))
+            continue
         yield found(f"Nothing feeds {en}: {'it is' if one else 'they are'} joined to {c.called(nets)[0]}, and no battery, and nothing that is fed, gets there. {'It does' if one else 'They do'} not turn on. Join the supply to one of its ways in.",
                     f"Nada alimenta a {es}: {'va' if one else 'van'} a {c.called(nets)[1]}, y ahí no llega ninguna batería, ni nada que esté alimentado. No se {'enciende' if one else 'encienden'}. Lleva la alimentación a una de sus entradas.",
                     *(("component", x) for x in group), *(("pin", p) for p in pins), *(("net", n) for n in nets))
@@ -2114,12 +2124,13 @@ def _before_a_fuse(c: Circuit, battery: str) -> dict:
     seen = set(left)
     for p in left:                                                  # it grows as it is gone through
         for q in (q for n in c.on.get(p, ()) for q in c.nets[n]["pins"]):
-            if q in seen or c.kind(q) == "fuse":
+            if q in seen:
                 continue
-            ahead = c.with_rail[c.rail[q]] if q in c.goes_through else ()
-            left += [r for r in ahead if r not in seen and r != q]
+            fuse = c.kind(q) == "fuse"
+            ahead = c.with_rail[c.rail[q]] if q in c.goes_through and not fuse else ()
+            left += [r for r in ahead if r not in seen and r != q] + [q] * (len(c.on[q]) > 1)     # a pin on two lines makes them one, also that of a fuse
             seen.update((q, *ahead))
-            if not ahead:
+            if not ahead and not fuse:
                 who.setdefault(owner(q), q)
     return who
 
@@ -2143,6 +2154,8 @@ def _no_fuse(c: Circuit):
         who = {y: p for b in whole for y, p in bare[b].items() if c.part[y]["kind"] != "battery"}
         if not who or fused & set(whole) or all(_cuts_by_itself(c.part[b]) for b in whole):
             continue
+        if any(what == "fuse" and plus.get(c.node.of(way[0][0])) in whole for _, what, way in _gone_round(c)):
+            continue                                                # it has one, and `own_switch_in_parallel` says that something goes round it, and what is fed so
         most = [c.figure(b, "max_a") for b in whole]
         if None not in most and max(most) <= SMALL_A:
             c.lack("cuts", *whole)
@@ -2249,9 +2262,10 @@ def _breaks_too_much(c: Circuit):
                             "Haz que abra la bobina de un contactor, o la entrada que apaga la placa de potencia.", ("component", x), *(("net", n) for n in nets))
 
 
-def _around(c: Circuit) -> tuple[dict, dict, Joined]:
+def _around(c: Circuit, apart: tuple = CONTACTS) -> tuple[dict, dict, Joined]:
     """(pin → those it is joined to by a wire, or by its line if nobody has drawn its wires, with the line; pin → those it is joined to by its part, but for a contact; what is one
-    with every contact open). The grounds of a part are one, unless it says otherwise."""
+    with every contact open). The grounds of a part are one, unless it says otherwise. `apart`: the parts of which what goes through them is left out, that are the contacts or others;
+    and then a contact is closed, but for one that chooses, which is never closed to both sides."""
     lines, parts, one = defaultdict(list), defaultdict(list), Joined()
     for n in c.nets.values():
         wires = [(w["from"], w["to"]) for w in c.wires.get(n["id"], ()) if w["from"] in c.pin and w["to"] in c.pin]
@@ -2259,9 +2273,9 @@ def _around(c: Circuit) -> tuple[dict, dict, Joined]:
             lines[a].append((b, n))
             lines[b].append((a, n))
             one.join((a, b))
-    within = defaultdict(list)
+    within, throws = defaultdict(list), Counter(c.rail[pins[0]] for _, pins in _throws(c)) if apart != CONTACTS else {}
     for p in c.on:
-        if c.kind(p) not in CONTACTS or p not in c.goes_through:
+        if (c.kind(p) not in apart or p not in c.goes_through) and throws.get(c.rail[p], 0) < 2:
             within[c.one_ground(p) if c.pin[p]["function"] == "ground" and c.kind(p) not in PASSES else c.rail[p]].append(p)
     for pins in within.values():
         for a, b in zip(pins, pins[1:]):
@@ -2269,6 +2283,64 @@ def _around(c: Circuit) -> tuple[dict, dict, Joined]:
             parts[b].append(a)
         one.join(pins)
     return lines, parts, one
+
+
+def _path(a: str, b: str, ahead) -> list:
+    """The shortest way from a pin to another one: [(pin, the line by which it is got to, or None if it is through a part)]. `ahead`: pin → [(one beside it, that line)]."""
+    back, left = {a: None}, [a]
+    for p in left:                                                  # it grows as it is gone through
+        if p == b:
+            out = [p]
+            while back[out[-1]]:
+                out.append(back[out[-1]][0])
+            return [(q, back[q] and back[q][1]) for q in reversed(out)]
+        for q, n in ahead(p):
+            if q not in back:
+                back[q] = (p, n)
+                left.append(q)
+    return []
+
+
+IN_THE_WAY = ("fuse", "connector", "distribution")                  # what is put on the way of a supply and never opens of itself
+
+
+def _gone_round(c: Circuit) -> list:
+    """[(part, what it is, the way there is between its two ends without it)] of each fuse, each diode and each other thing with two ends on the way of a supply, such as a sensor of
+    current, that something goes round: a wire, a plug, a board, a contact that is closed. Another fuse does not: each one cuts its own. What is on one line with no wires is not known."""
+    if c.gone_round is not None:
+        return c.gone_round
+    ones, c.gone_round = [], []
+    for x, part in c.part.items():
+        for k in part["links"] if part["kind"] in IN_THE_WAY else ():
+            pins, what = [p for q in k["pins"] if (p := f"{x}:{q}") in c.on], "diode" if k.get("one_way") else "fuse" if part["kind"] == "fuse" else "other"
+            if len(k["pins"]) == len(pins) == 2 and (what != "other" or len(c.with_rail[c.rail[pins[0]]]) == 2) and {c.nets[n]["function"] for p in pins for n in c.on[p]} <= {"power", *(["ground"] if what != "other" else [])}:
+                n = next((n for n in c.on[pins[0]] if n in c.on[pins[1]]), None)
+                if n is None or c.wires.get(n):
+                    ones.append((x, what, *pins))
+    if not ones:
+        return c.gone_round
+    lines, parts, one = _around(c, IN_THE_WAY)
+    without, others = {what: Joined() for what in ("fuse", "diode", "other")}, {c.rail[a] for _, what, a, _ in ones if what == "other"}     # what is one without any of these
+    for out in without.values():
+        out.up = dict(one.up)
+    for r, pins in c.with_rail.items():
+        if c.kind(r) in IN_THE_WAY and len(there := [p for p in pins if p in c.on and p in c.goes_through]) > 1:
+            for what, leaves in (("fuse", c.kind(r) == "fuse"), ("diode", False), ("other", r in others)):      # a diode joins none of its pins in one line
+                if not leaves:
+                    without[what].join(there)
+    pairs = Counter(frozenset(map(without["other"].of, (a, b))) for _, what, a, b in ones if what == "other")
+    closed = in_rings([tuple(pair) for pair in pairs if len(pair) == 2])
+
+    def beside(x: str, what: str):
+        def ahead(p: str) -> list:
+            through = [q for q in c.with_rail[c.rail[p]] if q in c.on] if owner(p) != x and c.kind(p) in IN_THE_WAY and p in c.goes_through and (what != "fuse" or c.kind(p) != "fuse") else ()
+            return [*lines.get(p, ()), *((q, None) for q in (*parts.get(p, ()), *through))]
+        return ahead
+    for x, what, a, b in ones:
+        pair = frozenset(map(without[what].of, (a, b)))
+        if len(pair) == 1 or what == "other" and (pair in closed or pairs[pair] > 1):
+            c.gone_round.append((x, what, _path(a, b, beside(x, what))))
+    return c.gone_round
 
 
 def _still_joined(c: Circuit):
@@ -2286,19 +2358,10 @@ def _still_joined(c: Circuit):
             ahead[p] += [q for s in after for q in c.with_rail[s] if q in c.on]
 
     def way(x: str, a: str, b: str, diodes: bool) -> list:
-        back, left = {a: None}, [a]
-        for p in left:                                              # it grows as it is gone through
-            if p == b:
-                out = [p]
-                while back[out[-1]]:
-                    out.append(back[out[-1]][0])
-                return [(q, back[q] and back[q][1]) for q in reversed(out)]
+        def beside(p: str) -> list:
             throws = [q for q in c.beside.get(p, ()) if q in c.on] if owner(p) != x else []
-            for q, n in (*lines.get(p, ()), *((q, None) for q in (*parts.get(p, ()), *throws, *(ahead.get(p, ()) if diodes else ())))):
-                if q not in back:
-                    back[q] = (p, n)
-                    left.append(q)
-        return []
+            return [*lines.get(p, ()), *((q, None) for q in (*parts.get(p, ()), *throws, *(ahead.get(p, ()) if diodes else ())))]
+        return _path(a, b, beside)
     held = {one.of(p) for p in c.supplies}
     for x, ends in of.items():
         found_ = []
@@ -2353,11 +2416,44 @@ def _cuts_nothing(c: Circuit):
                     ("component", x), *(("component", y) for y in others), *(("pin", p) for p, _ in way), *(("net", m) for m in nets), level="error" if stop or held else "warning")
 
 
+def _left_out(c: Circuit):
+    """What is on the way of a supply and is as if it were not, for something goes round it: a fuse then cuts nothing, and what was looked at of it is no longer asked."""
+    for x, what, way in _gone_round(c):
+        by, nets = list(dict.fromkeys(owner(p) for p, m in way[1:] if m is None)), list(dict.fromkeys(m["id"] for _, m in way if m))
+        if what == "other" and by:                                  # two ways for the same current may be on purpose
+            c.lack("aside", x)
+            continue
+        if what == "diode" and any(c.part[y]["kind"] in CONTACTS for y in by):
+            continue                                                # beside a contact it is for when that is open, as the one that takes back what the motors give
+        (en, es), (names, names_es), closed = both([c.name(x)]), c.called(nets), [y for y in by if c.part[y]["kind"] in CONTACTS]
+        begins, begins_es = {"fuse": (f"{en} protects nothing", f"{es} no protege nada"), "diode": (f"{en} stops nothing", f"{es} no frena nada")}.get(
+            what, (f"Only a part of the current goes through {en}", f"Por {es} solo pasa una parte de la corriente"))
+        if closed:
+            who, who_es = both([c.name(y) for y in closed])
+            why, why_es = f"while {who} {'is' if len(closed) == 1 else 'are'} closed, its two ends are joined by there", f"mientras {who_es} {'esté cerrado' if len(closed) == 1 else 'estén cerrados'}, sus dos extremos están unidos por ahí"
+        elif by:
+            who, who_es = both([c.name(y) for y in by])
+            why, why_es = f"its two ends are joined by way of {who}, on {names}", f"sus dos extremos están unidos por {who_es}, en {names_es}"
+        else:
+            why, why_es = f"a wire of {names} goes from one of its ends to the other", f"un hilo de {names_es} va de uno de sus extremos al otro"
+        do, do_es = ("Take that way out, or put it on the other side.", "Quita ese camino, o ponlo al otro lado.") if by else ("Take that wire to one side of it alone.", "Lleva ese hilo solo a un lado de él.")
+        bare, bare_es, fed = "", "", {}
+        for b in [y for y, part in c.part.items() if part["kind"] == "battery" and not _cuts_by_itself(part)] if what == "fuse" else ():
+            if any(c.node.of(p) == c.node.of(way[0][0]) and p in c.supplies for p in c.pin_of[b]):
+                fed |= (hangs := {y: p for y, p in _before_a_fuse(c, b).items() if c.part[y]["kind"] != "battery"})
+                if hangs:
+                    (cell, cell_es), (rest, rest_es) = both([c.name(b)]), both([c.name(y) for y in hangs])
+                    bare, bare_es = f"{bare}, and {cell} feeds {rest} with no fuse on the way", f"{bare_es}, y {cell_es} alimenta a {rest_es} sin ningún fusible en medio"
+        yield found(f"{begins}: {why}{bare}. {do}", f"{begins_es}: {why_es}{bare_es}. {do_es}",
+                    ("component", x), *(("component", y) for y in closed), *(("pin", p) for p in dict.fromkeys((*(p for p, _ in way), *fed.values()))), *(("net", m) for m in nets))
+
+
 @rule("warning")
 def own_switch_in_parallel(c: Circuit):
     """What goes on having voltage with a contact open: because something goes round it, or because the board it is joined to has a switch of its own between
-    those same pins, and it is closed."""
+    those same pins, and it is closed. And what is put on the way of a supply, such as a fuse, that something goes round."""
     yield from _cuts_nothing(c)
+    yield from _left_out(c)
     for x, part in c.part.items():
         for s in part.get("own_switches", ()):
             pins = [f"{x}:{p}" for p in s["pins"]]
@@ -2820,6 +2916,8 @@ LACKS = {
                "El voltaje de {who} es el de sus resistencias de pull-up, y no se sabe: no se ha comprobado si es demasiado para lo que hay en ella. Mira a qué alimentación van."),
     "cuts": ("With no fuse: {who}. Its part does not say whether it cuts by itself in a short circuit, and it has not been checked. If it does, say it there (`conditions`).",
              "Sin fusible: {who}. Su pieza no dice si corta por sí sola en un cortocircuito, y no se ha comprobado. Si lo hace, dilo ahí (`conditions`)."),
+    "aside": ("What part of the current goes through {who} has not been worked out, for its two ends are joined by another way too: whether it takes it has not been checked.",
+              "No se ha averiguado qué parte de la corriente pasa por {who}, porque sus dos extremos están unidos también por otro camino: no se ha comprobado si la aguanta."),
     "asleep": ("What is off while a contact that takes its enable, or its reset, to the ground is closed: {who}. Whether that is what is wanted has not been checked.",
                "Lo que está apagado mientras esté cerrado un contacto que lleva a la masa la patilla que lo enciende: {who}. No se ha comprobado si es lo que se quiere."),
     "commands": ("Nothing in the design tells {who} what to do: neither the wire of its signal, nor its identifier, nor its speed has been checked against those of the board that does.",

@@ -1,5 +1,7 @@
 """The designs of the blind review: each wrong one is told of its fault and of nothing else, done what it is told it is right, and the right ones are told nothing. And what
 that review did to the right ones, one thing at a time: each plug turned, each wire on the pin beside, each contact gone round… Nobody has to have thought of the design."""
+import itertools
+import random
 import unittest
 
 from talos_trabajadores.electronics import library, rules
@@ -194,6 +196,115 @@ class OneThingAtATime(Blind):
                         said = {f["level"] for f in strong(kit) if f["code"] == "own_switch_in_parallel" and c["id"] in lit(f)}
                         self.assertEqual(said, {"error"} if part["kind"] == "estop" or c["id"] == "k" else {"warning"}, [f["text"]["en"] for f in strong(kit)])    # `k`: the stop opens its coil
         self.assertGreater(len(self.done), 12)
+
+    def test_each_thing_on_the_way_gone_round(self):
+        """The same with a fuse, a diode or a sensor of current: with a wire beside it, it is as if it were not there, and it is said of it by its name."""
+        for d in self.right:
+            for c in d.kit().design["components"]:
+                kit = d.kit()
+                part, on = self.part(kit, c["id"]), {p: n for n in kit.design["nets"] for p in n["pins"]}
+                for link in part["links"] if part["kind"] in ("fuse", "connector", "distribution") else ():
+                    ends = [f"{c['id']}:{w}" for w in link["pins"] if f"{c['id']}:{w}" in on]
+                    if len(link["pins"]) != 2 or len(ends) != 2 or on[ends[0]]["function"] != "power" or not kit.design["wires"] or not self.once(d.id, c["id"], link["id"]):
+                        continue
+                    kit = d.kit()
+                    kit.wire(on[ends[0]]["id"], *ends, 10)
+                    next(n for n in kit.design["nets"] if n["id"] == on[ends[0]]["id"])["pins"].append(ends[1])
+                    with self.subTest(d.id, part=c["id"]):
+                        self.assertTrue(any(f["code"] == "own_switch_in_parallel" and c["id"] in lit(f) for f in strong(kit)), [f["text"]["en"] for f in strong(kit)])
+        self.assertGreater(len(self.done), 30)
+
+    def fed_by(self, kit, battery):
+        """The supply pins that the plus of this one gets to, by the lines and by what the parts join inside, with every contact closed: it is not asked of the rules."""
+        pins, near = self.pins(kit), {}
+        for n in kit.design["nets"]:
+            for p in n["pins"]:
+                near.setdefault(p, []).extend(n["pins"])
+        for c in kit.design["components"]:
+            for link in self.part(kit, c["id"])["links"]:
+                ways = [p for w in link["pins"] if (p := f"{c['id']}:{w}") in pins]     # and not those of what is soldered on its board
+                for i, p in enumerate(ways if link["function"] == "power" else ()):
+                    near.setdefault(p, []).extend(ways if not link.get("one_way") else ways[1:] if i == 0 else ())
+        left = [p for p in pins if owner(p) == battery and pins[p]["function"] == "power"]
+        for p in left:                                              # it grows as it is gone through
+            left += [q for q in dict.fromkeys(near.get(p, ())) if q not in left]
+        return [p for p in left if pins[p]["function"] == "power" and pins[p]["type"] == "power_in" and owner(p) != battery]
+
+    def test_each_one_with_another_battery(self):
+        """What takes less than the new one gives, or needs more, is told so, and what it is good for is not. How much each one takes is read here from its sheet."""
+        batteries = [p for p in ({**library.parts(), **blind.parts()}).values() if p["kind"] == "battery" and p["electrical"]["supply_max_v"]["value"] is not None]
+        told = right = 0
+        for d in self.right:
+            cells = [c for c in d.kit().design["components"] if self.part(d.kit(), c["id"])["kind"] == "battery"]
+            for new in batteries if len(cells) == 1 else ():
+                kit, x = d.kit(), cells[0]["id"]
+                old = {p["function"]: p["id"] for p in self.part(kit, x)["pins"]}
+                if new["id"] == cells[0]["part"] or not self.once(d.id, new["id"]):
+                    continue
+                kit.parts[new["id"]] = new
+                next(c for c in kit.design["components"] if c["id"] == x)["part"] = new["id"]
+                go = {f"{x}:{old[p['function']]}": f"{x}:{p['id']}" for p in new["pins"]}
+                for n in kit.design["nets"]:
+                    n["pins"] = [go.get(p, p) for p in n["pins"]]
+                for w in kit.design["wires"]:
+                    w["from"], w["to"] = (go.get(w[end], w[end]) for end in ("from", "to"))
+                    w["path_mm"] = [kit.at(w["from"]), kit.at(w["to"])]
+                least, most = (new["electrical"][k]["value"] for k in ("supply_min_v", "supply_max_v"))
+                found = [f for f in strong(kit) if f["code"] in ("supply_out_of_range", "supply_on_another_line")]
+                for p in self.fed_by(kit, x):
+                    its, pin = self.part(kit, owner(p))["electrical"], self.pins(kit)[p]
+                    takes, needs = [v for v in (pin["max_v"], its["supply_max_v"]["value"]) if v is not None], its["supply_min_v"]["value"]
+                    said = [f for f in found if owner(p) in lit(f)]
+                    with self.subTest(d.id, battery=new["id"], pin=p):
+                        if takes and most > max(takes) or needs is not None and most < needs:
+                            self.assertTrue(said, f"{most} V, and it takes {takes} and needs {needs}")
+                            told += 1
+                        elif takes and most <= min(takes) and needs is not None and least >= needs:
+                            self.assertEqual([f["text"]["en"] for f in said], [])
+                            right += 1
+        self.assertGreater(told, 100)
+        self.assertGreater(right, 60)
+
+    # What a wire that joins two lines puts right of itself: what was not joined is joined
+    MENDED = ("no_common_ground", "no_supply")
+
+    def test_one_more_wire_hides_nothing(self):
+        """In the wrong ones: with a wire between two of its supplies, or two of its grounds, what is no longer said has another one in its place that is of that wire, or says by its name what cannot be looked at any more."""
+        gone = 0
+        for d in self.wrong:
+            nets, r = {n["id"]: n for n in d.kit().design["nets"]}, random.Random(d.id)
+            pairs = [(a, b) for f in SUPPLY for a, b in itertools.combinations([n["id"] for n in nets.values() if n["function"] == f], 2)]
+            on, base = {p: n["id"] for n in nets.values() for p in n["pins"]}, d.kit()
+            sides = {frozenset(on.get(f"{c['id']}:{w}") for w in link["pins"]) for c in base.design["components"] for part in [self.part(base, c["id"])] if part["kind"] in ("fuse", "connector", "distribution") for link in part["links"]}
+            first = [pair for pair in pairs if frozenset(pair) in sides]     # what a fuse or a sensor has at its two ends, always; and some of the others
+            before = base.check()["findings"]
+            for one, other in [*first, *r.sample(pairs, min(len(pairs), self.WIRES))] if base.design["wires"] else ():
+                a, b, kit = r.choice(nets[one]["pins"]), r.choice(nets[other]["pins"]), d.kit()
+                if a in nets[other]["pins"] or b in nets[one]["pins"]:
+                    continue
+                joined = next(n for n in kit.design["nets"] if n["id"] == one)
+                joined["pins"] += [p for p in nets[other]["pins"] if p not in joined["pins"]]
+                joined["voltage_v"] = None
+                kit.design["nets"] = [n for n in kit.design["nets"] if n["id"] != other]
+                for w in kit.design["wires"]:
+                    w["net"] = one if w["net"] == other else w["net"]
+                kit.wire(one, a, b, 14)
+                after = kit.check()["findings"]
+                new = [f for f in after if f["text"]["en"] not in {g["text"]["en"] for g in before}]
+                its, line = {a, b, one, kit.design["wires"][-1]["id"]}, {w["id"]: w["net"] for w in kit.design["wires"]}
+                mine = [f for f in new if its & {x["id"] for x in f["at"]}]
+                for f in (f for f in before if f["level"] != "info"):
+                    who = {x for x in lit(f) if x[0] != "@" and x not in ("wire", "cable")} or lit(f)
+                    if any(g["code"] == f["code"] and who & lit(g) for g in after if g["level"] != "info"):
+                        continue
+                    gone += 1
+                    who = who - {"wire"} | {f"@{line[x['id']]}" for x in f["at"] if x["kind"] == "wire"}     # of a wire, what is not known is said of its line
+                    if f["code"] not in self.MENDED:
+                        with self.subTest(d.id, wire=(a, b), gone=f["text"]["en"]):
+                            self.assertTrue(any(g["level"] != "info" for g in mine) or any(g["code"] == "not_checkable" and who & lit(g) for g in new), [g["text"]["en"] for g in new])
+        self.assertGreater(gone, 5)
+
+    WIRES = 2                                                       # for each design, besides those; with all of them it takes a minute
 
     def test_each_ground_of_a_supply_taken_out(self):
         """All those of the plug by which a part takes its plus."""

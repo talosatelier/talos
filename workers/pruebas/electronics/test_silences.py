@@ -282,6 +282,15 @@ class TheOtherWayRound(Quiet):
         self.assertIn("Take r:I.2 off that line, and to that of b:X.2, with the other grounds.", found["text"]["en"])
         self.assertNotIn("voltage_differs", kit.codes())
 
+    def test_what_it_gives_on_its_own_way_in(self):
+        """A battery the other way round, and the way out of the regulator joined to its way in: no voltage comes out of that ring, and it was said that no battery gets there. One does, by its minus."""
+        kit = Kit(b=battery(volts=(12, 12)), r=regulator(), l=board()).net("a", "power", "b:X.2", "r:I.1", "r:O.1", "l:J.1").net("z", "ground", "b:X.1", "r:I.2").net("g", "ground", "r:O.2", "l:J.2")
+        said = kit.said("no_supply", "error")
+        self.assertNotIn("no battery", said)
+        self.assertIn("The minus of «b» is on the supply of «l» and «r», and its plus on their ground: it gets there the other way round, and they may be damaged. Swap the two wires of «b», and take r:O.1, by which «r» gives a voltage, off that line and to what it has to feed.", said)
+        self.assertIn("El negativo de «b» está en la alimentación de «l» y «r», y su positivo en la masa: les llega al revés, y se pueden estropear. Cambia los dos hilos de «b», y saca de esa línea r:O.1, por la que da voltaje «r», y llévala a lo que tiene que alimentar.", kit.said("no_supply", "error", "es"))
+        self.assertLessEqual({"b:X.1", "b:X.2", "r:I.1", "r:I.2"}, kit.lit("no_supply"))
+
 
 class WhoseIsAFigure(Quiet):
     """What a part says that it takes is of one of its pins, and not of every pin of it by which a supply gets in."""
@@ -2030,6 +2039,86 @@ class GoneRound(Quiet):
         two = part("e2", "estop", [pin(f"{s}{k}.1", "power", "passive", None, 60, 40) for k in (1, 2) for s in "AB"], ("power", "A1.1", "B1.1"), ("power", "A2.1", "B2.1"), volts=(None, 60), amps=40)
         kit = Kit(b=battery(), e=two, l=board(amps=20)).net("v", "power", "b:X.1", "e:A1.1", "e:A2.1").net("w", "power", "e:B1.1", "e:B2.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2").wired(10)
         self.assertNotIn("own_switch_in_parallel", kit.codes())
+
+
+class LeftOut(Quiet):
+    """A fuse, a diode or a sensor of current that something goes round is as if it were not there: what was wrong with it is no longer looked at, and that has to be said."""
+    def on_the_way(self, x, *more, one="A.1", other="B.1", says="A pack of lithium", plus=(), past=()):
+        """A battery, a fuse, this and a board: with `plus`, on the line before it too, and `past`, on the one after it."""
+        kit = Kit(b=battery(says=says), f=two_ways("f", "fuse", amps=30), x=x, l=board(amps=20), **dict(more))
+        kit.net("v", "power", "b:X.1", "f:A.1").net("u", "power", "f:B.1", f"x:{one}", *plus).net("w", "power", f"x:{other}", "l:J.1", *past)
+        return kit.net("g", "ground", "b:X.2", "l:J.2")
+
+    def told(self, kit, tongue="en"):
+        return [f["text"][tongue] for f in kit.of("own_switch_in_parallel", "warning")]
+
+    def fused(self, *more, says="A pack of lithium", plus=(), past=()):
+        return Kit(b=battery(says=says), f=two_ways("f", "fuse", amps=30), l=board(amps=20), **dict(more)).net("v", "power", "b:X.1", "f:A.1", *plus).net("w", "power", "f:B.1", "l:J.1", *past).net("g", "ground", "b:X.2", "l:J.2")
+
+    def test_a_fuse_with_a_wire_beside_it(self):
+        self.quiet(self.fused().wired(10))
+        kit = self.fused(plus=["f:B.1"]).wired(10)
+        said, = self.told(kit)
+        self.assertIn("«f» protects nothing: a wire of «v» goes from one of its ends to the other, and «b» feeds «l» with no fuse on the way.", said)
+        self.assertIn("Take that wire to one side of it alone.", said)
+        self.assertIn("«f» no protege nada: un hilo de «v» va de uno de sus extremos al otro, y «b» alimenta a «l» sin ningún fusible en medio.", self.told(kit, "es")[0])
+        self.assertLessEqual({"f", "f:A.1", "f:B.1", "l:J.1", "v"}, kit.lit("own_switch_in_parallel"))
+        self.assertEqual(kit.codes(), {"own_switch_in_parallel", "pin_in_two_nets"})     # and not once more, as a battery with no fuse
+        one = Kit(b=battery(says="A pack of lithium"), f=two_ways("f", "fuse", amps=30), l=board(amps=20)).net("v", "power", "b:X.1", "f:A.1", "f:B.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2")
+        one.wire("v", "b:X.1", "f:A.1", 10).wire("v", "f:B.1", "l:J.1", 10).wire("v", "f:A.1", "l:J.1", 10).wire("g", "b:X.2", "l:J.2", 10)
+        self.assertEqual(one.codes(), {"own_switch_in_parallel"})   # all of it on one line
+        self.assertIn("«f» protects nothing", self.told(one)[0])
+
+    def test_whatever_goes_round_it(self):
+        for name, x, by in (("plug", two_ways("p", "connector", amps=40), "by way of «p»"), ("switch", two_ways("p", "switch", amps=40), "while «p» is closed"),
+                            ("board", part("p", "distribution", [pin(f"{x}.1", "power", "passive", None, 60, 40) for x in "ABC"], ("power", "A.1", "B.1", "C.1"), volts=(None, 60), amps=40), "by way of «p»")):
+            with self.subTest(name):
+                said, = [x for x in self.told(self.fused(("p", x), plus=["p:A.1"], past=["p:B.1"]).wired(10)) if "protects nothing" in x]
+                self.assertIn(by, said)
+
+    def test_what_else_the_battery_feeds_with_no_fuse_is_not_lost(self):
+        kit = self.fused(("m", "board"), plus=["f:B.1", "m:J.1"]).wired(10)
+        kit.design["nets"][-1]["pins"].append("m:J.2")
+        self.assertIn("«b» feeds «l» and «m» with no fuse", " ".join(self.told(kit)).replace("«m» and «l»", "«l» and «m»"))
+
+    def test_one_that_cuts_by_itself(self):
+        said, = self.told(self.fused(says="It cuts by itself in a short circuit", plus=["f:B.1"]).wired(10))
+        self.assertIn("«f» protects nothing", said)
+        self.assertNotIn("«b»", said)
+
+    def test_two_fuses_side_by_side(self):
+        """Each one cuts its own: neither goes round the other."""
+        self.assertNotIn("own_switch_in_parallel", self.fused(("h", "f"), plus=["h:A.1"], past=["h:B.1"]).wired(10).codes())
+
+    def test_one_that_chooses_does_not_join_its_two_sides(self):
+        """To the fuse or past it, and never both at once. That one of the two has no fuse is said of the battery."""
+        two = part("s", "switch", [pin(f"{x}.1", "power", "passive", None, 60, 40) for x in "ABC"], ("power", "C.1", "A.1"), ("power", "C.1", "B.1"), volts=(None, 60), amps=40)
+        kit = Kit(b=battery(says="A pack of lithium"), f=two_ways("f", "fuse", amps=30), s=two, l=board(amps=20)).net("v", "power", "b:X.1", "f:A.1", "s:B.1").net("w", "power", "f:B.1", "s:A.1")
+        kit.net("u", "power", "s:C.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2").wired(10)
+        self.assertNotIn("own_switch_in_parallel", kit.codes())
+        self.assertIn("«b» feeds «l» with no fuse on the way", kit.said("too_much_current", "warning"))
+
+    def test_a_diode(self):
+        diode = part("d", "connector", [pin("A.1", "power", "passive", None, 60, 40), pin("K.1", "power", "passive", None, 60, 40)], ("power", "A.1", "K.1", "one_way"), volts=(None, 60), amps=40)
+        self.assertEqual(self.told(self.on_the_way(diode, one="A.1", other="K.1").wired(10)), [])
+        said, = self.told(self.on_the_way(diode, one="A.1", other="K.1", plus=["x:K.1"]).wired(10))
+        self.assertIn("«x» stops nothing: a wire of «u» goes from one of its ends to the other. Take that wire to one side of it alone.", said)
+
+    def test_a_sensor_of_current(self):
+        """By a wire from one end to the other, nobody would do it on purpose. By way of other parts, how much goes by each one is not known, and it is said."""
+        sensor = part("s", "distribution", [pin("A.1", "power", "passive", None, 60, 25), pin("B.1", "power", "passive", None, 60, 25)], ("power", "A.1", "B.1"), volts=(None, 60), amps=25)
+        self.quiet(self.on_the_way(sensor).wired(10))
+        said, = self.told(self.on_the_way(sensor, plus=["x:B.1"]).wired(10))
+        self.assertIn("Only a part of the current goes through «x»: a wire of «u» goes from one of its ends to the other. Take that wire to one side of it alone.", said)
+        three = part("p", "distribution", [pin(f"{x}.1", "power", "passive", None, 60, 40) for x in "ABC"], ("power", "A.1", "B.1", "C.1"), volts=(None, 60), amps=40)
+        kit = self.on_the_way(sensor, ("p", three), plus=["p:A.1"], past=["p:B.1"]).wired(10)
+        self.assertEqual(self.told(kit), [])
+        self.assertIn("What part of the current goes through «x» has not been worked out", kit.said("not_checkable"))
+
+    def test_without_wires_it_is_not_known(self):
+        kit = Kit(b=battery(), f=two_ways("f", "fuse", amps=30), l=board(amps=20)).net("v", "power", "b:X.1", "f:A.1", "f:B.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2")
+        self.assertNotIn("own_switch_in_parallel", kit.codes())
+        self.assertIn("on both sides, and it lacks the wires", kit.said("not_checkable"))
 
 
 class ItsOwnGround(Quiet):

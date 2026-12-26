@@ -865,6 +865,15 @@ def a_ground_that_is_not_0():
 
 
 # ------------------------------------------------------------------------------------------------ what feeds what
+@case("no_supply", "it gets there the other way round")
+def a_battery_the_other_way_round_on_a_line_that_gives_too():
+    kit = Kit(b=battery(volts=(12, 12)), r=regulator(), l=board()).net("a", "power", "b:X.2", "r:I.1", "r:O.1", "l:J.1").net("z", "ground", "b:X.1", "r:I.2").net("g", "ground", "r:O.2", "l:J.2")
+    yield kit
+    swap(kit, "b:X.1", "b:X.2")
+    off(kit, "r:O.1", "l:J.1")
+    yield kit.net("five", "power", "r:O.1", "l:J.1")
+
+
 @case("no_supply", "which nothing gives voltage to")
 def a_line_without_its_battery():
     kit = fed(board("a"), board("c"))
@@ -1189,6 +1198,15 @@ def a_wire_that_goes_round_a_stop():
         for one, other in ways:
             kit.wire("v", one, other, 10)
         yield kit
+
+
+@case("own_switch_in_parallel", "«f» protects nothing", None)
+def a_fuse_with_a_wire_beside_it():
+    kit = Kit(b=battery(), f=two_ways("f", "fuse", amps=30), l=board()).net("v", "power", "b:X.1", "f:A.1", "f:B.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2")
+    kit.wire("v", "b:X.1", "f:A.1", 12).wire("v", "f:B.1", "l:J.1", 12).wire("v", "f:A.1", "l:J.1", 12).wire("g", "b:X.2", "l:J.2", 12)
+    yield kit
+    kit.design["wires"][2].update({"from": "f:B.1", "path_mm": [kit.at("f:B.1"), kit.at("l:J.1")]})      # to one side of it alone
+    yield kit
 
 
 @case("own_switch_in_parallel", "cut the plus instead of the ground", 10)
