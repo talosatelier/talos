@@ -168,7 +168,9 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 | `not_checkable` | what has not been checked for lack of a figure, one line for each datum whatever the parts it is missing of; and the figures used that are assumed, that are not of the maker, or that do not say whose they are (`info`) |
 
 They are errors where it says nothing else. **A rule without its figure never says that it is right**, and `not_checked` lists what no rule looks at: the page shows it
-always. The window never decides by a code it does not know: it goes by `level`.
+always. **Nor can a rule leave something out in silence.** What has to be looked at is told from the pins, the wires and the parts, before any rule looks and whatever the
+lines are written as: the voltage of each contact that is joined to something, the current of each wire of a supply or a phase, that of each part from which something hangs, and that
+of each driver and each motor. A rule answers one of these by comparing two figures or by saying which one is missing, and what none has answered is in `not_checkable`. The window never decides by a code it does not know: it goes by `level`.
 
 What is said has up to 2000 characters. A name in it is cut at 60, and of a long list the first four are said and how many more there are; `at` has them all, up to 5000.
 Wires that bend too tight, that are too thin, that go to a pin off their line, and lines without all their wires come in one finding each, with the worst or the first

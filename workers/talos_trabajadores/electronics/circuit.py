@@ -152,6 +152,9 @@ def in_rings(pairs) -> set:
 
 
 class Circuit:
+    """What has to be asked of each thing of the design is told from its pins, its wires and its parts, before any rule looks (`ask`). A rule only
+    answers by comparing two figures (`holds`), by saying which one is missing (`lack`) or because what it says of it makes them needless (`seen`):
+    what nobody answers is said by `not_checkable`. So a rule that does not choose something cannot be silent about it."""
     def __init__(self, design: dict, parts: dict):
         self.design, self.nets = design, {n["id"]: n for n in design["nets"]}
         self.components = {c["id"]: c for c in design["components"]}
@@ -205,6 +208,44 @@ class Circuit:
         self._carried, self._inside = {}, {}                        # worked out once
         self._upstream()
         self._downstream()
+        self.open = {}                                              # (question, whom) → whether it still has no answer
+        self._ask()
+
+    # ------------------------------------------------------------------------------------------------ what is asked, and who answers it
+    def _ask(self):
+        """`volts`, of each contact that is joined to something: what gets to it, and what it takes. `amps`, of each wire on a line with a supply or a
+        phase: what it carries, and what it takes. `gives`, of each part from which something hangs: what it is asked for, and what it gives. `phase`,
+        of each driver and each motor that is joined to something by a phase: what goes by it, and what it takes. It does not go by what the line is written as."""
+        for n in self.whole.values():
+            is_a, pins = {self.pin[p]["function"] for p in n["pins"]}, [p for p in n["pins"] if self.pin[p]["function"] != "ground"]
+            if len({self.rail[p] for p in n["pins"]}) > 1:
+                self.ask("volts", *(p for p in pins if self.pin[p]["function"] != "phase" or is_a != {"phase"}))
+                self.ask("phase", *(p.split(":")[0] for p in pins if self.pin[p]["function"] == "phase" and self.kind(p) not in PASSES))
+        for w in self.design["wires"]:
+            n = self.whole[w["net"]]
+            if {"power", "phase"} & {n["function"], *(self.pin[p]["function"] for p in (*n["pins"], w["from"], w["to"]))}:
+                self.ask("amps", w["id"])
+        self.ask("gives", *(c for c, lines in self._given_by.items() if any(self.takers(n) for n in lines)))
+
+    def ask(self, question: str, *who: str):
+        for x in who:
+            self.open.setdefault((question, x), True)
+
+    def seen(self, question: str, *who: str):
+        """These have been looked at, though not by comparing two figures: what is said of them says why, or nothing gets there."""
+        for x in who:
+            if (question, x) in self.open:
+                self.open[question, x] = False
+
+    def holds(self, question: str, who: str, gets: float | None, takes: float | None) -> bool:
+        """Whether it takes what it gets. Without one of the two figures the question goes on being open."""
+        if gets is None or takes is None:
+            return True
+        self.seen(question, who)
+        return not over(gets, takes)
+
+    def unanswered(self, question: str) -> list:
+        return [x for (q, x), still in self.open.items() if still and q == question]
 
     def _stretches(self, net: dict, wires: list):
         """A supply line that keeps its name past a plug, a fuse or a servo of a chain is one line for each stretch, as if its author had given
@@ -497,9 +538,12 @@ class Circuit:
         self.lean(component, key, f)
         return f["value"]
 
-    def lack(self, datum: str, *who: str):
-        """Notes what a rule has not been able to look at for want of a figure: `not_checkable` says it, one line for each datum."""
+    def lack(self, datum: str, *who: str, of: tuple = ()):
+        """Notes what a rule has not been able to look at for want of a figure: `not_checkable` says it, one line for each datum. `of`: (the question
+        that it leaves without another answer, of whom)."""
         self.lacking[datum].update(dict.fromkeys(who))
+        if of:
+            self.seen(*of)
 
     def lean(self, component: str, what: str, f: dict) -> str:
         """Notes that the rules use this figure, or this pin, if it is not one that the maker says, and gives why: `assumed`, `other` (of a document

@@ -3,8 +3,10 @@ the right one, about which nothing is said."""
 import copy
 import random
 import unittest
+from unittest import mock
 
 from talos_trabajadores.electronics import examples, library, rules
+from talos_trabajadores.electronics.circuit import Circuit
 
 from .kit import CAN, CAN_LINKS, I2C, POWER, SPI, UART, Kit, battery, board, driver, figure, motor, part, pin, regulator, text, two_ways
 
@@ -13,6 +15,71 @@ class Quiet(unittest.TestCase):
     def quiet(self, kit, *but):
         """Neither an error nor a warning, but for these."""
         self.assertEqual([(f["code"], f["text"]["en"]) for f in kit.findings if f["level"] != "info" and f["code"] not in but], [])
+
+
+class NothingIsLeftOut(Quiet):
+    """What has to be looked at is told from the pins, the wires and the parts, before any rule looks. What no rule has compared is said."""
+    def all_of_it(self):
+        """A stop, a regulator, a driver with its motor and two boards that talk, with every figure. It is right."""
+        kit = Kit(b=battery(amps=40), s=two_ways("s", "estop", amps=20), r=regulator(efficiency=figure(0.9)), d=driver(), m=motor(), p=board("p", *UART, volts=(4.5, 5.5), amps=0.2), q="p")
+        kit.set("d", max_phase_a=10, max_a=5).net("v", "power", "b:X.1", "s:A.1").net("on", "power", "s:B.1", "r:I.1", "d:J.1").net("five", "power", "r:O.1", "p:J.1", "q:J.1")
+        kit.net("g", "ground", "b:X.2", "r:I.2", "d:J.2", "p:J.2", "q:J.2").net("tx", "uart", "p:J.3", "q:J.4").net("rx", "uart", "p:J.4", "q:J.3")
+        for i in (1, 2, 3):
+            kit.net(f"p{i}", "phase", f"d:X{i}.1", f"m:PH.{i}")
+        return kit.wired(12)
+
+    def test_a_design_that_is_right_and_has_its_figures_is_not_told_anything(self):
+        self.assertEqual(self.all_of_it().findings, [])
+
+    def test_without_any_of_its_rules_it_is_said_that_nobody_has_looked(self):
+        """However a rule goes wrong, or whatever it does not choose, the count is not kept by it."""
+        rest = list(rules.ALL)
+        for code, left in (("supply_out_of_range", {"s:A.1", "r:I.1", "d:J.1", "p:J.1", "q:J.1"}), ("level_too_high", {"p:J.3", "p:J.4", "q:J.3", "q:J.4"}),
+                           ("supplies_in_parallel", {"b:X.1", "r:O.1"}), ("breaks_too_much", {"s"}), ("too_much_current", {"b", "r", "d", "m", *(f"w{i}" for i in range(5)), "w11", "w12", "w13"})):
+            with self.subTest(code):
+                with mock.patch.object(rules, "ALL", [r for r in rest if r[0] != code]):
+                    self.assertLessEqual(left, self.all_of_it().lit("not_checkable", "info"))
+
+    def test_what_is_asked_is_told_from_the_pins(self):
+        """Each contact that is joined to something, whatever its line is written as, and each wire that carries a supply or a phase."""
+        for function in ("power", "ground", "phase", "gpio", "can"):
+            kit = self.all_of_it()
+            for n in kit.design["nets"]:
+                n["function"] = function
+            c = Circuit(kit.design, {**library.parts(), **kit.parts})
+            pins = {p for n in kit.design["nets"] for p in n["pins"] if c.pin[p]["function"] not in ("ground", "phase")}
+            asked = {q: {x for a, x in c.open if a == q} for q in ("volts", "amps", "phase")}
+            self.assertEqual((asked["volts"], asked["phase"]), (pins, {"d", "m"}))
+            self.assertLessEqual({w["id"] for w in kit.design["wires"] if w["net"] in ("v", "on", "five", "p1", "p2", "p3")}, asked["amps"])
+
+    def looked_at(self, kit, *who):
+        """Something is said of these, whatever it is."""
+        lit = {a["id"] for f in kit.findings for a in f["at"]}
+        self.assertLessEqual(set(who), lit, [f["text"]["en"] for f in kit.findings])
+
+    def test_a_supply_pin_however_it_is_written(self):
+        """Of the library: a way in that is `passive`, one of 3.3 V made by its board, and one that goes both ways."""
+        for part_, way, ground, fed in (("openrb-150", "J7.13", "J4.1", None), ("openrb-150", "J1.1", "J4.1", None), ("moteus-c1", "SWD1.6", "J1.2", "J1.1"), ("raspberry-pi-5", "J8.2", "J8.6", None)):
+            for function in ("power", "ground", "control", "phase"):
+                with self.subTest(part_, way=way, function=function):
+                    kit = Kit(b=battery(), x=part_).net("v", function, "b:X.1", f"x:{way}", *([f"x:{fed}"] if fed else [])).net("g", "ground", "b:X.2", f"x:{ground}").wired(12)
+                    self.looked_at(kit, f"x:{way}")
+        self.looked_at(Kit(b=battery(), x="moteus-c1").net("v", "power", "b:X.1", "x:J1.1").net("g", "ground", "b:X.2", "x:J1.2", "x:SWD1.6").wired(12), "x:SWD1.6")
+
+    def test_a_pin_that_is_not_connected_inside(self):
+        nc = board("nc", pin("K.1", "gpio", "not_connected"))
+        self.looked_at(Kit(b=battery(), x=nc).net("v", "power", "b:X.1", "x:J.1", "x:K.1").net("g", "ground", "b:X.2", "x:J.2").wired(), "x:K.1")
+
+    def test_a_motor_on_the_supply(self):
+        kit = Kit(b=battery(), m=motor(), l=board()).net("v", "power", "b:X.1", "l:J.1", "m:PH.1").net("g", "ground", "b:X.2", "l:J.2", "m:PH.2", "m:PH.3").wired()
+        self.looked_at(kit, "m", "m:PH.1", "m:PH.2")
+
+    def test_a_motor_that_does_not_say_what_it_takes_and_a_driver_that_does_not_say_what_it_gives(self):
+        for amps, takes in ((20, None), (None, 5), (None, None)):
+            kit = Kit(b=battery(), d=driver("d", amps), m=motor("m", takes)).fed("d").set("d", max_phase_a=20)
+            for i in (1, 2, 3):
+                kit.net(f"p{i}", "phase", f"d:X{i}.1", f"m:PH.{i}")
+            self.looked_at(kit.wired(8), *(["d"] if amps is None else []), "m")
 
 
 class ShortCircuits(Quiet):
