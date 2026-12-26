@@ -102,7 +102,7 @@ test('the page says it by its name, a line for each reason, and counts what does
   ])
   assert.deepEqual(notes.map((n) => [n.why, n.alert, n.text]), [
     ['failed', true, 'No se han podido dibujar: Placa a, torso. El resto sí se ve.'],
-    ['untraced', false, '5 hilos están sin trazar y no se ven: w1, w2, w3, y 2 más.'],
+    ['untraced', false, '5 hilos están sin trazar y no se ven: Placa a · J1.1 V+ a Placa t · J1.1 V+ (w1), Placa a · J1.1 V+ a Placa t · J1.1 V+ (w2), Placa a · J1.1 V+ a Placa t · J1.1 V+ (w3), y 2 más.'],
     ['unshaped', false, 'Sin forma en los datos, y por eso no se ven: Placa t · J1, Placa u · J1.'],
     ['untwisted', false, 'Dibujado sin trenzar, porque pide demasiados puntos o porque sus hilos no van todos de una misma pieza a otra: Par CAN.'],
   ])

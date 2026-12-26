@@ -110,6 +110,18 @@ for (const { lang, theme, width, height } of CASES) {
           await dormir(400)
           await photo('11_lit')
         }
+        // A wire, wherever it is named: on the button of a finding, in the list of its line, in its card and under the pointer.
+        const point = page.locator('[data-hace="electronics-point"]:has(.electronics-wire)').first()
+        if (await point.count() > 0) {
+          await point.click()
+          await photo('12_wire_of_a_finding')
+        }
+        await page.locator(`[data-component="${board}"]`).click()
+        for (const to of ['net', 'wire']) {
+          await card.locator(`[data-hace="electronics-go"][data-to^="${to}:"]`).last().click()
+          if (to === 'net') await card.locator('[data-to^="wire:"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
+          await photo(`13_${to}`)
+        }
       } finally {
         await a.cerrar()
         borrarCarpeta(b.carpeta)

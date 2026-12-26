@@ -251,7 +251,7 @@ test('in 3D: a wire without a path is said by its name, the rest is seen, and a 
   const a = await open(page)
   try {
     await openExample(page, 'wiring')
-    await expect(page.locator('[data-wiring-said="untraced"]')).toHaveText('Un hilo está sin trazar y no se ve: bat_plus.')
+    await expect(page.locator('[data-wiring-said="untraced"]')).toHaveText(/^Un hilo está sin trazar y no se ve: Batería · XT60\.1 \S+ a Fusible principal · IN\.1 \S+ \(bat_plus\)\.$/)
     await expect(page.locator('[data-wiring-failed]')).toHaveCount(0)
     await expect(page.locator('[data-wiring-approximate]')).toBeVisible()
     expect(await page.evaluate(() => (window as any).__wiringViewer.state().triangles.cables)).toBeGreaterThan(1000)
@@ -835,6 +835,54 @@ test('without its bridge it is off, and says why; and it and «Machining» are n
     await a.cerrar()
   }
 })
+
+for (const [lang, names, says] of [
+  ['es', ['Motor de apertura de cadera izquierda', 'Driver de apertura de cadera izquierda'], ['Motor de apertura de cadera izquierda · PH.3 A', 'a Driver de apertura de cadera izquierda · X1.1 A', 'hip_ph_a']],
+  ['en', ['Left hip abduction and rotation motor', 'Left hip abduction and rotation driver'], ['Left hip abduction and rotation motor · PH.3 A', 'to Left hip abduction and rotation driver · X1.1 A', 'hip_ph_a']],
+] as const) {
+  test.describe(`a wire, ${lang}`, () => {
+    test.use({ viewport: { width: 1280, height: 800 }, locale: lang === 'es' ? 'es-ES' : 'en-US' })
+    test('is said whole from one end to the other wherever it is pressed or pointed at, an end to a line, with names as long as those of a robot', async ({ page, vigilancia }) => {
+      void vigilancia
+      const o = openedOf()
+      for (const [i, id] of ['hip_motor', 'hip'].entries()) o.design.components.find((c) => c.id === id)!.label = { en: names[i]!, es: names[i]! }
+      o.check.findings = [{ code: 'x', level: 'warning', text: { en: 'Short', es: 'Corto' }, at: [{ kind: 'wire', id: 'hip_ph_a' }, { kind: 'pin', id: 'hip:CAN_DBG1.2' }] }]
+      await putElectronicsBridge(page, {}, o)
+      const a = await open(page)
+      /** Its lines, as they are seen; and that none of it is cut, neither by its box nor by the column. */
+      const whole = async (at: ReturnType<Page['locator']>) => {
+        await at.scrollIntoViewIfNeeded()
+        expect((await at.locator('.electronics-wire > span').allInnerTexts())).toEqual([...says])
+        const seen = await at.evaluate((el) => {
+          const box = (el.closest('.panel__cuerpo') ?? el.closest('.visor__lienzo')!).getBoundingClientRect()
+          const rows = [...el.querySelectorAll('.electronics-wire > span')].map((e) => e.getBoundingClientRect())
+          return { cut: [el, ...el.querySelectorAll('*')].filter((e) => getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1).map((e) => e.className), out: rows.some((r) => r.left < box.left || r.right > box.right + 0.5), under: rows.every((r, i) => i === 0 || r.top >= rows[i - 1]!.bottom - 0.5) }
+        })
+        expect(seen).toEqual({ cut: [], out: false, under: true })
+      }
+      try {
+        await openExample(page, 'wiring')
+        if (RULES) {
+          await unfoldFinding(page, 'x')
+          const points = page.locator('[data-finding="x"] [data-hace="electronics-point"]')
+          await whole(points.first())
+          // A pin with a long name too: how it ends is what tells it from the next one.
+          expect(await points.nth(1).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+        }
+        await choose(page, 'hip')
+        await card(page).locator('[data-to="net:hip_a"]').click()
+        await whole(card(page).locator('[data-to="wire:hip_ph_a"]'))
+        await card(page).locator('[data-to="wire:hip_ph_a"]').click()
+        await expect(card(page)).toHaveAttribute('data-card', 'wire:hip_ph_a')
+        await whole(page.locator('[data-wiring-under]'))
+        await expect(card(page).locator('h2 .electronics-wire > span')).toHaveText([names[0], `${lang === 'es' ? 'a' : 'to'} ${names[1]}`, 'hip_ph_a'])
+        for (const to of await card(page).locator('[data-hace="electronics-go"] .fila__texto').all()) expect(await to.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      } finally {
+        await a.cerrar()
+      }
+    })
+  })
+}
 
 for (const [style, theme, width, height, lang] of [['hoy', 'claro', 1280, 800, 'en'], ['hoy', 'oscuro', 1600, 1000, 'es'], ['marco', 'oscuro', 1280, 800, 'es'], ['mesa', 'claro', 1100, 800, 'en']] as const) {
   test.describe(`${style} ${theme} ${width} ${lang}`, () => {

@@ -152,6 +152,7 @@ export const ELECTRONICS: Traduccion<typeof ES> = {
   'electronics.kind.pin': 'Pin',
   'electronics.kind.net': 'Line',
   'electronics.kind.wire': 'Wire',
+  'electronics.wire.to': 'to {to}',
   'electronics.card.part': 'Model',
   'electronics.card.supplyMin': 'Supply, from',
   'electronics.card.supplyMax': 'Supply, up to',

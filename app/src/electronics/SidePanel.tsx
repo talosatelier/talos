@@ -4,7 +4,8 @@ import { t } from '../idioma/idioma.ts'
 import { Card, Swatch } from './Card.tsx'
 import { dangersOf } from './facts.ts'
 import { batteryNets } from './lines.ts'
-import { functionName, say, selectionName, voltageName, written } from './names.ts'
+import { Named } from './Named.tsx'
+import { functionName, say, voltageName, written } from './names.ts'
 import { cutAt } from './quoted.ts'
 import { partOf } from './related.ts'
 import { Said } from './Said.tsx'
@@ -161,7 +162,7 @@ function FindingRow({ f, i, store, state }: { f: Finding; i: number; store: Elec
         {f.at.length > 0 && (
           <div className="electronics-finding__at" role="group" aria-label={t('electronics.findings.see')}>
             {f.at.length > 1 && <button type="button" className="boton boton--contorno boton--peq electronics-finding__all" aria-pressed={lit} onClick={() => store.light(i)} data-hace="electronics-light">{t('electronics.findings.light', { n: f.at.length })}</button>}
-            {places.map((s) => <button key={`${s.kind}:${s.id}`} type="button" className="boton boton--contorno boton--peq" aria-pressed={sameAs(s, state.selection)} onClick={() => store.point(s)} data-hace="electronics-point">{selectionName(x, s)}</button>)}
+            {places.map((s) => <button key={`${s.kind}:${s.id}`} type="button" className="boton boton--contorno boton--peq" aria-pressed={sameAs(s, state.selection)} onClick={() => store.point(s)} data-hace="electronics-point"><Named x={x} of={s} /></button>)}
             {places.length < f.at.length && <button type="button" className="boton boton--texto boton--peq" onClick={() => setAll(true)} data-hace="electronics-all-places">{t('electronics.findings.rest', { n: f.at.length - places.length })}</button>}
           </div>
         )}

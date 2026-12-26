@@ -146,6 +146,12 @@
 .electronics-note { display: block; font-size: var(--letra-mini); line-height: var(--interlineado-peq); color: var(--tinta-3); overflow-wrap: anywhere; }
 .electronics-list .fila { width: 100%; }
 .electronics-list .fila__meta { max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* What the card leads to is said whole: two pins of the same board often differ only in how they end. */
+.electronics-go .fila__texto { white-space: normal; overflow-wrap: anywhere; }
+/* A wire: an end on each line, and under them, small, what the file calls it. */
+.electronics-wire { display: block; min-width: 0; }
+.electronics-wire > span { display: block; }
+.electronics-wire .electronics-wire__id { font-size: var(--letra-mini); font-weight: var(--peso-normal); color: var(--tinta-3); }
 .electronics-panel .rotulo-gris { padding-left: 0; }
 .electronics-panel .parrafo { margin-left: 0; margin-right: 0; overflow-wrap: anywhere; }
 /* The name of a figure can be long (that of what several pins share): it takes up to a little over half, and then it is broken. The value is
@@ -189,8 +195,8 @@
 .electronics-finding__line { align-items: center; padding-left: 0; padding-right: 0; color: inherit; font: inherit; cursor: pointer; }
 .electronics-finding__line .insignia { margin-right: var(--esp-05); }
 .electronics-finding__text { margin: var(--esp-1) 0; overflow-wrap: anywhere; }
-.electronics-finding__at { display: flex; flex-wrap: wrap; gap: var(--esp-1); }
-.electronics-finding__at .boton { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.electronics-finding__at { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--esp-1); }
+.electronics-finding__at .boton { max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }
 
 /* ---------------------------------------------------------------- the first time */
 .electronics-start { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--esp-8) var(--esp-6); }

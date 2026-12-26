@@ -22,9 +22,12 @@ export function pinName(x: Indexed, full: string): string {
   const p = pinAt(x, full)
   return `${componentName(x, component)} · ${pin}${p && p.name !== pin.slice(pin.lastIndexOf('.') + 1) ? ` ${p.name}` : ''}`
 }
+/** In a sentence. A wire, from one end to the other: what the file calls it says nothing to whoever has not written it. On a button, `Named`. */
 export function selectionName(x: Indexed, s: Selection): string {
   if (s.kind === 'component') return componentName(x, s.id)
   if (s.kind === 'pin') return pinName(x, s.id)
+  const w = s.kind === 'wire' ? x.wires.get(s.id) : undefined
+  if (w) return `${pinName(x, w.from)} ${t('electronics.wire.to', { to: pinName(x, w.to) })}`
   return s.kind === 'net' ? x.nets.get(s.id)?.name ?? s.id : s.id
 }
 /** What is under the pointer in the 3D: of a connector on whose ways it is not known which one it is, its name. */

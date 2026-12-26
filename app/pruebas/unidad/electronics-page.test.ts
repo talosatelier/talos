@@ -467,6 +467,37 @@ test('each finding is one line, with its mark and how it begins; open, all that 
   assert.equal(rows([0, 1]).filter((r) => /aria-expanded="true"/.test(r)).length, 2, 'several may be open')
 })
 
+test('a wire is said from one end to the other, with what the file calls it apart: on the button of a finding, in the list of its line, in its card and under the pointer', async () => {
+  const { ponerIdioma } = (await vite.ssrLoadModule('/src/idioma/idioma.ts')) as { ponerIdioma: (i: string) => void }
+  const wire = { kind: 'wire', id: 'hip_ph_a' } as const
+  const o = openedOf({}, { findings: [{ code: 'x', level: 'warning', text: { en: 'Short', es: 'Corto' }, at: [wire, { kind: 'pin', id: 'hip:X1.1' }, { kind: 'component', id: 'hip' }, { kind: 'net', id: 'hip_a' }] }] })
+  const buttons = (s: string, hace: string) => [...s.matchAll(new RegExp(`<button[^>]*data-hace="${hace}"[^>]*>(.*?)</button>`, 'gs'))].map((m) => m[1]!)
+  const apart = /<span class="electronics-wire__id mono">hip_ph_a<\/span>/
+  try {
+    for (const [tongue, from, to, boards, pin, board] of [
+      ['es', 'Motor de la cadera · PH.3 A', 'a Placa de la cadera · X1.1 A', 'Motor de la cadera | a Placa de la cadera', 'Placa de la cadera · X1.1 A', 'Placa de la cadera'],
+      ['en', 'Hip motor · PH.3 A', 'to Hip board · X1.1 A', 'Hip motor | to Hip board', 'Hip board · X1.1 A', 'Hip board'],
+    ] as const) {
+      ponerIdioma(tongue)
+      const ends = ` | ${from} | ${to} | hip_ph_a | `
+      const points = buttons(page(stateOf(o, ALL_OPEN)), 'electronics-point')
+      assert.deepEqual(points.map((b) => text(b)), [ends, pin, board, 'HIP_A'])
+      assert.match(points[0]!, apart)
+      const line = buttons(page(stateOf(o, { selection: { kind: 'net', id: 'hip_a' } })), 'electronics-go').map((b) => text(b))
+      assert.equal(line.at(-1), ends)
+      // The rows of its card say each end with its pin, and its title does not say them again.
+      const card = page(stateOf(o, { selection: wire }))
+      const title = /<h2 class="pieza-elegida__titulo">(.*?)<\/h2>/s.exec(card)![1]!
+      assert.equal(text(title), ` | ${boards} | hip_ph_a | `)
+      assert.match(title, apart)
+      assert.match(/data-wiring-under[^>]*>(.*?)<\/p>/s.exec(card)![1]!, apart)
+      assert.equal(text(/data-wiring-under[^>]*>(.*?)<\/p>/s.exec(card)![1]!), ends)
+    }
+  } finally {
+    ponerIdioma('es')
+  }
+})
+
 test('without the rules, it is always said that nobody has checked the design, and nothing that they say is anywhere, nor anything that looks like a «right»', async () => {
   const { ponerIdioma } = (await vite.ssrLoadModule('/src/idioma/idioma.ts')) as { ponerIdioma: (i: string) => void }
   const all = openedOf()

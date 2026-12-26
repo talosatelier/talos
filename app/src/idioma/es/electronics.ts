@@ -149,6 +149,7 @@ export const ELECTRONICS = {
   'electronics.kind.pin': 'Pin',
   'electronics.kind.net': 'Línea',
   'electronics.kind.wire': 'Cable',
+  'electronics.wire.to': 'a {to}',
   'electronics.card.part': 'Modelo',
   'electronics.card.supplyMin': 'Alimentación, desde',
   'electronics.card.supplyMax': 'Alimentación, hasta',

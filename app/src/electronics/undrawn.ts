@@ -19,6 +19,8 @@ function nameOf(x: Indexed, r: Remark): string {
   const { design, mechanics } = x.opened
   if (r.kind === 'cable') { const c = design.cables.find((k) => k.id === r.id); return c ? say(c.name) : r.id }
   if (r.kind === 'body') { const m = mechanics.find((k) => k.id === r.id); return m ? say(m.name) : r.id }
+  // Also by what the file calls it: it is there that it has to be put right.
+  if (r.kind === 'wire') return `${selectionName(x, { kind: r.kind, id: r.id })} (${r.id})`
   if (r.kind !== 'connector') return selectionName(x, { kind: r.kind, id: r.id })
   const { component, pin } = splitPin(r.id)
   return pointedName(x, { kind: 'component', id: component, connector: pin })

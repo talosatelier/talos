@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElemen
 import { IconoEncuadrar } from '../componentes/iconos.tsx'
 import { t, type ClaveSimple } from '../idioma/idioma.ts'
 import { modoPruebas } from '../conexion.ts'
-import { pointedName } from './names.ts'
+import { Named } from './Named.tsx'
 import type { Electronics, ElectronicsState, OpenDesign } from './store.ts'
 import { WiringViewer, type Body, type Pointed, type View } from './three/viewer.ts'
 import type { Function } from './types.ts'
@@ -115,7 +115,7 @@ export function WiringView({ store, state, design, bodies, shown }: {
             {notes.map((n) => <div key={n.why} role={n.alert ? 'alert' : 'status'} {...(n.alert ? { 'data-wiring-failed': true } : {})} data-wiring-said={n.why}>{n.text}</div>)}
           </div>
         )}
-        {!none && named && <p className="flotante wiring__under recortar" data-wiring-under>{pointedName(design.index, named)}</p>}
+        {!none && named && <p className="flotante wiring__under" data-wiring-under><Named x={design.index} of={named} /></p>}
       </div>
       <footer className="visor__pie visor-herramientas" role="group" aria-label={t('visor.herramientas')}>
         <span className="grupo-herr" role="group" aria-label={t('visor.vistas')}>

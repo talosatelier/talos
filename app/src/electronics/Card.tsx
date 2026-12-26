@@ -3,6 +3,7 @@ import { IconoCerrar, IconoCubo, IconoRotulo, IconSchematic } from '../component
 import { lista, numero, t } from '../idioma/idioma.ts'
 import { terminated, voltsLabel, batteryNets } from './lines.ts'
 import { citationOf, figuresOf, figuresOfPin, pinDoes, positionsOf, settingsOf, uncited, type Stated } from './facts.ts'
+import { Named } from './Named.tsx'
 import { alternatesOf, componentName, functionName, pinName, say, voltageName, written } from './names.ts'
 import { splitPin } from './read.ts'
 import { linkAt, partOf, pinAt, type Indexed } from './related.ts'
@@ -217,7 +218,7 @@ function OfNet({ x, store, id }: Shared & { id: string }): ReactElement {
       </Rows>
       <Sub>{t('electronics.card.pins')} <span className="rotulo-gris__cuenta">{n.pins.length}</span></Sub>
       <div className="lista electronics-list">{n.pins.map((p) => <Go key={p} store={store} to={{ kind: 'pin', id: p }} fn={pinAt(x, p)?.function}>{pinName(x, p)}</Go>)}</div>
-      {wires.length > 0 && <><Sub>{t('electronics.card.wires')} <span className="rotulo-gris__cuenta">{wires.length}</span></Sub><div className="lista electronics-list">{wires.map((w) => <Go key={w.id} store={store} to={{ kind: 'wire', id: w.id }} meta={`${componentName(x, splitPin(w.from).component)} → ${componentName(x, splitPin(w.to).component)}`}>{w.id}</Go>)}</div></>}
+      {wires.length > 0 && <><Sub>{t('electronics.card.wires')} <span className="rotulo-gris__cuenta">{wires.length}</span></Sub><div className="lista electronics-list">{wires.map((w) => <Go key={w.id} store={store} to={{ kind: 'wire', id: w.id }}><Named x={x} of={{ kind: 'wire', id: w.id }} /></Go>)}</div></>}
     </>
   )
 }
@@ -230,7 +231,7 @@ function OfWire({ x, store, id }: Shared & { id: string }): ReactElement {
   const d = numero(w.d_mm)
   return (
     <>
-      <Title>{id}</Title>
+      <Title><Named x={x} of={{ kind: 'wire', id }} boards /></Title>
       <div className="lista electronics-list">
         <Go store={store} to={{ kind: 'pin', id: w.from }} fn={pinAt(x, w.from)?.function} meta={t('electronics.card.from')}>{pinName(x, w.from)}</Go>
         <Go store={store} to={{ kind: 'pin', id: w.to }} fn={pinAt(x, w.to)?.function} meta={t('electronics.card.to')}>{pinName(x, w.to)}</Go>
