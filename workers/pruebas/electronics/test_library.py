@@ -8,6 +8,12 @@ from talos_trabajadores.electronics import library
 from talos_trabajadores.electronics.library.boards import BOARDS
 
 
+# What its maker warns of, word for word: before it is joined, or it breaks.
+WARNED = {
+    "xl330-m288-t": ("Do not connect or disconnect DYNAMIXEL cables while power is being supplied", "Check input polarity before installing or energizing wiring or cables"),
+}
+
+
 class Library(unittest.TestCase):
     def test_no_pin_is_twice_and_what_names_one_finds_it(self):
         for p in library.parts().values():
@@ -144,6 +150,13 @@ class Library(unittest.TestCase):
                     self.assertEqual((p["max_a"], p["peak_a"]), (None, amps), p["id"])
         plug = next(p for p in parts["tattu-funfly-6s-1300"]["pins"] if p["id"] == "XT60.1")
         self.assertEqual((plug["max_a"], plug["peak_a"]), (30, 60))     # of its plug: the 130 A are of its cells
+
+    def test_what_breaks_it_when_it_is_joined_is_said_in_the_words_of_its_maker(self):
+        for ident, warnings in WARNED.items():
+            said = library.parts()[ident].get("conditions", ())
+            for words in warnings:
+                with self.subTest(ident, words=words):
+                    self.assertTrue([c for c in said if f"«{words}»" in c.get("at", "")])
 
     def test_no_figure_is_taken_from_a_shop(self):
         """Nor from anything else that is not the maker's: those are `assumed`, and say why."""
