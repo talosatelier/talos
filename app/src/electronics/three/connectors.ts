@@ -362,15 +362,20 @@ function usbC(s: Solid, high: number): Foot[] {
   return feet
 }
 
+/** A piece that is of one way only: the triangles of the drawing from the piece before up to `until`. */
+export interface Piece { until: number; way: number }
+
 /** One end of a cable: which ways of the connector have a wire, how thick it is, its row in the table of the cables and how far it goes straight. */
 export interface End { way: number; d: number; awg: number | null; owner: number; straight: number }
 
 /**
  * Draws what there is on the end of a cable. `owner`: its row in the table of the cables; the ring of a dupont and the solder of a pad are of
  * their own wire. `high`: from the board to the mouth of a connector that stands up, or null. `minus`: the way that is ground (`groundOf`).
+ * Answers its pieces, if it is not one for all its ways.
  */
-export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: number, high: number | null, minus: number | null): void {
-  if (ends.length === 0) return
+export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: number, high: number | null, minus: number | null): Piece[] {
+  const pieces: Piece[] = []
+  if (ends.length === 0) return pieces
   const straight = Math.min(...ends.map((e) => e.straight))
   const far = (wanted: number): number => Math.max(0.6, Math.min(wanted, straight))
   const f = family(k)
@@ -396,7 +401,7 @@ export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: nu
       }
       if (high === null && (k.at[2] < 0 ? -away : away) < 0) s.placed(new THREE.Matrix4().makeRotationZ(Math.PI), body)
       else body()
-      return
+      return pieces
     }
     case 'xt': {
       const x = XT[f]!
@@ -409,7 +414,7 @@ export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: nu
       s.prism(tail, out * 0.1, out * 0.34, out * 0.03, YELLOW)
       s.prism(waist, out * 0.33, out * 0.42, 0, YELLOW_DEEP)
       s.prism(tail, out * 0.41, out, out * 0.05, YELLOW)
-      return
+      return pieces
     }
     case 'header': {
       const base = high === null ? 6 : high - Math.min(2.5, high * 0.4)
@@ -420,15 +425,16 @@ export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: nu
         s.block([x - 1.24, y - 1.24, -base + 0.05], [x + 1.24, y + 1.24, top - 0.55], 0.16, BLACK)
         s.owner = e.owner // the end of its housing, in the colour of its wire
         s.block([x - 1.27, y - 1.27, top - 0.95], [x + 1.27, y + 1.27, top], 0.2, RING)
+        pieces.push({ until: s.triangles, way: e.way })
       }
-      return
+      return pieces
     }
     case 'usb': {
       const [tip, mould, long]: [Vec3, Vec3, number] = f === 'usb-a' ? [[12, 4.5, 0.2], [15.4, 7.6, 1.6], 17] : f === 'usb-c' ? [[8.2, 2.35, 1.1], [11.6, 5.8, 2.2], 13] : [[6.8, 1.8, 0.4], [10.4, 6, 1.6], 12]
       const out = far(long)
       s.prism(rounded(...tip), -5.5, 0.4, 0, STEEL)
       s.prism(rounded(...mould), 0.2, Math.max(0.9, out), 0.35, RUBBER)
-      return
+      return pieces
     }
     case 'pads': {
       for (const e of ends) {
@@ -437,7 +443,7 @@ export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: nu
         // The tin that has run up the wire.
         s.moved(...wayAt(k, e.way), () => s.lathe([[r * 1.55, 0], [r * 1.35, r * 0.25], [r * 0.98, r * 0.75], [r * 0.8, r * 1.35], [r * 0.72, r * 1.5]], 18, TIN))
       }
-      return
+      return pieces
     }
     case 'screw': {
       for (const e of ends) {
@@ -450,9 +456,9 @@ export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: nu
           s.lathe([[r * 1.2, -0.4], [r * 1.2, 0.5], [r * 1.65, 0.7], [r * 1.65, long * 0.75], [r * 1.35, long], [r * 1.02, long]], 20, (i) => (i < 2 ? TIN : SLEEVES[colour]))
         })
       }
-      return
+      return pieces
     }
-    default:
+    default: return pieces
   }
 }
 
@@ -466,11 +472,16 @@ export function padsOf(feet: readonly Foot[], m: THREE.Matrix4, lying: boolean):
   })
 }
 
-/** Where a way is taken hold of, to point at it: a box around its contact, in the frame of the connector. */
+/** What of a connector is of one of its ways, to point at it: a box around its contact, in the frame of the connector, from a little out of the mouth to where the contact ends. */
 export function gripOf(k: Connector, way: number): { at: Vec3; size: Vec3 } {
   const [x, y] = wayAt(k, way)
-  if (kind(k) === 'header') return { at: [x, y, -2.1], size: [k.pitch_mm * 0.42, k.pitch_mm * 0.42, 5.2] } // the pin itself: the one behind it is seen between two
-  const wide = k.pitch_mm > 0 ? k.pitch_mm * 0.94 : 4
-  const thick = kind(k) === 'xt' ? XT[family(k)]!.high : k.rows === 2 ? wide : Math.max(2.4, Math.min(wide * 1.6, 5))
-  return { at: [x, y, 0.2], size: [wide, thick, kind(k) === 'pads' ? 1.4 : 5] }
+  const [what, f] = [kind(k), family(k)]
+  const wide = k.pitch_mm > 0 ? k.pitch_mm : 4
+  const thick = what === 'xt' ? XT[f]!.high - 0.1 : what === 'header' || k.rows === 2 ? wide : Math.max(2.4, Math.min(wide * 1.6, 5))
+  const deep = what === 'jst' ? JST[f]!.deep : what === 'xt' ? XT[f]!.deep : what === 'header' ? 12 : what === 'pads' ? 0.5 : 2.3
+  const out = what === 'none' ? 2.7 : 0.9
+  return { at: [x, y, (out - deep) / 2], size: [wide, thick, out + deep] }
 }
+
+/** If the data say where each contact of a connector is. Not of a USB: the contract counts it as four ways, and its contacts are others, in another order. */
+export const spread = (k: Connector): boolean => kind(k) !== 'usb'

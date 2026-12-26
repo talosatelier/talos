@@ -7,16 +7,17 @@ import { matrizColocacion, type Colocacion } from '../../dominio/colocacion.ts'
 import { leerStlBinario, type MallaLeida } from '../../dominio/stl.ts'
 import type { Component, Function, Opened, Part, Selection, Vec3 } from '../types.ts'
 import { drawBoard, faceGeometry, paintFace, printOf } from './board.ts'
-import { drawCables, pinPlace, type CablesDrawn } from './cables.ts'
+import { drawCables, pinPlace, type CablesDrawn, type Plug } from './cables.ts'
 import { colourOf, own } from './colours.ts'
 import { approximate, gripOf, unkeyed, unshaped } from './connectors.ts'
 import { Ghost, ORDER } from './ghost.ts'
 import { CAN_OHMS, drawResistor, drawShape, isResistor, readModel } from './model.ts'
-import { cableNumbers, cablePaint, cableShadow, facePaint, gripNumbers, numberPaint, ROWS, Shared, solidPaint } from './paint.ts'
+import { cableNumbers, cablePaint, cableShadow, facePaint, numberPaint, ROWS, Shared, solidPaint } from './paint.ts'
 import { boundsOf, frameOf, mouthOf, splitPin, still, wayAt } from './places.ts'
 import type { Remark } from './remarks.ts'
 import { Solid } from './solid.ts'
 import { Studio } from './studio.ts'
+import { firstMet, inMouth, mouthBox, wayTouched, type Met } from './under.ts'
 
 /** What lights up with what is chosen (it is worked out by `related.ts`). `pins`: `component:pin`. */
 export interface Related { components: ReadonlySet<string>; pins: ReadonlySet<string>; nets: ReadonlySet<string>; wires: ReadonlySet<string> }
@@ -37,6 +38,9 @@ export interface Body { id: string; mesh: MallaLeida; placement?: Colocacion | n
 /** What `open` answers: the files that could not be read, what is not drawn as the design says it, and if some shape follows no drawing of its maker. */
 export interface Drawing { failed: string[]; said: Remark[]; approximate: boolean }
 
+/** What is under the pointer. `connector`: it is on that one of the component, and on which of its ways is not known for certain. */
+export type Pointed = Selection & { connector?: string }
+
 export type View = 'front' | 'side' | 'top' | 'iso'
 
 export interface ViewerOptions {
@@ -56,8 +60,10 @@ const GRIP_PX = 7
 const PICK = 9
 /** Half of the ring on a pin that is lit. */
 const RING_PX = 8.5
-/** How far out of its mouth a plug is followed: what is seen of the longest ones is a little more. */
-const PLUG_MM = 6
+/** How much nearer than any other ring the one that is meant has to be. */
+const APART_PX = 3
+/** The tip of a pointer, in px around its point: all that it is on has to be of one way, or none is said. */
+const TIP: readonly (readonly [number, number])[] = [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5], [1, 1], [-1, 1], [1, -1], [-1, -1]]
 /** Half of the 24 px that something to be pressed has to have. */
 const NEAR_PX = 12
 const GLIDE_MS = 420
@@ -89,7 +95,7 @@ export class WiringViewer {
   /** A click, or a tap: what is under it, or null on nothing. It chooses nothing by itself: `select` does. */
   onPick: (what: Selection | null) => void = () => {}
   /** The pointer goes over something else, or over nothing. */
-  onHover: (what: Selection | null) => void = () => {}
+  onHover: (what: Pointed | null) => void = () => {}
   private readonly renderer: THREE.WebGLRenderer
   private readonly scene = new THREE.Scene()
   private readonly camera = new THREE.PerspectiveCamera(30, 1, 1, 10000)
@@ -115,7 +121,6 @@ export class WiringViewer {
   private partsDrawn = new Map<string, PartDrawn>()
   private cables: CablesDrawn | null = null
   private cableMesh: THREE.Mesh | null = null
-  private grips: { mesh: THREE.InstancedMesh; ids: string[]; at: { m: THREE.Matrix4; wide: number; apart: THREE.Vector3 }[]; number: THREE.InstancedBufferAttribute } | null = null
   /** The ways with a ring on them. */
   private rings: { id: string; at: THREE.Vector3; wide: number }[] = []
   private bodies = new Map<string, THREE.Vector3>()
@@ -125,6 +130,7 @@ export class WiringViewer {
   private chosen: { what: Selection | null; related: Related | null } = { what: null, related: null }
   private shown: Layers = { functions: null, voltages: null, mechanics: true }
   private over: string | null = null
+  private overConnector: string | undefined
   private pointer: { x: number; y: number } | null = null
   private down: { x: number; y: number } | null = null
   private running = false
@@ -140,7 +146,7 @@ export class WiringViewer {
   private bodiesTurn = 0
   private asked = 0
   private last = 0
-  private stale = { shadow: true, floor: true, grips: true }
+  private stale = { shadow: true, floor: true }
   private closed = false
   private paints: THREE.Material[] = []
 
@@ -233,7 +239,6 @@ export class WiringViewer {
     this.addCables(opened)
     said.push(...this.cables!.said, ...this.shapeless(new Set(models.keys())))
     answer.approximate = this.cables!.plugs.length > 0 || [...this.drawn.values()].some((d) => d.part.board !== null && !models.has(d.part.id) && d.part.connectors.some(approximate))
-    this.addGrips()
     this.refresh()
     if (first) this.untouched = true
     this.reframe()
@@ -516,7 +521,7 @@ export class WiringViewer {
   }
 
   /** What there is under a point of the canvas (px of the page). */
-  at(x: number, y: number): Selection | null {
+  at(x: number, y: number): Pointed | null {
     this.arrive()
     return this.pick(x, y)
   }
@@ -596,14 +601,12 @@ export class WiringViewer {
     this.shared.table.value?.dispose()
     this.shared.table.value = null
     this.cables = this.cableMesh = null
-    this.grips?.mesh.geometry.dispose()
-    this.grips?.mesh.dispose()
-    this.grips = null
     this.numbers.clear()
     this.ghosts.clear()
     this.bodies.clear()
     this.over = this.whole = null
-    this.stale = { shadow: true, floor: true, grips: true }
+    this.overConnector = undefined
+    this.stale = { shadow: true, floor: true }
   }
 
   /** The same part is drawn once, however many there are of it. */
@@ -685,53 +688,6 @@ export class WiringViewer {
     this.numbers.add(twin)
   }
 
-  /** What is taken hold of to point at a pin: a box around the contact of each way. */
-  private addGrips(): void {
-    const ids: string[] = []
-    const at: NonNullable<typeof this.grips>['at'] = []
-    for (const d of this.drawn.values()) {
-      const place = frameOf(d.c)
-      for (const k of d.part.connectors) {
-        const mouth = place.clone().multiply(mouthOf(k))
-        for (let way = 1; way <= k.ways; way++) {
-          const g = gripOf(k, way)
-          ids.push(`${d.c.id}:${k.id}.${way}`)
-          at.push({ m: mouth.clone().multiply(new THREE.Matrix4().makeTranslation(...g.at)).scale(new THREE.Vector3(...g.size)), wide: k.pitch_mm || g.size[0], apart: d.apart })
-        }
-      }
-    }
-    if (ids.length === 0) return
-    const paint = gripNumbers()
-    this.paints.push(paint)
-    const geometry = new THREE.BoxGeometry(1, 1, 1)
-    const number = new THREE.InstancedBufferAttribute(new Float32Array(ids.length), 1)
-    geometry.setAttribute('number', number)
-    const mesh = new THREE.InstancedMesh(geometry, paint, ids.length)
-    mesh.frustumCulled = false
-    this.numbers.add(mesh)
-    this.grips = { mesh, ids, at, number }
-  }
-
-  /** Only the ways that are wide enough on the screen can be pointed at. */
-  private putGrips(): void {
-    const g = this.grips
-    if (!g || !this.stale.grips) return
-    this.stale.grips = false
-    const perMm = this.host.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2))
-    const first = this.drawn.size + (this.cables ? this.cables.wires.length + this.cables.plugs.length : 0) + 1
-    const [m, p] = [new THREE.Matrix4(), new THREE.Vector3()]
-    let n = 0
-    g.at.forEach((w, i) => {
-      m.copy(w.m)
-      p.setFromMatrixPosition(m).addScaledVector(w.apart, this.shared.apart.value)
-      if ((w.wide * perMm) / p.distanceTo(this.camera.position) < GRIP_PX) return
-      g.mesh.setMatrixAt(n, m.setPosition(p))
-      g.number.setX(n++, first + i)
-    })
-    g.mesh.count = n
-    g.mesh.instanceMatrix.needsUpdate = g.number.needsUpdate = true
-  }
-
   /** Which body each component goes with, and where each body goes when all is taken apart. */
   private placeBodies(): void {
     this.bodies.clear()
@@ -744,7 +700,7 @@ export class WiringViewer {
     this.ghosts.group.visible = this.shown.mechanics
     this.fillEnds()
     this.applyApart()
-    this.stale = { shadow: true, floor: true, grips: true }
+    this.stale = { shadow: true, floor: true }
     this.draw()
   }
 
@@ -754,7 +710,7 @@ export class WiringViewer {
     for (const b of this.ghosts.group.children) b.position.copy(this.bodies.get(b.name) ?? new THREE.Vector3()).multiplyScalar(k)
     for (const d of this.drawn.values()) d.twin.position.copy(d.group.position.copy(d.apart).multiplyScalar(k))
     this.whole = null
-    this.stale = { shadow: true, floor: true, grips: true }
+    this.stale = { shadow: true, floor: true }
     this.markPins()
   }
 
@@ -839,8 +795,8 @@ export class WiringViewer {
       const part = this.drawn.get(component)!.part
       const does = (part.pins.find((x) => x.id === pin) ?? part.devices.flatMap((d) => d.pins).find((x) => x.id === pin))?.function ?? 'gpio'
       at.push(p.x, p.y, p.z)
-      const way = this.grips ? this.grips.ids.indexOf(id) : -1
-      if (way >= 0) this.rings.push({ id, at: p, wide: this.grips!.at[way]!.wide })
+      const contact = pinPlace(part, pin)
+      if (contact) this.rings.push({ id, at: p, wide: contact.k.pitch_mm || gripOf(contact.k, 1).size[0] })
       c.set(colourOf(does))
       // Those that are almost black are not seen on a black board.
       if (does === 'ground') c.set('#9aa3b0')
@@ -866,12 +822,12 @@ export class WiringViewer {
 
   // ---------------------------------------------------------------- the pointer
 
-  private pick(x: number, y: number): Selection | null {
+  private pick(x: number, y: number): Pointed | null {
     const [w, h] = [this.host.clientWidth, this.host.clientHeight]
     if (!this.opened || w < PICK || h < PICK) return null
     this.countAll(w, h)
     // The point, and those around it that are on the canvas; the card counts them from below.
-    const [px, py] = [Math.round(x), h - 1 - Math.round(y)]
+    const [px, py] = [Math.floor(x), h - 1 - Math.floor(y)]
     const half = (PICK - 1) / 2
     const [left, low] = [Math.max(0, Math.min(w - PICK, px - half)), Math.max(0, Math.min(h - PICK, py - half))]
     const dots = new Uint8Array(PICK * PICK * 4)
@@ -885,7 +841,7 @@ export class WiringViewer {
         if (n > 0 && far < best) [best, id] = [far, n]
       }
     }
-    return this.meant(x, y, id)
+    return this.meant(x, y, id, best === 0)
   }
 
   /** Draws the scene of the numbers, if something has changed since the last time: the pointer moves many times over a scene that is still. */
@@ -894,7 +850,6 @@ export class WiringViewer {
     const now = [this.version, w, h, ...this.camera.matrixWorld.elements, ...this.camera.projectionMatrix.elements]
     if (now.every((v, i) => v === this.counted[i])) return
     this.counted = now
-    this.putGrips()
     this.target.setSize(w, h)
     const colour = this.renderer.getClearColor(new THREE.Color())
     this.renderer.setClearColor(0x000000, 0)
@@ -907,37 +862,69 @@ export class WiringViewer {
 
   /**
    * What whoever points there means, if the thing with that number is what is under the pointer. A ring is seen over everything, and is what
-   * it is on; a plug hides the ways it goes into, and is the nearest of them.
+   * it is on; a plug, or the mouth of a connector, is the way that is touched. `on`: it is just under it, and not only near.
    */
-  private meant(x: number, y: number, id: number): Selection | null {
-    let [best, ring] = [RING_PX, null as string | null]
-    for (const r of this.rings) {
-      const p = this.onCanvas(r.at)
-      const off = p ? Math.hypot(p.x - x, p.y - y) : Infinity
-      if (off < best && this.widthOf(r.wide, r.at) >= GRIP_PX) [best, ring] = [off, r.id]
-    }
+  private meant(x: number, y: number, id: number, on = true): Pointed | null {
+    const ring = this.ringAt(x, y)
     if (ring !== null) return { kind: 'pin', id: ring }
     const plug = this.cables?.plugs[id - 1 - this.drawn.size - this.cables.wires.length]
-    return (plug && this.wayUnder(plug.component, plug.connector, x, y)) ?? this.small(x, y, this.numbered(id))
+    const what = this.numbered(id)
+    const d = what?.kind === 'component' ? this.drawn.get(what.id) : undefined
+    const touched = d && (on ? this.touchedOf(d, x, y, plug) : plug ? { connector: plug.connector, way: null } : null)
+    if (touched && touched.way !== null) return { kind: 'pin', id: `${d.c.id}:${touched.connector}.${touched.way}` }
+    const meant = this.small(x, y, what)
+    return touched && meant?.kind === 'component' && meant.id === d.c.id ? { ...meant, connector: touched.connector } : meant
   }
 
-  /** The way of a connector that is nearest to a point of the canvas, followed from its contact along its plug; null if they are too close together to be told apart. */
-  private wayUnder(component: string, connector: string, x: number, y: number): Selection | null {
-    const d = this.drawn.get(component)
-    const k = d?.part.connectors.find((c) => c.id === connector)
-    if (!d || !k) return null
-    const m = frameOf(d.c).multiply(mouthOf(k))
-    let [best, near] = [Infinity, 0]
-    for (let way = 1; way <= k.ways; way++) {
-      const [a, b] = [0, PLUG_MM].map((out) => { const [u, v] = wayAt(k, way); return new THREE.Vector3(u, v, out).applyMatrix4(m).add(d.group.position) }) as [THREE.Vector3, THREE.Vector3]
-      const [p, q] = [this.onCanvas(a), this.onCanvas(b)]
-      if (!p || !q || (k.ways > 1 && this.widthOf(k.pitch_mm, a) < GRIP_PX)) return null
-      const [dx, dy] = [q.x - p.x, q.y - p.y]
-      const t = Math.max(0, Math.min(1, ((x - p.x) * dx + (y - p.y) * dy) / (dx * dx + dy * dy || 1)))
-      const off = Math.hypot(p.x + t * dx - x, p.y + t * dy - y)
-      if (off < best) [best, near] = [off, way]
+  /** The pin whose ring is meant there. Not one of two rings that are one on the other, nor one whose circle goes over the contact beside it, if that contact is nearer. */
+  private ringAt(x: number, y: number): string | null {
+    const off = (at: THREE.Vector3): number => { const p = this.onCanvas(at); return p ? Math.hypot(p.x - x, p.y - y) : Infinity }
+    const [first, second] = this.rings.filter((r) => this.widthOf(r.wide, r.at) >= GRIP_PX).map((r) => ({ id: r.id, off: off(r.at) })).sort((a, b) => a.off - b.off)
+    if (!first || first.off >= RING_PX || (second && second.off - first.off < APART_PX)) return null
+    const [component] = splitPin(first.id)
+    const beside = this.drawn.get(component)!.part.connectors.some((k) => Array.from({ length: k.ways }, (_, i) => `${component}:${k.id}.${i + 1}`).some((id) => id !== first.id && off(this.pinAt(id)!) < first.off))
+    return beside ? null : first.id
+  }
+
+  /**
+   * The connector of a component that the pointer is on, and the way of it that is touched: null if it is not known for certain, or if the tip of the
+   * pointer is on two of them. By its plug, or by what is seen in its mouth. Null, on none, or from so far that its ways cannot be told apart.
+   */
+  private touchedOf(d: Drawn, x: number, y: number, plug?: Plug): { connector: string; way: number | null } | null {
+    const home = frameOf(d.c).invert()
+    const its = d.part.connectors.filter((k) => !plug || k.id === plug.connector).map((k) => ({ k, inside: mouthOf(k).invert(), box: mouthBox(k) }))
+    const touch = (dx: number, dy: number): { connector: string; way: number | null } | null => {
+      const ray = this.rayAt(Math.floor(x) + dx, Math.floor(y) + dy)
+      ray.origin.sub(d.group.position) // where it was drawn, before being taken apart
+      const near = plug ? its : its.filter(({ inside, box }) => ray.clone().applyMatrix4(inside.clone().multiply(home)).intersectsBox(box))
+      if (near.length === 0) return null
+      const met = plug ? firstMet(this.cables!.solid.position, this.cables!.solid.index, ray, plug.from, plug.until) : this.metOf(d.part, ray.applyMatrix4(home))
+      if (!met) return null
+      const at = plug ? met.at.applyMatrix4(home) : met.at
+      const { k, inside } = near.find((n) => plug || inMouth(n.k, at.clone().applyMatrix4(n.inside))) ?? {}
+      if (!k || (k.ways > 1 && this.widthOf(k.pitch_mm, at.clone().applyMatrix4(frameOf(d.c)).add(d.group.position)) < GRIP_PX)) return null
+      return { connector: k.id, way: wayTouched(k, at.clone().applyMatrix4(inside!), plug?.pieces.find((piece) => met.triangle < piece.until)?.way) }
     }
-    return near === 0 ? null : { kind: 'pin', id: `${component}:${connector}.${near}` }
+    const on = touch(0, 0)
+    if (!on || on.way === null) return on
+    return TIP.every(([dx, dy]) => { const o = touch(dx, dy); return !o || (o.connector === on.connector && o.way === on.way) }) ? on : { connector: on.connector, way: null }
+  }
+
+  /** The first thing of a part that a ray in its frame meets. */
+  private metOf(part: Part, ray: THREE.Ray): Met | null {
+    const { solid, faces } = this.partsDrawn.get(part.id)!
+    return [solid, ...faces.map((f) => f.geometry)].reduce<Met | null>((best, g) => {
+      const met = firstMet(g.getAttribute('position').array, g.index!.array, ray)
+      return met && (!best || met.far < best.far) ? met : best
+    }, null)
+  }
+
+  /** The ray that goes through the middle of a point of the canvas. */
+  private rayAt(x: number, y: number): THREE.Ray {
+    const { clientWidth: w, clientHeight: h } = this.host
+    const ray = new THREE.Raycaster()
+    ray.setFromCamera(new THREE.Vector2(((x + 0.5) / w) * 2 - 1, 1 - ((y + 0.5) / h) * 2), this.camera)
+    return ray.ray
   }
 
   /** Where a point is on the canvas, or null if it is behind who looks. */
@@ -983,10 +970,8 @@ export class WiringViewer {
       if (i < this.cables.wires.length) return { kind: 'wire', id: this.cables.wires[i]!.id }
       i -= this.cables.wires.length
       if (i < this.cables.plugs.length) return { kind: 'component', id: this.cables.plugs[i]!.component }
-      i -= this.cables.plugs.length
     }
-    const pin = this.grips?.ids[i]
-    return pin === undefined ? null : { kind: 'pin', id: pin }
+    return null
   }
 
   private readonly onMove = (e: PointerEvent): void => {
@@ -1008,7 +993,9 @@ export class WiringViewer {
     const [from, to] = [this.down, this.place(e)]
     this.down = null
     // Turning the view is not choosing.
-    if (from && Math.hypot(to.x - from.x, to.y - from.y) < 4) this.onPick(this.pick(to.x, to.y))
+    if (!from || Math.hypot(to.x - from.x, to.y - from.y) >= 4) return
+    const what = this.pick(to.x, to.y)
+    this.onPick(what && ({ kind: what.kind, id: what.id })) // a connector is not chosen: its component is
   }
 
   private place(e: PointerEvent): { x: number; y: number } {
@@ -1016,10 +1003,11 @@ export class WiringViewer {
     return { x: e.clientX - r.left, y: e.clientY - r.top }
   }
 
-  private hover(what: Selection | null): void {
+  private hover(what: Pointed | null): void {
     const key = what && `${what.kind} ${what.id}`
-    if (key === this.over) return
+    if (key === this.over && what?.connector === this.overConnector) return
     this.over = key
+    this.overConnector = what?.connector
     this.canvas.style.cursor = what ? 'pointer' : ''
     this.refresh()
     this.onHover(what)
@@ -1051,7 +1039,7 @@ export class WiringViewer {
    */
   private readonly contextBack = (): void => {
     if (this.closed) return
-    this.stale = { shadow: true, floor: true, grips: true }
+    this.stale = { shadow: true, floor: true }
     this.version++
     this.takeTheme()
   }
@@ -1066,7 +1054,6 @@ export class WiringViewer {
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
     this.reframe()
-    this.stale.grips = true
     // A canvas is wiped when it changes its size, and that is known after this frame was drawn: it is drawn again now, or it would be seen empty.
     if (this.opened && w > 1) {
       cancelAnimationFrame(this.asked)
@@ -1076,10 +1063,7 @@ export class WiringViewer {
     if (!this.opened || this.flowing || this.trip) this.draw()
   }
 
-  private readonly moved = (): void => {
-    this.stale.grips = true
-    this.draw()
-  }
+  private readonly moved = (): void => { this.draw() }
 
   private readonly draw = (): void => {
     if (this.asked || this.closed) return

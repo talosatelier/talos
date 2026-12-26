@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElemen
 import { IconoEncuadrar } from '../componentes/iconos.tsx'
 import { t, type ClaveSimple } from '../idioma/idioma.ts'
 import { modoPruebas } from '../conexion.ts'
-import { selectionName } from './names.ts'
+import { pointedName } from './names.ts'
 import type { Electronics, ElectronicsState, OpenDesign } from './store.ts'
-import { WiringViewer, type Body, type Drawing, type View } from './three/viewer.ts'
-import type { Function, Selection } from './types.ts'
+import { WiringViewer, type Body, type Drawing, type Pointed, type View } from './three/viewer.ts'
+import type { Function } from './types.ts'
 import { undrawnNotes } from './undrawn.ts'
 
 declare global {
@@ -30,7 +30,7 @@ export function WiringView({ store, state, design, bodies, shown }: {
   const [drawing, setDrawing] = useState(true)
   /** What came of drawing it: null, not yet; 'broken', nothing of it can be relied on. */
   const [drawn, setDrawn] = useState<Drawing | 'broken' | null>(null)
-  const [under, setUnder] = useState<Selection | null>(null)
+  const [under, setUnder] = useState<Pointed | null>(null)
   const { selection, related, finding, hidden, mechanics, ghost, explode, flow, byFunction, from, pointed } = state
   const { opened } = design.index
 
@@ -114,7 +114,7 @@ export function WiringView({ store, state, design, bodies, shown }: {
             {notes.map((n) => <div key={n.why} role={n.alert ? 'alert' : 'status'} {...(n.alert ? { 'data-wiring-failed': true } : {})} data-wiring-said={n.why}>{n.text}</div>)}
           </div>
         )}
-        {!none && named && <p className="flotante wiring__under recortar" data-wiring-under>{selectionName(design.index, named)}</p>}
+        {!none && named && <p className="flotante wiring__under recortar" data-wiring-under>{pointedName(design.index, named)}</p>}
       </div>
       <footer className="visor__pie visor-herramientas" role="group" aria-label={t('visor.herramientas')}>
         <span className="grupo-herr" role="group" aria-label={t('visor.vistas')}>

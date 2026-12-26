@@ -23,6 +23,8 @@ export function selectionName(x: Indexed, s: Selection): string {
   if (s.kind === 'pin') return pinName(x, s.id)
   return s.kind === 'net' ? x.nets.get(s.id)?.name ?? s.id : s.id
 }
+/** What is under the pointer in the 3D: of a connector on whose ways it is not known which one it is, its name. */
+export const pointedName = (x: Indexed, s: Selection & { connector?: string }): string => (s.connector === undefined ? selectionName(x, s) : `${selectionName(x, s)} · ${s.connector}`)
 /** For a layer: what is written on the labels, and the figure if that is another thing. */
 export function voltageName(v: number | null, ofBattery: boolean): string {
   const label = voltsLabel(v, ofBattery)

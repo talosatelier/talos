@@ -114,9 +114,10 @@ test('a connector nobody has drawn, or without its poles, is said once for all t
   await show(opened([odd], two), (_, r) => { assert.deepEqual(r.said, [{ why: 'unshaped', kind: 'connector', id: 'a:J1' }, { why: 'unkeyed', kind: 'connector', id: 'a:J2' }]) })
 })
 
-test('a click on a plug gives the way of it that is nearest, and one on a ring gives its pin', async () => {
+test('a click on a plug gives the way of it that is touched, and one on a ring gives its pin', async () => {
   const o = opened([part('one')], two, [wire('w1'), wire('w3', { from: 'a:J1.3', to: 'b:J1.3', path_mm: [[2, 0, 2], [2, 0, 100]] })])
   await show(o, (v) => {
+    v.view('top') // from the side its wires come out of: from another one, what is before a contact is the housing of the one beside it
     v.fit({ kind: 'pin', id: 'a:J1.2' })
     under(2 + 2 + 1) // two components, two wires, and the first plug
     for (const way of [1, 2, 3]) {

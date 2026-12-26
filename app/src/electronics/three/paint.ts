@@ -171,12 +171,3 @@ export function cableNumbers(shared: Shared, first: number): THREE.ShaderMateria
     side: THREE.DoubleSide,
   })
 }
-
-/** The same for small boxes that are drawn by instances: the number of each one is in its `number`. */
-export function gripNumbers(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    vertexShader: 'attribute float number;\nflat varying float vId;\nvoid main() { vId = number; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
-    fragmentShader: `flat varying float vId;\n${COLOUR_OF}\nvoid main() { gl_FragColor = colourOf(floor(vId + 0.5)); }`,
-    side: THREE.DoubleSide,
-  })
-}
