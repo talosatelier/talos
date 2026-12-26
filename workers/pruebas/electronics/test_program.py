@@ -5,6 +5,7 @@ import io
 import json
 import os
 import signal
+import re
 import subprocess
 import sys
 import tempfile
@@ -241,6 +242,8 @@ class Real(unittest.TestCase):
         x = json.loads(out)["electronics"]
         self.assertEqual(set(x), {"version", "rules", "examples", "parts"})
         self.assertEqual((x["version"], x["rules"]), (electronics.VERSION, electronics.RULES))
+        said = re.search(r'"rules": (\d+)', (CONTRACTS / "README.md").read_text(encoding="utf-8"))
+        self.assertEqual(int(said[1]), x["rules"])                  # the example of the contract is that of these rules, and not of the ones before
         self.assertEqual([e["id"] for e in x["examples"]], list(examples.ALL))
         self.assertEqual({p["id"] for p in x["parts"]}, set(library.parts()))
         started = time.monotonic()

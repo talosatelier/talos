@@ -18,7 +18,7 @@ One JSON line per thing said, exit code 0 done, 1 could not be done, 2 bad reque
 One line, without loading CadQuery (< 1 s):
 
 ```json
-{"electronics": {"version": "0.1.0", "rules": 9,
+{"electronics": {"version": "0.1.0", "rules": 10,
   "examples": [{"id": "foc_biped", "name": {"en": "", "es": ""}, "description": {"en": "", "es": ""}}],
   "parts":    [{"id": "moteus-c1", "name": "moteus-c1", "maker": "mjbots", "kind": "foc_driver"}]}}
 ```
