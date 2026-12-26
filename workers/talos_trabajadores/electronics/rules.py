@@ -469,7 +469,7 @@ def _shorts(c: Circuit) -> list:
                          *light)
         else:
             minus_there = c.pin[p]["function"] == "ground"
-            there = minus_there and c.kind(p) != "battery" and any(_pole(c, c.nets[k]) == "ground" for k in c.on.get(last, ()))
+            there = minus_there and c.kind(p) != "battery" and any(_pole(c, c.whole[c.line(k)]) == "ground" for k in c.on.get(last, ()))
             to, to_es = (f", and to that of {last}, with the other grounds", f", y llévala a la de {last}, con las demás masas") if there else ("", "")
             (what, what_es), (other, other_es) = (("a ground", "una masa"), ("a supply", "una alimentación"))[::1 if minus_there else -1]
             said = found(f"Short circuit: {p}, «{c.pin[p]['name']}» of {x}, is {what} and is on «{n['name']}», which is {other}: it joins the plus of {en} to its own minus{by}. It may burn {en} and the wires. Take {p} off that line{to}.",
@@ -1596,6 +1596,7 @@ def voltage_differs(c: Circuit):
 def no_supply(c: Circuit):
     yield from c.put_right["no_supply"]                             # a diode the other way round: what hangs from it is looked at as if it were not
     yield from _asleep(c)
+    _bare_coils(c)
     dead, fed = {}, {c.rail[p] for n in c.nets if c.fed(n) for p in c.nets[n]["pins"] if c.type[p] == "power_in"}
     for n in c.nets.values():
         for p in n["pins"] if n["function"] in ("power", "ground") else ():     # of the others, `supply_on_another_line`
@@ -1626,7 +1627,7 @@ def no_supply(c: Circuit):
         nets = list(dict.fromkeys(c.line(n) for p in pins for n in c.on[p]))
         c.seen("volts", *pins)
         there, minus = {c.node.of(p) for p in pins}, [p for x in group for p in c.pin_of[x] if p in c.on and c.pin[p]["function"] == "ground"]
-        poles = [{f: p for p in c.pin_of[x] if p in c.on for f in (c.pin[p]["function"],) if c.node.of(p) in (there if f == "ground" else map(c.node.of, minus))} for x, part in c.part.items() if part["kind"] == "battery"]
+        poles = [{f: p for p in c.pin_of[x] if p in c.on for f in (c.pin[p]["function"],) if f in ("power", "ground") and c.node.of(p) in (there if f == "ground" else map(c.node.of, minus))} for x, part in c.part.items() if part["kind"] == "battery"]
         if cell := next((x for x in poles if len(x) == 2), None):   # one does get there, by its minus: what voltage there is is not known, for what it feeds gives on that line too
             (by, by_es), gives = both([c.name(owner(cell["power"]))]), [p for p in pins if p in c.supplies and c.node.of(p) == c.node.of(cell["ground"])]
             more, more_es = (f", and take {few(gives, 2)}, by which {both([c.name(x) for x in dict.fromkeys(map(owner, gives))])[0]} gives a voltage, off that line and to what it has to feed",
@@ -1662,10 +1663,15 @@ def _asleep(c: Circuit):
     for x, part in c.part.items():
         for p in c.pin_of[x] if part["kind"] not in (*HANDS_ON, "battery") else ():
             name = re.sub(r"[ _~/!-]|\(.*", "", c.pin[p]["name"].upper())
-            if c.pin[p]["function"] in ("power", "ground", "phase") or p not in c.on or not (SLEEPS.fullmatch(name) or part["kind"] == "regulator" and TURNS_ON.fullmatch(name)):
+            sure = SLEEPS.fullmatch(name) or part["kind"] == "regulator" and TURNS_ON.fullmatch(name)
+            if c.pin[p]["function"] in ("power", "ground", "phase") or p not in c.on or not (sure or TURNS_ON.fullmatch(name)):
                 continue
             ground = [n for n in c.nets if c.nets[n]["function"] == "ground" and c.node.of(n) == c.node.of(p)]
             if not ground or c.node.of(p) != c.ground_at(p):
+                continue
+            if not sure:                                            # `nEN`, `~EN` or `EN#` is on with 0 V; of an `EN` alone, only its sheet knows
+                if not re.match(r"N(?=EN)|[/~!]", c.pin[p]["name"].strip().upper()) and not re.search(r"[#*]$|_[NB]$", c.pin[p]["name"].strip().upper()):
+                    c.lack("enable", x)
                 continue
             (en, es), its = both([c.name(x)]), c.pin[p]["name"]
             if not any(c.drawn.of(n) == c.drawn.of(m) for n in ground for m in c.on[p]):
@@ -1675,6 +1681,15 @@ def _asleep(c: Circuit):
             yield found(f"The pin «{its}» of {en}, {p}, is on the ground: by its name it is what turns it on, so it stays off{gives}. Take it off the ground, or leave it as its sheet says for a part that is always on.",
                         f"La patilla «{its}» de {es}, {p}, está en la masa: por su nombre es la que lo enciende, así que se queda apagado{gives_es}. Quítala de la masa, o déjala como diga su hoja para una pieza que está siempre encendida.",
                         ("component", x), ("pin", p), *(("net", n) for n in c.on[p]), level="warning")
+
+
+def _bare_coils(c: Circuit):
+    """The relays whose coil has no diode across it, by the names of their pins: what it gives back when it is switched off has nowhere to go."""
+    across = {frozenset((c.node.of(a), c.node.of(b))) for a, ahead in c.leads.items() for b in ahead}
+    for x, part in c.part.items():
+        coil = [p for p in c.pin_of[x] if p in c.on and p not in c.goes_through and COIL.search(c.pin[p]["name"].upper())] if part["kind"] in CONTACTS else []
+        if len(coil) == 2 and frozenset(map(c.node.of, coil)) not in across:
+            c.lack("coil", x)
 
 
 def _backwards(c: Circuit) -> list:
@@ -2168,6 +2183,27 @@ def _no_fuse(c: Circuit):
                     *(("component", b) for b in whole), *(("pin", p) for p in who.values()), level="warning")
 
 
+def _goes_back(c: Circuit) -> list:
+    """[(amperes, the part, the wires of ground by which all of them go back)]: what a battery gives, by those of its minus, and what a part that feeds nobody takes, by those of its ground. How
+    much goes by each one is only known if there is one. Of what has a pin there with no wire, or shares its line with another supply, nothing is said; nor of what has the ground of its plug loose: it is told to
+    join that one, and not to make thicker the one by which it goes back now."""
+    out, loose = [], {owner(p) for p in _free(c) if c.pin[p]["function"] == "ground"} | {x for x, *_ in _lone_grounds(c)}
+    for x, part in c.part.items():
+        minus = [p for p in c.pin_of[x] if c.pin[p]["function"] == "ground" and p in c.on]
+        if part["kind"] in PASSES or not minus or {c.nets[n]["function"] for p in minus for n in c.on[p]} != {"ground"}:
+            continue
+        if part["kind"] == "battery":
+            lines = list(c.given_by(x))
+            amps = sum(c.asked(n) for n in lines) if all(set(map(owner, c.sources(n))) == {x} for n in lines) else 0
+        else:
+            ways = [n for n in dict.fromkeys(n for p in c.ways_in(x) for n in c.on[p]) if x in c.takers(n)]
+            amps = sum(c.takes(x, n) for n in ways) if not any(c.given_by(x).values()) and all((v := c.volts_in(x, n)) and v[0] >= 0 for n in ways) else 0
+        wires = {w["id"]: w for p in minus for w in c.wires_of(c.on[p]) if (w["from"] in minus) != (w["to"] in minus)}
+        if amps and wires and not loose & {owner(q) for w in wires.values() for q in (w["from"], w["to"])} and all(any(p in (w["from"], w["to"]) for w in wires.values()) or c.rail[p] in {c.rail[q] for w in wires.values() for q in (w["from"], w["to"])} for p in minus):
+            out.append((amps, x, list(wires.values())))
+    return out
+
+
 def _too_much_current(c: Circuit):
     of = set()
     yield from _gives_too_much(c, of)
@@ -2179,7 +2215,23 @@ def _too_much_current(c: Circuit):
     for w in c.design["wires"]:                                     # how many wires of each cable carry the current of a supply or of a motor
         if w["cable"] is not None and c.whole[w["net"]]["function"] in ("power", "ground", "phase"):
             live[w["cable"]] += 1
-    lots = {"over": [], "peak": [], "warm": []}
+    lots, back, told = {"over": [], "peak": [], "warm": []}, {}, set()
+    for amps, x, wires in _goes_back(c):
+        most = [takes(AMPACITY, w["awg"]) for w in wires]
+        if len(wires) == 1:
+            back[wires[0]["id"]] = max(amps, back.get(wires[0]["id"], (0,))[0]), wires[0]
+        elif None not in most and over(amps, whole := sum(a for a, _ in most)) and (ids := tuple(sorted(w["id"] for w in wires))) not in told:
+            told.add(ids)                                           # those of a battery and those of the only thing it feeds are the same
+            (en, es), (names, names_es) = both([c.name(x)]), (listed(ids, "and"), listed(ids, "y"))
+            yield found(f"The {amps:.1f} A of {en} go back by {len(wires)} wires, {names}, that take {whole:g} A between them all in the open (PowerStream, assumed): one of them, at least, carries more than what it takes. Use thicker ones.",
+                        f"Los {amps:.1f} A de {es} vuelven por {len(wires)} hilos, {names_es}, que entre todos aguantan {whole:g} A al aire (PowerStream, supuesto): por alguno pasa más de lo que aguanta. Ponlos más gruesos.",
+                        ("component", x), *(("wire", w) for w in ids))
+    for amps, w in back.values():
+        most, careful = takes(AMPACITY, w["awg"]), takes(BUNDLED if live[w["cable"]] > 1 else CAUTIOUS, w["awg"])
+        if most and over(amps, most[0]):
+            lots["over"].append((amps / most[0], w, amps, *most, False))
+        elif careful and over(amps, careful[0]):
+            lots["warm"].append((amps / careful[0], w, amps, *careful, True))
     for n in c.nets.values():
         amps, sure = phases.get(n["id"], (0, True))
         carried = c.carried(n["id"]) if n["function"] == "power" else dict.fromkeys((w["id"] for w in c.wires_of([n["id"]])), amps) if amps else {}
@@ -2309,14 +2361,14 @@ def _gone_round(c: Circuit) -> list:
     current, that something goes round: a wire, a plug, a board, a contact that is closed. Another fuse does not: each one cuts its own. What is on one line with no wires is not known."""
     if c.gone_round is not None:
         return c.gone_round
-    ones, c.gone_round = [], []
+    ones, c.gone_round = {}, []
     for x, part in c.part.items():
         for k in part["links"] if part["kind"] in IN_THE_WAY else ():
             pins, what = [p for q in k["pins"] if (p := f"{x}:{q}") in c.on], "diode" if k.get("one_way") else "fuse" if part["kind"] == "fuse" else "other"
             if len(k["pins"]) == len(pins) == 2 and (what != "other" or len(c.with_rail[c.rail[pins[0]]]) == 2) and {c.nets[n]["function"] for p in pins for n in c.on[p]} <= {"power", *(["ground"] if what != "other" else [])}:
                 n = next((n for n in c.on[pins[0]] if n in c.on[pins[1]]), None)
                 if n is None or c.wires.get(n):
-                    ones.append((x, what, *pins))
+                    ones[(x, what, *pins)] = None                     # once, though its part says the same link twice
     if not ones:
         return c.gone_round
     lines, parts, one = _around(c, IN_THE_WAY)
@@ -2577,9 +2629,11 @@ def _loose(family: str) -> bool:
     return family in LOOSE or family.startswith("header")
 
 
-def _its_own_ground(c: Circuit):
-    """What takes its plus by a plug and has the ground of that plug joined to nothing that gets to what feeds it: what it takes comes back by the wires of the signals. That it has
-    another ground does not put it right. Of a board with loose pins, any of its loose grounds is as good as the one beside its plus."""
+def _lone_grounds(c: Circuit) -> list:
+    """[(part, the pin of its plus, the grounds that go with it)] of what takes its plus by a plug and has the ground of that plug joined to nothing that gets to what feeds it: what it takes
+    comes back by the wires of the signals. That it has another ground does not put it right. Of a board with loose pins, any of its loose grounds is as good as the one beside its plus."""
+    if c.lone is not None:
+        return c.lone
     plug = {x: {k["id"]: k["family"] for k in part["connectors"]} for x, part in c.part.items()}
     grounds, plus, at = defaultdict(lambda: defaultdict(list)), defaultdict(set), lambda p: p.partition(":")[2].rpartition(".")[0]
     for p, x in c.pin.items():
@@ -2606,7 +2660,7 @@ def _its_own_ground(c: Circuit):
     for p in c.supplies:
         below[c.node.of(p)].append(p)
     out = {p for n in c.whole.values() if len({owner(p) for p in n["pins"]}) > 1 for p in n["pins"]}     # what is joined to another part
-    lone = []
+    c.lone = []
     for x, part in c.part.items():
         ways = defaultdict(list)                                    # its line inside → the pins by which it takes, and does not hand on
         for p in c.pin_of[x] if x in grounds and part["kind"] not in HANDS_ON else ():
@@ -2620,9 +2674,14 @@ def _its_own_ground(c: Circuit):
             its = list(dict.fromkeys(q for p in pins for q in (grounds[x][at(p)] if at(p) in grounds[x] and not _loose(plug[x][at(p)]) else thick[x])))
             if feeds and its and not {back.of(q) for q in its if q in out} & set(map(back.of, feeds)) \
                     and not free & set(its) and {any_way.of(c.one_ground(q)) for ones in grounds[x].values() for q in ones} & {any_way.of(c.one_ground(q)) for q in feeds}:
-                lone.append((x, pins[0], its))
-    for x, p, its in lone:
-        by = [q for pins in grounds[x].values() for q in pins if q in c.on and q not in its]
+                c.lone.append((x, pins[0], its))
+    return c.lone
+
+
+def _its_own_ground(c: Circuit):
+    grounds = {x: [p for p in c.pin_of[x] if c.pin[p]["function"] == "ground"] for x, *_ in _lone_grounds(c)}
+    for x, p, its in _lone_grounds(c):
+        by = [q for q in grounds[x] if q in c.on and q not in its]
         wires = {w["id"]: w for q in by for n in c.on[q] for w in c.wires_of([n]) if q in (w["from"], w["to"])}
         thin = max((w for w in wires.values() if w["awg"] is not None), key=lambda w: w["awg"], default=None)
         (en, es), one = both([c.name(x)]), next((q for q in its if q not in c.on), its[0])
@@ -2920,6 +2979,10 @@ LACKS = {
               "No se ha averiguado qué parte de la corriente pasa por {who}, porque sus dos extremos están unidos también por otro camino: no se ha comprobado si la aguanta."),
     "asleep": ("What is off while a contact that takes its enable, or its reset, to the ground is closed: {who}. Whether that is what is wanted has not been checked.",
                "Lo que está apagado mientras esté cerrado un contacto que lleva a la masa la patilla que lo enciende: {who}. No se ha comprobado si es lo que se quiere."),
+    "enable": ("Whether {who} works with its enable on the ground is not known: with some 0 V turns it on, and with others it turns it off. Look at it in its sheet.",
+               "No se sabe si {who} funciona con su patilla de encendido en la masa: en unos, 0 V lo enciende, y en otros lo apaga. Míralo en su hoja."),
+    "coil": ("No diode is drawn across the coil of {who}: when it is switched off, a coil gives back a voltage that may damage what drives it, and it has not been checked. Put one, with its stripe to the plus, unless it has it inside.",
+             "No hay ningún diodo dibujado entre los dos extremos de la bobina de {who}: al apagarla, una bobina devuelve un voltaje que puede estropear lo que la mueve, y no se ha comprobado. Pon uno, con la raya hacia el positivo, si no lo lleva dentro."),
     "commands": ("Nothing in the design tells {who} what to do: neither the wire of its signal, nor its identifier, nor its speed has been checked against those of the board that does.",
                  "Nada del diseño le dice a {who} qué hacer: no se han comprobado ni el hilo de su señal, ni su identificador, ni su velocidad con los de la placa que lo haga."),
     "i2c_address": ("The address of {who} on the I2C bus is not known: whether two have the same one has not been checked.",
@@ -3073,8 +3136,14 @@ NOT_CHECKED = [
     Text("Electrical noise, and whether the signals get there clean at their speed.", "El ruido eléctrico, y si las señales llegan limpias a su velocidad."),
     Text("The voltage that is lost along the wires and in the diodes, and what the motors give back when they brake.",
          "El voltaje que se pierde por los hilos y en los diodos, y lo que devuelven los motores al frenar."),
-    Text("The current of the ground wires, and of the plugs and the fuses in them: only that of the supply ones is added up, and that of a contact that cuts the ground.",
-         "La corriente de los hilos de masa, y de los enchufes y fusibles que haya en ellos: solo se suma la de los de alimentación, y la de un contacto que corte la masa."),
+    Text("How the current is shared out among the ground wires, and what goes by the plugs and the fuses in them: only what a battery gives, and what a part takes, is looked at against all the wires of its minus "
+         "together, and what goes by a contact that cuts the ground.",
+         "Cómo se reparte la corriente entre los hilos de masa, y la que pasa por los enchufes y fusibles que haya en ellos: solo se mira lo que da una batería, y lo que consume una pieza, contra todos los hilos de su "
+         "negativo juntos, y lo que pasa por un contacto que corte la masa."),
+    Text("Whether a driver or a sensor with its enable (`EN`) on the ground is on: with some 0 V turns it on, and with others it turns it off. Its sheet says it.",
+         "Si un driver o un sensor con su patilla de encendido (`EN`) en la masa está encendido: en unos, 0 V lo enciende, y en otros lo apaga. Lo dice su hoja."),
+    Text("What the coil of a relay, or any other one, gives back when it is switched off: with no diode across it, it may damage what drives it.",
+         "Lo que devuelve la bobina de un relé, o cualquier otra, al apagarla: sin un diodo entre sus dos extremos, puede estropear lo que la mueve."),
     Text("The motors: whether the voltage of their driver suits them, whether each phase is in its place, how much current they take for how long, and what a driver gives beyond what it has been told.",
          "Los motores: si les va bien el voltaje de su driver, si cada fase está en su sitio, cuánta corriente aguantan y cuánto rato, y lo que dé un driver por encima de lo que se le ha dicho."),
     Text("Whether a signal is high enough for what listens to it, and what a diode does to it.",

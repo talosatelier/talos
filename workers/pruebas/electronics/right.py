@@ -477,6 +477,7 @@ def library_can_bus_with_the_ground_of_its_cable():
 LIBRARY = "its library does not have that figure, or it is assumed"
 # What the right ones say besides, and why. All of it is `info`; what is of the library, as many lines as there are
 SAYS = {
+    "a_driver_turned_on_with_its_enable_on_the_ground": "whether 0 V turns it on or off is only in its sheet",
     "two_regulators_with_a_diode_each": "two feed one line, and what each wire of it carries cannot be told",
     "stop_of_both_poles_with_the_ground_of_the_signals": "the ground goes back by two ways",
     "library_two_servos_in_a_chain": "nothing in it commands them",

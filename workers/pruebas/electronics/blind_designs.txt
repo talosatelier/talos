@@ -621,9 +621,11 @@ gnd ground 0 | bat:P.2>minus:W1.1/16 minus:W2.1>reg_a:J1.3/18 minus:W3.1>reg_b:J
 5v power 5 | reg_a:J1.1>pi:USBC.1/20
 5v_b power 5 | reg_b:J1.1>pi:J8.2/22
 == m21 < b28 AWG 22 for 18 A
+! error too_much_current bat wire
 ! error too_much_current wire
 > bat power 22.2 | bat:XT60.1>fuse:IN.1/12 bat:XT60.1>fuse_logic:IN.1/20
 > vm power 22.2 | fuse:OUT.1>pd:P7.1/12
+> gnd ground 0 | bat:XT60.2>pd:P7.2/12 bat:XT60.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pd:P1.2>m1:J1.2/18 pd:P2.2>m2:J1.2/18 pd:P3.2>m3:J1.2/18 pd:P4.2>m4:J1.2/18
 without can end row usb_can_vbus usb_can_dm usb_can_dp bus_h bus_l
 fuse=fuse-ato-30a m1=moteus-c1{can_id=1,max_power_w=100,max_phase_a=9} m2=moteus-c1{can_id=2,max_power_w=100,max_phase_a=9} m3=moteus-c1{can_id=3,max_power_w=100,max_phase_a=9} m4=moteus-c1{can_id=4,max_power_w=100,max_phase_a=9} m4_m=bldc-60
 bat power 22.2 | bat:XT60.1>fuse:IN.1/22 bat:XT60.1>fuse_logic:IN.1/20

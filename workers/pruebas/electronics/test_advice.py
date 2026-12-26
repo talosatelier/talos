@@ -1200,6 +1200,15 @@ def a_wire_that_goes_round_a_stop():
         yield kit
 
 
+@case("too_much_current", "go back by 2 wires", None)
+def two_thin_wires_in_the_minus():
+    kit = Kit(b=battery(), l=board(amps=20)).fed("l").wire("v", "b:X.1", "l:J.1", 10).wire("g", "b:X.2", "l:J.2", 22).wire("g", "b:X.2", "l:J.2", 22)
+    yield kit
+    for w in kit.design["wires"][1:]:
+        w["awg"] = 14
+    yield kit
+
+
 @case("own_switch_in_parallel", "«f» protects nothing", None)
 def a_fuse_with_a_wire_beside_it():
     kit = Kit(b=battery(), f=two_ways("f", "fuse", amps=30), l=board()).net("v", "power", "b:X.1", "f:A.1", "f:B.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2")

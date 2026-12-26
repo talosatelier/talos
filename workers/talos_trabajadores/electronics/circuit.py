@@ -206,7 +206,7 @@ class Circuit:
         self.role = {p: x["role"] for p, x in self.pin.items()}     # which line of its bus each pin is: what it says, or what its name or its other uses do
         for nets in self.buses.values():
             self._roles(nets)
-        self._carried, self._fed, self._signs, self.gone_round = {}, {}, None, None    # worked out once
+        self._carried, self._fed, self._signs, self.gone_round, self.lone = {}, {}, None, None, None      # worked out once
         self._downstream()
         self.put_right = defaultdict(list)                          # rule → what it has said of what was wrong, and is not in this one
         self.turned = set()                                         # the pins of what still is
