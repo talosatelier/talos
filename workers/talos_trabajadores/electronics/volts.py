@@ -99,6 +99,13 @@ class Volts:
         """The voltage of each point over this one. Two grounds that no supply joins are taken as one: that they are not is of another rule."""
         known, dark = {to: (0.0, 0.0)}, set()
         self._settle(known, dark)
+        back = [to] if to not in self.under else []                 # past a diode: it is at what gets to it, and from there the rest is known
+        for b in back:
+            if new := [a for a in self.comes.get(b, ()) if a in self.live and a not in known]:
+                known.update(dict.fromkeys(new, known[b]))
+                back += [a for a in new if a not in self.under]
+        if len(back) > 1 or len(known) > 1:
+            self._settle(known, dark)
         for lot in (self.grounds, (None, *(x for x in self.order if x not in self.under and x not in self.comes))):
             if rest := [x for x in lot if x not in known]:
                 low = widest(known[x] for x in self.grounds if x in known) or widest(known[x] for x in self.order if x in known and x not in self.under) or (0.0, 0.0)
