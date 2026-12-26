@@ -17,10 +17,11 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { totalmem } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { chromium, type Browser, type Page } from '@playwright/test'
 import { crearProyecto } from '../proyecto-sintetico.mjs'
-import { expect, PEGA, RAIZ, SIN_PANTALLA, test } from './ayuda.ts'
+import { expect, lanzarApp, PEGA, RAIZ, SIN_PANTALLA, test } from './ayuda.ts'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const BUENA = 'sk-pega-electron-buena-0123456789abcdef'
@@ -379,5 +380,24 @@ test('(en) en inglés con el llavero: añadir y guardar; luego, desde Ajustes, a
     servidor.closeAllConnections()
     servidor.close()
     llavero.cerrar()
+  }
+})
+
+test('`equipo.memoria` in the real app: the graphics card that `nvidia-smi` of the PATH says and the main memory; a field from the page is refused', async ({ carpeta }) => {
+  const { proyecto, estado } = crearProyecto(carpeta, 'completo')
+  const bin = join(carpeta, 'bin')
+  mkdirSync(bin)
+  writeFileSync(join(bin, 'nvidia-smi'), "#!/bin/sh\necho 'NVIDIA Test Card, 8192'\n")
+  chmodSync(join(bin, 'nvidia-smi'), 0o755)
+  const { app, ventana } = await lanzarApp(['--project', proyecto, '--state', estado, '--server', PEGA], { PATH: `${bin}${delimiter}${process.env.PATH ?? ''}` })
+  try {
+    const ask = (more: object) => ventana.evaluate((m) => window.talosAgentes!.pedir({ id: 'm', tipo: 'equipo.memoria', ...m }), more)
+    const r = await ask({})
+    expect(r).toMatchObject({ id: 'm', ok: true, dato: { ram_bytes: totalmem() } })
+    // Of an AMD card on the computer of the test, there may be one more.
+    expect((r as { dato: { graficas: unknown[] } }).dato.graficas[0]).toEqual({ nombre: 'NVIDIA Test Card', memoria_bytes: 8192 * 1024 * 1024 })
+    expect(await ask({ programa: '/bin/sh' })).toMatchObject({ ok: false, error: { codigo: 'mensaje_no_valido' } })
+  } finally {
+    await app.close()
   }
 })

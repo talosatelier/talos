@@ -2,6 +2,8 @@
 // (encargo → escribe el STEP → prueba de TALOS → recibo), pero con un modelo de verdad que decide solo. Va aparte de
 // `npm run unidad` (usa la gráfica y tarda minutos): `node --test pruebas/motor-real/ollama.test.ts`. Se salta sola si Ollama no
 // contesta en 127.0.0.1:11434 o no tiene el modelo. No descarga nada ni cambia la configuración de Ollama.
+// `TALOS_ENGINE_OLLAMA_URL` points to another Ollama on this machine (only 127.0.0.1, localhost or ::1) and
+// `TALOS_ENGINE_OLLAMA_CONTEXT` sets the context given to the engine: it has to be the one that Ollama serves the model with.
 // `TALOS_ENGINE_OLLAMA_MODEL` cambia el modelo; `TALOS_ENGINE_OLLAMA_REPORT`, fichero donde se deja lo que pasó (JSON).
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -15,7 +17,10 @@ import { BWRAP, sinBwrap } from '../bwrap.ts'
 const AQUI = dirname(fileURLToPath(import.meta.url))
 const MOTOR = join(AQUI, '..', '..', 'electron', 'motor', 'motor.ts')
 const MCP_PEGA = join(AQUI, '..', 'motor-talos-mcp-pega.mjs')
-const OLLAMA = 'http://127.0.0.1:11434'
+const OLLAMA = (process.env.TALOS_ENGINE_OLLAMA_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '')
+if (!['127.0.0.1', 'localhost', '[::1]'].includes(new URL(OLLAMA).hostname)) throw new Error('TALOS_ENGINE_OLLAMA_URL: only this machine (127.0.0.1, localhost or ::1)')
+const CONTEXT = Number(process.env.TALOS_ENGINE_OLLAMA_CONTEXT || 40_960)
+if (!Number.isSafeInteger(CONTEXT) || CONTEXT < 1024) throw new Error('TALOS_ENGINE_OLLAMA_CONTEXT: a whole number of tokens, 1024 or more')
 const MODELO = process.env.TALOS_ENGINE_OLLAMA_MODEL ?? 'hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M'
 const INFORME = process.env.TALOS_ENGINE_OLLAMA_REPORT ?? ''
 const STEP = 'ISO-10303-21;\nHEADER;\nFILE_NAME(\'base.step\');\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n'
@@ -26,7 +31,7 @@ async function hayModelo(): Promise<string | false> {
     const d = (await r.json()) as { models?: { name?: string }[] }
     return d.models?.some((m) => m.name === MODELO) ? false : `Ollama no tiene ${MODELO}`
   } catch {
-    return 'Ollama no contesta en 127.0.0.1:11434'
+    return `Ollama no contesta en ${OLLAMA}`
   }
 }
 const salto = sinBwrap || (await hayModelo())
@@ -61,7 +66,7 @@ async function recorrido(protocolo: 'openai' | 'anthropic', t: { after: (f: () =
   const url = protocolo === 'openai' ? `${OLLAMA}/v1` : OLLAMA
   mandar({
     tipo: 'empezar', sesion: 'ollama', retomar: false, proyecto, estado, datos: join(raiz, 'datos'),
-    proveedor: { protocolo, url, modelo: MODELO, contexto: 40_960, imagenes: false, precio_usd_mtok: { entrada: 0, salida: 0, cache_leida: 0 }, cabecera: null },
+    proveedor: { protocolo, url, modelo: MODELO, contexto: CONTEXT, imagenes: false, precio_usd_mtok: { entrada: 0, salida: 0, cache_leida: 0 }, cabecera: null, own: true },
     clave: null, instrucciones: 'Eres un agente de TALOS que diseña piezas. Usa las herramientas; no expliques de más.',
     herramientas_talos: { orden: process.execPath, args: [MCP_PEGA], env: { TALOS_STATE: estado } },
     topes: { vueltas: 8, gasto_usd: 1 }, permisos: 'normal', encierro: { programa: BWRAP },

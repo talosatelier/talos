@@ -181,7 +181,7 @@ export function leerLocales(dato: unknown): ModelosLocales | null {
     const m = objeto(x)
     if (!m || !txt(m.id)) return []
     return [{
-      id: m.id, en_equipo: m.en_equipo !== false, contexto: numONull(m.contexto), contexto_cargado: numONull(m.contexto_cargado), tamano_bytes: numONull(m.tamano_bytes),
+      id: m.id, en_equipo: m.en_equipo !== false, contexto: numONull(m.contexto), contexto_cargado: numONull(m.contexto_cargado), contexto_maximo: numONull(m.contexto_maximo), imagenes: boolONull(m.imagenes), tamano_bytes: numONull(m.tamano_bytes),
       parametros: txt(m.parametros) ? m.parametros : null, cuantizacion: txt(m.cuantizacion) ? m.cuantizacion : null, aviso: txt(m.aviso) ? m.aviso : null,
     }]
   })
@@ -207,6 +207,9 @@ export const esLocal = (id: string): id is Local => (LOCALES as readonly string[
 // Las mismas formas que mira el lanzador (validar.ts y proveedores.ts; lo mira una prueba): lo que no las cumple no se manda.
 export const RE_CLAVE = /^[\x21-\x7e]{8,400}$/
 export const RE_ID_MODELO = /^[A-Za-z0-9~][A-Za-z0-9._:/@~+-]{0,127}$/
+const RE_ID_MODELO_COMPATIBLE = /^(?!.*\p{Default_Ignorable_Code_Point})[\p{L}\p{N}~/.\\([](?:[\p{L}\p{M}\p{N}._:/@~+()[\]\\ -]{0,198}[\p{L}\p{M}\p{N}._:/@~+()[\]\\-])?$/u
+/** In `compatible`, the name can be a path (llama.cpp, vLLM). */
+export const modelIdPattern = (id: string): RegExp => (id === 'compatible' ? RE_ID_MODELO_COMPATIBLE : RE_ID_MODELO)
 export const RE_ESPACIO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f]/
@@ -218,6 +221,16 @@ export type CampoFormulario = keyof Formulario
 
 export function formularioDe(p: ProveedorDeLista): Formulario {
   return { nombre: nombreDeProveedor(p).slice(0, MAX_NOMBRE), acceso: p.accesos[0]?.id ?? '', espacio: '', url: DIRECCION_DE_SERIE[p.id] ?? '', protocolo: 'openai', clave: '', modelo: p.modelos[0]?.id ?? '' }
+}
+
+/**
+ * The model the form is left with once the program of this computer says which ones it has: the chosen one, or the first that is here.
+ * `asked`: the one the form was opened for («Add with Ollama»); if it is not there, it is said, and no other is chosen in its place.
+ */
+export function localChoice(chosen: string, asked: string | undefined, models: readonly { id: string; en_equipo: boolean }[]): { model: string; missing: boolean } {
+  if (models.some((m) => m.id === chosen)) return { model: chosen, missing: false }
+  if (asked !== undefined && chosen === asked) return { model: asked, missing: true }
+  return { model: (models.find((m) => m.en_equipo) ?? models[0])?.id ?? '', missing: false }
 }
 
 export const pide = (p: ProveedorDeLista, c: CampoProveedor): boolean => p.campos.includes(c)
@@ -257,7 +270,7 @@ export function paraMandar(p: ProveedorDeLista, f: Formulario, guardar: boolean)
   }
   if (pide(p, 'protocolo')) opciones.protocolo = f.protocolo
   const modelo = f.modelo.trim()
-  if (guardar && !RE_ID_MODELO.test(modelo)) mal.modelo = modelo === '' ? t('cuentas.mal.modelo') : t('cuentas.mal.modeloNombre')
+  if (guardar && !modelIdPattern(p.id).test(modelo)) mal.modelo = modelo === '' ? t('cuentas.mal.modelo') : t(p.id === 'compatible' ? 'cuentas.mal.modelPath' : 'cuentas.mal.modeloNombre')
   if (Object.keys(mal).length > 0) return { ok: false, mal }
   return { ok: true, nombre, modelo, ...(clave !== '' && llevaClave(p) ? { clave } : {}), ...(Object.keys(opciones).length > 0 ? { opciones } : {}) }
 }
@@ -293,7 +306,7 @@ export function lineaDeModelo(m: ProveedorDeLista['modelos'][number]): string {
 /** Los modelos para elegir: los de la lista del proveedor; si no trae ninguno, los que dio «Comprobar». */
 export function modelosParaElegir(p: ProveedorDeLista, comprobados: readonly string[] | null): { id: string; texto: string }[] {
   if (p.modelos.length > 0) return p.modelos.map((m) => ({ id: m.id, texto: lineaDeModelo(m) }))
-  return (comprobados ?? []).filter((id) => RE_ID_MODELO.test(id)).map((id) => ({ id, texto: id }))
+  return (comprobados ?? []).filter((id) => modelIdPattern(p.id).test(id)).map((id) => ({ id, texto: id }))
 }
 
 export function lineaDeSaldo(s: SaldoCuenta): string {
@@ -321,7 +334,7 @@ export const tamanoModelo = (bytes: number): string => t('cuentas.equipo.gb', { 
 /** Lo de un modelo del equipo para su fila: tamaño, contexto y dónde corre. */
 export function filaDeLocal(m: ModeloLocal): { tamano: string; contexto: string } {
   const tamano = m.en_equipo ? [m.tamano_bytes !== null ? tamanoModelo(m.tamano_bytes) : null, m.parametros, m.cuantizacion].filter(Boolean).join(' · ') || '—' : '—'
-  const contexto = !m.en_equipo ? '—' : m.contexto_cargado !== null ? t('cuentas.equipo.cargado', { n: miles(m.contexto_cargado) }) : m.contexto !== null ? miles(m.contexto) : t('cuentas.equipo.alCargar')
+  const contexto = !m.en_equipo ? '—' : m.contexto_cargado !== null ? t('cuentas.equipo.cargado', { n: miles(m.contexto_cargado) }) : m.contexto !== null ? miles(m.contexto) : m.contexto_maximo !== null ? t('cuentas.equipo.maximo', { n: miles(m.contexto_maximo) }) : t('cuentas.equipo.alCargar')
   return { tamano, contexto }
 }
 

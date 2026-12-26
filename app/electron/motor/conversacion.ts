@@ -3,7 +3,7 @@
 // y se leen al mandar (en la sesión no van los bytes); antes de leerlas se vuelve a mirar que sigan dentro del proyecto.
 
 import { closeSync, fstatSync, openSync, readSync, realpathSync, constants } from 'node:fs'
-import { estimarTokens, TOKENS_POR_IMAGEN } from './gasto.ts'
+import { countFigures, estimarTokens, TOKENS_POR_IMAGEN } from './gasto.ts'
 import { rutaAbierta } from './permisos.ts'
 import type { Protocolo } from './protocolo.ts'
 
@@ -32,9 +32,10 @@ export type Mensaje =
   /**
    * `crudo`: los bloques tal como los dio la API de Anthropic (el razonamiento firmado hay que devolverlo entero). `origen`: de
    * qué llamada salió (`origenAnthropic`: dirección, modelo, instrucciones y herramientas); el razonamiento solo vuelve a una
-   * llamada con el mismo origen (D-280). Las sesiones de antes no lo llevan: su razonamiento no vuelve.
+   * llamada con el mismo origen (D-280). Las sesiones de antes no lo llevan: su razonamiento no vuelve. `looseThinking`: the
+   * `thinking` block of `crudo` was made by TALOS from the text of a server that mixes them, with no signature.
    */
-  | { rol: 'modelo'; texto: string; llamadas: Llamada[]; protocolo: Protocolo; crudo?: unknown[]; origen?: string }
+  | { rol: 'modelo'; texto: string; llamadas: Llamada[]; protocolo: Protocolo; crudo?: unknown[]; origen?: string; looseThinking?: true }
   /** Los resultados de las llamadas del mensaje anterior, y detrás lo que haya que añadir (notas de la persona, imágenes). */
   | { rol: 'herramientas'; resultados: ResultadoHerramienta[]; partes: Parte[] }
 
@@ -139,14 +140,16 @@ const esPensamiento = (b: unknown): boolean => {
 export interface Pensar {
   origen?: string
   pensarDesde?: number
+  /** The thinking blocks TALOS made (`Mensaje.looseThinking`) do not go back. */
+  withoutLoose?: boolean
 }
 
 const vuelvePensamiento = (m: Extract<Mensaje, { rol: 'modelo' }>, i: number, o: Pensar): boolean =>
-  o.origen !== undefined && m.origen === o.origen && i >= (o.pensarDesde ?? 0)
+  o.origen !== undefined && m.origen === o.origen && i >= (o.pensarDesde ?? 0) && !(o.withoutLoose && m.looseThinking)
 
-/** ¿Lleva la llamada algún bloque de razonamiento del historial? (Si no, repetirla sin ellos no cambia nada.) */
-export function mandaPensamiento(historial: Mensaje[], origen: string, pensarDesde: number): boolean {
-  return historial.some((m, i) => m.rol === 'modelo' && m.protocolo === 'anthropic' && Array.isArray(m.crudo) && m.crudo.some(esPensamiento) && vuelvePensamiento(m, i, { origen, pensarDesde }))
+/** ¿Lleva la llamada algún bloque de razonamiento del historial? (Si no, repetirla sin ellos no cambia nada.) `loose`: only those TALOS made. */
+export function mandaPensamiento(historial: Mensaje[], o: Pensar, loose = false): boolean {
+  return historial.some((m, i) => m.rol === 'modelo' && m.protocolo === 'anthropic' && Array.isArray(m.crudo) && m.crudo.some(esPensamiento) && (m.looseThinking === true || !loose) && vuelvePensamiento(m, i, o))
 }
 
 function modeloAnthropic(m: Extract<Mensaje, { rol: 'modelo' }>, i: number, o: Pensar): BloqueA[] {
@@ -237,13 +240,18 @@ export function aOpenAI(sistema: string, historial: Mensaje[], p: Paso): Mensaje
 
 // --------------------------------------------------------------------------------------------------------------- Estimación
 
-/** Tokens que añaden unos mensajes, por lo alto (texto por bytes; cada imagen, un tanto fijo). Para los topes, no para cobrar. */
-export function estimarMensajes(ms: Mensaje[]): number {
+/** Tokens que añaden unos mensajes, por lo alto (texto por bytes; cada imagen, un tanto fijo). Para los topes, no para cobrar. `own`: on a server of the person's own, each figure is a token. */
+export function estimarMensajes(ms: Mensaje[], own = false): number {
   let bytes = 0
+  let figures = 0
   let imagenes = 0
+  const add = (text: string) => {
+    bytes += Buffer.byteLength(text)
+    if (own) figures += countFigures(text)
+  }
   const partes = (ps: Parte[]) => {
     for (const x of ps) {
-      if ('texto' in x) bytes += Buffer.byteLength(x.texto)
+      if ('texto' in x) add(x.texto)
       else imagenes++
     }
   }
@@ -251,15 +259,19 @@ export function estimarMensajes(ms: Mensaje[]): number {
     bytes += 16
     if (m.rol === 'persona') partes(m.partes)
     else if (m.rol === 'modelo') {
-      bytes += Buffer.byteLength(m.texto)
-      for (const l of m.llamadas) bytes += Buffer.byteLength(JSON.stringify(l.entrada ?? {})) + l.nombre.length + l.id.length + 32
+      add(m.texto)
+      for (const l of m.llamadas) {
+        add(JSON.stringify(l.entrada ?? {}))
+        bytes += l.nombre.length + l.id.length + 32
+      }
     } else {
       for (const x of m.resultados) {
-        bytes += Buffer.byteLength(x.texto) + x.id.length + 32
+        add(x.texto)
+        bytes += x.id.length + 32
         imagenes += x.imagenes.length
       }
       partes(m.partes)
     }
   }
-  return estimarTokens(bytes) + imagenes * TOKENS_POR_IMAGEN
+  return estimarTokens(bytes, figures) + imagenes * TOKENS_POR_IMAGEN
 }
