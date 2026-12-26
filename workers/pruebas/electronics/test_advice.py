@@ -1132,6 +1132,17 @@ def a_stop_in_the_minus_of_what_talks():
         yield kit.net("s", "control", "c:K.1", "d:K.2")
 
 
+@case("needed_pin_free", "Join d:J.2 to the ground, with a wire as thick as that of its plus")
+def a_driver_whose_minus_comes_back_by_its_signals():
+    drv = part("drv", "foc_driver", [*[dict(p) for p in POWER], pin("K.1", "ground", "passive", 0), pin("K.2", "control", "in", 3.3, 5.5)], volts=(10, 51), amps=10)
+    drv["connectors"][0]["family"] = "XT30"
+    drv["pins"][1]["needed"] = False
+    kit = Kit(b=battery(volts=(24, 24)), d=drv, c=board("c", pin("K.1", "control", "out", 3.3), volts=(5, 30))).net("v", "power", "b:X.1", "d:J.1", "c:J.1").net("g", "ground", "b:X.2", "c:J.2", "d:K.1").net("s", "control", "c:K.1", "d:K.2")
+    yield kit
+    on(kit, "g", "d:J.2")
+    yield kit
+
+
 def turned_on_by_a_stop(**settings):
     power = board("power", pin("K.1", "control", "in", 3.3, 5), pin("K.2", "control", "out", 3.3), own_switches=[{"id": "SW1", "pins": ["K.1", "K.2"]}])
     return Kit(b=battery(), p=power, s=two_ways("stop", "estop", "control", 125, 0.55)).set("p", **settings).fed("p").net("k", "control", "p:K.2", "s:A.1").net("z", "control", "s:B.1", "p:K.1")

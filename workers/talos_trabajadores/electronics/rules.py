@@ -41,6 +41,7 @@ ONE_OF_TWO = {"canh": "canl", "canl": "canh", "sda": "scl", "scl": "sda", "dp": 
 CALLED = {"canh": "CAN_H", "canl": "CAN_L", "dp": "D+", "dm": "D-"}  # the others, in capitals
 ANSWER = ("foc_driver", "servo_bus", "imu", "encoder", "motor", "regulator", "distribution")   # on a CAN bus, those that have an identifier of their own
 MOTORS = ("motor",)
+LOOSE = ("pads", "leads")                                           # and every `header-…`: each of their pins has a wire of its own, and any ground of the board will do
 BUS_NAMES = {"can": "CAN", "i2c": "I2C", "usb": "USB", "spi": "SPI", "uart": "UART", "servo": "SERVO", "rs485": "RS485"}
 COMPUTERS = ("mcu_board", "sbc")                                    # on an SPI bus, those that choose and are not chosen
 OTHER_BUS = ("power", "ground", "spi", "uart")                      # lines where a pin that could be of I2C is not
@@ -2027,6 +2028,67 @@ def _loose_contacts(c: Circuit):
                             ("component", x), *(("pin", p) for p in loose))
 
 
+def _loose(family: str) -> bool:
+    return family in LOOSE or family.startswith("header")
+
+
+def _its_own_ground(c: Circuit):
+    """What takes its plus by a plug and has the ground of that plug joined to nothing that gets to what feeds it: what it takes comes back by the wires of the signals. That it has
+    another ground does not put it right. Of a board with loose pins, any of its loose grounds is as good as the one beside its plus."""
+    plug = {x: {k["id"]: k["family"] for k in part["connectors"]} for x, part in c.part.items()}
+    grounds, plus, at = defaultdict(lambda: defaultdict(list)), defaultdict(set), lambda p: p.partition(":")[2].rpartition(".")[0]
+    for p, x in c.pin.items():
+        if x["function"] == "ground" and c.kind(p) not in HANDS_ON:
+            grounds[owner(p)][at(p)].append(p)
+        elif x["function"] == "power" and p in c.on:
+            plus[owner(p)].add(at(p))
+    back = Joined()                                                 # what is one ground without going by the plugs of the signals, that is, by those with no plus on them
+    for n in c.nets.values():
+        if n["function"] == "ground" or any(c.pin[p]["function"] == "ground" for p in n["pins"]):
+            back.join([p if c.kind(p) not in HANDS_ON else c.rail[p] for p in n["pins"]])
+    thick = {x: [p for k, pins in plugs.items() for p in pins if _loose(plug[x][k]) or k in plus[x] or c.type[p] == "power_in"] for x, plugs in grounds.items()}
+    for x, pins in thick.items():
+        of = defaultdict(list)
+        for p in pins:
+            of[c.one_ground(p)].append(p)
+        for one in of.values():
+            back.join(one)
+    any_way = Joined()                                              # and what is one by whatever way
+    for n in c.nets.values():
+        if n["function"] == "ground":
+            any_way.join([c.one_ground(p) for p in n["pins"]])
+    below, free = defaultdict(list), set(_free(c))                  # of these it is said there
+    for p in c.supplies:
+        below[c.node.of(p)].append(p)
+    out = {p for n in c.whole.values() if len({owner(p) for p in n["pins"]}) > 1 for p in n["pins"]}     # what is joined to another part
+    lone = []
+    for x, part in c.part.items():
+        ways = defaultdict(list)                                    # its line inside → the pins by which it takes, and does not hand on
+        for p in c.pin_of[x] if x in grounds and part["kind"] not in HANDS_ON else ():
+            if c.pin[p]["function"] == "power" and p in c.on and c.type[p] == "power_in" and p not in c.supplies:
+                ways[c.rail[p]].append(p)
+        for pins in ways.values():
+            minus = list(dict.fromkeys(m for p in pins for n in c.on[p] for q in c.sources(n) if owner(q) != x and (m := c.supplies.get(q))))
+            for m in minus:                                         # of what stands on another supply, the minus of that one too
+                minus += [k for k in dict.fromkeys(c.supplies[q] for q in below.get(c.node.of(m), ())) if k and k not in minus]
+            feeds = [q for m in minus for q in c.with_rail[m] if q in thick.get(owner(q), ()) and any(c.nets[n]["function"] == "ground" for n in c.on.get(q, ()))]
+            its = list(dict.fromkeys(q for p in pins for q in (grounds[x][at(p)] if at(p) in grounds[x] and not _loose(plug[x][at(p)]) else thick[x])))
+            if feeds and its and not {back.of(q) for q in its if q in out} & set(map(back.of, feeds)) \
+                    and not free & set(its) and {any_way.of(c.one_ground(q)) for ones in grounds[x].values() for q in ones} & {any_way.of(c.one_ground(q)) for q in feeds}:
+                lone.append((x, pins[0], its))
+    for x, p, its in lone:
+        by = [q for pins in grounds[x].values() for q in pins if q in c.on and q not in its]
+        wires = {w["id"]: w for q in by for n in c.on[q] for w in c.wires_of([n]) if q in (w["from"], w["to"])}
+        thin = max((w for w in wires.values() if w["awg"] is not None), key=lambda w: w["awg"], default=None)
+        (en, es), one = both([c.name(x)]), next((q for q in its if q not in c.on), its[0])
+        how, how_es = (f", by «{thin['id']}», of {gauge_en(thin['awg'], thin['awg'])}", f", por «{thin['id']}», de {gauge_es(thin['awg'], thin['awg'])}") if thin else ("", "")
+        gets, gets_es = (f"does not get to the ground: all that it takes comes back by {few(by, 3)}{how}, which {'is' if len(by) == 1 else 'are'} not made for it",
+                         f"no llega a la masa: todo lo que consume vuelve por {few(by, 3)}{how_es}, que no {'es' if len(by) == 1 else 'son'} para eso") if by else ("gets to the ground by other parts alone, and by the wires of their signals", "solo llega a la masa por otras piezas, y por los hilos de sus señales")
+        yield found(f"{en} takes its plus by {p}, and the minus that goes with it, {one} ({c.pin[one]['name']}), {gets}. Join {one} to the ground, with a wire as thick as that of its plus.",
+                    f"{es} toma su positivo por {p}, y el negativo que va con él, {one} ({c.pin[one]['name']}), {gets_es}. Une {one} a la masa, con un hilo tan grueso como el de su positivo.",
+                    ("component", x), ("pin", one), ("pin", p), *(("pin", q) for q in by), *(("wire", w) for w in wires))
+
+
 def _half_a_bus(c: Circuit):
     """Two parts that are joined by one line of a bus that has two, or by the data of an SPI without its clock."""
     joined = joined_to_something(c)
@@ -2062,6 +2124,7 @@ def _free(c: Circuit) -> list:
 @rule("error")
 def needed_pin_free(c: Circuit):
     yield from _loose_contacts(c)
+    yield from _its_own_ground(c)
     yield from _half_a_bus(c)
     yield from _goes_nowhere(c)
 

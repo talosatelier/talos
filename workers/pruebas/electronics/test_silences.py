@@ -1391,10 +1391,10 @@ class Joined(Quiet):
 
 
 class NothingFeedsIt(Quiet):
-    def servo(self, *more):
+    def servo(self, *more, minus=None):
         """An OpenRB-150 with a servo on one of its ports, whose supply pins give or take, and what it is fed by."""
         kit = Kit(o="openrb-150", s="xl330-m288-t", b=battery(volts=(5, 5))).set("o", max_a=0.3).set("s", servo_id=1)
-        kit.net("vs", "power", "o:J8.2", "s:TTL-A.2").net("gs", "ground", "o:J8.1", "s:TTL-A.1", *(["b:X.2"] if more else [])).net("ds", "servo", "o:J8.3", "s:TTL-A.3")
+        kit.net("vs", "power", "o:J8.2", "s:TTL-A.2").net("gs", "ground", "o:J8.1", "s:TTL-A.1", *(["b:X.2"] if more else []), *([minus] if minus else [])).net("ds", "servo", "o:J8.3", "s:TTL-A.3")
         for i, way in enumerate(more):
             kit.net(f"v{i}", "power", "b:X.1", way)
         return kit.wired(18)
@@ -1403,9 +1403,9 @@ class NothingFeedsIt(Quiet):
         kit = self.servo()
         self.assertEqual(kit.codes("error"), {"no_supply"})
         self.assertLessEqual({"o", "s", "vs"}, kit.lit("no_supply"))
-        for way in ("o:J4.2", "o:J5.2", "o:J1.1", "o:J7.13", "o:J9.2"):     # by any of its ways in, and by another of its ports
+        for way, minus in (("o:J4.2", "o:J4.1"), ("o:J5.2", "o:J5.1"), ("o:J1.1", "o:J1.4"), ("o:J7.13", "o:J7.11"), ("o:J9.2", "o:J9.1")):    # by any of its ways in, and by another of its ports
             with self.subTest(way):
-                self.quiet(self.servo(way))
+                self.quiet(self.servo(way, minus=minus))
 
     def test_nor_a_chain_nor_a_board_that_goes_on_by_a_diode(self):
         kit = Kit(o="openrb-150", s="xl330-m288-t", s2="xl330-m288-t").set("s", servo_id=1).set("s2", servo_id=2)
@@ -1548,6 +1548,66 @@ class GoneRound(Quiet):
         two = part("e2", "estop", [pin(f"{s}{k}.1", "power", "passive", None, 60, 40) for k in (1, 2) for s in "AB"], ("power", "A1.1", "B1.1"), ("power", "A2.1", "B2.1"), volts=(None, 60), amps=40)
         kit = Kit(b=battery(), e=two, l=board(amps=20)).net("v", "power", "b:X.1", "e:A1.1", "e:A2.1").net("w", "power", "e:B1.1", "e:B2.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2").wired(10)
         self.assertNotIn("own_switch_in_parallel", kit.codes())
+
+
+class ItsOwnGround(Quiet):
+    """What takes its plus by a plug takes its minus by it too. With that one loose, all that it takes comes back by the wires of the signals."""
+    def one(self, plus, family, minus, signals="JST-PH", loose=False):
+        """A driver with its supply on a plug of this family and its signals on another one, each with its ground, and a small computer it talks to."""
+        d = part("d", "foc_driver", [pin("J.1", "power", "power_in", needed=True), pin("J.2", "ground", "power_in", 0, needed=True), pin("S.1", "can", "bidir", None, 5, role="canh"),
+                                     pin("S.2", "can", "bidir", None, 5, role="canl"), pin("S.3", "ground", "passive", 0)], ("ground", "J.2", "S.3"), volts=(10, 51), amps=5)
+        for k in d["connectors"]:
+            k["family"] = {"J": family, "S": signals}[k["id"]]
+        c = board("c", pin("S.1", "can", "bidir", None, 5, role="canh"), pin("S.2", "can", "bidir", None, 5, role="canl"), pin("S.3", "ground", "passive", 0), volts=(10, 51), amps=0.1)
+        kit = Kit(b=battery(), d=d, c=c).net("v", "power", "b:X.1", "c:J.1", *(["d:J.1"] if plus else [])).net("h", "can", "d:S.1", "c:S.1").net("l", "can", "d:S.2", "c:S.2")
+        return kit.net("g", "ground", "b:X.2", "c:J.2", *(["d:J.2"] if minus else []), *(["d:S.3"] if loose else [])).net("s", "ground", *([] if loose else ["d:S.3"]), "c:S.3")
+
+    def test_the_minus_of_a_plug_whose_plus_is_joined(self):
+        for family in ("XT30", "screw", "JST-PH", "usb-c"):
+            with self.subTest(family):
+                self.assertFalse(self.one(True, family, True).of("needed_pin_free"))
+                kit = self.one(True, family, False)
+                self.assertLessEqual({"d", "d:J.1", "d:J.2", "d:S.3"}, kit.lit("needed_pin_free", "error"))
+                said = kit.said("needed_pin_free", "error")
+                self.assertIn("comes back by d:S.3", said)
+                self.assertIn("Join d:J.2 to the ground", said)
+
+    def test_on_the_same_line_as_the_others_it_is_told_as_well(self):
+        """All the grounds are one line in most designs, and who draws it leaves the pin out of it."""
+        self.assertIn("d:J.2", self.one(True, "XT30", False, loose=True).lit("needed_pin_free", "error"))
+
+    def test_the_wire_it_comes_back_by_is_named(self):
+        self.assertIn("«w5», of 26 AWG", self.one(True, "XT30", False, loose=True).wired(26).said("needed_pin_free", "error"))
+
+    def test_the_loose_pins_of_a_board_are_as_good_one_as_another(self):
+        """A small computer that takes its supply by a pin of one side and its ground by one of the other."""
+        nano = part("n", "mcu_board", [pin("A.1", "gpio", "bidir", 5, 5.5), pin("A.2", "ground", "passive", 0), pin("B.1", "power", "power_in"), pin("B.2", "ground", "passive", 0), pin("U.1", "power", "power_in", 5, 5.5),
+                                       pin("U.2", "ground", "passive", 0)], volts=(7, 12), amps=0.1)
+        for k in nano["connectors"]:
+            k["family"] = {"A": "header-2.54", "B": "header-2.54", "U": "micro-usb"}[k["id"]]
+        for ground, right_ in (("A.2", True), ("B.2", True), ("U.2", False)):
+            with self.subTest(ground):
+                kit = Kit(b=battery(volts=(9, 9)), n=nano).net("v", "power", "b:X.1", "n:B.1").net("g", "ground", "b:X.2", f"n:{ground}")
+                self.assertEqual(kit.codes("error"), set() if right_ else {"needed_pin_free"})
+
+    def test_a_part_that_only_hands_its_supply_on(self):
+        """A board of servos: by its terminals it takes the plus of all of them, and its ground is joined by the pin of the signals alone."""
+        hub = part("h", "distribution", [pin("T.1", "power", "passive", None, 12, 10), pin("T.2", "ground", "passive", 0), pin("S.1", "ground", "passive", 0), pin("O.1", "power", "passive", None, 12, 5), pin("O.2", "ground", "passive", 0)],
+                   ("power", "T.1", "O.1"), ("ground", "T.2", "S.1", "O.2"), volts=(None, 12), amps=10)
+        for k in hub["connectors"]:
+            k["family"] = {"T": "screw", "S": "header-2.54", "O": "header-2.54"}[k["id"]]
+        for more in ((), ("h:T.2",)):
+            kit = Kit(b=battery(volts=(6, 6)), h=hub, l=board(volts=(5, 7), amps=3)).net("v", "power", "b:X.1", "h:T.1").net("o", "power", "h:O.1", "l:J.1").net("g", "ground", "b:X.2", "h:S.1", "h:O.2", "l:J.2", *more)
+            self.assertEqual(kit.codes("error"), set() if more else {"needed_pin_free"})
+
+    def test_a_lead_with_its_minus_cut(self):
+        """The driver has its minus joined to a lead, and the lead to nothing: it is the same."""
+        for more in ((), ("x:A.2",)):
+            x = part("x", "connector", [pin(p, "power" if p[-1] == "1" else "ground", "passive", None if p[-1] == "1" else 0, 60, 30) for p in ("A.1", "A.2", "B.1", "B.2")], ("power", "A.1", "B.1"), ("ground", "A.2", "B.2"), volts=(None, 60), amps=30)
+            kit = self.one(False, "XT30", False, loose=True).put("x", x).net("w", "power", "x:B.1", "d:J.1").net("m", "ground", "x:B.2", "d:J.2")
+            for n in kit.design["nets"]:
+                n["pins"] += {"v": ["x:A.1"], "g": [*more]}.get(n["id"], [])
+            self.assertEqual("needed_pin_free" in kit.codes("error"), not more)
 
 
 class LeftLoose(Quiet):

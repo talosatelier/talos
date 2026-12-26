@@ -98,6 +98,8 @@ class Servos(unittest.TestCase):
         b.nets["bat"]["pins"].append("other:J1.4")
         b.nets["gnd"]["pins"].append("other:J1.2")
         b.net("end", "power", "other:J1.1", "s2:TTL-B.2")
+        self.assertEqual(self.errors(b), {"supplies_in_parallel", "needed_pin_free"})      # and by that plug there is no minus
+        b.nets["gnd"]["pins"].append("s2:TTL-B.1")
         self.assertEqual(self.errors(b), {"supplies_in_parallel"})
 
     def test_what_hangs_from_two_fuses_at_once_is_counted_once(self):
