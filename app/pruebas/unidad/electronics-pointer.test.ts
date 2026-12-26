@@ -874,3 +874,45 @@ test('where two things are drawn in one place, each of another way, neither is s
     })
   }
 })
+
+test('the ring of a pin of another component does not take the place of the contact that is before it, with its plug or without it', async () => {
+  const k: Connector = { ...GAP, id: 'J', family: 'header-2.54', ways: 6, at: [0, 0, 8.5] }
+  for (const used of [[], [1, 2, 3, 4, 5, 6]]) {
+    const o = wired(boardWith(k), k, used)
+    // The same board again, under the first one and a little to a side; or beside it, and lower.
+    for (const place of [[-0.5, -0.6, -20], [-0.4, -14.2, -6]] as Vec3[]) {
+      o.design.components[2] = { ...o.design.components[0]!, id: 'low', position_mm: place }
+      await show(o, (v) => {
+        const front = used.length ? inside(v).drawn.size + used.length + 1 : 1
+        let [over, near, clear] = [0, 0, 0]
+        for (let way = 1; way <= 6; way++) {
+          const ring = `low:J.${way}`
+          v.select({ kind: 'pin', id: ring }, { components: new Set(['low']), pins: new Set([ring]), nets: new Set(), wires: new Set() })
+          for (let of = 1; of <= 6; of++) {
+            const target = contact(k, of).setZ(used.length ? 8 : 8.4)
+            const away = contact(k, of).sub(contact(k, way).add(new THREE.Vector3(...place))).normalize()
+            for (const [a, b] of [[0.01, 0], [0, 0.03], [-0.04, -0.02], [0.1, 0.05]] as const) {
+              lookFrom(v, target, [away.x + a, away.y + b, away.z], 70)
+              const seen = sight(v)(600, 400)
+              const [p, q] = [v.whereIs(`a:J.${of}`)!, v.whereIs(ring)!]
+              const off = Math.hypot(q.x - 600, q.y - 400)
+              if (off > 12) continue
+              only(seen?.number ?? 0)
+              const said = v.at(600, 400)
+              if (seen?.number === front && seen.at.distanceTo(contact(k, of)) < 6 && nearestTo(k, seen.at) === of && Math.hypot(p.x - 600, p.y - 400) < 40) {
+                assert.deepEqual(said, { kind: 'pin', id: `a:J.${of}` }, `${used.length} at ${place}: on ${of}, ${off.toFixed(1)} px from the ring of ${ring}`)
+                if (off < 8) over++
+                else clear++
+              }
+              // The ring is seen through its own board, and through the one that is before it: where there is no contact, it is what is meant.
+              only(1)
+              const bare = sight(v)(q.x, q.y)
+              if (bare?.number === 1 && Math.abs(bare.at.z) < 1e-3 && Math.abs(bare.at.y) > 2.6) { near++; assert.deepEqual(v.at(q.x, q.y), { kind: 'pin', id: ring }) }
+            }
+          }
+        }
+        assert.ok(over >= 6, `${used.length} at ${place}: ${over} on a ring, ${clear} beside, ${near} on the board`)
+      })
+    }
+  }
+})

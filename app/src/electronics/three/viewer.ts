@@ -858,17 +858,19 @@ export class WiringViewer {
   }
 
   /**
-   * What whoever points there means, if the thing with that number is what is under the pointer. A ring is seen over everything, and is what
-   * it is on; a plug, or the mouth of a connector, is the way that is touched. `on`: it is just under it, and not only near.
+   * What whoever points there means, if the thing with that number is what is under the pointer. A plug, or the mouth of a connector, is the way
+   * that is touched. A ring is seen over everything, and is what it is on, unless a contact of another component is before it: first, what is
+   * touched. `on`: it is just under it, and not only near.
    */
   private meant(x: number, y: number, id: number, on = true): Pointed | null {
     const ring = this.ringAt(x, y)
-    if (ring !== null) return { kind: 'pin', id: ring }
     const plug = this.cables?.plugs[id - 1 - this.drawn.size - this.cables.wires.length]
     const what = this.numbered(id)
     const d = what?.kind === 'component' ? this.drawn.get(what.id) : undefined
+    if (ring !== null && (!d || splitPin(ring)[0] === d.c.id)) return { kind: 'pin', id: ring }
     const touched = d && (on ? this.touchedOf(d, x, y, plug) : plug ? { connector: plug.connector, way: null } : null)
     if (touched && touched.way !== null) return { kind: 'pin', id: `${d.c.id}:${touched.connector}.${touched.way}` }
+    if (ring !== null) return { kind: 'pin', id: ring }
     const meant = this.small(x, y, what)
     return touched && meant?.kind === 'component' && meant.id === d.c.id ? { ...meant, connector: touched.connector } : meant
   }
