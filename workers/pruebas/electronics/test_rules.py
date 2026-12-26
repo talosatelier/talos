@@ -393,11 +393,11 @@ class EachRule(unittest.TestCase):
     def test_too_much_current_of_several_wires_is_said_once(self):
         thin = {f"power_{x}_{s}_1" for x in ("yaw", "pitch", "ankle") for s in "lr"}
         for w in thin:
-            self.b.wire(w)["awg"] = 28
+            self.b.wire(w)["awg"] = 30
         found, = [f for f in self.b.of("too_much_current") if f["level"] == "error"]
         self.assertEqual({a["id"] for a in found["at"]}, thin)
         self.assertIn("6 hilos pueden llevar más de lo que aguantan al aire", found["text"]["es"])
-        for alike in ("«power_pitch_l_1» y 3 más pueden llevar 4,4 A cada uno", "«power_ankle_l_1» y 1 más pueden llevar 2,2 A cada uno"):
+        for alike in ("«power_pitch_l_1» y 3 más pueden llevar 2,2 A cada uno", "«power_ankle_l_1» y 1 más pueden llevar 1,1 A cada uno"):
             self.assertIn(alike, found["text"]["es"])
 
     def test_a_gauge_between_two_of_the_table_is_that_of_the_thinner_one(self):
@@ -419,7 +419,7 @@ class EachRule(unittest.TestCase):
         self.b.nets["bat_motors"]["pins"].append("estop:T11.1")
         self.b.net("motors_on", "power", "estop:T12.1", "power:P7.1")
         found = self.breaks("breaks_too_much", "estop", "bat_motors")
-        self.assertIn("22.2 A", found[0]["text"]["en"])
+        self.assertIn("11.1 A", found[0]["text"]["en"])
         self.assertIn("0,55 A", found[0]["text"]["es"])
 
     def test_breaks_too_much_leaves_alone_what_it_can_cut(self):

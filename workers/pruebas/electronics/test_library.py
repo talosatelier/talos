@@ -335,7 +335,7 @@ class Library(unittest.TestCase):
 
     def test_what_a_fuse_lets_through_when_it_is_hot_is_that_of_its_sheet(self):
         """Littelfuse 287, page 3, «Max. allowed current load (A) at ambient temperature»."""
-        for ident, amps in (("fuse-ato-30a", (30, 29, 27, 23, 21, 18, 15)), ("fuse-ato-5a", (5, 5, 5, 4, 4, 3, 3))):
+        for ident, amps in (("fuse-ato-30a", (30, 29, 27, 23, 21, 18, 15)), ("fuse-ato-15a", (15, 15, 14, 12, 11, 9, 8)), ("fuse-ato-5a", (5, 5, 5, 4, 4, 3, 3))):
             with self.subTest(ident):
                 own = library.parts()[ident]["electrical"]
                 self.assertEqual([(f["temp_c"], f["value"]) for f in own["max_a_at"]], list(zip((-40, 0, 20, 65, 85, 110, 125), amps)))

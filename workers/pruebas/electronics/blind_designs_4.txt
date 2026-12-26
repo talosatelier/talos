@@ -1481,6 +1481,7 @@ RAIL_2 power | sw:T3.1>jack:B.1/14
 ! error supplies_in_parallel r5 r6
 ! error supply_out_of_range pi
 ! error too_much_current r5
+! warning too_much_current r6
 ! error voltage_differs r5 r6
 bat=lipo-3s f10=fuse-ato-10a r6=pololu-4092-6v r5=pololu-4091-d36v50f5 f5=fuse-ato-5a pwm=pca9685-815 pi=raspberry-pi-zero-2-w s0=hitec-hs422 s1=hitec-hs422 s2=hitec-hs422 s3=hitec-hs422
 BAT power 11.1 | bat:L.1>f10:IN.1/16 bat:L.1>f5:IN.1/20
@@ -1501,6 +1502,7 @@ P3 pwm 3.3 | pwm:Q.12>s3:S.3/22
 ! error supplies_in_parallel r5 r6
 ! error supply_out_of_range pi
 ! error too_much_current r5
+! warning too_much_current r6
 all no-volts
 px=plug-xt30
 6V power | r6:J1.1>px:A.1/18
@@ -2765,7 +2767,7 @@ MOT phase | k:M.2 m:M.1
 ! error supplies_in_parallel r sb
 ! error supply_out_of_range ard
 ! error supply_out_of_range s1
-! warning too_much_current sb ard r s1
+! warning too_much_current sb ard s1
 a=tattu-funfly-6s-1300 f=fuse-bf1-30a r=pololu-4091-d36v50f5 sb=nimh-6v s1=hitec-hs422 ard=arduino-nano
 A power | a:XT60.1 f:IN.1
 B power | f:OUT.1 r:J1.4

@@ -21,9 +21,10 @@ SIDE = 80.0                                                         # from the m
 PITCH_X, ROLL_X, YAW_Z = 19.0, -51.5, 74.0                          # hip pitch axis, back of the roll motor, back of the yaw motor
 OUTER = 95.0                                                        # back of the motors of hip pitch, knee and ankle
 BOARD = 6.6                                                         # from the back of a motor to the top face of its driver
-WATTS, PHASE = 40, 9                                                # the limits set on each driver, and the amperes of one of its phases. With the
-#                                                                     battery at its lowest, ten of 40 W ask for 22.2 A: the maker of the 30 A fuse
-#                                                                     lets it carry 27 with 20 °C around it, and 23 with 65
+WATTS, PHASE = 20, 9                                                # the limits set on each driver, and the amperes of one of its phases. With the
+#                                                                     battery at its lowest, ten of 20 W ask for 11.1 A: the maker of the 15 A fuse
+#                                                                     lets it carry 14 with 20 °C around it, and 12 with 65. A bigger one would let
+#                                                                     through more than the 16 that a table gives in the open to the 18 AWG after it
 # mm of a wire of each gauge. From 12 to 20, silicone, of the HELUKABEL SiFF sheet of 17-03-2025. The thin ones, of the sheets of Alpha Wire 6712, 6711 and
 # 2842/7, read on 25-12-2026, since their contacts do not take a thicker insulation: up to 1.5 mm that of a JST PH, and up to 0.8 that of the SH of the
 # sensor. That of 24 has 7 strands of 32 AWG, 0.224 mm²: the terminals of the emergency stop take no less than 0.22.
@@ -90,7 +91,7 @@ def torso(h: Harness):
     up, back, right, front = (0, 0, 1), (-1, 0, 0), (0, -1, 0), (1, 0, 0)
     left, down = (0, 1, 0), (0, 0, -1)
     h.put("battery", "tattu-funfly-6s-1300", "Battery", "Batería", Frame(at(9, 0, 131.5), left, back), "torso")
-    h.put("main_fuse", "fuse-ato-30a", "Main fuse", "Fusible principal", Frame(at(12, 71.5, 184), up, front), "torso")
+    h.put("main_fuse", "fuse-ato-15a", "Main fuse", "Fusible principal", Frame(at(12, 71.5, 184), up, front), "torso")
     h.put("logic_fuse", "fuse-ato-5a", "Fuse of the computer", "Fusible del ordenador", Frame(at(31, 71.5, 184), up, front), "torso")
     h.put("power", "mjpower-ss", "Power distribution", "Reparto de potencia", Frame(at(-47, 0, 190), down, left), "torso", SW1=False)
     h.put("switch", "nkk-s821", "Main switch", "Interruptor general", Frame(at(10, -85.5, 233), back, down), "torso")

@@ -171,7 +171,7 @@ class TheExample(unittest.TestCase):
 
     # (part, what the two lines are) → why nobody says it
     MAY_CHANGE_OVER = {**{(part, "phase", "phase"): "the motor turns the other way" for part in ("moteus-c1", "bldc-60")},
-                       **{(part, f, f): "the two ends of a fuse or of a contact" for part, f in (("fuse-ato-5a", "power"), ("fuse-ato-30a", "power"), ("nkk-s821", "power"), ("nkk-s821", "control"), ("schneider-xb5as8442", "control"))},
+                       **{(part, f, f): "the two ends of a fuse or of a contact" for part, f in (("fuse-ato-5a", "power"), ("fuse-ato-15a", "power"), ("nkk-s821", "power"), ("nkk-s821", "control"), ("schneider-xb5as8442", "control"))},
                        ("mjpower-ss", "power", "power"): "they are one line inside", ("mjpower-ss", "control", "control"): "the two ends of what the stop opens"}
 
     # What it is written as may be changed without anybody saying it, since nothing depends on it: (what it is, what it is written as) → why

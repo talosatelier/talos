@@ -100,7 +100,7 @@ On `main`, and not in the `v0.2.0-beta` packages:
   3D, and the same design as a schematic with the pins of each board and chip. Choose a board, a pin or a wire in one view and
   it lights up in the others, with where each of its figures comes from: a document of its maker, or *assumed*. It opens an
   example, a biped with ten FOC motors, and the designs that an agent leaves in the `electronics` folder of your project
-  ([format](contracts/electronics/README.md)), with a library of 16 parts or your own.
+  ([format](contracts/electronics/README.md)), with a library of 17 parts or your own.
   **The electrical rules are in testing: they may miss a danger or warn for no reason.** They go over connections, polarity,
   voltages, currents and buses as the design and the datasheets state them, and the page lists what nobody has looked at. They
   replace neither a multimeter nor someone who knows electronics: have both before you connect a battery. Nobody has built the

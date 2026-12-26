@@ -12,7 +12,7 @@ import numpy as np
 from jsonschema import Draft202012Validator
 from scipy.spatial import ConvexHull, cKDTree
 
-from talos_trabajadores.electronics import examples, library
+from talos_trabajadores.electronics import examples, library, rules
 from talos_trabajadores.electronics.harness import TIGHTEST, measure
 
 from .bench import Bench
@@ -186,10 +186,23 @@ class Biped(unittest.TestCase):
         self.assertEqual(set(seen), {*takes, "estop"})
 
     def test_the_fuse_carries_what_the_motors_ask_for_also_when_it_is_hot(self):
-        """Littelfuse 287 of 30 A, page 3: 27 A with 20 degrees around it, and 23 with 65. The battery, at its lowest."""
+        """Littelfuse 287 of 15 A, page 3: 14 A with 20 degrees around it, and 12 with 65. The battery, at its lowest."""
         watts = sum(c["settings"].get("max_power_w", 0) for c in self.design["components"])
         lowest = self.parts["tattu-funfly-6s-1300"]["electrical"]["supply_min_v"]["value"]
-        self.assertLessEqual(watts / lowest, 23)
+        self.assertLessEqual(watts / lowest, 12)
+
+    def test_the_fuses_let_through_less_than_what_the_wires_after_them_take(self):
+        """What an example draws, somebody copies: with a fuse over its wires, a fault that it lets through burns them. None is told, and neither is it that nobody could look at it."""
+        part = {c["id"]: c["part"] for c in self.design["components"]}
+        fuses = {x: self.parts[p]["electrical"]["max_a"]["value"] for x, p in part.items() if self.parts[p]["kind"] == "fuse"}
+        self.assertEqual(sorted(fuses.values()), [5, 15])
+        after = {x: [w["awg"] for w in self.design["wires"] if w["net"].startswith(net)] for x, net in (("main_fuse", "motors_"), ("logic_fuse", "bat_logic"))}
+        for x, gauges in after.items():
+            self.assertTrue(gauges)
+            for awg in gauges:
+                self.assertLessEqual(fuses[x], rules.AMPACITY[awg], (x, awg))
+        said = [f["text"]["en"] for f in rules.check(self.design, self.parts)["findings"]]
+        self.assertFalse([t for t in said if "lets through" in t or "in the open" in t], said)
 
     def test_the_ground_goes_by_a_single_path(self):
         """As the maker of the drivers asks: with two, the current of the motors goes back also by the thin wires of a signal."""
@@ -207,8 +220,8 @@ class Biped(unittest.TestCase):
         self.assertEqual(len({root(x) for x in up}), 1)
 
     def test_it_says_what_whoever_copies_it_has_to_know(self):
-        for lang, words in (("en", ("30 A fuse does not protect", "18 AWG", "single path", "small connectors do not take that of silicone", "small switch")),
-                            ("es", ("fusible de 30 A no protege", "AWG 18", "un solo camino", "no cabe la de silicona", "interruptor pequeño"))):
+        for lang, words in (("en", ("nobody has built it", "of 15 A, cuts a short circuit, but not a fault of 14 A", "18 AWG wires 5 A", "a limit of 20 W", "single path", "small connectors do not take that of silicone", "small switch")),
+                            ("es", ("nadie lo ha construido", "de 15 A, corta un cortocircuito, pero no una avería de 14 A", "AWG 18 una tabla prudente les da 5 A", "un límite de 20 W", "un solo camino", "no cabe la de silicona", "interruptor pequeño"))):
             for w in words:
                 self.assertIn(w, " ".join(self.design["description"][lang].split()))
 
