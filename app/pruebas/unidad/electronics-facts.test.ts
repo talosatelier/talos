@@ -87,7 +87,7 @@ test('the band counts what nobody has read, what is not of the maker and the pin
 })
 
 test('each figure of a pin says where it comes from, if it is not where the pin does; a peak is called a peak', () => {
-  const { figures_from: _, ...plain } = board().pins[0]!
+  const { figures_from: _, abs_max_v: __, peak_a: ___, ...plain } = board().pins[0]!
   const pin: Part['pins'][number] = { ...plain, level_v: null, max_v: 51, max_a: null }
   const from = { max_a: { origin: 'not_published' as const, note: 'Only the peak' }, peak_a: { origin: 'source' as const, source: 'sheet', at: 'p. 3' } }
   assert.deepEqual(figuresOfPin(pin), [{ key: 'max_v', name: 'Aguanta hasta', value: '51 V', from: null }])
@@ -98,7 +98,7 @@ test('each figure of a pin says where it comes from, if it is not where the pin 
 })
 
 test('what a pin takes in use is not what breaks it: with both, each one has its name', () => {
-  const { figures_from: _, ...plain } = board().pins[0]!
+  const { figures_from: _, abs_max_v: __, peak_a: ___, ...plain } = board().pins[0]!
   const pin: Part['pins'][number] = { ...plain, level_v: null, max_v: 50.4, max_a: null }
   const from = { origin: 'source' as const, source: 'sheet', at: 'p. 3' }
   assert.deepEqual(figuresOfPin({ ...pin, abs_max_v: 51, figures_from: { abs_max_v: from } }), [

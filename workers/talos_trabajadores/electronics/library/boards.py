@@ -7,6 +7,7 @@ with a small resistor, a filter or a closed switch in between. `also`: pins that
 MOTEUS = "https://github.com/mjbots/moteus/blob/5d9c6693123a68a71894b2b1acdaa12868313307"
 FDCANUSB = "https://github.com/mjbots/fdcanusb/blob/eb2c3697f1ebfebf2bb77201de753830bfd7f941"
 POWER_DIST = "https://github.com/mjbots/power_dist/blob/5936cba4d5ece42328b94f7169f05d28672f154c"
+XT30PW = "https://store.comet.bg/download-file.php?id=30571"
 XT30UPB = "https://datasheet.lcsc.com/datasheet/pdf/1062cb8d320432b7b9c1544228df14c9.pdf"
 READ = "2026-12-25"
 HEIGHTS = {"en": "Where each part goes, its value and the lines come from the files of the board. How high each part is, is assumed, from what its package usually "
@@ -19,7 +20,7 @@ MCU = [
     {"id": "mcu_pins", "title": "STM32_open_pin_data, STM32G474C(B-C-E)Ux (BSD-3-Clause)",
      "url": "https://github.com/STMicroelectronics/STM32_open_pin_data/blob/45c04599e2e0a788c5ed9b6218dc5a28a36041f7/mcu/STM32G474C(B-C-E)Ux.xml", "read": READ,
      "revision": "commit 45c0459, DB V3.0", "kind": "maker"},
-    {"id": "mcu", "title": "STM32G474xB/xC/xE datasheet, which pins take 5 V",
+    {"id": "mcu", "title": "STM32G474xB/xC/xE datasheet, what its pins take",
      "url": "https://www.st.com/resource/en/datasheet/stm32g474re.pdf", "read": READ, "revision": "DS12288 Rev 6", "kind": "maker"}]
 
 
@@ -58,7 +59,13 @@ GROUND = {"function": "ground", "level_v": 0, "name": "GND"}
 SUPPLY = {"type": "power_in", "needed": True}
 SPI, OUT, IN = {"function": "spi", "level_v": 3.3}, {"mcu": "out"}, {"mcu": "in"}
 C1_PINS, AUX_POWER = "c1/r5 Pins; c1/r5/n1/x1 Pins (AUX2)", "Auxiliary Port, supplies of each board"
+WIRED = "«Do not connect or disconnect while the connector and wiring are energized»"
 AWAKE = ("With the board on and the resistors inside the chip off. With the board off, 3.6 V.", "Con la placa encendida y sin las resistencias internas del chip. Apagada, 3,6 V.")
+# The other pins of the chip, and what breaks each kind of them (DS12288, tables 12, 14 and 17). Those of 5 V go over the supply of the chip; only two, `FT_c`, do not.
+ASLEEP = ("With the board on. With the board off, 0.3 V.", "Con la placa encendida. Apagada, 0,3 V.")
+BREAKS = {3.6: (4, None), 5: (7.3, ("With the board on and the resistors inside the chip off: 4 V over its 3.3. With the board off, 4 V.",
+                                    "Con la placa encendida y sin las resistencias internas del chip: 4 V por encima de sus 3,3. Apagada, 4 V."))}
+FT_C, FT_C_BREAKS = ("PB4", "PB6"), 5.5
 WAITS = ("It is for a moment: its maker does not say how long, nor how much it gives without stopping.", "Es de un momento: su fabricante no dice cuánto, ni cuánto da sin parar.")
 PHASE = {"type": "out", "peak_a": 20, "figures_from": {
     "max_a": of(None, None, "Only the peak is published", origin="not_published"), "peak_a": of("hardware", "Electrical Limits, Peak Output", condition=WAITS)}}
@@ -69,9 +76,11 @@ def aux(*others):
             "figures_from": {"max_v": of("encoders", C1_PINS + ", column 5VT", condition=AWAKE), "alternates": of("encoders", C1_PINS)}}
 
 
+TWELVE, CELLS = "Electrical Limits, Abs Max Voltage, «<= 12S»", "Twelve cells of 4.2 V, as its «Electrical Setup» counts them (10S, 42 V; 8S, 33.6 V)"
+
 _C1_LINES = {
-    "V+": {"id": "VBAT", "function": "power", "name": "V+", "pin": {"type": "power_in", "max_v": 51,
-           "figures_from": {"max_v": of("hardware", "Electrical Limits, Abs Max Voltage")}}},
+    "V+": {"id": "VBAT", "function": "power", "name": "V+", "pin": {"type": "power_in", "max_v": 50.4, "abs_max_v": 51,
+           "figures_from": {"max_v": of("hardware", TWELVE, CELLS), "abs_max_v": of("hardware", "Electrical Limits, Abs Max Voltage")}}},
     "+5V": {"id": "5V", "function": "power", "level_v": 5, "name": "5V", "pin": {"type": "power_out", "max_a": 0.1,
             "figures_from": {"max_a": of("encoders", AUX_POWER)}}},
     "+3V": {"id": "3V3", "function": "power", "level_v": 3.3, "name": "3V3", "pin": {"type": "power_out", "max_a": 0.05, "figures_from": {"max_a": of(
@@ -127,10 +136,20 @@ BOARDS = {
                     "es": "Mueve un motor sin escobillas (FOC), con su encoder detrás y CAN-FD. Hasta 250 W, con 28 V de entrada como mucho, y 20 A por fase: las dos, solo un momento."},
         "summary_from": [{"source": "hardware", "at": "Electrical Limits, Peak Output; Power Limits"}],
         "conditions": [
-            such("Which contact of its power plug is the plus is only said by the files of the board, and no sheet of the plug marks it: check it with a multimeter before joining the battery. "
-                 "Backwards, nothing protects it.",
-                 "Cuál de los contactos de su enchufe de potencia es el positivo solo lo dicen los ficheros de la placa, y ninguna hoja del enchufe lo marca: compruébalo con un polímetro "
-                 "antes de unir la batería. Al revés, nada la protege.", "pcb", "J1"),
+            such("Turn the power off before joining or taking apart its power plug (XT30). If it sparks, it was joined in the wrong order.",
+                 "Corta la corriente antes de unir o separar su enchufe de potencia (XT30). Si salta una chispa, se ha unido en mal orden.",
+                 "setup", "Power, Hot plugging: «It is important to never hot plug an XT30 connector»"),
+            such("The plus and the minus of its power plug are marked on it with «+» and «−». Check them with a multimeter before joining the battery: backwards, nothing protects it.",
+                 "El positivo y el negativo de su enchufe de potencia van marcados en él con «+» y «−». Compruébalos con un polímetro antes de unir la batería: al revés, nada la protege.",
+                 "setup", "Power: «Polarity should be triple checked before applying power, or irreversible damage may result»"),
+            such("When it brakes, the motor gives current back and the voltage goes up: it can break this board and what else is on its line. Lower `servo.max_voltage`, to no less than 5 V over your supply, "
+                 "limit how hard it brakes, and charge the battery up to 75 or 80 %, no more, so that it can take that current.",
+                 "Al frenar, el motor devuelve corriente y el voltaje sube: puede romper esta placa y lo demás que haya en su línea. Baja `servo.max_voltage`, a no menos de 5 V por encima de tu alimentación, "
+                 "limita lo fuerte que frena, y carga la batería hasta el 75 u 80 %, no más, para que pueda tragarse esa corriente.",
+                 "setup", "Regenerative braking safety: «The voltage can increase without bound»"),
+            such("With more than three in a row, share the power out in branches and do not take it from one to the next, and twist the CAN wires.",
+                 "Con más de tres seguidas, reparte la potencia en ramales en vez de pasarla de una a otra, y trenza los hilos del CAN.",
+                 "setup", "Long daisy chains: «It is recommended to use T-spliced power instead of using the daisy chained power connectors»"),
             such("Over 28 V it gives less, down to 150 W from 41 V, with its PWM at 30 kHz.", "Por encima de 28 V da menos, hasta 150 W desde 41 V, con su PWM a 30 kHz.", "hardware", "Power Limits")],
         "drawn": {"by": "TALOS", "from": f"{MOTEUS}/hw/c1/r1.2/moteus_c1.kicad_pcb", "licence": "Apache-2.0", "note": HEIGHTS},
         "connectors": {"J1": ["P", "N"], "CAN1": ["1", "2", "3"], "CAN_DBG1": ["1", "2", "3"], "AUX1": ["1", "2", "3", "4"],
@@ -142,7 +161,12 @@ BOARDS = {
                    "/aux2/AUX2_D": "/aux2/AUX2P_D", "Net-(U6-VDD)": "+3V"},
         "also": {"/VT Sense/VBAT_SENSE": ["J1.1"]},
         "lines": _C1_LINES,
-        "pins": {"J1.1": SUPPLY, "J1.2": {**SUPPLY, "max_v": None}, "SWD1.6": {"type": "passive", "max_a": None},
+        "pins": {"J1.1": {**SUPPLY, "max_a": 15, "peak_a": 30, "figures_from": {
+                     "max_a": of("xt30", "p. 1, rated current (RC)", condition=(
+                         "Of its plug. The board may ask for more: 250 W at 10 V are 25 A. A later sheet, 2025V0, gives 20 A with 16 AWG wire, and the plug 85 degrees over the air.",
+                         "De su enchufe. La placa puede pedir más: 250 W a 10 V son 25 A. Una hoja posterior, la 2025V0, da 20 A con hilo del 16, con el enchufe 85 grados por encima del aire.")),
+                     "peak_a": of("xt30", "p. 1, momentary current (MC)", condition=("It does not say for how long.", "No dice cuánto rato."))}},
+                 "J1.2": {**SUPPLY, "max_v": None}, "SWD1.6": {"type": "passive", "max_a": None},
                  "U4.SDO": {"type": "open_drain"}, "U4.PAD": {"function": "ground"}, "U4.DVDD": {"type": "power_out"}, "U4.VCP": {"type": "power_out"},
                  "U1.VCC": {"type": "power_out"}},
         "names": {"U5.STB": "S", "U4.VDS_SCLK": "SCLK", "U4.GAIN_SCS_N": "nSCS", "U4.MODE_SDO": "SDO", "U4.IDRIVE_SDI": "SDI", "U4.FAULT_N": "nFAULT"},
@@ -161,7 +185,7 @@ BOARDS = {
                   bank("AUX1 · debug", "AUX1 · depuración", ways("AUX1", 1, 2, 3, 4), ways("SWD1", 1, 2, 3, 4, 5, 6))],
         "electrical": {
             "supply_min_v": said(10, "hardware", "Electrical Limits, Min Voltage"),
-            "supply_max_v": said(51, "hardware", "Electrical Limits, Abs Max Voltage", "One figure is published, the absolute maximum, and it is used for both"),
+            "supply_max_v": said(50.4, "hardware", TWELVE, CELLS),
             "supply_abs_max_v": said(51, "hardware", "Electrical Limits, Abs Max Voltage",
                                      "Its firmware, as it comes, only stops at 54 V, which is over it (`fw/bldc_servo_structs.h`, lines 518 to 526): lower `servo.max_voltage`"),
             "typical_a": no_figure("The input current is not published"),
@@ -173,6 +197,8 @@ BOARDS = {
             file("hardware", "moteus, Hardware Specifications", f"{MOTEUS}/docs/reference/hardware.md", "commit 5d9c669"),
             file("encoders", "moteus, I/O pin capabilities and auxiliary supplies", f"{MOTEUS}/docs/reference/encoders.md", "commit 5d9c669"),
             file("termination", "moteus, Pinouts: CAN termination", f"{MOTEUS}/docs/reference/pinouts.md", "commit 5d9c669"),
+            file("setup", "moteus, Electrical Setup", f"{MOTEUS}/docs/guides/electrical-setup.md", "commit 5d9c669"),
+            file("xt30", "Amass, XT30PW-M, copy in a shop", XT30PW, "V1.2"),
             *MCU,
             file("licence", "Apache License 2.0 of mjbots/moteus", f"{MOTEUS}/LICENSE", "commit 5d9c669")]},
 
@@ -181,8 +207,9 @@ BOARDS = {
         "summary": {"en": "USB to CAN-FD. Its 120 ohm termination is put on and off by software, and comes on.",
                     "es": "De USB a CAN-FD. Su terminación de 120 ohmios se pone y se quita por software, y viene puesta."},
         "summary_from": [{"source": "termination", "at": "CAN Termination"}, {"source": "readme", "at": "Configurable Values"}],
-        "conditions": [such("Its termination is a resistor of 110 ohm and a relay: from 117 to 122 ohm between the two.", "Su terminación es una resistencia de 110 ohmios y un relé: entre los dos, de 117 a 122.",
-                            "pcb", "R2 and U3")],
+        "conditions": [such("Its termination is a resistor of 110 ohm (R2) and a relay (U3), which adds from 7 to 12: from 117 to 122 ohm between the two.",
+                            "Su terminación es una resistencia de 110 ohmios (R2) y un relé (U3), que añade de 7 a 12: entre los dos, de 117 a 122.",
+                            "relay", "p. 3, ON-state resistance, typical and maximum")],
         "drawn": {"by": "TALOS", "from": f"{FDCANUSB}/hw/fdcanusb.kicad_pcb", "licence": "Apache-2.0", "note": HEIGHTS},
         "connectors": {"J2": ["A4-B9", "A7", "A6", "A1-B12"], "J1": ["1", "2", "3"], "SWD1": ["1", "2", "3", "4", "5", "6"]},
         "merged": {"/Power Input/USB_F_P": "/Power Input/USB_P", "/Power Input/USB_F_N": "/Power Input/USB_N"},
@@ -216,6 +243,7 @@ BOARDS = {
             file("pcb", "mjcanfd-usb-1x r4.2, KiCad board and schematic", f"{FDCANUSB}/hw/fdcanusb.kicad_pcb", "commit eb2c369"),
             file("readme", "mjcanfd-usb-1x / fdcanusb, README", f"{FDCANUSB}/README.md", "commit eb2c369"),
             file("termination", "moteus, Pinouts: CAN termination", f"{MOTEUS}/docs/reference/pinouts.md", "commit 5d9c669"),
+            file("relay", "Toshiba, TLP3317, copy in mjbots/fdcanusb", f"{FDCANUSB}/hw/ref/TLP3317.pdf", "Rev. 3.0, 2018-09-21"),
             *MCU,
             file("licence", "Apache License 2.0 of mjbots/fdcanusb", f"{FDCANUSB}/LICENSE", "commit eb2c369")]},
 
@@ -226,9 +254,15 @@ BOARDS = {
                     "es": "Reparte la batería a seis XT30, carga despacio los drivers al encender, y una seta de emergencia en su entrada de interruptor corta los seis, "
                           "pero solo si el interruptor pequeño de la propia placa está apagado."},
         "summary_from": [{"source": "readme", "at": "introduction; Specifications"}, {"source": "reference", "at": "C, Onboard Switch"}],
-        "conditions": [such("The capacitors of what is joined to its six outputs may add up to 4000 µF, and no more.",
-                            "Los condensadores de lo que se une a sus seis salidas pueden sumar 4000 µF, y no más.",
-                            "readme", "Specifications, Max load capacitance")],
+        "conditions": [
+            such("Turn it off before joining or taking apart what goes on its six outputs (XT30).", "Apágala antes de unir o separar lo que va en sus seis salidas (XT30).", "xt30", f"p. 3, Precautions: {WIRED}"),
+            such("The two wires of its external switch, and those of an emergency stop on them, are at the voltage of the battery, through 3.3 kΩ, though little current goes by them: under 0.1 mA. "
+                 "Do not join them to a pin of a computer.",
+                 "Los dos hilos de su interruptor de fuera, y los de una seta de emergencia puesta en ellos, están al voltaje de la batería, a través de 3,3 kΩ, aunque pasa poca corriente: menos de 0,1 mA. "
+                 "No los unas a una patilla de un ordenador.", "pcb", "J2, pads 3 and 4; R8, R6 and R7"),
+            such("The capacitors of what is joined to its six outputs may add up to 4000 µF, and no more.",
+                 "Los condensadores de lo que se une a sus seis salidas pueden sumar 4000 µF, y no más.",
+                 "readme", "Specifications, Max load capacitance")],
         "drawn": {"by": "TALOS", "from": f"{POWER_DIST}/hw/mjpower-ss/r2/mjpower_ss.kicad_pcb", "licence": "Apache-2.0", "note": HEIGHTS},
         "connectors": {"P7": ["P", "N"], **{f"P{i}": ["2", "1"] for i in range(1, 7)}, "J2": ["1", "2", "3", "4"]},
         "merged": {"/VSWITCHED": "/VIN", "/VCC": "/VIN", "/SENSE": "/VIN"},
@@ -236,7 +270,9 @@ BOARDS = {
         "lines": {
             "/VIN": {"id": "VBAT", "function": "power", "name": "V+", "pin": {"type": "power_out", "max_v": 54, "max_a": 15, "peak_a": 30, "figures_from": {
                 "max_v": of("readme", "Specifications, Voltage Input"),
-                "max_a": of("xt30", "p. 2, table 5", condition=("Of its plug: how much each output of the board gives is not published.", "De su enchufe: cuánto da cada salida de la placa no está publicado.")),
+                "max_a": of("xt30", "p. 2, tables 5 and 6", condition=(
+                    "Of its plug, with 18 AWG wire and the plug 60 degrees over the air; with 20 AWG, 10 A. How much each output of the board gives is not published.",
+                    "De su enchufe, con hilo del 18 y el enchufe 60 grados por encima del aire; con hilo del 20, 10 A. Cuánto da cada salida de la placa no está publicado.")),
                 "peak_a": of("xt30", "p. 2, table 5", condition=("One minute.", "Un minuto."))}}},
             "GND": {"id": "GND", **GROUND},
             "/GATE_DRIVE": {"function": "control"},
@@ -246,7 +282,9 @@ BOARDS = {
         "pins": {"P7.1": {**SUPPLY, "max_a": 45, "peak_a": 90, "figures_from": {
                      "max_a": of("readme", "Specifications, Current"), "peak_a": of("readme", "Specifications, Current", condition=(
                          "For a moment: its maker does not say how long.", "Un momento: su fabricante no dice cuánto."))}},
-                 "P7.2": SUPPLY, "J2.2": {"name": "LED-"}},
+                 "P7.2": SUPPLY, "J2.2": {"name": "LED-"},
+                 "J2.4": {"at": "J2, pad 4; R8, 3.3 kΩ", "condition": {"en": "It is at the voltage of the battery, through 3.3 kΩ: there is no one figure.",
+                                                                       "es": "Está al voltaje de la batería, a través de 3,3 kΩ: no hay una sola cifra."}}},
         "names": {},
         "devices": {"U1": ("TPS2490DGSR", "hot_swap")},
         "own_switches": [{"id": "SW1", "pins": ["J2.3", "J2.4"]}],  # in parallel with what is joined to them (`reference`, «Onboard Switch»)

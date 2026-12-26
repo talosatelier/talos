@@ -11,7 +11,19 @@ from talos_trabajadores.electronics.library.boards import BOARDS
 # What its maker warns of, word for word: before it is joined, or it breaks.
 WARNED = {
     "xl330-m288-t": ("Do not connect or disconnect DYNAMIXEL cables while power is being supplied", "Check input polarity before installing or energizing wiring or cables"),
+    "openrb-150": ("Do not connect or disconnect DYNAMIXEL cables while power is being supplied", "Incorrect polarity can permanently damage the microcontroller",
+                   "Do not charge the battery when connected to the controller", "Resetting the microcontroller will also reset the power of any connected DYNAMIXELs"),
+    "moteus-c1": ("It is important to never hot plug an XT30 connector", "Polarity should be triple checked before applying power",
+                  "The voltage can increase without bound", "It is recommended to use T-spliced power"),
+    "mjpower-ss": ("Do not connect or disconnect while the connector and wiring are energized",),
+    "tattu-funfly-6s-1300": ("Never charge Batteries inside of the model", "Never allow the temperature of Batteries to exceed 140° F during discharge", "Always disconnect Batteries when not in use"),
+    "raspberry-pi-5": ("check the orientation and alignment of the GPIO header before applying power", "leaving it vulnerable to damage in the event of a power surge"),
+    "raspberry-pi-zero-2-w": ("check the orientation and alignment of the GPIO header before applying power",),
+    "adafruit-4754-bno085": ("leave it be or risk damaging your sensor",),
+    "pololu-4091-d36v50f5": ("be careful to avoid installing header pins in a way that shorts EN to PG", "this product can get hot enough to burn you"),
+    "schneider-xb5as8442": ("10 A cartridge fuse type gG",),
 }
+PINS = {ident: {q["id"]: q for q in [*p["pins"], *(q for d in p["devices"] for q in d["pins"])]} for ident, p in library.parts().items()}
 
 
 class Library(unittest.TestCase):
@@ -143,7 +155,10 @@ class Library(unittest.TestCase):
                     f = p["figures_from"]
                     self.assertEqual((p["source"], f["max_v"]["source"], f["alternates"]["source"]), ("pcb", "mcu", "mcu_pins"))
                     self.assertRegex(f["max_v"]["at"], r"^p\. \d+, table 12; p\. 84, table 17$")
-                    self.assertEqual("condition" in f["max_v"], p["max_v"] == 5)
+                                                                    # those of 3.6 V too: with the board off they take less
+                    self.assertIn({5: "3.6 V", 3.6: "0.3 V"}[p["max_v"]], f["max_v"]["condition"]["en"])
+                    self.assertEqual(p["abs_max_v"], 5.5 if p["name"] in ("PB4", "PB6") else 7.3 if p["max_v"] == 5 else 4)
+                    self.assertEqual((f["abs_max_v"]["source"], f["abs_max_v"]["at"]), ("mcu", "p. 82, table 14"))
 
     def test_what_is_only_for_a_moment_is_not_what_it_gives_without_stopping(self):
         parts = library.parts()
@@ -159,7 +174,51 @@ class Library(unittest.TestCase):
             said = library.parts()[ident].get("conditions", ())
             for words in warnings:
                 with self.subTest(ident, words=words):
-                    self.assertTrue([c for c in said if f"«{words}»" in c.get("at", "")])
+                    self.assertTrue([c for c in said if f"«{words}" in c.get("at", "")])
+
+    def test_what_may_be_put_on_it_is_not_what_breaks_it(self):
+        """51 V break a moteus-c1: its maker asks for no more than 12 cells, 50.4 V."""
+        figures = library.parts()["moteus-c1"]["electrical"]
+        self.assertEqual((figures["supply_max_v"]["value"], figures["supply_abs_max_v"]["value"]), (50.4, 51))
+        for ident, pin, most, breaks in (("moteus-c1", "J1.1", 50.4, 51), ("moteus-c1", "VP1.1", 50.4, 51), ("openrb-150", "J6.1", 2.7, 3.3), ("openrb-150", "U1.PA03", 2.7, 3.3), ("openrb-150", "J6.2", 3.3, 3.3)):
+            with self.subTest(ident, pin=pin):
+                self.assertEqual((PINS[ident][pin]["max_v"], PINS[ident][pin]["abs_max_v"]), (most, breaks))
+        self.assertIsNone(PINS["openrb-150"]["J6.1"]["level_v"])        # it gives nothing: it is what the others are measured against
+
+    def test_what_a_fuse_lets_through_when_it_is_hot_is_that_of_its_sheet(self):
+        """Littelfuse 287, page 3, «Max. allowed current load (A) at ambient temperature»."""
+        for ident, amps in (("fuse-ato-30a", (30, 29, 27, 23, 21, 18, 15)), ("fuse-ato-5a", (5, 5, 5, 4, 4, 3, 3))):
+            with self.subTest(ident):
+                self.assertEqual([(f["temp_c"], f["value"]) for f in library.parts()[ident]["electrical"]["max_a_at"]], list(zip((-40, 0, 20, 65, 85, 110, 125), amps)))
+
+    def test_what_a_plug_takes_goes_with_its_wire(self):
+        for ident, pins, words in (("moteus-c1", ("J1.1",), "16 AWG"), ("mjpower-ss", tuple(f"P{i}.1" for i in range(1, 7)), "with 20 AWG, 10 A")):
+            for pin in pins:
+                q = PINS[ident][pin]
+                with self.subTest(ident, pin=pin):
+                    self.assertEqual((q["max_a"], q["peak_a"], q["figures_from"]["max_a"]["source"]), (15, 30, "xt30"))
+                    self.assertIn(words, q["figures_from"]["max_a"]["condition"]["en"])
+
+    def test_the_wires_of_the_emergency_stop_are_at_the_voltage_of_the_battery(self):
+        """In the KiCad file, J2.4 is on the battery through R8, of 3.3 kΩ; the way back goes to the ground by R6 and R7, 639 kΩ."""
+        swp = PINS["mjpower-ss"]["J2.4"]
+        self.assertIsNone(swp["level_v"])                           # it is that of the battery: there is no one figure
+        for text in (swp["condition"]["en"], " ".join(c["text"]["en"] for c in library.parts()["mjpower-ss"]["conditions"])):
+            self.assertIn("voltage of the battery", text)
+
+    def test_none_of_the_three_supplies_of_the_openrb_is_the_one_it_needs(self):
+        """«OpenRB-150 can be powered with three sources»: with USB alone it works."""
+        self.assertEqual([i for i, q in PINS["openrb-150"].items() if q["needed"]], [])
+
+    def test_what_was_said_and_the_sheets_do_not_say(self):
+        for part in library.parts().values():
+            said = json.dumps(part, ensure_ascii=False)
+            for words in ("no sheet of the plug marks it", "a few milliamperes"):
+                with self.subTest(part["id"], words=words):
+                    self.assertNotIn(words, said)
+        chip = [c for c in library.parts()["raspberry-pi-5"]["conditions"] if c["source"] == "rp1"]
+        self.assertTrue(any("12 mA" in c["text"]["en"] for c in chip))
+        self.assertEqual({q["source"] for i, q in PINS["can-terminator-ph3"].items() if i != "P1.3"}, {"pcb"})     # that text does not say which contacts
 
     def test_no_figure_is_taken_from_a_shop(self):
         """Nor from anything else that is not the maker's: those are `assumed`, and say why."""
@@ -183,6 +242,11 @@ class Library(unittest.TestCase):
         self.assertIn("SW1", {q["ref"] for q in part["board"]["placed"]})
         self.assertIn("only while the small switch of the board itself is off", part["summary"]["en"])
         self.assertIn("solo si el interruptor pequeño de la propia placa está apagado", part["summary"]["es"])
+
+    def test_the_mouths_of_the_power_board_are_where_their_sheets_say(self):
+        """Its XT90 is 27.10 mm long and has its holes 2.50 from its back (Amass, 2026V0E, p. 1); the header of its switch is 6.6 high (JST, ePH, p. 4)."""
+        at = {c["id"]: c["at"] for c in library.parts()["mjpower-ss"]["connectors"]}
+        self.assertEqual((at["P7"], at["J2"][2]), ([-34.9, 4.9, 5.2], 6.6))
 
     def test_the_directions_of_a_connector_are_square(self):
         for p in library.parts().values():

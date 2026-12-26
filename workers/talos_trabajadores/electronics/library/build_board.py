@@ -47,8 +47,8 @@ TYPES = {"input": "in", "output": "out", "bidirectional": "bidir", "tri_state": 
 # the USB, and where they are in the two of JST that stand up), measured on their drawings.
 MOUTHS = {
     "S3B-PH-SM4": ("JST-PH", -7.25, 3.2), "S6B-ZR-SM4A": ("JST-ZH", 5.55, 2.45), "SM07B-GHS": ("JST-GH", 2.45, 1.3),
-    "XT30PW-M": ("XT30", -2.95, 2.55), "XT90PW-M": ("XT90", 15.0, 5.2), "USB4110": ("usb-c", 3.99, 1.6),
-    "XT30UPB-F": ("XT30", "up", 9.4), "B4B-PH-SM4": ("JST-PH", "up", 6.75, -2.85), "B6B-ZR-SM4": ("JST-ZH", "up", 5.0, -2.4),
+    "XT30PW-M": ("XT30", -2.95, 2.55), "XT90PW-M": ("XT90", 15.2, 5.2), "USB4110": ("usb-c", 3.99, 1.6),
+    "XT30UPB-F": ("XT30", "up", 9.4), "B4B-PH-SM4": ("JST-PH", "up", 6.6, -2.85), "B6B-ZR-SM4": ("JST-ZH", "up", 5.0, -2.4),
     "PinHeader": ("pads", "up", 0.0), "POWER_M2.5": ("pads", "up", 0.0)}
 
 
@@ -206,7 +206,7 @@ def alternates(file: Path) -> dict:
 
 
 def build(ident: str, folder: Path, firmware: Path | None, mcu: Path | None, limits: Path | None) -> dict:
-    from boards import AWAKE, BOARDS, of
+    from boards import ASLEEP, AWAKE, BOARDS, BREAKS, FT_C, FT_C_BREAKS, of
     say = BOARDS[ident]
     board, lines, merged = Board(folder), say["lines"], say["merged"]
     can_be = alternates(mcu) if mcu else {}
@@ -256,7 +256,9 @@ def build(ident: str, folder: Path, firmware: Path | None, mcu: Path | None, lim
                 pin["max_v"], page, note = takes.get(plain, (None, None, None))
                 came = {}
                 if page:
-                    came["max_v"] = of("mcu", f"p. {page}, table 12; p. 84, table 17", note, AWAKE if pin["max_v"] == 5 else None, "assumed" if note else "source")
+                    came["max_v"] = of("mcu", f"p. {page}, table 12; p. 84, table 17", note, AWAKE if pin["max_v"] == 5 else ASLEEP, "assumed" if note else "source")
+                    pin["abs_max_v"], when = (FT_C_BREAKS, None) if plain in FT_C else BREAKS[pin["max_v"]]
+                    came["abs_max_v"] = of("mcu", "p. 82, table 14", condition=when)
                 if can_be:
                     where, pin["alternates"] = can_be[plain]
                     if where != number:

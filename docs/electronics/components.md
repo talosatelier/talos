@@ -1,18 +1,19 @@
 # Components: pins, limits, heat, and five wiring sentences
 
-Read on 25 December 2026. Marks: **[run]** computed or checked here · **[src]** read in the source files of the project (schematic, board, firmware) · **[doc]** read in the maker's document or official page · **unverified**.
+Read on 25 December 2026, and what is in the parts of the library, checked again against the sheets on the 26th. Marks: **[run]** computed or checked here · **[src]** read in the source files of the project (schematic, board, firmware) · **[doc]** read in the maker's document or official page · **unverified**.
 
 30 records, one for each component, which are not in the repository: the parts of the library (`workers/talos_trabajadores/electronics/library`) are made from them and carry their sources. In a record every datum has its own mark: `source` (link + page or table), `assumed`, `not_published` (looked for, the maker does not give it), `not_read` (not opened: never filled in), `not_applicable`. Totals [run]: 2265 `source`, 573 `not_published`, 342 `not_applicable`, 160 `not_read`, 52 `assumed`. No record has been checked on a real board: nothing here was measured.
 
-## 1. Seven things that can burn a board
+## 1. Eight things that can burn a board
 
 1. **A battery of two lithium cells straight into OpenRB-150 burns XL330 servos.** The DYNAMIXEL port of the OpenRB-150 gives the voltage of its input terminal, unregulated; two cells reach 8.4 V and the XL330 accepts 3.7 to 6.0 V (5.0 recommended). It needs a 5 V converter in between. [doc] [OpenRB-150](https://docs.robotis.com/docs/parts/controller/openrb-150), [XL330](https://docs.robotis.com/docs/dxl/model_reference/x_series/xl_series/xl330-m288)
 2. **Raspberry Pi GPIOs do not take 5 V** (sentence e). A BNO085 board (Adafruit 4754) fed at 5 V holds SDA and SCL at 5 V through its own 10 k resistors: feed it at 3.3 V when it goes to a Pi. [doc] [src] [Pi](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html), [board file](https://github.com/adafruit/Adafruit-BNO085-PCB/blob/master/Adafruit_BNO08x.brd)
 3. **Not every pin of the STM32G474 takes 5 V**, and none does with the chip off (sentence d).
-4. **moteus-c1: 51 V is the absolute maximum, and its firmware trips later, at 54 V by default** (n1: 54 V and 56 V). Braking a motor sends energy back and raises this voltage. The board has two helps, flux braking in the firmware (by default it starts 3 V below the trip: at 51 V on the c1, that is, only when the limit has been reached; it can be set lower) and a 48 V surge suppressor at the input (SMBJ48D, in the schematic); whether they are enough depends on the battery and the motor: **unverified**. It has no reverse-polarity protection. [src] [doc] [firmware](https://github.com/mjbots/moteus/blob/5d9c6693123a68a71894b2b1acdaa12868313307/fw/bldc_servo_structs.h#L518-L526), [hardware](https://mjbots.github.io/moteus/reference/hardware/)
+4. **moteus-c1: 51 V is the absolute maximum, its maker asks for no more than 12 cells (50.4 V), and its firmware trips later, at 54 V by default** (n1: 54 V and 56 V). Braking a motor sends energy back and raises this voltage. The board has two helps, flux braking in the firmware (by default it starts 3 V below the trip: at 51 V on the c1, that is, only when the limit has been reached; it can be set lower) and a 48 V surge suppressor at the input (SMBJ48D, in the schematic); whether they are enough depends on the battery and the motor: **unverified**. It has no reverse-polarity protection. [src] [doc] [firmware](https://github.com/mjbots/moteus/blob/5d9c6693123a68a71894b2b1acdaa12868313307/fw/bldc_servo_structs.h#L518-L526), [hardware](https://mjbots.github.io/moteus/reference/hardware/)
 5. **ATO/ATC and MINI blade fuses are 32 V parts.** Good for 6S (25.2 V full); not for 8S (33.6 V) or for the 44–51 V range of these FOC drivers. [doc] [ATC](https://assets.rs-online.com/v1698853776/Datasheets/43b945512fbe04bbdc1d7bb6cc2122ef.pdf)
 6. **An emergency-stop mushroom does not cut motor current.** The Schneider XB4BS8442 is rated 0.55 A at 125 V DC with an inductive load (DC-13). It has to open the coil of a contactor or a safety input. Its "10 A" is what it carries closed, not what it can break. [doc] [data sheet, p. 2](https://assets.cef.co.uk/downloads/pdg/schneider_xb4bs8442_datasheet/schneider_xb4bs8442_datasheet.pdf)
 7. **DRV8353RS is not a drop-in for DRV8323RS**: different pin order, and its DVDD is 5 V instead of 3.3 V. [doc] [DRV8323](https://www.ti.com/lit/ds/symlink/drv8323.pdf), [DRV8353](https://www.ti.com/lit/ds/symlink/drv8353.pdf)
+8. **Plugs joined with the power on.** mjbots: "never hot plug an XT30 connector"; Amass, on the sheet of its own: "Do not connect or disconnect while the connector and wiring are energized"; ROBOTIS: "Do not connect or disconnect DYNAMIXEL cables while power is being supplied". And the polarity, looked at first: the XT30 has its "+" and its "−" marked on it. [doc] [Electrical Setup of moteus](https://github.com/mjbots/moteus/blob/5d9c6693123a68a71894b2b1acdaa12868313307/docs/guides/electrical-setup.md), [XT30UPB30-F, p. 3](https://datasheet.lcsc.com/datasheet/pdf/1062cb8d320432b7b9c1544228df14c9.pdf), [XL330](https://docs.robotis.com/docs/dxl/model_reference/x_series/xl_series/xl330-m288)
 
 ## 2. Components
 
@@ -58,7 +59,7 @@ D24V50F5 with a battery of two lithium cells: it may need up to 6.5 V at its inp
 
 | Record | Current the maker gives | Wire | Voltage |
 |---|---|---|---|
-| `amass-xt30` | 15 A (V1.2 sheet, board version) or 20 A (web, rise up to 85 K) | tested with AWG 16 | 80 V (older sheet: 500 V) |
+| `amass-xt30` | 15 A (V1.2 sheet, board version) or 20 A (web, rise up to 85 K). The upright one of the board (XT30UPB30-F), with a rise of 60 °C: 20 A, 15 A and 10 A | AWG 16, 18 and 20 | 80 V (older sheet: 500 V) |
 | `amass-xt60` | 30 A (V1.2) or 35 A (2025, rise up to 85 K) | AWG 12 | 80 V (older sheet: 500 V) |
 | `amass-xt90s` | 30 A rated; wiring table up to 45 / 50 / 55 A | AWG 12 / 10 / 8 | 500 V; 5.6 Ω anti-spark |
 | `jst-gh` 1.25 mm | 1.0 A per contact | AWG 30–26 | 50 V |
@@ -146,7 +147,7 @@ D24V50F5 with a battery of two lithium cells: it may need up to 6.5 V at its inp
 **(d) "The STM32G474 tolerates 5 V." ONLY SOME PINS, ONLY POWERED.** [doc] [DS12288 Rev 6](https://www.st.com/resource/en/datasheet/stm32g474re.pdf)
 - Pins marked FT take up to the lower of supply + 3.6 V and 5.5 V, **with the chip powered and the internal pull-ups and pull-downs off**. PB4 and PB6: 5.0 V maximum.
 - **Never 5 V on:** PA0, PA1, PA3–PA7, PB0–PB2, PB10–PB15, PC1, PC3, PC5, nor on reset (NRST). They stop at supply + 0.3 V.
-- With the chip off, the limit is 3.6 V.
+- With the chip off, the limit of those of 5 V is 3.6 V (4 V breaks them), and that of the others, 0.3 V. With it on, 4 V breaks the others (tables 14 and 17, p. 82 and 84).
 
 **(e) "Raspberry Pi 5 and Zero 2 W GPIOs do not tolerate 5 V." TRUE.** [doc] "Raspberry Pi GPIO pins operate at 3.3 V and aren't 5 V tolerant … this can cause permanent damage" ([Raspberry Pi](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html)). On the Pi 5, the [RP1](https://datasheets.raspberrypi.com/rp1/rp1-peripherals.pdf) (§3.1.3) admits faults only below 3.63 V.
 
