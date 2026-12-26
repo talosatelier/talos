@@ -200,7 +200,8 @@ class ShortCircuits(Quiet):
         self.assertIn("`level_v`", kit.said("supply_out_of_range"))
         for f in kit.findings:                                      # its board is well joined: to swap its two wires would burn it
             self.assertNotIn("wap the two wires", f["text"]["en"])
-        self.assertEqual(self.split(level=-5).codes("warning"), {"supply_out_of_range"})        # one of -5 V that gets -12
+        self.assertEqual(self.split(level=-8).codes("warning"), {"supply_out_of_range"})        # one of -8 V that gets -12
+        self.assertEqual(self.split(level=-5).codes("error"), {"supply_out_of_range"})          # and one of -5, over twice
 
 
 class SupplyOnAnotherLine(Quiet):
@@ -666,6 +667,30 @@ class Edges(Quiet):
             with self.subTest(gets):
                 self.assertIn("z:J.3", kit.lit(code))
                 self.assertEqual("level_too_high" in kit.codes("error"), gets == 5)
+
+    def test_a_supply_pin_that_only_says_of_what_voltage_it_is(self):
+        """A little more, it may take; over twice, no; and with less it may not start."""
+        for gets, level, words in ((5, None, None), (6, "warning", "it may burn"), (12, "error", "over 2 times its voltage"), (3.3, "warning", "it may not start")):
+            kit = Kit(b=battery(volts=(gets, gets)), l=part("l", "mcu_board", [pin("J.1", "power", "power_in", 5), pin("J.2", "ground", "power_in", 0)], amps=1)).fed("l").wired()
+            with self.subTest(gets):
+                self.assertEqual({f["level"] for f in kit.of("supply_out_of_range")}, {level} - {None})
+                self.assertIn(words or "", kit.said("supply_out_of_range"))
+        sensor = Kit(a=board("a", pin("J.3", "gpio", "out", 24)), z=board("z", pin("J.3", "gpio", "in", 3.3))).net("s", "gpio", "a:J.3", "z:J.3").net("g", "ground", "a:J.2", "z:J.2").wired()
+        self.assertIn("z:J.3", sensor.lit("level_too_high", "error"))
+
+    def test_the_least_voltage_of_a_board_that_shares_out(self):
+        """That of one that turns its outputs on is a figure like any other; a strip of terminals works with any."""
+        for kind, told in (("power_in", True), ("passive", False)):
+            hub = part("hub", "distribution", [pin("I.1", "power", kind, None, 60, 20), pin("O.1", "power", "power_out" if told else "passive", None, 60, 20)], ("power", "I.1", "O.1"), volts=(None, 60), amps=20)
+            kit = Kit(b=battery(), p=hub, l=board()).net("v", "power", "b:X.1", "p:I.1").net("w", "power", "p:O.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2").wired(14)
+            self.assertEqual("p" in kit.lit("not_checkable"), told)
+
+    def test_a_contact_that_does_not_say_what_it_joins(self):
+        stop = two_ways("s", "estop", "control", 125, 1)
+        stop["links"] = []
+        kit = Kit(p=board("power", pin("K.1", "control", "in", 3.3, 5), pin("K.2", "control", "out", 3.3)), b=battery(), s=stop).fed("p").net("a", "control", "p:K.2", "s:A.1").net("z", "control", "p:K.1", "s:B.1").wired()
+        self.assertIn("`links`", kit.said("not_checkable"))
+        self.assertIn("s", kit.lit("not_checkable"))
 
     def test_a_battery_is_looked_at_full_and_empty(self):
         for volts, words, level in (((9, 12.6), None, None), ((9.1, 13), "at least 9.1 V", "error"), ((8, 12.5), "up to 12.5 V", "warning"), ((8, 12), "up to 12 V", "error")):

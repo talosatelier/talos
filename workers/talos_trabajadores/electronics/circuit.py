@@ -11,6 +11,7 @@ from .volts import Volts, in_order, plus, widest
 
 SIGNALS = ("gpio", "pwm", "i2c", "spi", "uart", "servo", "control")   # lines whose voltage is that of a 1
 CONTACTS = ("switch", "estop")                                      # those that open: what they join is not always joined
+SERIAL = ("uart", "servo", "rs485")                                  # a servo of a bus talks by a serial port
 PLAIN = ("gpio", "control", "pwm")                                  # any of them is one more pin that says 0 or 1
 # What the other uses of a pin are called in the sheets (`alternates`), for a line that is written as one of them
 CALLED_LIKE = {"i2c": ("I2C", "SDA", "SCL"), "spi": ("SPI", "MOSI", "MISO", "SCK", "SCLK"), "uart": ("UART", "TX", "RX"), "analog": ("ADC", "DAC", "AIN"), "usb": ("USB",),
@@ -292,14 +293,16 @@ class Circuit:
                 if not (written == "ground" and is_a == "power" and on.get("ground")):      # the middle of two batteries: either is right
                     self.misread[i] = is_a
                 self.whole[i] = {**n, "function": is_a}
-            elif signals and written not in CATEGORIES and not any(self._can_be(p, written) for ps in signals.values() for p in ps):
+            elif signals and written not in CATEGORIES and not all(self._can_be(p, written) for ps in signals.values() for p in ps):
                 self.misread[i] = max(sorted(signals), key=lambda f: len(signals[f]))   # what it is written as goes on deciding which bus it is, and it is said
 
     def _can_be(self, pin: str, function: str) -> bool:
         """Whether a signal pin can be used as this, by what it is or by the other uses its sheet gives it."""
         x = self.pin[pin]
-        if x["function"] == function or (x["function"] in PLAIN and (function in PLAIN or not x["alternates"])):
+        if x["function"] == function or {x["function"], function} <= {*SERIAL} or (x["function"] in PLAIN and (function in PLAIN or not x["alternates"])):
             return True                                             # one that says 0 and 1 can be anything by program, if its sheet does not say what
+        if function in PLAIN and (x["alternates"] or "GPIO" in x["name"].upper()):
+            return True                                             # and one of a chip that has other uses can always say 0 and 1
         return any(name in other.upper() for other in x["alternates"] for name in CALLED_LIKE.get(function, ()))
 
     def ground_at(self, pin: str):

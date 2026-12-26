@@ -159,8 +159,8 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 | `can_id_twice` | two with the same identifier |
 | `baud_differs` | two with another `baud` on one CAN bus or bus of servos. Not of the parts that are on several |
 | `servo_id_twice` | two servos with the same `servo_id` on one `servo` or `rs485` bus |
-| `level_too_high` | a signal with more voltage than a pin takes, by what drives it, by what feeds it from inside its part, or by what its line says. If it only says its own level and gets more, a `warning`. Under 5 % over its `max_v`, too: it says how much, and which figure to look for in its sheet; over its `abs_max_v`, always an error. That figure is said with the best of conditions, so it never makes less of anything: under it, nothing says that the pin holds |
-| `supply_out_of_range` | a supply under or over what a part takes, or under its ground, by any of its pins and however the line is written; a linear regulator that says that it gives more than what gets in; also over what a fuse or a contact can cut, which between two batteries is what the two add up to. By a pin that only says its own voltage and gets more, a `warning`; and, as above, under 5 % over what its part says |
+| `level_too_high` | a signal with more voltage than a pin takes, by what drives it, by what feeds it from inside its part, or by what its line says. If it only says its own level and gets more, a `warning`, and over twice that level an error. Under 5 % over its `max_v`, too: it says how much, and which figure to look for in its sheet; over its `abs_max_v`, always an error. That figure is said with the best of conditions, so it never makes less of anything: under it, nothing says that the pin holds |
+| `supply_out_of_range` | a supply under or over what a part takes, or under its ground, by any of its pins and however the line is written; a linear regulator that says that it gives more than what gets in; also over what a fuse or a contact can cut, which between two batteries is what the two add up to. By a pin that only says its own voltage and gets more, or less, a `warning`, and over twice that voltage an error; and, as above, under 5 % over what its part says |
 | `voltage_differs` | a line whose `voltage_v` is not what feeds it gives |
 | `no_supply` | a supply line that nothing gives voltage to, and parts that are only fed by each other: a part is fed if there is a way to it from a battery, or from another one that is fed; that two supply pins give and take is no supply. Only the first of those that hang from it. A `warning`: a part with several ways in, none of them joined to anything, that feeds nothing either |
 | `supplies_in_parallel` | two that feed the same line, also past a fuse or a plug. Not past a switch, which may be open, nor when the two come by a diode; if only one does, when it may give more than the one that has none |
@@ -178,7 +178,9 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 They are errors where it says nothing else. **A rule without its figure never says that it is right**, and `not_checked` lists what no rule looks at: the page shows it
 always. **Nor can a rule leave something out in silence.** What has to be looked at is told from the pins, the wires and the parts, before any rule looks and whatever the
 lines are written as: the voltage of each contact that is joined to something, the current of each wire of a supply or a phase, that of each part from which something hangs, and that
-of each driver and each motor. A rule answers one of these by comparing two figures or by saying which one is missing, and what none has answered is in `not_checkable`. The window never decides by a code it does not know: it goes by `level`.
+of each driver and each motor. A rule answers one of these by comparing two figures or by saying which one is missing, and what none has answered is in `not_checkable`. `test_sweeps.py` looks for the doors by itself: each supply pin of the library at 900 V and on its ground; one leg of the
+example with each line taken out, each contact taken off, each line written as each other thing and each figure taken away; and what comes out in silence is in a short list there, with its reason. The right designs of
+`right.py` get neither an error nor a warning. The window never decides by a code it does not know: it goes by `level`.
 
 What is said has up to 2000 characters. A name in it is cut at 60, and of a long list the first four are said and how many more there are; `at` has them all, up to 5000.
 Wires that bend too tight, that are too thin, that go to a pin off their line, and lines without all their wires come in one finding each, with the worst or the first
@@ -199,6 +201,7 @@ Each one with its document, its revision and its place in it. **What has none of
 | The resistance: 1.7241·10⁻⁸ Ω·m at 20 °C, and the section of its gauge | [NBS Handbook 100](https://nvlpubs.nist.gov/nistpubs/Legacy/hb/nbshandbook100.pdf), 21 February 1966, page 3, and section 2.2, page 6. A stranded wire has a little more |
 | The efficiency of a regulator that says none, 85 % | **Assumed**, ours. `not_checkable` gives both figures, with it and as if it were linear |
 | Up to 5 % between the voltage a line says and the one it gets; up to 5 mm between a wire and its contact, and between a contact and its part; pull-ups of 2.2 to 10 kΩ | **Assumed**, ours |
+| Twice its own voltage, over which a pin that does not say what it takes is taken to burn | **Assumed**, ours |
 | How far the body of a connector on a board goes back from its mouth, 27.5 mm of an XT90, 18.5 of an XT60 and 10 of the others; and up to 5.2 mm from the board to the middle of one that lies on it | **Assumed**, ours: a little more than what the page draws |
 
 ## The library

@@ -30,6 +30,7 @@ OF_THE_TABLE = ("That table is of 200 °C wire in vacuum, with up to 70 °C arou
 # Termination», commit 5d9c6693123a68a71894b2b1acdaa12868313307.
 SHORT_BUS_MM = 500
 CLOSE = 0.05                                                        # how near the voltage a line says and the one it gets have to be: assumed, ours
+FAR = 2                                                             # times its own voltage: over it, a pin that does not say what it takes is taken to burn. Assumed, ours
 NEAR_MM = 5.0                                                       # how far from its contact a wire may end, and a contact from its part: assumed, ours
 HANDS_ON = ("fuse", "switch", "estop", "connector")                 # they have nothing inside that needs a ground
 SOURCES = ("battery", "regulator", *PASSES)                          # their `max_a` is what they give or let through, not what they take
@@ -877,10 +878,11 @@ def level_too_high(c: Circuit):
                             f"«{name}» dice {said[0]:g} V y llega a «{x['name']}» de {es2}, que aguanta hasta {most:g} V{sure_es}: {harm_es} {cure[1]}", ("pin", p), ("net", said[1]), level=level)
     for (v, x, level), pins in _alike(unsure, lambda a: (a[0], owner(a[1]), c.pin[a[2]]["level_v"])).items():
         (en, es), (en2, es2) = both([c.name(x)]), both([c.name(y) for y in dict.fromkeys(owner(p) for *_, p in pins)])
-        yield found(f"{en} puts {v:g} V on {few([p for *_, p in pins], 4)} of {en2}, which works at {level:g} V and does not say what it takes: it may be damaged. Look for it in its sheet, "
+        far = over(v, abs(level) * FAR)                             # nobody makes one of 3.3 V that takes 24 without saying it
+        yield found(f"{en} puts {v:g} V on {few([p for *_, p in pins], 4)} of {en2}, which works at {level:g} V and does not say what it takes: it {'burns, unless its sheet says otherwise' if far else 'may be damaged'}. Look for it in its sheet, "
                     "or put a level shifter in between.",
-                    f"{es} pone {v:g} V en {few([p for *_, p in pins], 4)} de {es2}, que funciona a {level:g} V y no dice cuánto aguanta: se puede estropear. Búscalo en su hoja, "
-                    "o pon un adaptador de niveles.", *(("pin", p) for *_, p in pins), *(("pin", q) for q in dict.fromkeys(q for _, q, _ in pins)), level="warning")
+                    f"{es} pone {v:g} V en {few([p for *_, p in pins], 4)} de {es2}, que funciona a {level:g} V y no dice cuánto aguanta: {'se quema, salvo que su hoja diga otra cosa' if far else 'se puede estropear'}. Búscalo en su hoja, "
+                    "o pon un adaptador de niveles.", *(("pin", p) for *_, p in pins), *(("pin", q) for q in dict.fromkeys(q for _, q, _ in pins)), level=None if far else "warning")
 
 
 def widest_of(limits) -> float | None:
@@ -942,7 +944,8 @@ def supply_out_of_range(c: Circuit):
             level = x["level_v"] if high is None or (x["level_v"] or 0) < 0 else None
             turned = over(0, volts[0]) and (x["level_v"] is None or x["level_v"] >= 0)
             c.holds("volts", p, volts[1], high if level is None else abs(level))
-            if level is None and (high is None or (low is None and kind not in PASSES and x["level_v"] is None)):
+            works = kind not in PASSES or (kind == "distribution" and x["type"] == "power_in")     # a strip or a fuse works with any voltage, and a board that turns its outputs on does not
+            if level is None and (high is None or (low is None and works and x["level_v"] is None)):
                 c.lack("supply", z, of=("volts", p))
             if c.rail[p] in said:
                 continue
@@ -968,6 +971,13 @@ def supply_out_of_range(c: Circuit):
             elif low is not None and over(low, volts[0]):
                 wrong = found(f"{en} gets {gets}{as_said} and needs at least {low:g} V{beside[0]}: it would go off or not start.",
                               f"A {es} le llegan {gets_es}{as_said_es} y necesita al menos {low:g} V{beside[1]}: se apagaría o no arrancaría.", *light)
+            elif low is None and (x["level_v"] or 0) > 0 and not opens and over(x["level_v"] * (1 - CLOSE), volts[0]):
+                wrong = found(f"{en} gets {gets}{as_said} by «{x['name']}», which is of {x['level_v']:g} V, and it does not say the least it needs: it may not start. Look for it in its sheet, or give it its voltage.",
+                              f"A {es} le llegan {gets_es}{as_said_es} por «{x['name']}», que es de {x['level_v']:g} V, y no dice cuánto necesita como mínimo: puede no arrancar. Búscalo en su hoja, o dale su voltaje.",
+                              *light, level="warning")
+            elif level is not None and over(max(map(abs, volts)), abs(level) * FAR):
+                wrong = found(f"{en} gets {gets}{as_said} by «{x['name']}», which is of {level:g} V. It does not say what it takes, and that is over {FAR:g} times its voltage: it burns, unless its sheet says otherwise. Give it its voltage.",
+                              f"A {es} le llegan {gets_es}{as_said_es} por «{x['name']}», que es de {level:g} V. No dice cuánto aguanta, y eso es más de {FAR:g} veces su voltaje: se quema, salvo que su hoja diga otra cosa. Dale su voltaje.", *light)
             elif level is not None and over(max(map(abs, volts)), abs(level) * (1 + CLOSE)):
                 wrong = found(f"{en} gets {gets}{as_said} by «{x['name']}», which is of {level:g} V, and it does not say what it takes: it may burn. Look for it in its sheet, or give it its voltage.",
                               f"A {es} le llegan {gets_es}{as_said_es} por «{x['name']}», que es de {level:g} V, y no dice cuánto aguanta: se puede quemar. Búscalo en su hoja, o dale su voltaje.",
@@ -1440,6 +1450,8 @@ def _loose_contacts(c: Circuit):
         poles = list(dict.fromkeys(c.rail[p] for p in c.pin_of[x] if p in c.goes_through)) if part["kind"] in CONTACTS else []
         on = {r: [p for p in c.with_rail[r] if p in ends] for r in poles}
         (en, es) = both([c.name(x)])
+        if part["kind"] in CONTACTS and any(p in c.on and p not in c.goes_through and c.pin[p]["type"] == "passive" for p in c.pin_of[x]):     # the coil of a relay takes, or listens
+            c.lack("contact", x)
         if poles and not any(on.values()):
             yield found(f"{en} is not joined to anything: opening it cuts nothing. Put it between the two ends of what it has to cut.",
                         f"{es} no va a ningún sitio: abrirlo no corta nada. Ponlo entre los dos extremos de lo que tiene que cortar.", ("component", x))
@@ -1633,6 +1645,8 @@ LACKS = {
               "No se sabe cuánta corriente se puede sacar de {who}, o pasar por ahí: no se ha comprobado si basta."),
     "breaks": ("How much current can be cut with {who} is not known: whether it is enough for that line has not been checked.",
                "No se sabe cuánta corriente se puede cortar con {who}: no se ha comprobado si basta para esa línea."),
+    "contact": ("Which of the pins of {who} are joined by its contact is not said (`links`, in its part): whether it cuts anything, and what goes through it, has not been checked.",
+                "No se dice qué patillas de {who} une su contacto (`links`, en su pieza): no se ha comprobado si corta algo, ni lo que pasa por él."),
     "takes": ("The most current of {who} is not known: whether the supply is enough has not been checked. Say it in the settings (`max_power_w` or `max_a`).",
               "No se sabe la corriente máxima de {who}: no se ha comprobado si la alimentación da para tanto. Dilo en los ajustes (`max_power_w` o `max_a`)."),
     "phase": ("The most current by each phase of {who} is not known: neither the wires of the motor nor the motor have been looked at. Say it in the settings (`max_phase_a`).",
