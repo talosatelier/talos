@@ -196,6 +196,8 @@ def _no_ground(c: Circuit, strict: bool = False, broken: frozenset = frozenset()
         if n["function"] == "ground" or any(c.pin[p]["function"] == "ground" for p in pins):
             ground.join(map(at, pins))
         held.update((c.node.of(p), at(p)) for p in pins if c.pin[p]["function"] == "ground" and c.kind(p) not in HANDS_ON)
+    for pair in c.back:
+        ground.join(map(at, pair))
     for p, minus in c.supplies.items():                             # with a supply in between, how far one is over the other is known: it is as good as one ground
         if minus and (there := held.get(c.node.of(p))):
             ground.join((there, at(minus)))
@@ -978,9 +980,10 @@ def i2c_address_twice(c: Circuit):
 
 @rule("error")
 def i2c_no_pullup(c: Circuit):
-    for nets, who in _on_i2c(c):
+    yield from _too_strong(c)
+    for nets, _ in _on_i2c(c):
         pins = c.pins_of(nets)
-        if not any((c.part[x]["electrical"]["i2c"] or {}).get("pullup_ohm") for x in {*who, *(owner(p) for p, _ in pins)}):
+        if not _pull_ups(c, nets):
             level = min((x["level_v"] for _, x in pins if x["level_v"]), default=None)
             to, to_es = (f"to {level:g} V, the lowest of those its pins work at", f"a {level:g} V, el más bajo de los que usan sus patillas") if level else \
                 ("to the supply of the pins of that bus, and not to a higher one", "a la alimentación de las patillas de ese bus, y no a una más alta")
@@ -989,6 +992,24 @@ def i2c_no_pullup(c: Circuit):
                         f"«{c.nets[nets[0]]['name']}» no tiene ninguna resistencia de pull-up que TALOS conozca: una línea I2C solo llega a 1 por ella. Pon una de SDA y otra de SCL {to_es}; de 2,2 a 10 kiloohmios, por norma general (supuesto: "
                         "depende de su velocidad y su largo). Si una pieza de ese bus ya las tiene, o se las sueldas, escríbelo en ella: `pullup_ohm`, en su `i2c`.",
                         *(("net", n) for n in nets))
+
+
+def _too_strong(c: Circuit):
+    """All the pull-ups of a line at once: each part adds its own, and whoever talks has to pull down against them all."""
+    strong = defaultdict(list)
+    for nets, _ in _on_i2c(c):
+        for line in (nets, *(other for other, _ in role(c, "scl") if {c.nets[n]["function"] for n in other} & {"i2c"})):
+            ups, (volts, _) = _pull_ups(c, line), _pulled(c, line)
+            if volts and len(ups) > 1 and over(volts - LOW_V, SINK_A * (ohm := 1 / sum(1 / o for _, o, *_ in ups.values()))) and not any(line in lines for lines in strong.values()):
+                strong[round(ohm), round(volts, 2), tuple(sorted((y, o) for y, (_, o, *_) in ups.items()))].append(line)
+    for (ohm, volts, who), lines in strong.items():
+        nets = [n for line in lines for n in line]
+        (names, names_es), (each, each_es) = c.called(nets), some([(f"{both([c.name(y)])[0]}, {o / 1000:g} kΩ", f"{both([c.name(y)])[1]}, {o / 1000:g} kΩ") for y, o in who], 6)
+        yield found(f"Between them all, the pull-ups of {names} are of {ohm / 1000:.2f} kΩ: {each}. Whoever talks has to take {1000 * (volts - LOW_V) / ohm:.1f} mA to get the line down, and an I2C part only has to take {SINK_A * 1000:g} (UM10204, its specification): "
+                    f"some may not be understood. Take off those of one or more boards, as their sheets say, until there are at least {(volts - LOW_V) / SINK_A / 1000:.2f} kΩ, or take some of the sensors to another bus.",
+                    f"Entre todas, las resistencias de pull-up de {names_es} son de {ohm / 1000:.2f} kΩ: {each_es}. Quien habla tiene que tragar {1000 * (volts - LOW_V) / ohm:.1f} mA para bajar la línea, y a una pieza I2C solo se le piden {SINK_A * 1000:g} (UM10204, su especificación): "
+                    f"puede que a alguna no se la entienda. Quita las de una o más placas, como digan sus hojas, hasta que queden al menos {(volts - LOW_V) / SINK_A / 1000:.2f} kΩ, o lleva algún sensor a otro bus.",
+                    *(("component", y) for y, _ in who), *(("net", n) for n in nets), level="warning")
 
 
 def _chosen(c: Circuit, pin: str) -> bool:
@@ -1158,13 +1179,62 @@ def baud_differs(c: Circuit):
                         *(("component", x) for xs in at.values() for x in xs), *(("net", n) for n in nets))
 
 
-def _pulled(c: Circuit, pins: list) -> tuple[float | None, bool]:
-    """(the most volts of the pull-ups of a line, by the levels its pins say; whether there are some of which it is not known). A pin that only pulls down
-    gives no voltage; of a part of an I2C bus that does not say at how much its own are, it is not known."""
-    if not any(x["type"] == "open_drain" for _, x in pins):
+def _pull_ups(c: Circuit, nets: list) -> dict:
+    """The parts that have pull-ups on this line → (a pin of theirs there, their ohms, the volts they go to or None, whether that is known). They go to the level its pin says or, if it
+    says none, to the supply of its part; and that is only a rule, but for a part whose conditions say it (`up to VIN`)."""
+    out = {}
+    for p, x in c.pins_of(nets):
+        y, i2c = owner(p), c.part[owner(p)]["electrical"].get("i2c") or {}
+        if y in out or not i2c.get("pullup_ohm") or x["function"] in CATEGORIES or x["type"] == "not_connected":
+            continue
+        if x["role"] not in BUSES["I2C"] and any(q["role"] in BUSES["I2C"] for q in c.part[y]["pins"]):
+            continue                                                # another pin of a computer that has them on its first I2C
+        if x["level_v"] is not None:
+            out[y] = p, i2c["pullup_ohm"], x["level_v"], True
+            continue
+        ways = [q for q in c.ways_in(y) if c.type[q] == "power_in"]
+        volts = c.gets(ways[0]) if len({c.rail[q] for q in ways}) == 1 else None
+        said = any(re.search(rf"(pull|ohm|Ω).*\bup to {re.escape(c.pin[q]['name'])}(?!\w)", t["text"]["en"], re.I) for t in c.part[y].get("conditions", ()) for q in ways)
+        out[y] = p, i2c["pullup_ohm"], volts and volts[1], said
+    return out
+
+
+def _pulled(c: Circuit, nets: list) -> tuple[float | None, bool]:
+    """(the volts at which the pull-ups of a line leave it; whether there are some of which it is not known). A pin that only pulls down gives no voltage."""
+    if not any(x["type"] == "open_drain" for _, x in c.pins_of(nets)):
         return None, False
-    most = max((x["level_v"] for _, x in pins if x["level_v"] is not None and x["function"] != "ground"), default=None)
-    return most, most is None or any(x["type"] == "open_drain" and x["level_v"] is None and c.part[owner(p)]["electrical"]["i2c"] for p, x in pins)
+    if ups := _pull_ups(c, nets).values():
+        if any(volts is None for *_, volts, _ in ups):
+            return None, True
+        return sum(volts / ohm for _, ohm, volts, _ in ups) / sum(1 / ohm for _, ohm, *_ in ups), False
+    most = max((x["level_v"] for _, x in c.pins_of(nets) if x["level_v"] is not None and x["function"] != "ground"), default=None)
+    return most, most is None
+
+
+def _pulled_too_high(c: Circuit, told: set):
+    """What the pull-ups of a part put on a pin of another one that takes less: a sensor fed with 5 V on the bus of a computer of 3.3 V. `told`: the pins of which too much is already said."""
+    high = defaultdict(list)
+    for nets in c.buses.values():
+        ups, (volts, _) = _pull_ups(c, nets), _pulled(c, nets)
+        for p, x in c.pins_of(nets) if ups and volts else ():
+            if x["function"] in CATEGORIES or x["type"] == "not_connected" or x["max_v"] is None or p in told or not (past := _past(volts, x["max_v"], x.get("abs_max_v"))):
+                continue
+            who = [y for y, (*_, to, _) in ups.items() if y != owner(p) and to and over(to, x["max_v"])]
+            if who:
+                high[tuple(who), owner(p), round(volts, 3), x["max_v"], past].append((p, [ups[y] for y in who]))
+    for (who, y, volts, most, past), pins in high.items():
+        (en, es), (en2, es2), ups = both([c.name(x) for x in who]), both([c.name(y)]), pins[0][1]
+        sure, one = all(said for *_, said in ups), len(who) == 1
+        to, to_es = spread((min(v for *_, v, _ in ups), max(v for *_, v, _ in ups)))
+        names = list(dict.fromkeys(c.pin[p]["name"] for p, _ in pins))
+        there, there_es = both([{"en": n, "es": n} for n in names])
+        (harm, harm_es), level = _harm(past, volts, most, c.pin[pins[0][0]].get("abs_max_v"))
+        rule, rule_es = ("", "") if sure else (f" (as a rule: {'its part does' if one else 'their parts do'} not say it)", f" (es lo habitual: {'su pieza no lo dice' if one else 'sus piezas no lo dicen'})")
+        yield found(f"The pull-ups of {en} go to {'its' if one else 'their'} supply, of {to}{rule}, and with nobody talking they leave {there} of {en2} at {volts:.3g} V. {'It takes' if len(names) == 1 else 'They take'} up to {most:g} V: {harm} "
+                    f"Feed {en} with {most:g} V or less, if its sheet allows it, or put a level shifter in between.",
+                    f"Las resistencias de pull-up de {es} van a su alimentación, de {to_es}{rule_es}, y cuando no habla nadie dejan {there_es} de {es2} a {volts:.3g} V. {'Aguanta' if len(names) == 1 else 'Aguantan'} hasta {most:g} V: {harm_es} "
+                    f"Alimenta {es} con {most:g} V o menos, si su hoja lo permite, o pon un adaptador de niveles.",
+                    *(("pin", p) for p, _ in pins), *(("pin", up[0]) for _, there in pins for up in there), level=level if sure else "warning")
 
 
 def _drives(c: Circuit, nets: list) -> tuple[dict, list]:
@@ -1184,6 +1254,13 @@ def _drives(c: Circuit, nets: list) -> tuple[dict, list]:
 
 @rule("error")
 def level_too_high(c: Circuit):
+    told = set()
+    yield from _too_high(c, told)
+    yield from _pulled_too_high(c, told)
+
+
+def _too_high(c: Circuit, too_much: set):
+    """What a pin puts on another one that takes less. `too_much`: it leaves there those of which it says it."""
     unsure = []                                                     # (volts, who gives them, pin whose level is under them and that does not say what it takes)
     upside = {owner(p) for p in c.turned}                           # what these get and give goes with their ground, which is on a plus: once turned, it is another one
     for nets in c.buses.values():
@@ -1191,7 +1268,7 @@ def level_too_high(c: Circuit):
         supplied = at in c.live and c.nets[nets[0]]["function"] != "ground"
         said = max(((c.nets[n]["voltage_v"], n) for n in nets if c.nets[n]["voltage_v"] is not None and c.nets[n]["function"] != "ground"), default=None)
         inside = [q for q, x in pins if x["function"] == "power"] if supplied and c.written[c.line(nets[0])] != "power" else []
-        pulled, up = _pulled(c, pins)
+        pulled, up = _pulled(c, nets)
         rails, told = {c.rail[q] for q in dark}, None               # of those, which ones have been said: all but those of one rail, or all
         for p, x in pins:
             if owner(p) in upside:
@@ -1207,7 +1284,7 @@ def level_too_high(c: Circuit):
                     reach.append((first[0] + offset[1], first[1]))
             gets, by_whom = max(reach, key=lambda a: a[0], default=(None, None))
             most, breaks, unknown = x["max_v"], x.get("abs_max_v"), bool(rails - {c.rail[p]} if len(rails) == 1 else rails)
-            if p in c.goes_through or (c.kind(p) in PASSES and x["type"] == "passive"):     # a plug or a contact in a signal: of one that does not say it, `NOT_CHECKED` does
+            if p in c.goes_through or (c.kind(p) in PASSES and c.kind(p) not in CONTACTS and x["type"] == "passive"):     # a plug or a contact in a signal: of one that does not say it, `NOT_CHECKED` does
                 most = widest_of((most, c.figure(owner(p), "supply_max_v")))
                 if most is None:
                     c.seen("volts", p)
@@ -1246,6 +1323,8 @@ def level_too_high(c: Circuit):
             else:
                 cure = ("Put a divider, or a level shifter, in between.", "Pon un divisor o un adaptador de niveles.") if x["function"] == "analog" else \
                     ("Put a level shifter in between.", "Pon un adaptador de niveles.")
+            if reach and _past(gets, most, breaks) or said and _past(said[0], most, breaks):
+                too_much.add(p)
             if past := reach and _past(gets, most, breaks):
                 en, es = both([c.name(owner(by_whom))])
                 (harm, harm_es), level = _harm(past, gets, most, breaks)
@@ -1408,6 +1487,7 @@ def voltage_differs(c: Circuit):
 
 @rule("error")
 def no_supply(c: Circuit):
+    yield from c.put_right["no_supply"]                             # a diode the other way round: what hangs from it is looked at as if it were not
     yield from _asleep(c)
     dead, fed = {}, {c.rail[p] for n in c.nets if c.fed(n) for p in c.nets[n]["pins"] if c.type[p] == "power_in"}
     for n in c.nets.values():
@@ -1479,16 +1559,58 @@ def _asleep(c: Circuit):
                         ("component", x), ("pin", p), *(("net", n) for n in c.on[p]), level="warning")
 
 
+def _backwards(c: Circuit) -> list:
+    """The same as `_turned`, of a diode the other way round: the supply is on its cathode, and what takes it on its anode."""
+    out, dead = [], None
+    for x, part in c.part.items():
+        links = [k for k in part["links"] if k.get("one_way")] if part["kind"] in PASSES else ()
+        for a, b in [(f"{x}:{k['pins'][0]}", f"{x}:{k['pins'][1]}") for k in links if len(k["pins"]) == 2]:
+            if a not in c.on or b not in c.on or len(c.leads[c.rail[a]]) + len(c.comes[c.rail[b]]) != 2:      # of two with one end in common, which one it is cannot be told by this
+                continue
+            before, after = ([p for n in c.on[q] for p in c.on_node(n) if owner(p) != x] for q in (b, a))
+            if (a, b) in c.back:
+                sides = {c.drawn.of(n): side for side, q in enumerate((b, a)) for n in c.on[q]}
+                before, after = ([p for p in before if any(sides.get(c.drawn.of(n)) == side for n in c.on[p])] for side in (0, 1))
+                cell, load = ([p for p in ps if c.pin[p]["function"] == "ground" and c.kind(p) not in PASSES] for ps in (after, before))
+                if not cell or not load or any(c.kind(p) != "battery" for p in cell) or any(c.kind(p) == "battery" for p in load):
+                    continue
+                (en, es), (rest, rest_es) = both([c.name(y) for y in dict.fromkeys(map(owner, cell))]), both([c.name(y) for y in dict.fromkeys(map(owner, load))])
+                why, why_es = f"the minus of {en} is on its anode, {a}, and the ground of {rest} on its cathode, {b}", f"el negativo de {es} está en su ánodo, {a}, y la masa de {rest_es} en su cátodo, {b}"
+                what, what_es = "No current goes back by it.", "La corriente no puede volver por él."
+            else:
+                if c.node.of(a) == c.node.of(b) or "ground" in {c.nets[n]["function"] for q in (a, b) for n in c.on[q]}:
+                    continue
+                if dead is None:
+                    dead = {y for group in c.unpowered() for y in group}
+                takes = [p for p in after if c.pin[p]["function"] == "power" and c.kind(p) not in (*PASSES, "battery") and c.type[p] != "not_connected" and (p not in c.supplies or owner(p) in dead)]
+                gives = [p for p in before if p in c.supplies]
+                fed = any(c.fed(n) for n in c.on[a]) and any(owner(q) not in dead for n in c.on[a] for q in c.sources(n))
+                gives = [p for p in gives if owner(p) not in dead]
+                if not takes or not gives or fed and any(p not in gives and c.pin[p]["function"] == "power" and p not in c.goes_through for p in before):
+                    continue                                        # what is before it feeds something else too: it may be there on purpose, as that of a charger
+                (en, es), (rest, rest_es) = both([c.name(y) for y in dict.fromkeys(map(owner, gives))]), both([c.name(y) for y in dict.fromkeys(map(owner, takes))])
+                why, why_es = f"{en} feeds its cathode, {b}, and {rest} hangs from its anode, {a}", f"{es} alimenta su cátodo, {b}, y de su ánodo, {a}, cuelga {rest_es}"
+                what, what_es = "It lets nothing through that way.", "Hacia ahí no deja pasar nada."
+            name, name_es = both([c.name(x)])
+            out.append((x, [a, b], {a: b, b: a}, found(
+                f"The diode of {name} is the other way round: {why}. {what} Swap its two wires: the supply goes into the anode, and comes out by the cathode, the end with the stripe."
+                if (a, b) not in c.back else f"The diode of {name} is the other way round: {why}. {what} Swap its two wires: the cathode, the end with the stripe, goes to the minus of the battery.",
+                f"El diodo de {name_es} está al revés: {why_es}. {what_es} Cambia sus dos hilos: la alimentación entra por el ánodo y sale por el cátodo, el extremo de la raya."
+                if (a, b) not in c.back else f"El diodo de {name_es} está al revés: {why_es}. {what_es} Cambia sus dos hilos: el cátodo, el extremo de la raya, va al negativo de la batería.",
+                ("component", x), ("pin", a), ("pin", b))))
+    return out
+
+
 def _past_a_diode(c: Circuit):
     """What gets by a diode to the line of a supply that has none: while it has more voltage, it pushes current into it, and nothing limits it."""
-    said = set()
+    said, dead = set(), {x for group in c.unpowered() for x in group}
     for rail in c.comes:
         at = c.node.of(rail)
         bare = [p for p in c.supplies if c.node.of(p) == at and c.rail[p] not in c.comes]
         for a in c.comes[rail] if bare else ():
             before = c.sources(a) if c.node.of(a) != at else []
             for p in bare:
-                who = [q for q in before if q != p]
+                who = [q for q in before if q != p and owner(q) not in dead]
                 if not who or (at, p, *who) in said:
                     continue
                 said.add((at, p, *who))
@@ -1682,6 +1804,7 @@ def _gives_too_much(c: Circuit, said: set):
 
 
 COIL = re.compile(r"COIL|BOBINA|^A[12]\b")                         # the pins of a relay that are not of its contact, as they are called
+LOW_V, SINK_A = 0.4, 0.003                                          # what an I2C line has to get down to, and what a part of its standard and fast modes has to take: UM10204, rev. 7, 7.1
 SMALL_A = 5                                                         # a battery or a plug-in supply that gives up to this is asked whether it cuts by itself, and not told to have a fuse: assumed, ours
 CUTS = re.compile(r"protect\w*.*(short|current|circuit)|(short|current|circuit).*protect|cuts by itself|\bBMS\b", re.I)
 SLEEPS = re.compile(r"N?(SLEEP|SLP|STBY|STANDBY|RESET|RST)N?|RUN|CHIPPU")      # what a part has to have high to work, whoever makes it
@@ -1706,7 +1829,7 @@ def _when_hot(c: Circuit, said: set):
                     + ("Lower the limits, or put a bigger one, if its wires take it." if cold else "Keep it away from what gets hot, lower the limits, or put a bigger one, if its wires take it."),
                     f"Lo que hay en {names_es} puede pedir {amps:.1f} A a la vez, y con {first['temp_c']:g} °C alrededor {es} deja pasar {first['value']:g} A{sure[1]} sin parar{rated_es}: puede saltar sin que falle nada. "
                     + ("Baja los límites, o pon uno mayor, si sus hilos lo aguantan." if cold else "Ponlo lejos de lo que se calienta, baja los límites, o pon uno mayor, si sus hilos lo aguantan."),
-                    ("component", x), *(("net", n) for n in lines), level="warning" if cold else "info")
+                    ("component", x), *(("net", n) for n in lines), level="warning")
 
 
 def _takes_too_much(c: Circuit, said: set):
@@ -2595,7 +2718,8 @@ def not_checkable(c: Circuit):
             (said, said_es), parts = some(what), used.keys()
             yield found(en.format(n=sum(map(len, used.values())), what=said), es.format(n=sum(map(len, used.values())), what=said_es),
                         *(("component", x) for x, component in c.components.items() if component["part"] in parts))
-    only_said = [n["id"] for n in c.nets.values() if n["voltage_v"] is not None and c.given(n["id"])[0] is None and (n["function"] != "power" or c.fed(n["id"]))]
+    pulled = {n for nets in c.buses.values() if _pulled(c, nets)[0] is not None and _pull_ups(c, nets) for n in nets}
+    only_said = [n["id"] for n in c.nets.values() if n["voltage_v"] is not None and n["id"] not in pulled and c.given(n["id"])[0] is None and (n["function"] != "power" or c.fed(n["id"]))]
     for nets, (en, en2), (es, es2) in (
             (unfed, ("The voltage of", "is not known: it has not been checked against what each one takes."),
              ("No se sabe el voltaje de", ": no se ha comprobado con lo que aguanta cada uno.")),
@@ -2700,8 +2824,9 @@ def _put_right(c: Circuit, parts: dict) -> tuple[Circuit, set]:
     return right, off
 
 
+ONCE_RIGHT = "With that put right:"
 # What is put right before the rest is looked at, in this order: (the rule that says it, what looks for it)
-FIRST = (("short_circuit", _crossed_cables), ("short_circuit", _turned), ("short_circuit", _shorts), ("supplies_in_parallel", _apart))
+FIRST = (("short_circuit", _crossed_cables), ("short_circuit", _turned), ("short_circuit", _shorts), ("no_supply", _backwards), ("supplies_in_parallel", _apart))
 
 
 def check(design: dict, parts: dict) -> dict:
@@ -2719,7 +2844,7 @@ def check(design: dict, parts: dict) -> dict:
             if right is not c and code not in AS_DRAWN and id(f) not in first and (f["level"] or level) != "info" and f["text"]["en"] not in already:
                 if (code in ("supply_on_another_line", "voltage_differs") and (renamed | off) & {right.line(a["id"]) for a in f["at"] if a["kind"] == "net"}) or off & {owner(a["id"]) for a in f["at"] if a["kind"] in ("pin", "component")}:
                     continue                                        # which name is right goes by the end that is changed; and what has been taken off goes somewhere else
-                f = {**f, "text": Text(f"With that put right: {f['text']['en']}"[:LONGEST], f"Con eso arreglado: {f['text']['es']}"[:LONGEST])}
+                f = {**f, "text": Text(f"{ONCE_RIGHT} {f['text']['en']}"[:LONGEST], f"Con eso arreglado: {f['text']['es']}"[:LONGEST])}
             at = tuple(dict.fromkeys((a["kind"], c.line(a["id"]) if a["kind"] == "net" else a["id"]) for a in f["at"]))
             said[f["level"] or level].setdefault((f["text"]["en"], at), f["text"])
         for level, ones in said.items():
@@ -2729,6 +2854,6 @@ def check(design: dict, parts: dict) -> dict:
                 each[MOST_ALIKE:] = [(Text(f"And {len(rest)} more like the ones before. Put those right and look again.",
                                            f"Y {len(rest)} más como los de antes. Arregla esos y vuelve a mirar."), dict.fromkeys(a for _, at in rest for a in at))]
             findings += [{"code": code, "level": level, "text": text, "at": [{"kind": k, "id": i} for k, i in list(at)[:MOST_LIT]]} for text, at in each]
-    findings.sort(key=lambda f: ("error", "warning", "info").index(f["level"]))
+    findings.sort(key=lambda f: (("error", "warning", "info").index(f["level"]), f["text"]["en"].startswith(ONCE_RIGHT)))     # and what is wrong first, before what is left once it is right
     return {"format": "talos-electronics-check/1", "rules": RULES, "findings": findings, "checked": [code for code, _, _ in ALL],
             "not_checked": NOT_CHECKED, "wires": c.measured}

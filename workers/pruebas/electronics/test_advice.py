@@ -1178,6 +1178,47 @@ def a_servo_that_nobody_commands():
     yield kit.net("p", "pwm", "c:K.1", "s:J.3")
 
 
+@case("no_supply", "the supply goes into the anode")
+def a_diode_the_other_way_round():
+    kit = Kit(b=battery(), d=one_way(), l=board()).net("v", "power", "b:X.1", "d:K.1").net("w", "power", "d:A.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2")
+    yield kit
+    off(kit, "b:X.1", "l:J.1", "d:K.1", "d:A.1")
+    yield kit.net("v", "power", "b:X.1", "d:A.1").net("w", "power", "d:K.1", "l:J.1")
+
+
+@case("no_supply", "goes to the minus of the battery")
+def a_diode_of_the_minus_the_other_way_round():
+    kit = Kit(b=battery(), d=one_way(), l=board()).net("v", "power", "b:X.1", "l:J.1").net("g", "ground", "b:X.2", "d:A.1").net("h", "ground", "d:K.1", "l:J.2")
+    yield kit
+    off(kit, "d:K.1", "d:A.1", "b:X.2", "l:J.2")
+    yield kit.net("g", "ground", "b:X.2", "d:K.1").net("h", "ground", "d:A.1", "l:J.2")
+
+
+def pulled(sensors: int, ohm: float, volts: float):
+    """A computer of 3.3 V, with its own pull-ups, and sensors with theirs, that say no level."""
+    kit = Kit(b=battery(volts=(5, 5)), q=battery("other", (volts, volts)), h=board("host", *({**p, "max_v": 3.3} for p in I2C), volts=(3, 5.5), i2c={"default_address": 0, "addresses": [], "pullup_ohm": 1800}))
+    who = [f"s{i}" for i in range(sensors)]
+    for i, x in enumerate(who):
+        kit.put(x, board(f"sensor{i}", *({**p, "level_v": None, "max_v": 5.5} for p in I2C), kind="imu", volts=(3, 5.5), amps=0.01, i2c={"default_address": 0x40 + i, "addresses": [0x40 + i], "pullup_ohm": ohm}))
+    kit.net("v", "power", "b:X.1", "h:J.1").net("w", "power", "q:X.1", *(f"{x}:J.1" for x in who)).net("g", "ground", "b:X.2", "q:X.2", "h:J.2", *(f"{x}:J.2" for x in who))
+    return kit.net("sda", "i2c", "h:J.3", *(f"{x}:J.3" for x in who)).net("scl", "i2c", "h:J.4", *(f"{x}:J.4" for x in who))
+
+
+@case("level_too_high", "with 3.3 V or less, if its sheet allows it")
+def a_sensor_at_5_v_that_pulls_the_bus_of_a_computer_of_3v3():
+    yield pulled(1, 4700, 5)
+    yield pulled(1, 4700, 3.3)
+
+
+@case("i2c_no_pullup", "until there are at least 0.97")
+def too_many_pull_ups():
+    yield pulled(4, 4700, 3.3)
+    kit = pulled(4, 4700, 3.3)
+    for i in (1, 2, 3):
+        kit.parts[f"sensor{i}"]["electrical"]["i2c"]["pullup_ohm"] = None
+    yield kit
+
+
 @case("no_supply", "Take it off the ground")
 def a_regulator_with_its_enable_on_the_ground():
     r = part("r", "regulator", [*({**p} for p in regulator()["pins"]), {**pin("K.1", "control", "in", None, 40), "name": "EN"}], ("ground", "I.2", "O.2"), volts=(6, 36), amps=3, efficiency=figure(0.9))

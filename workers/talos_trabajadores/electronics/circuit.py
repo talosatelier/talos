@@ -169,6 +169,10 @@ class Circuit:
         for lot in (self.with_rail.values(), ((n["id"], *n["pins"]) for n in self.whole.values())):
             for together in lot:
                 self.node.join(together)
+        ground = {p for n in self.whole.values() if n["function"] == "ground" for p in n["pins"]}
+        self.back = [(a, b) for a, b in diodes if a in ground and b in ground]     # a diode in the minus, by which the current goes back: its two sides are one ground, less what it loses
+        for pair in self.back:
+            self.node.join(pair)
         self._pins()
         plus, minus = ({self.node.of(p) for p in self.pin if self.type[p] == kind and self.pin[p]["function"] == f and (f == "power" or self.kind(p) == "battery")}
                        for kind, f in (("power_out", "power"), ("passive", "ground")))

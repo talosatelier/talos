@@ -43,7 +43,8 @@ class RightDesigns(unittest.TestCase):
         for w in kit.design["wires"]:
             if w["from"] == "pi:J8.1":
                 w["from"], w["path_mm"][0] = "pi:J8.2", kit.at("pi:J8.2")
-        self.assertEqual([(f["code"], f["level"]) for f in kit.findings if f["level"] != "info"], [("supply_out_of_range", "warning")])
+        self.assertEqual([(f["code"], f["level"]) for f in kit.findings if f["level"] != "info"], [("level_too_high", "error"), ("supply_out_of_range", "warning")])
+        self.assertIn("The pull-ups of «i» go to its supply, of 5.1 V", kit.said("level_too_high"))      # of the 3.3 V of that computer it is over too
         self.assertIn("2.0 %", kit.said("supply_out_of_range"))
 
 

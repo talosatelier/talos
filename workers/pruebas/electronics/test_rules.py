@@ -356,7 +356,8 @@ class EachRule(unittest.TestCase):
                 p["level_v"] = None
         self.b.nets["5v"]["voltage_v"] = 12
         self.assertFalse(self.b.of("voltage_differs"))
-        self.assertTrue(any("only what the design says" in f["text"]["en"] for f in self.breaks("not_checkable", "5v", "sda", level="info")))
+        self.assertTrue(any("only what the design says" in f["text"]["en"] for f in self.breaks("not_checkable", "5v", level="info")))
+        self.assertNotIn("sda", {a["id"] for f in self.b.of("not_checkable") if "only what the design says" in f["text"]["en"] for a in f["at"]})     # that of a bus is that of its pull-ups
 
     def test_no_supply(self):
         self.b.off("logic_fuse:IN.1")
@@ -800,7 +801,7 @@ class WhatItSays(unittest.TestCase):
                         self.assertLessEqual(len(f["at"]), rules.MOST_LIT)
 
     def test_a_long_list_says_how_many_more(self):
-        said = next(f for f in self.many("rs485", without=("ground", "power")).check()["findings"] if f["code"] == "not_checkable" and "es solo lo que dice el diseño" in f["text"]["es"])
+        said = next(f for f in self.many("rs485", without=("ground", "power", "i2c")).check()["findings"] if f["code"] == "not_checkable" and "es solo lo que dice el diseño" in f["text"]["es"])
         self.assertIn("y 146 más es solo", said["text"]["es"])
         self.assertIn("and 146 more is only", said["text"]["en"])
         self.assertEqual(len(said["at"]), 150)
