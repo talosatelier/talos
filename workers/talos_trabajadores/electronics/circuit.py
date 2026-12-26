@@ -128,16 +128,58 @@ def in_rings(pairs) -> set:
     return closed
 
 
+def poles(part: dict) -> list:
+    """The links of a contact, by poles: those that have a pin in common are the two sides of one that chooses, or as many as it has."""
+    one, out = Joined(), defaultdict(list)
+    links = [k for k in part["links"] if part["kind"] in CONTACTS and not k.get("one_way")]
+    for k in links:
+        one.join(k["pins"])
+    for k in links:
+        out[one.of(k["pins"][0])].append(k)
+    return list(out.values())
+
+
+def positions(part: dict) -> dict:
+    """What a contact that chooses may be at: position → the links that are closed in it. {} of one that only opens and closes. As its part calls them (`position`); of one that does not say
+    it, each side of its pole is one, and of several poles, the first one of each goes with the first one of the others."""
+    lots = poles(part)
+    links = [k for lot in lots for k in lot]
+    names = list(dict.fromkeys(k["position"] for k in links if "position" in k))
+    if not names:
+        most = max(map(len, lots), default=0)
+        return {i: [lot[min(i, len(lot) - 1)] for lot in lots if i < len(lot) or len(lot) == 1] for i in range(most)} if most > 1 else {}
+    alone = {id(k): i for lot in lots if len(lot) > 1 and any("position" in k for k in lot) for i, k in enumerate(k for k in lot if "position" not in k)}     # a side that it does not name is another one
+    names += sorted(set(alone.values()))
+    return {at: [k for k in links if k.get("position", alone.get(id(k), at)) == at] for at in names} if len(names) > 1 else {}
+
+
 class Circuit:
     """What has to be asked of each thing of the design is told from its pins, its wires and its parts, before any rule looks (`ask`). A rule only
     answers by comparing two figures (`holds`), by saying which one is missing (`lack`) or because what it says of it makes them needless (`seen`):
     what nobody answers is said by `not_checkable`. So a rule that does not choose something cannot be silent about it."""
-    def __init__(self, design: dict, parts: dict, whole: bool = False):
-        """`whole`: what takes its supply by several ways, and does not say by which one, is counted whole in each of them."""
+    def __init__(self, design: dict, parts: dict, whole: bool = False, at: dict | None = None):
+        """`whole`: what takes its supply by several ways, and does not say by which one, is counted whole in each of them. `at`: where each contact that chooses is (component → position); of
+        those that are not there, the first one. What it joins in the others is open, and any other contact is closed; or, of any of them, the links that are closed, by their number, in a frozenset."""
         self.design, self.parts, self.whole_in_each, self.doubtful, self._by_which = design, parts, whole, {}, {}
         self.nets = {n["id"]: n for n in design["nets"]}
         self.components = {c["id"]: c for c in design["components"]}
-        self.part = {c["id"]: parts[c["part"]] for c in design["components"]}
+        self.part, self.made, self.at, ways, moved = {}, {}, {}, {}, []     # component → its part, with only the links that are closed; as it is made; and where it is, of one that chooses
+        for c in design["components"]:
+            x, ident = c["id"], c["part"]
+            self.made[x] = self.part[x] = part = parts[ident]
+            if ident not in ways:
+                ways[ident] = positions(part) if part["kind"] in CONTACTS else {}
+            there, here = ways[ident], (at or {}).get(x)
+            if isinstance(here, frozenset):
+                closed = {id(k) for i, k in enumerate(part["links"]) if i in here}
+            elif there:
+                self.at[x] = here = next(iter(there)) if here is None else here
+                closed = set(map(id, there[here]))
+            else:
+                continue
+            moved.append(x)
+            self.part[x] = {**part, "links": [k for k in part["links"] if k.get("one_way") or id(k) in closed]}
+        self.chosen = {f"{x}:{p}" for x in moved for k in self.made[x]["links"] if not k.get("one_way") for p in k["pins"]}     # the pins of these contacts, joined to something now or not
         self.pin = {f"{c}:{p['id']}": p for c, part in self.part.items() for p in part["pins"]}
         self._places, self._on_node, self._line_of, self._votes, self._level, self._main = {}, None, None, None, {}, {}
         self.pin_of = {c: [f"{c}:{p['id']}" for p in part["pins"]] for c, part in self.part.items()}
@@ -189,6 +231,7 @@ class Circuit:
             for p in n["pins"]:
                 self.on[p].append(n["id"])
         self.handed = set()                                         # supply pins that hand on what gets in by another one of their part
+        self.charges = self._charges()
         self._through()
         self._stands()
         self._index()
@@ -265,7 +308,7 @@ class Circuit:
             if self.kind(rail) not in PASSES and any(self.pin[p]["function"] == "ground" for p in pins):
                 self.grounds[rail.split(":")[0]].append(rail)
             if self.kind(rail) in PASSES:
-                if len(outer) > 1 or rail in self.leads or rail in self.comes:
+                if len(outer) > 1 or rail in self.leads or rail in self.comes or rail in self.chosen:
                     self.goes_through.update(outer)
                     self.type.update((p, "passive") for p in outer if self.type[p] in ("power_in", "power_out", "bidir"))
                 continue
@@ -417,6 +460,30 @@ class Circuit:
         """Whether the minus of what this pin gives may be anywhere, as that of a battery or of an isolated converter."""
         return self.kind(pin) == "battery" or len({self.node.of(r) for r in self.grounds.get(pin.split(":")[0], ())}) > 1
 
+    def _charges(self) -> dict:
+        """pin by which a charger gives → the batteries it charges, from its plus to its minus: [[a battery, the one under it, …], …], one list for each way there is, or [] if they do not get to its minus. A
+        charger with a battery on its line, also past a diode, is not one more supply: it is the battery that holds the voltage of the line, and this one puts current into it."""
+        cells, out = [p for p in self.on if self.kind(p) == "battery" and self.pin[p]["function"] == "power"], {}
+        over = defaultdict(list)                                    # node → (a battery with its plus there, the node of its minus)
+        for p in cells:
+            over[self.node.of(p)].append((p, (minus := self.ground_of(p)) and self.node.of(minus)))
+        for p in self.on:
+            if self.kind(p) != "charger" or self.pin[p]["function"] != "power" or self.type[p] not in ("power_out", "bidir"):
+                continue
+            there = [self.node.of(p)]
+            for x in there:                                         # it grows as it is gone through
+                there += [y for a, ahead in self.leads.items() if self.node.of(a) == x for b in ahead if (y := self.node.of(b)) not in there]
+            if not any(x in over for x in there):
+                continue
+            end, ways = (minus := self.ground_of(p)) and self.node.of(minus), [[one] for x in there for one in over[x]]
+            for way in ways:
+                if way[-1][1] != end and len(way) < len(cells):
+                    ways += [[*way, one] for one in over.get(way[-1][1], ()) if one not in way]
+            out[p] = [[q for q, _ in way] for way in ways if way[-1][1] == end]
+            if not self.passes(p):
+                self.type[p] = "passive"
+        return out
+
     def _through(self):
         """What gives voltage to each line. A fuse or the contact of a switch works both ways: the current gets into it from the side where there
         is voltage. And so does a chain, in which the supply gets into a part by one connector and goes on by another. A supply pin that goes
@@ -538,6 +605,7 @@ class Circuit:
                 if q in self.on:
                     self.type[q] = "power_in"
                     self.stands_on[q.split(":")[0]].update(self.on[q])
+        self.gives = {*self.supplies, *self.charges}                # what gives, also into its battery
         at = [(self.node.of(p), self.ground_at(p), p) for p in self.supplies]
         diodes = [(self.node.of(a), self.node.of(b)) for a, ahead in self.leads.items() for b in ahead]
         grounds = [self.node.of(n["id"]) for n in self.whole.values() if n["function"] == "ground"]
@@ -666,6 +734,8 @@ class Circuit:
         for c in left:
             could = self.could_take(c)
             ways[c] = {self.node.of(p) for p in could if p in self.on} if could and self.part[c]["kind"] != "battery" else None
+            if self.part[c]["kind"] == "charger" and not ways[c]:
+                ways[c] = None                                      # it is plugged in from outside
         fed_by_signal = {self.node.of(p) for p in self.on if self.pin[p]["function"] == "power" and self.nets[self.on[p][0]]["function"] not in ("power", "ground")}
         diodes, more = [(self.node.of(a), [self.node.of(r) for r in ahead]) for a, ahead in self.leads.items()], True
         while more:

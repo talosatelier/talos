@@ -1352,6 +1352,86 @@ def by_the_usb(gauge, minus=None):
     return kit.wire("g", "b:X.2", "big:I.2", minus) if minus else kit
 
 
+def charging(full=16.8, amps=2, switch=True, fuse=30, before=True):
+    """A battery and its charger, by a switch and a fuse; `before`: on the side of the battery of the diode there is before what it feeds, or on the other."""
+    b = battery(volts=(12, 16.8))
+    b["electrical"]["max_charge_a"] = figure(5)
+    ch = part("ch", "charger", [pin("O.1", "power", "power_out", full, None, amps), pin("O.2", "ground", "passive", 0)], amps=amps)
+    d = part("d", "connector", [pin("A.1", "power", "passive", None, 50, 30), pin("K.1", "power", "passive", None, 50, 30)], ("power", "A.1", "K.1", "one_way"), volts=(None, 50), amps=30)
+    kit = Kit(b=b, f=two_ways("f", "fuse", amps=30), x=two_ways("x", "fuse", amps=fuse), ch=ch, d=d, l=board(volts=(10, 40))).net("bat", "power", "b:X.1", "f:A.1").net("g", "ground", "b:X.2", "l:J.2", "ch:O.2")
+    if switch:
+        kit.put("s", two_ways("s", "switch", amps=60)).net("c", "power", "ch:O.1", "s:A.1").net("e", "power", "s:B.1", "x:A.1")
+    else:
+        kit.net("c", "power", "ch:O.1", "x:A.1")
+    return kit.net("v", "power", "f:B.1", "d:A.1", *(["x:B.1"] if before else [])).net("w", "power", "d:K.1", "l:J.1", *([] if before else ["x:B.1"]))
+
+
+@case("supply_out_of_range", "Use the charger of that battery: of its chemistry and of its number of cells")
+def the_charger_of_another_battery():
+    yield charging(25.2)
+    yield charging()
+
+
+@case("too_much_current", "Set the charger to that, or use one that gives less")
+def a_charger_of_too_much_current():
+    yield charging(amps=10)
+    yield charging(amps=5)
+
+
+@case("too_much_current", "Put one that takes them, or use a charger that gives less")
+def a_charger_through_a_small_fuse():
+    yield charging(amps=4, fuse=3)
+    yield charging(amps=4, fuse=5)
+
+
+@case("supplies_in_parallel", "Put a switch or a plug between them")
+def a_charger_that_nothing_takes_off():
+    yield charging(switch=False)
+    yield charging()
+
+
+@case("needed_pin_free", "Join it to the line of «b», before any diode")
+def a_charger_after_the_diode():
+    yield charging(before=False)
+    yield charging()
+
+
+def stopping(latch="s:A.1", drivers=("K.2",)):
+    """A stop, a button and a contactor that holds itself with a contact of its own, that goes from this pin; and a driver on each of these sides of its contact, or on the line before it."""
+    k = part("k", "switch", [*(pin(f"K.{i}", "power", "passive", None, 60, 40) for i in (1, 2, 3)), pin("X.1", "control", "passive", None, 60, 5), pin("X.2", "control", "passive", None, 60, 5), pin("C.1", "power", "power_in", None, 60),
+                             pin("C.2", "ground", "power_in", 0)], ("power", "K.1", "K.2"), ("power", "K.1", "K.3"), ("control", "X.1", "X.2"), volts=(None, 60), amps=40)
+    for link, at in zip(k["links"], ("on", "rest", "on")):
+        link["position"] = at
+    kit = Kit(b=battery(), f=two_ways("f", "fuse", amps=60), e=two_ways("e", "estop", "control"), s=two_ways("s", "switch", "control"), k=k).net("bat", "power", "b:X.1", "f:A.1")
+    lines = {"v": ["f:B.1", "e:A.1", "k:K.1"], "t": ["e:B.1", "s:A.1"], "coil": ["s:B.1", "k:C.1", "k:X.2"], "g": ["b:X.2", "k:C.2"]}
+    next(pins for pins in lines.values() if latch in pins).append("k:X.1")
+    for i, side in enumerate(drivers):
+        kit.put(f"m{i}", board("mover", kind="foc_driver"))
+        lines["g"].append(f"m{i}:J.2")
+        lines.setdefault("v" if side == "K.1" else side, [] if side == "K.1" else [f"k:{side}"]).append(f"m{i}:J.1")
+    for net, pins in lines.items():
+        kit.net(net.replace(".", ""), "ground" if net == "g" else "power", *pins)
+    return kit
+
+
+@case("own_switch_in_parallel", "beside the button that turns it on, and not round what turns it off")
+def a_contactor_that_holds_itself_round_the_stop():
+    yield stopping("e:A.1")
+    yield stopping()
+
+
+@case("own_switch_in_parallel", "Take it to k:K.2")
+def a_driver_that_the_stop_turns_on():
+    yield stopping(drivers=("K.3",))
+    yield stopping()
+
+
+@case("own_switch_in_parallel", "If it has to stop too, take it to the line that feeds «m0»")
+def a_driver_that_the_stop_does_not_cut():
+    yield stopping(drivers=("K.2", "K.1"))
+    yield stopping(drivers=("K.2", "K.2"))
+
+
 @case("needed_pin_free", "Join big:I.2 to the minus of what feeds it, with a wire as thick as that of its plus", None)
 def the_minus_of_a_regulator_by_the_usb():
     yield by_the_usb(26)
@@ -1546,9 +1626,9 @@ class Advice(unittest.TestCase):
             sites[f["text"]["en"]] = sys._getframe(1).f_lineno
             return f
 
-        def named(c, text):
+        def named(c, text, *more):
             """The same, with the name of each pin."""
-            new = with_names(c, text)
+            new = with_names(c, text, *more)
             sites[new["en"]] = sites.get(text["en"])
             return new
         with mock.patch.object(rules, "found", found), mock.patch.object(rules, "named", named):

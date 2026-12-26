@@ -104,7 +104,8 @@ class Volts:
         self._up = {i: [(x, self.under.get(x, ()), self.comes.get(x, ())) for x in xs if x in self.under or x in self.comes] for i, xs in points.items()}
         self._down = {i: [(x, self.above[x]) for x in reversed(xs) if x in self.above] for i, xs in points.items()}
         self._low = {i: [x for x in xs if x not in self.under] for i, xs in points.items()}
-        self._base = {i: [x for x in xs if x not in self.under and x not in self.comes] for i, xs in points.items()}
+        held = {*self.above, *self.grounds}                         # and what only a diode starts from, and nothing feeds, is no ground: it is at no voltage that is known
+        self._base = {i: [x for x in xs if x not in self.under and x not in self.comes and x in held] for i, xs in points.items()}
         self._ground = defaultdict(list)
         for x in self.grounds:
             self._ground[self._isle.get(x)].append(x)
