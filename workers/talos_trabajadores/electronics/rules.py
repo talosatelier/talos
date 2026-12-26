@@ -4147,13 +4147,14 @@ def not_checkable(c: Circuit, others: tuple = ()):
     c.lack("neither", *twice)                                       # the two things of one pin, once
     for p in twice:
         del c.lacking["level_v"][p], c.lacking["max_v"][p]
+    net_of = {w["id"]: w["net"] for x in (*others, c) for w in x.design["wires"]}      # in one position a wire may have been taken off with what is on it, and not in another one
     for datum, (en, es) in LACKS.items():
         if who := list(c.lacking.get(datum, ())):
             if datum == "pullup":
                 (names, names_es), kind = c.called(who), "net"
             else:
                 kind = "pin" if datum in ("max_v", "level_v", "neither", "role", "no_volts") else "wire" if datum == "no_amps" else "component"
-                names, names_es = c.called(w["net"] for w in c.design["wires"] if w["id"] in who) if kind == "wire" else both([c.name(x) for x in dict.fromkeys(owner(p) for p in who)])
+                names, names_es = c.called(net_of[w] for w in net_of if w in who) if kind == "wire" else both([c.name(x) for x in dict.fromkeys(owner(p) for p in who)])
             yield found(en.format(who=names, n=len(who)), es.format(who=names_es, n=len(who)), *((kind, x) for x in who))
     if past:
         (en, es), (names, names_es) = both([c.name(x) for x in dict.fromkeys(map(owner, past.values()))]), c.called(past)
@@ -4446,7 +4447,7 @@ def _as_it_is(c: Circuit, looked: list, also: list, every: int, faults: dict, ou
         said[key].append(who)
         text, new = f["text"], f["text"]["en"] not in already
         if new and left and always[(code, *_whose(f))] < every:
-            level, text, new = "warning", Text(f"If {left[0]} is the one that is left: {text['en']}", f"Si la que queda es {left[1]}: {text['es']}"), False      # it goes by which one is chosen
+            level, text, new = "warning", Text(f"If {left[0]} is the one that is left: " + text["en"], f"Si la que queda es {left[1]}: " + text["es"]), False      # it goes by which one is chosen
         out.append((code, level, text, lit, new, f["always"]))
     return silent
 

@@ -5,7 +5,8 @@ import itertools
 import re
 import unittest
 
-from talos_trabajadores.electronics import library
+from talos_trabajadores.electronics import library, reading, rules
+from talos_trabajadores.electronics.circuit import Circuit
 
 from .kit import Kit, battery, board, driver, figure, motor, part, pin, regulator, two_ways
 
@@ -1137,6 +1138,20 @@ class WhatIsRead(Told):
         tree = ast.parse(inspect.getsource(rules))
         docs = {n.body[0].value for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and isinstance(n.body[0], ast.Expr)}
         self.assertEqual([n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and "`" in n.value and n not in docs], [])
+
+
+class InOnePositionAndNotInAnother(Told):
+    def test_a_wire_that_is_taken_off_in_one_of_them(self):
+        """With a lever in one place its supply goes beside another one, and is taken off to look at the rest; in the other place nobody has looked at the current of that wire. It is told, and nothing falls."""
+        kit = Kit(b=battery(), l=board()).fed("l").wired()
+        parts = {**{i: reading.part(copy.deepcopy(p), i) for i, p in kit.parts.items()}}
+        design = reading.design(copy.deepcopy(kit.design), parts.get, "mine")
+        less = {**design, "wires": design["wires"][1:]}
+        whole, without = Circuit(design, parts), Circuit(less, parts)
+        whole.open[("amps", design["wires"][0]["id"])] = True
+        said = [f["text"]["en"] for f in rules.not_checkable(without, (whole,)) if any(a["id"] == design["wires"][0]["id"] for a in f["at"])]
+        self.assertEqual(len(said), 1)
+        self.assertIn("«v»", said[0])
 
 
 class ToItsTransceiver(Told):
