@@ -657,7 +657,7 @@ class OneNameOrSeveral(unittest.TestCase):
     def test_a_plug_carries_what_hangs_from_it(self):
         """The servos ask for 3 A and the computer for 2: the first plug, of 3 A, does not let the 5 through, and the one of the computer does."""
         b = self.robot(True)
-        found = [f for f in b.of("too_much_current") if any(a["kind"] == "component" for a in f["at"])]
+        found = [f for f in b.of("too_much_current") if any(a["kind"] == "component" for a in f["at"]) and "no fuse" not in f["text"]["en"]]
         self.assertEqual([{a["id"] for a in f["at"]} for f in found], [{"main", "v0"}])
         self.assertIn("5.0 A at once", found[0]["text"]["en"])
         self.assertFalse(any("ring" in f["text"]["en"] for f in b.of("not_checkable")))

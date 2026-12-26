@@ -2,7 +2,7 @@
 reason, is in `SAYS`: a line more here is a line that somebody reads for nothing."""
 import copy
 
-from .kit import I2C, UART, Kit, battery, board, driver, figure, motor, part, pin, regulator, two_ways
+from .kit import I2C, POWER, UART, Kit, battery, board, driver, figure, motor, part, pin, regulator, two_ways
 
 RIGHT = {}
 CELL = dict(volts=(9, 12.6), amps=30, level=11.1)                   # a LiPo of three cells
@@ -190,6 +190,10 @@ def stop_of_two_poles():
     return kit.net("gb", "ground", "b:X.2", "e:A2.1").net("g", "ground", "e:B2.1", "l:J.2").wired(10)
 
 
+def pwm_servo():
+    return part("servo", "servo_bus", [*({**p} for p in POWER), pin("J.3", "pwm", "in", None, 6)], volts=(4.8, 6), amps=0.6)
+
+
 def two_throws():
     """Its middle goes to one side or to the other, and never to both."""
     return part("two", "switch", [pin(p, "power", "passive", None, 60, 30) for p in ("A.1", "C.1", "B.1")], ("power", "A.1", "C.1"), ("power", "B.1", "C.1"), volts=(None, 60), amps=30)
@@ -269,6 +273,29 @@ def crossed_serial_port():
 @right
 def one_that_talks_and_two_that_listen():
     return Kit(b=battery(volts=(5, 5)), a=talker(), c="talker", d="talker").fed("a", "c", "d").net("s", "uart", "a:J.3", "c:J.4", "d:J.4").wired()
+
+
+@right
+def servos_by_pwm():
+    kit = Kit(b=battery(volts=(5, 5)), c=board("c", *(pin(f"K.{i}", "pwm", "out", 3.3, 3.6) for i in (1, 2)), volts=(4, 6), amps=0.2), s=pwm_servo(), t="servo")
+    return kit.net("v", "power", "b:X.1", "c:J.1", "s:J.1", "t:J.1").net("g", "ground", "b:X.2", "c:J.2", "s:J.2", "t:J.2").net("a", "pwm", "c:K.1", "s:J.3").net("z", "pwm", "c:K.2", "t:J.3").wired(18)
+
+
+@right
+def a_sensor_on_pins_that_can_be_of_an_i2c():
+    """The sheet of the small computer gives it in their other uses."""
+    pico = board("pico", *({**pin(f"K.{i}", "gpio", "bidir", 3.3, 3.6), "alternates": uses} for i, uses in ((1, ["SPI0 SCK", "I2C1 SDA"]), (2, ["SPI0 TX", "I2C1 SCL"]))), volts=(1.8, 5.5), amps=0.1)
+    s = board("s", pin("J.3", "i2c", "open_drain", 3.3, 5.5, role="sda"), pin("J.4", "i2c", "open_drain", 3.3, 5.5, role="scl"), kind="imu", volts=(3, 5.5), amps=0.01,
+              i2c={"default_address": 0x4A, "addresses": [0x4A], "pullup_ohm": 10000})
+    kit = Kit(b=battery(volts=(3.3, 3.3)), c=pico, s=s).net("v", "power", "b:X.1", "c:J.1", "s:J.1").net("g", "ground", "b:X.2", "c:J.2", "s:J.2")
+    return kit.net("sda", "i2c", "c:K.1", "s:J.3").net("scl", "i2c", "c:K.2", "s:J.4").wired(24)
+
+
+@right
+def a_driver_turned_on_with_its_enable_on_the_ground():
+    """Many of those of a stepper turn on with 0 V, and their plate only says EN."""
+    d = part("d", "foc_driver", [pin("J.1", "power", "power_in", needed=True), pin("J.2", "ground", "power_in", 0, needed=True), {**pin("K.1", "control", "in", None, 5.5), "name": "EN"}], volts=(8, 35), amps=2)
+    return Kit(b=battery(), d=d).net("v", "power", "b:X.1", "d:J.1").net("g", "ground", "b:X.2", "d:J.2", "d:K.1").wired(16)
 
 
 @right
@@ -352,7 +379,8 @@ def can_of_three_with_one_connector_each():
 # ------------------------------------------------------------------------------------------------ with parts of the library
 @right
 def library_motor_with_its_driver():
-    kit = Kit(b="tattu-funfly-6s-1300", d="moteus-c1", m="bldc-60").set("d", max_phase_a=5, max_power_w=60, can_id=1).net("v", "power", "b:XT60.1", "d:J1.1").net("g", "ground", "b:XT60.2", "d:J1.2")
+    kit = Kit(b="tattu-funfly-6s-1300", f="fuse-ato-5a", d="moteus-c1", m="bldc-60").set("d", max_phase_a=5, max_power_w=60, can_id=1)
+    kit.net("v", "power", "b:XT60.1", "f:IN.1").net("w", "power", "f:OUT.1", "d:J1.1").net("g", "ground", "b:XT60.2", "d:J1.2")
     return phases(kit).wired(16)
 
 
@@ -415,8 +443,8 @@ def library_encoder_fed_by_a_driver():
 
 @right
 def library_stop_in_the_input_of_the_board():
-    kit = Kit(b="tattu-funfly-6s-1300", p="mjpower-ss", e="schneider-xb5as8442", d="moteus-c1").set("p", SW1=False).set("d", can_id=1, max_power_w=100)
-    kit.net("v", "power", "b:XT60.1", "p:P7.1").net("g", "ground", "b:XT60.2", "p:P7.2").net("w", "power", "p:P1.1", "d:J1.1").net("gw", "ground", "p:P1.2", "d:J1.2")
+    kit = Kit(b="tattu-funfly-6s-1300", f="fuse-ato-30a", p="mjpower-ss", e="schneider-xb5as8442", d="moteus-c1").set("p", SW1=False).set("d", can_id=1, max_power_w=100)
+    kit.net("u", "power", "b:XT60.1", "f:IN.1").net("v", "power", "f:OUT.1", "p:P7.1").net("g", "ground", "b:XT60.2", "p:P7.2").net("w", "power", "p:P1.1", "d:J1.1").net("gw", "ground", "p:P1.2", "d:J1.2")
     return kit.net("sg", "control", "p:J2.3", "e:T11.1").net("sp", "control", "p:J2.4", "e:T12.1").wired(14)
 
 
@@ -444,6 +472,7 @@ LIBRARY = "its library does not have that figure, or it is assumed"
 SAYS = {
     "two_regulators_with_a_diode_each": "two feed one line, and what each wire of it carries cannot be told",
     "stop_of_both_poles_with_the_ground_of_the_signals": "the ground goes back by two ways",
+    "library_two_servos_in_a_chain": "nothing in it commands them",
     "terminal_strip": "two wires feed it side by side, and how they share the current cannot be told",
     "can_of_three_with_one_connector_each": "its CAN pins do not say what voltage they take",
     "library_can_bus_with_the_ground_of_its_cable": "the ground goes back by two ways; and " + LIBRARY,

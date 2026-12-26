@@ -1162,6 +1162,41 @@ def an_encoder_that_nobody_feeds():
     yield kit
 
 
+@case("needed_pin_free", "Join z:X.2 too")
+def a_battery_of_two_with_its_minus_loose():
+    kit = Kit(b=battery("one", (9, 12.6), 30, 11.1), z="one", l=board("l", volts=(16, 30), amps=5)).net("v", "power", "b:X.1", "l:J.1").net("m", "power", "b:X.2", "z:X.1")
+    yield kit.net("g", "ground", "l:J.2")
+    on(kit, "g", "z:X.2")
+    yield kit
+
+
+@case("needed_pin_free", "Take it from s:J.3 (J.3) to the pin of the board that commands it")
+def a_servo_that_nobody_commands():
+    servo = part("servo", "servo_bus", [*({**p} for p in POWER), pin("J.3", "pwm", "in", None, 6)], volts=(4.8, 6), amps=0.6)
+    kit = Kit(b=battery(volts=(5, 5)), c=board("c", pin("K.1", "pwm", "out", 3.3, 3.6), volts=(4, 6), amps=0.2), s=servo).net("v", "power", "b:X.1", "c:J.1", "s:J.1").net("g", "ground", "b:X.2", "c:J.2", "s:J.2")
+    yield kit
+    yield kit.net("p", "pwm", "c:K.1", "s:J.3")
+
+
+@case("no_supply", "Take it off the ground")
+def a_regulator_with_its_enable_on_the_ground():
+    r = part("r", "regulator", [*({**p} for p in regulator()["pins"]), {**pin("K.1", "control", "in", None, 40), "name": "EN"}], ("ground", "I.2", "O.2"), volts=(6, 36), amps=3, efficiency=figure(0.9))
+    kit = Kit(b=battery(), r=r, l=board("l", volts=(4, 6), amps=0.1)).net("v", "power", "b:X.1", "r:I.1").net("o", "power", "r:O.1", "l:J.1").net("g", "ground", "b:X.2", "r:I.2", "r:O.2", "l:J.2", "r:K.1")
+    yield kit
+    off(kit, "r:K.1")
+    yield kit
+
+
+@case("too_much_current", "Put a fuse in the plus, beside the battery")
+def a_battery_with_no_fuse():
+    kit = Kit(b=battery(says=None), l=board()).net("v", "power", "b:X.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2")
+    yield kit
+    off(kit, "b:X.1")
+    kit.put("f", two_ways("fuse", "fuse")).net("u", "power", "b:X.1", "f:A.1")
+    on(kit, "v", "f:B.1")
+    yield kit
+
+
 def turned_on_by_a_stop(**settings):
     power = board("power", pin("K.1", "control", "in", 3.3, 5), pin("K.2", "control", "out", 3.3), own_switches=[{"id": "SW1", "pins": ["K.1", "K.2"]}])
     return Kit(b=battery(), p=power, s=two_ways("stop", "estop", "control", 125, 0.55)).set("p", **settings).fed("p").net("k", "control", "p:K.2", "s:A.1").net("z", "control", "s:B.1", "p:K.1")

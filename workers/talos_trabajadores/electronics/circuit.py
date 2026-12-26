@@ -14,6 +14,10 @@ CONTACTS = ("switch", "estop")                                      # those that
 SERIAL = ("uart", "servo", "rs485")                                  # a servo of a bus talks by a serial port
 COMPUTERS = ("mcu_board", "sbc")
 PROGRAMMED = (*COMPUTERS, "foc_driver")                             # whoever uses them writes what their pins do
+ROLES = {"can": ("canh", "canl"), "i2c": ("sda", "scl"), "usb": ("dp", "dm"), "spi": ("sck", "mosi", "miso", "cs"), "uart": ("tx", "rx"), "rs485": ("a", "b", "d+", "d-")}      # the lines of each bus
+USES = {"can": {}, "usb": {}, "rs485": {}, "i2c": {"sda": "SDA", "scl": "SCL(?!K)"}, "uart": {"tx": r"(?<![A-Z])TXD?\d*(?![A-Z])", "rx": r"(?<![A-Z])RXD?\d*(?![A-Z])"},
+        "spi": {"sck": "SCLK|SCK", "mosi": r"MOSI|COPI|SIO\[0\]|(?<![A-Z])TX", "miso": r"MISO|CIPO|SIO\[1\]|(?<![A-Z])RX", "cs": r"CSN?|CE\d|(?<![A-Z])SS"}}
+RS485 = {"A": "a", "B": "b", "A+": "a", "B-": "b", "D+": "d+", "D-": "d-", "+": "d+", "-": "d-", "D0+": "d+", "D0-": "d-"}      # nobody agrees on which of A and B is D+
 PLAIN = ("gpio", "control", "pwm")                                  # any of them is one more pin that says 0 or 1
 # What the other uses of a pin are called in the sheets (`alternates`), for a line that is written as one of them
 CALLED_LIKE = {"i2c": ("I2C", "SDA", "SCL"), "spi": ("SPI", "MOSI", "MISO", "SCK", "SCLK"), "uart": ("UART", "TX", "RX"), "analog": ("ADC", "DAC", "AIN"), "usb": ("USB",),
@@ -84,6 +88,14 @@ def tidy_part(part: dict) -> dict:
         return {**k, "pins": k["pins"][:first] + sorted(k["pins"][first:], key=by_name)}
     more = {k: sorted(({**x, "pins": sorted(x["pins"], key=by_name)} for x in part[k]), key=lambda x: by_name(x["id"])) for k in ("own_switches", "shared_limits") if k in part}
     return {**part, "pins": sorted(part["pins"], key=lambda p: by_name(p["id"])), "links": sorted(map(link, part["links"]), key=lambda k: [by_name(p) for p in k["pins"]]), **more}
+
+
+def _named(use: str, bus: str) -> list:
+    """The lines of a bus that this other use of a pin is, by what the sheets call them: `I2C1 SDA`, `UART0_TX`, `SPI0_SIO[0]`."""
+    use = use.upper()
+    if bus == "spi" and "SPI" not in use or bus == "uart" and re.search("SPI|I2S|SAI", use):
+        return []
+    return [r for r, name in USES[bus].items() if re.search(name, use)]
 
 
 def in_rings(pairs) -> set:
@@ -187,6 +199,9 @@ class Circuit:
         self.buses = defaultdict(list)
         for n in self.nets:
             self.buses[self.bus_of.of(n)].append(n)
+        self.role = {p: x["role"] for p, x in self.pin.items()}     # which line of its bus each pin is: what it says, or what its name or its other uses do
+        for nets in self.buses.values():
+            self._roles(nets)
         self._carried, self._fed, self._signs = {}, {}, None                           # worked out once
         self._downstream()
         self.put_right = defaultdict(list)                          # rule → what it has said of what was wrong, and is not in this one
@@ -320,6 +335,18 @@ class Circuit:
         if function in PLAIN and ("GPIO" in x["name"].upper() or (x["alternates"] and self.kind(pin) in PROGRAMMED)):
             return True                                             # and one of a chip with a program, that has other uses, can always say 0 and 1
         return any(name in other.upper() for other in x["alternates"] for name in CALLED_LIKE.get(function, ()))
+
+    def _roles(self, nets: list):
+        """Of the pins on one bus that do not say which line of it they are, or say that of another bus, what the other uses of their sheet call them; and of an RS485, their name."""
+        pins, of = self.pins_of(nets), [f for f in dict.fromkeys(self.nets[n]["function"] for n in nets) if f in ROLES]
+        of = of or [f for f in ROLES if any(x["role"] in ROLES[f] and x["function"] == f for _, x in pins)]
+        for p, x in pins if len(of) == 1 else ():
+            if x["role"] in ROLES[of[0]] or p in self.goes_through or self.kind(p) in PASSES:
+                continue
+            if of[0] == "rs485":
+                self.role[p] = RS485.get(re.sub(r"DATA|RS485|[ _]", "", x["name"].upper())) if x["function"] in ("rs485", "uart") else None
+            elif uses := {r for a in x["alternates"] for r in _named(a, of[0])}:
+                self.role[p] = uses.pop() if len(uses) == 1 else None
 
     def ground_at(self, pin: str):
         """What is one line with the ground of the part of this pin, or None if it is not known which one it is."""

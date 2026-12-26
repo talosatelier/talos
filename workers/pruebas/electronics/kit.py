@@ -48,8 +48,9 @@ def part(ident, kind, pins, *links, volts=(None, None), amps=None, typical=None,
 POWER = [pin("J.1", "power", "power_in", needed=True), pin("J.2", "ground", "power_in", 0, needed=True)]
 
 
-def battery(ident="cell", volts=(24, 24), amps=100, level=None):
-    return part(ident, "battery", [pin("X.1", "power", "power_out", level or volts[1]), pin("X.2", "ground", "passive", 0)], volts=volts, amps=amps)
+def battery(ident="cell", volts=(24, 24), amps=100, level=None, says="It cuts by itself in a short circuit"):
+    """`says`: what goes in its conditions. With that, it is right without a fuse."""
+    return part(ident, "battery", [pin("X.1", "power", "power_out", level or volts[1]), pin("X.2", "ground", "passive", 0)], volts=volts, amps=amps, **({"conditions": [{"text": text(says)}]} if says else {}))
 
 
 def board(ident="board", *pins, kind="mcu_board", volts=(3, 50), amps=1, links=(), **more):

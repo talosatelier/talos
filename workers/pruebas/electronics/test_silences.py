@@ -1459,6 +1459,185 @@ class Buses(Quiet):
         self.quiet(kit)
 
 
+class SaidInOtherWords(Quiet):
+    """Which line of a bus a pin is, when it does not say it (`role`): the other uses of its sheet do, or its name."""
+    def with_uses(self, one, other, function="i2c", also=("gpio", "bidir")):
+        """A small computer with two pins that are of a bus in their other uses, and a sensor."""
+        roles, more = (("sda", "scl"), {"i2c": {"default_address": 0x4A, "addresses": [0x4A], "pullup_ohm": 10000}}) if function == "i2c" else (("tx", "rx"), {})
+        kinds = ("open_drain", "open_drain") if function == "i2c" else ("out", "in")
+        c = board("c", *({**pin(f"K.{i}", *also, 3.3, 3.6), "alternates": uses} for i, uses in ((1, one), (2, other))), volts=(3, 5.5), amps=0.1)
+        s = board("s", *(pin(f"S.{i}", function, t, 3.3, 5.5, role=r) for i, (t, r) in enumerate(zip(kinds, roles), 1)), kind="imu", volts=(3, 5.5), amps=0.01, **more)
+        return Kit(b=battery(volts=(3.3, 3.3)), c=c, s=s).fed("c", "s").net("a", function, "c:K.1", "s:S.1").net("z", function, "c:K.2", "s:S.2").wired()
+
+    def test_the_lines_of_an_i2c_by_the_other_uses_of_the_computer(self):
+        for sda, scl in ((["I2C1 SDA"], ["I2C1 SCL"]), (["SPI0_SCLK", "I2C0_SDA", "UART1 TX"], ["I2C0_SCL", "PWM2"]), (["SDA0"], ["SCL0"])):
+            with self.subTest(sda=sda):
+                self.quiet(self.with_uses(sda, scl))
+                kit = self.with_uses(scl, sda)
+                self.assertEqual(kit.codes("error"), {"bus_lines_crossed"})
+                self.assertIn("By the other uses that its sheet gives it, c:K.1 («K.1») is SCL", kit.said("bus_lines_crossed"))
+        for blind in ((["ADC0"], ["ADC1"]), ([], []), (["I2C0 SDA", "I2C1 SCL"], ["I2C0 SCL", "I2C1 SDA"])):
+            kit = self.with_uses(*blind)                            # its sheet does not say it, or that it can be either
+            self.assertEqual(kit.codes(), set())
+            self.assertLessEqual({"c:K.1", "c:K.2"}, kit.lit("not_checkable"))
+
+    def test_a_pin_that_is_of_another_port_in_its_first_use(self):
+        """Declared as SDA, on a serial port: what counts there is that it is its TX."""
+        c = board("c", {**pin("K.1", "i2c", "open_drain", 3.3, 3.6, role="sda"), "alternates": ["UART1 TX"]}, {**pin("K.2", "i2c", "open_drain", 3.3, 3.6, role="scl"), "alternates": ["UART1 RX"]}, volts=(3, 5.5), amps=0.1)
+        for crossed in (True, False):
+            r = board("r", *UART, volts=(3, 5.5), amps=0.1)
+            kit = Kit(b=battery(volts=(3.3, 3.3)), c=c, r=r).fed("c", "r").net("t", "uart", "c:K.1", "r:J.4" if crossed else "r:J.3").net("u", "uart", "c:K.2", "r:J.3" if crossed else "r:J.4").wired()
+            self.assertEqual("uart_not_crossed" in kit.codes(), not crossed)
+
+    def rs485(self, first, second, same=True):
+        def one(ident, names):
+            return board(ident, *({**pin(f"R.{i}", "rs485", "bidir", None, 12), "name": n} for i, n in enumerate(names, 1)), kind="can_transceiver", volts=(3, 5.5), amps=0.05)
+        a = one("a", first)
+        kit = Kit(b=battery(volts=(5, 5)), a=a, z="a" if same and first == second else one("z", second))
+        return kit.fed("a", "z")
+
+    def test_an_rs485_by_the_names_of_its_pins(self):
+        for names in (("A", "B"), ("D+", "D-"), ("DATA+", "DATA-"), ("A/D+", "B/D-")):
+            straight = self.rs485(names, names).net("a", "rs485", "a:R.1", "z:R.1").net("z", "rs485", "a:R.2", "z:R.2").wired()
+            crossed = self.rs485(names, names).net("a", "rs485", "a:R.1", "z:R.2").net("z", "rs485", "a:R.2", "z:R.1").wired()
+            with self.subTest(names):
+                self.assertNotIn("bus_lines_crossed", straight.codes())
+                self.assertEqual("bus_lines_crossed" in crossed.codes("error"), names[0] != "A/D+")
+                self.assertEqual("do not say which of its lines they are" in crossed.said("not_checkable"), names[0] == "A/D+")
+
+    def test_two_makers_may_call_them_the_other_way_round(self):
+        kit = self.rs485(("A", "B"), ("A", "B"), same=False).net("a", "rs485", "a:R.1", "z:R.2").net("z", "rs485", "a:R.2", "z:R.1").wired()
+        self.assertEqual(kit.codes("error"), set())
+        self.assertIn("Not all the makers call them the same", kit.said("bus_lines_crossed", "warning"))
+
+    def test_past_a_level_converter_it_is_not_known_and_it_is_said(self):
+        """Its part does not say which pin of one side goes with which of the other one; with its `links`, a TX with a TX is seen."""
+        for linked in (False, True):
+            links = [("gpio", f"L.{i}", f"H.{i}") for i in (1, 2)] if linked else []
+            shift = part("x", "distribution", [pin(f"{s}.{i}", "gpio", "bidir", 3.3, 5.5) for s in "LH" for i in (1, 2)], *links)
+            kit = Kit(b=battery(volts=(5, 5)), a=board("a", *UART, volts=(3, 5.5), amps=0.1), z="a", x=shift).fed("a", "z")
+            kit.net("t", "uart", "a:J.3", "x:L.1").net("u", "uart", "a:J.4", "x:L.2").net("v5", "uart", "x:H.1", "z:J.3").net("w5", "uart", "x:H.2", "z:J.4").wired()
+            with self.subTest(linked=linked):
+                self.assertEqual("whose part does not say by which pin each one comes out" in kit.said("not_checkable"), not linked)
+                self.assertEqual(bool(kit.codes("error")), linked)
+                if not linked:
+                    self.assertLessEqual({"t", "u", "v5", "w5", "x"}, kit.lit("not_checkable"))
+
+
+class NobodyTalks(Quiet):
+    """A servo that takes its supply and whose signal gets to nobody that could command it."""
+    def test_a_servo_by_pwm(self):
+        self.quiet(right.servos_by_pwm())
+        kit = right.servos_by_pwm()
+        next(n for n in kit.design["nets"] if n["id"] == "a")["pins"].remove("s:J.3")
+        kit.design["wires"] = [w for w in kit.design["wires"] if w["net"] != "a"]
+        found, = [f for f in kit.findings if f["level"] == "error"]
+        self.assertEqual(found["code"], "needed_pin_free")
+        self.assertIn("Nobody tells «s» what to do", found["text"]["en"])
+
+    def test_the_first_of_a_chain(self):
+        """All of them talk to each other, and none to the board."""
+        for data in (True, False):
+            kit = Kit(b=battery(volts=(5, 5)), o="openrb-150", s="xl330-m288-t", s2="xl330-m288-t").set("o", max_a=0.3).set("s", servo_id=1).set("s2", servo_id=2)
+            kit.net("v", "power", "b:X.1", "o:J4.2").net("g", "ground", "b:X.2", "o:J4.1").net("a", "power", "o:J8.2", "s:TTL-A.2").net("ag", "ground", "o:J8.1", "s:TTL-A.1")
+            kit.net("c", "power", "s:TTL-B.2", "s2:TTL-A.2").net("cg", "ground", "s:TTL-B.1", "s2:TTL-A.1").net("cd", "servo", "s:TTL-B.3", "s2:TTL-A.3")
+            if data:
+                kit.net("ad", "servo", "o:J8.3", "s:TTL-A.3")
+            with self.subTest(data=data):
+                self.assertEqual("Nobody tells «s» and «s2» what to do" in kit.said("needed_pin_free", "error"), not data)
+
+    def test_with_nothing_in_the_design_that_could_it_is_said_and_no_more(self):
+        kit = right.library_two_servos_in_a_chain()
+        self.assertEqual(kit.codes("error") | kit.codes("warning"), set())
+        self.assertIn("Nothing in the design tells «s1» and «s2» what to do", kit.said("not_checkable"))
+
+
+class OffForGood(Quiet):
+    """What has its enable, or its reset, on the ground does not work."""
+    def one(self, name, kind, by=None):
+        if kind == "regulator":
+            r = regulator()
+            r = part("r", "regulator", [*r["pins"], {**pin("K.1", "control", "in", None, 40), "name": name}], ("ground", "I.2", "O.2"), volts=(6, 36), amps=3, efficiency=figure(0.9))
+        else:
+            r = board("r", {**pin("K.1", "control", "in", None, 5.5), "name": name}, kind=kind, volts=(5, 30), amps=1)
+        kit = Kit(b=battery(), r=r)
+        if kind == "regulator":
+            kit.put("l", board("l", volts=(4, 6), amps=0.1)).net("o", "power", "r:O.1", "l:J.1").net("v", "power", "b:X.1", "r:I.1")
+            ground = ["b:X.2", "r:I.2", "r:O.2", "l:J.2"]
+        else:
+            kit.net("v", "power", "b:X.1", "r:J.1")
+            ground = ["b:X.2", "r:J.2"]
+        if by:
+            kit.put("s", two_ways("s", by, "control", 60, 1)).net("k", "control", "r:K.1", "s:A.1")
+        return kit.net("g", "ground", *ground, "s:B.1" if by else "r:K.1").wired(16)
+
+    def test_the_enable_of_a_regulator(self):
+        for name in ("EN", "ENABLE", "SHDN", "EN (enable)", "ON/OFF"):
+            with self.subTest(name):
+                kit = self.one(name, "regulator")
+                self.assertIn("so it stays off and what hangs from it gets nothing", kit.said("no_supply", "warning"))
+                self.assertLessEqual({"r", "r:K.1"}, kit.lit("no_supply"))
+        self.quiet(self.one("PG", "regulator"))
+
+    def test_of_the_others_only_what_is_off_with_0_v_whoever_makes_it(self):
+        for name, told in (("nSLEEP", True), ("STBY", True), ("RESET", True), ("RUN", True), ("EN", False), ("~ENABLE", False), ("OE", False), ("DIR", False)):
+            with self.subTest(name):
+                self.assertEqual("no_supply" in self.one(name, "foc_driver").codes("warning"), told)
+
+    def test_by_a_contact_it_is_how_one_turns_it_off(self):
+        kit = self.one("EN", "regulator", by="switch")
+        self.assertEqual(kit.codes("warning") | kit.codes("error"), set())
+        self.assertIn("What is off while a contact that takes its enable", kit.said("not_checkable"))
+        self.assertEqual(self.one("EN", "regulator", by="connector").codes("warning"), {"no_supply"})       # past a plug, it is on the ground
+
+
+class NoFuse(Quiet):
+    """A battery that feeds something with nothing on the way that cuts a short circuit."""
+    def one(self, *way, says="A pack of lithium", amps=30, loads=1):
+        """A battery, what there is on the way one after another, and what hangs from there."""
+        kit, last, line = Kit(b=battery(says=says, amps=amps)), "b:X.1", 0
+        for i, kind in enumerate(way):
+            kit.put(f"w{i}", two_ways(f"w{i}", kind, amps=30)).net(f"v{i}", "power", last, f"w{i}:A.1")
+            last, line = f"w{i}:B.1", line + 1
+        for i in range(loads):
+            kit.put(f"l{i}", board(f"l{i}"))
+        return kit.net("w", "power", last, *(f"l{i}:J.1" for i in range(loads))).net("g", "ground", "b:X.2", *(f"l{i}:J.2" for i in range(loads))).wired(10)
+
+    def told(self, kit):
+        return [f for f in kit.of("too_much_current") if "no fuse on the way" in f["text"]["en"]]
+
+    def test_with_a_fuse_and_without_it(self):
+        for way, told in (((), 1), (("switch",), 1), (("connector", "switch"), 1), (("fuse",), 0), (("switch", "fuse"), 0), (("fuse", "connector"), 0)):
+            with self.subTest(way):
+                found = self.told(self.one(*way))
+                self.assertEqual(len(found), told)
+                self.assertTrue(all(f["level"] == "warning" and "«b» feeds «l0»" in f["text"]["en"] for f in found))
+        self.assertEqual(len(self.told(self.one(loads=4))), 1)      # one for each battery, whatever hangs from it
+
+    def test_what_hangs_before_the_fuse(self):
+        kit = self.one("fuse")
+        kit.put("x", "l0")
+        kit.design["nets"][0]["pins"].append("x:J.1")
+        kit.design["nets"][2]["pins"].append("x:J.2")
+        self.assertIn("«b» feeds «x» with no fuse on the way", kit.said("too_much_current", "warning"))
+
+    def test_what_cuts_by_itself(self):
+        for says, amps, told in (("One lithium cell, with its own protection against shorts.", 30, 0), ("Its protection circuitry cuts by itself on a short.", 30, 0), ("It has no protection against short circuits.", 30, 1),
+                                 ("Protected against dust.", 30, 1), (None, 30, 1), (None, 3, 0), (None, None, 1)):
+            with self.subTest(says, amps=amps):
+                kit = self.one(says=says, amps=amps)
+                self.assertEqual(len(self.told(kit)), told)
+                self.assertEqual("With no fuse: «b»" in kit.said("not_checkable"), amps == 3)
+
+    def test_two_in_series_are_said_once(self):
+        kit = self.one()
+        kit.put("c", "cell").net("m", "power", "b:X.2", "c:X.1")
+        g = next(n for n in kit.design["nets"] if n["id"] == "g")
+        g["pins"] = ["c:X.2", *g["pins"][1:]]
+        kit.parts["l0"]["electrical"]["supply_max_v"] = figure(60)
+        self.assertEqual(["«b» and «c» feed «l0»" in f["text"]["en"] for f in self.told(kit)], [True])
+
+
 class Joined(Quiet):
     def test_a_pin_alone_on_its_line_is_joined_to_nothing(self):
         encoder = board("e", pin("J.3", "gpio", "out", 3.3, needed=True), kind="encoder")
@@ -1707,6 +1886,20 @@ class ItsOwnGround(Quiet):
             for n in kit.design["nets"]:
                 n["pins"] += {"v": ["x:A.1"], "g": [*more]}.get(n["id"], [])
             self.assertEqual("needed_pin_free" in kit.codes("error"), not more)
+
+
+class APoleLoose(Quiet):
+    def test_the_minus_of_one_of_two_batteries_in_series(self):
+        """By a lead of two ways: its plus is joined, and nothing comes back to it."""
+        for loose in (False, True):
+            lead = part("s", "connector", [pin(p, "power", "passive", None, 60, 30) for p in ("A.1", "A.2", "B.1", "B.2", "C.1", "C.2")], ("power", "A.1", "C.1"), ("power", "A.2", "B.1"), ("power", "B.2", "C.2"), volts=(None, 60), amps=30)
+            kit = Kit(b=battery("one", (9, 12.6), 30, 11.1), z="one", s=lead, l=board("l", volts=(16, 30), amps=5))
+            kit.net("v", "power", "s:C.1", "l:J.1").net("a", "power", "b:X.1", "s:A.1").net("m", "power", "b:X.2", "s:A.2").net("n", "power", "s:B.1", "z:X.1").net("g", "ground", "s:C.2", "l:J.2")
+            kit.net("o", "ground", *([] if loose else ["z:X.2"]), "s:B.2")
+            with self.subTest(loose=loose):
+                self.assertEqual("«z» has its plus joined and its minus loose, X.2" in kit.said("needed_pin_free", "error").replace("z:X.2", "X.2"), loose)
+                if not loose:
+                    self.assertEqual(kit.codes("error"), set())
 
 
 class LeftLoose(Quiet):

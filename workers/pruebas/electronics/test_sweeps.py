@@ -174,8 +174,8 @@ class TheExample(unittest.TestCase):
                        ("mjpower-ss", "power", "power"): "they are one line inside", ("mjpower-ss", "control", "control"): "the two ends of what the stop opens"}
 
     # What it is written as may be changed without anybody saying it, since nothing depends on it: (what it is, what it is written as) → why
-    MAY_BE = {**{("control", x): "the pins of that line only say 0 or 1, and their sheets give them no other use: they are what the program says" for x in FUNCTIONS if x not in ("power", "ground", "phase", "control")},
-              **{("i2c", x): "the sheets of the two parts give those pins that other use, and which of the two it is, only whoever draws it knows" for x in ("spi", "uart", "servo", "rs485")}}
+    MAY_BE = {**{("control", x): "the pins of that line only say 0 or 1, and their sheets give them no other use: they are what the program says" for x in ("gpio", "pwm", "analog")},
+              ("i2c", "servo"): "the sheets of the two parts give those pins that other use, and which of the two it is, only whoever draws it knows"}
 
     def test_each_line_written_as_another_thing(self):
         """The rules go by the pins; and what whoever draws it wrote wrong, or did not know, is told."""
@@ -192,6 +192,8 @@ class TheExample(unittest.TestCase):
         for p in bad["bldc-60"]["pins"]:
             p["max_a"] = 1
         bad["moteus-c1"]["electrical"]["supply_max_v"]["value"] = 15
+        for p in bad["moteus-c1"]["pins"]:                          # what the pin says goes before what the part does
+            p["max_v"] = 15 if p["function"] == "power" and p["type"] != "power_out" and p["max_v"] else p["max_v"]
         before = {k: at for k, at in self.look(self.design, **{k.replace("-", "_"): p for k, p in bad.items()}).items() if k[1] == "error"}
         self.assertEqual({k[0] for k in before}, {"too_much_current", "supply_out_of_range"})
         for net in self.lines():
@@ -223,7 +225,7 @@ class TheExample(unittest.TestCase):
         for ident, part in self.parts.items():
             c = Circuit(tidy({"components": [{"id": "x", "part": ident, "settings": {}, "position_mm": [0, 0, 0], "rotation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}], "nets": [], "wires": [], "cables": []}), {ident: tidy_part(part)})
             rail = {p.split(":")[1]: r for p, r in c.rail.items()}
-            power = {p["id"] for p in part["pins"] if p["function"] in ("power", "control") and p["type"] in ("power_in", "passive", "bidir")}
+            power = {p["id"] for p in part["pins"] if p["function"] == "power" or p["function"] == "control" and p["type"] in ("power_in", "passive", "bidir")}
             signal = {n["function"] for n in self.design["nets"] if any(self.kind[p.split(":")[0]] == ident for p in n["pins"])} == {"control"} and part["kind"] == "estop"
             nobody = {"value": None, "origin": "not_published", "note": "Taken away"}
             for key, twin in (("supply_min_v", None), ("supply_max_v", "max_v"), ("max_a", "max_a"), ("typical_a", None)):
@@ -245,6 +247,7 @@ class TheExample(unittest.TestCase):
                         for p in bare["pins"]:
                             if rail[p["id"]] == rails:
                                 p[key] = None
+                                p["alternates"] = [] if key == "role" else p["alternates"]      # they say it too
                                 if key in ("level_v", "max_v") and p["function"] not in ("power", "ground"):
                                     p["level_v"] = p["max_v"] = None        # of a signal, one stands for the other
                         yield ident, f"{key} of a pin", bare
