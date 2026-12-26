@@ -10,7 +10,7 @@ import { creased } from './crease.ts'
 import { still } from './places.ts'
 
 /** What is drawn after what: the solid things are 0. */
-export const ORDER = { solid: 0, floor: 1, edgesBehind: 10, depth: 11, skin: 12, edges: 13, pins: 30 } as const
+export const ORDER = { solid: 0, floor: 1, wiresBehind: 5, edgesBehind: 10, depth: 11, skin: 12, edges: 13, pins: 30 } as const
 
 export const GHOST_MIN = 0.05
 export const GHOST_MAX = 0.25

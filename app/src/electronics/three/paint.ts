@@ -29,7 +29,7 @@ const swap = (code: string, pairs: Record<string, string>): string => {
   return out
 }
 
-/** The table of the cables, a column for each: its colour; lit, seen, bus, pointed at; and where each of its ends goes when all is taken apart. */
+/** The table of the cables, a column for each: its colour, and whether it is seen through what is before it; lit, seen, bus, pointed at; and where each of its ends goes when all is taken apart. */
 export const ROWS = 4
 const CABLE_VERTEX = `
 uniform sampler2D uTable;
@@ -133,6 +133,20 @@ export function cablePaint(shared: Shared): THREE.MeshStandardMaterial {
   }
   m.customProgramCacheKey = () => 'electronics-cables'
   return m
+}
+
+/**
+ * What is chosen, where something solid is before it: its colour alone, over that. A wire between a motor and its board has the motor before it
+ * from half of the sides. Taken towards who looks by a hair, so that what is already seen of it is not painted twice.
+ */
+export function cableBehind(shared: Shared): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTable: shared.table, uApart: shared.apart },
+    vertexShader: `${CABLE_VERTEX}\nflat varying vec3 vInk;\nvoid main() { vInk = rowOf(0).rgb; gl_Position = rowOf(1).y < 0.5 || rowOf(0).w < 0.5 ? vec4(2.0, 2.0, 2.0, 0.0) : projectionMatrix * modelViewMatrix * vec4(position + movedBy(), 1.0); }`,
+    // One that is almost black is not seen on a black motor: it goes in the grey of the rings.
+    fragmentShader: `flat varying vec3 vInk;\nvoid main() { gl_FragColor = vec4(max(vInk.r, max(vInk.g, vInk.b)) < 0.05 ? vec3(0.323, 0.366, 0.434) : vInk, 0.62);\n#include <colorspace_fragment>\n}`,
+    transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8,
+  })
 }
 
 /** The shadow of the cables: where they have moved to, and only those that are seen. */

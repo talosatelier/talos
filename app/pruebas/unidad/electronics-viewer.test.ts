@@ -37,7 +37,7 @@ const none = (): Promise<ArrayBuffer> => Promise.reject(new Error('no file'))
 
 /** What is looked at from inside: the viewer has no door for the tests to it. */
 interface Inside {
-  camera: THREE.PerspectiveCamera; controls: { target: THREE.Vector3 }; renderer: THREE.WebGLRenderer; numbers: THREE.Scene; scene: THREE.Scene
+  behind: THREE.Object3D; camera: THREE.PerspectiveCamera; controls: { target: THREE.Vector3 }; renderer: THREE.WebGLRenderer; numbers: THREE.Scene; scene: THREE.Scene
   shared: { table: { value: THREE.DataTexture } }; drawn: Map<string, { number: number; apart: THREE.Vector3 }>; bodies: Map<string, THREE.Vector3>
 }
 const inside = (v: WiringViewer): Inside => v as unknown as Inside
@@ -308,6 +308,49 @@ test('a wire is framed where it is when all is taken apart', async () => {
       v.fit(what)
       assert.ok(looksAt(v).distanceTo(middle) < 1, `${what.kind}: ${looksAt(v).toArray()} and not ${middle.toArray()}`)
     }
+  })
+})
+
+test('a wire is framed with the two things it joins, with its own middle in the middle', async () => {
+  // A hand of wire between two things that are bigger than it is: framed alone, one of them was all that was seen.
+  const big = part('big', { shapes: [{ ...box, size_mm: [80, 80, 40] }] })
+  const o = opened([big], [component('a', 'big'), component('b', 'big', 60)], [wire('w', { path_mm: [[0, 0, 2], [0, 0, 62]] })])
+  await show(o, (v) => {
+    v.fit({ kind: 'wire', id: 'w' })
+    assert.ok(looksAt(v).distanceTo(new THREE.Vector3(0, 0, 32)) < 1, `${looksAt(v).toArray()}`)
+    const { camera } = inside(v)
+    camera.updateMatrixWorld()
+    const cone = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(new THREE.PerspectiveCamera(camera.fov, camera.aspect, 1, 1e5).projectionMatrix, camera.matrixWorldInverse))
+    for (const z of [0, 60]) for (const x of [-40, 40]) for (const y of [-40, 40]) assert.ok(cone.containsPoint(new THREE.Vector3(x, y, z)), `${[x, y, z]}`)
+  })
+})
+
+test('what is chosen by its wire or its line is seen through what is before it, and only that', async () => {
+  const wires = [wire('w'), wire('v', { net: 'p' }), wire('u', { net: 'p', from: 'a:J1.2', to: 'b:J1.2' })]
+  const nets = [net('n'), net('p', { function: 'power', voltage_v: 5 })]
+  await show(opened([part('one')], two, wires, nets), (v) => {
+    const through = (): string => {
+      const { data } = inside(v).shared.table.value.image as unknown as { data: Float32Array }
+      const its = wires.filter((_, i) => data[i * 4 + 3] === 1).map((w) => w.id).join()
+      // With nothing to be seen through, it is not drawn a second time.
+      assert.equal(inside(v).behind.visible, its !== '')
+      return its
+    }
+    const only = (...ids: string[]) => ({ components: new Set(['a', 'b']), pins: new Set<string>(), nets: new Set<string>(), wires: new Set(ids) })
+    assert.equal(through(), '')
+    v.select({ kind: 'wire', id: 'w' }, only('w'))
+    assert.equal(through(), 'w')
+    v.select({ kind: 'net', id: 'p' }, only('v', 'u'))
+    assert.equal(through(), 'v,u')
+    // A board lights up all its wires: they would be a tangle over it.
+    v.select({ kind: 'component', id: 'a' }, only('w', 'v', 'u'))
+    assert.equal(through(), '')
+    v.select({ kind: 'wire', id: 'v' }, only('v'))
+    v.layers({ ...EVERY, functions: new Set(['can'] as const) })
+    assert.equal(through(), '', 'its layer is hidden')
+    v.layers(EVERY)
+    v.select(null)
+    assert.equal(through(), '')
   })
 })
 

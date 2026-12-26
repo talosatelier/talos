@@ -12,7 +12,7 @@ import { colourOf, own } from './colours.ts'
 import { approximate, gripOf, unkeyed, unshaped } from './connectors.ts'
 import { Ghost, ORDER } from './ghost.ts'
 import { CAN_OHMS, drawResistor, drawShape, isResistor, readModel } from './model.ts'
-import { cableNumbers, cablePaint, cableShadow, facePaint, numberPaint, ROWS, Shared, solidPaint } from './paint.ts'
+import { cableBehind, cableNumbers, cablePaint, cableShadow, facePaint, numberPaint, ROWS, Shared, solidPaint } from './paint.ts'
 import { boundsOf, frameOf, splitPin, still, wayAt } from './places.ts'
 import type { Remark } from './remarks.ts'
 import { Solid } from './solid.ts'
@@ -124,6 +124,8 @@ export class WiringViewer {
   private partsDrawn = new Map<string, PartDrawn>()
   private cables: CablesDrawn | null = null
   private cableMesh: THREE.Mesh | null = null
+  /** The wires that are chosen, seen through what is before them. */
+  private readonly behind = new THREE.Group()
   /** The ways with a ring on them. */
   private rings: { id: string; at: THREE.Vector3; wide: number }[] = []
   private bodies = new Map<string, THREE.Vector3>()
@@ -174,7 +176,8 @@ export class WiringViewer {
     this.pinMarks.renderOrder = ORDER.pins
     this.pinMarks.frustumCulled = false
     this.pinMarks.visible = false
-    this.scene.add(this.studio.group, this.things, this.ghosts.group, this.pinMarks)
+    this.behind.visible = false
+    this.scene.add(this.studio.group, this.things, this.behind, this.ghosts.group, this.pinMarks)
 
     this.camera.up.copy(UP)
     this.camera.position.set(600, -700, 500)
@@ -458,7 +461,12 @@ export class WiringViewer {
     }
     if (target) {
       this.opened?.design.wires.forEach((w, i) => { if ((target.kind === 'wire' ? w.id : w.net) === target.id) for (const p of this.pathOf(i)) box.expandByPoint(p) })
-      return box.isEmpty() ? null : box.getBoundingSphere(new THREE.Sphere())
+      if (box.isEmpty()) return null
+      const s = box.getBoundingSphere(new THREE.Sphere())
+      // A wire, with the two things it joins: a short one alone was looked at from inside one of them.
+      const w = target.kind === 'wire' ? this.opened?.design.wires.find((x) => x.id === target.id) : undefined
+      for (const pin of w ? [w.from, w.to] : []) { const of = this.sphereOf({ kind: 'component', id: splitPin(pin)[0] }); if (of) s.radius = Math.max(s.radius, of.center.distanceTo(s.center) + of.radius) }
+      return s
     }
     if (box.isEmpty()) return null
     this.whole = box.getBoundingSphere(new THREE.Sphere())
@@ -594,6 +602,7 @@ export class WiringViewer {
     this.partsDrawn.clear()
     this.drawn.clear()
     this.things.clear()
+    this.behind.clear()
     for (const m of this.paints) m.dispose()
     this.paints = []
     this.cableMesh?.geometry.dispose()
@@ -674,8 +683,8 @@ export class WiringViewer {
     if (count === 0) return
     const table = new THREE.DataTexture(new Float32Array(count * ROWS * 4), count, ROWS, THREE.RGBAFormat, THREE.FloatType)
     this.shared.table.value = table
-    const [paint, shadow, numbers] = [cablePaint(this.shared), cableShadow(this.shared), cableNumbers(this.shared, this.drawn.size + 1)]
-    this.paints.push(paint, shadow, numbers)
+    const [paint, shadow, numbers, through] = [cablePaint(this.shared), cableShadow(this.shared), cableNumbers(this.shared, this.drawn.size + 1), cableBehind(this.shared)]
+    this.paints.push(paint, shadow, numbers, through)
     const geometry = this.cables.solid.geometry(true)
     const mesh = new THREE.Mesh(geometry, paint)
     mesh.castShadow = mesh.receiveShadow = true
@@ -683,6 +692,10 @@ export class WiringViewer {
     mesh.frustumCulled = false
     this.cableMesh = mesh
     this.things.add(mesh)
+    const again = new THREE.Mesh(geometry, through)
+    again.renderOrder = ORDER.wiresBehind
+    again.frustumCulled = false
+    this.behind.add(again)
     const twin = new THREE.Mesh(geometry, numbers)
     twin.frustumCulled = false
     this.numbers.add(twin)
@@ -749,6 +762,9 @@ export class WiringViewer {
       const colour = new THREE.Color()
       const { functions, voltages, colours } = this.shown
       this.flowing = false
+      // Those of a wire or of a line. A board lights up all of its own: over it, they would be a tangle.
+      const alone = some && (what.kind === 'wire' || what.kind === 'net')
+      this.behind.visible = false
       this.opened.design.wires.forEach((w, i) => {
         const net = nets.get(w.net)
         const does = net?.function ?? 'gpio'
@@ -759,13 +775,15 @@ export class WiringViewer {
         const runs = this.running && BUSES.has(does) && lit
         if (runs && seen && this.cables!.wires[i]!.length > 0) this.flowing = true
         colour.set((colours !== 'function' && w.colour) || colourOf(does))
-        data.set([colour.r, colour.g, colour.b, 1], i * 4)
+        const through = alone && lit && seen
+        if (through) this.behind.visible = true
+        data.set([colour.r, colour.g, colour.b, through ? 1 : 0], i * 4)
         data.set([lit ? 1 : 0, seen ? 1 : 0, runs ? 1 : 0, over === `wire ${w.id}` ? 1 : 0], (n + i) * 4)
       })
       this.cables.plugs.forEach((p, i) => {
         const mine = p.wires.map((id) => states.get(id)!)
         const at = this.cables!.wires.length + i
-        data.set([1, 1, 1, 1], at * 4)
+        data.set([1, 1, 1, 0], at * 4)
         data.set([mine.some((s) => s.lit && s.seen) ? 1 : 0, mine.some((s) => s.seen) ? 1 : 0, 0, over === `component ${p.component}` ? 1 : 0], (n + at) * 4)
       })
       table.needsUpdate = true

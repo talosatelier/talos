@@ -268,6 +268,53 @@ test('in 3D: a wire without a path is said by its name, the rest is seen, and a 
   }
 })
 
+test('in 3D: a wire that is chosen is seen through what is before it, and where nothing is it is not painted twice', async ({ page, vigilancia }) => {
+  void vigilancia
+  test.setTimeout(120_000)
+  await putElectronicsBridge(page)
+  const a = await open(page)
+  try {
+    await openExample(page, 'wiring')
+    /** Looking at the wire from there, the points of the canvas that change with what is seen through; and in its middle, how many are red and how many change. */
+    const through = (id: string, from: [number, number, number]) => page.evaluate(([id, from]) => {
+      const v = (window as any).__wiringViewer
+      v.layers({ functions: null, voltages: null, mechanics: false })
+      const w = v.opened.design.wires.find((x: any) => x.id === id)
+      v.select({ kind: 'wire', id }, { components: new Set([w.from, w.to].map((p: string) => p.split(':')[0])), pins: new Set(), nets: new Set(), wires: new Set([id]) })
+      v.camera.position.copy(v.controls.target)
+      for (const k of [0, 1, 2]) v.camera.position.setComponent(k, v.camera.position.getComponent(k) + from[k]!)
+      v.goTo({ kind: 'wire', id })
+      const px = (on: boolean): Uint8Array => {
+        v.behind.visible = v.behind.visible && on
+        v.drawNow()
+        const gl = v.renderer.getContext()
+        const out = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4)
+        gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, out)
+        return out
+      }
+      const [on, off] = [px(true), px(false)]
+      const [wide, high] = [v.renderer.getContext().drawingBufferWidth, v.renderer.getContext().drawingBufferHeight]
+      const found = { all: 0, red: 0, middle: 0 }
+      for (let i = 0; i < on.length; i += 4) {
+        const near = Math.max(Math.abs((i / 4) % wide - wide / 2), Math.abs(Math.floor(i / 4 / wide) - high / 2)) < 30
+        const changes = Math.abs(on[i]! - off[i]!) + Math.abs(on[i + 1]! - off[i + 1]!) + Math.abs(on[i + 2]! - off[i + 2]!) > 24
+        if (changes) found.all++
+        if (near && changes) found.middle++
+        if (near && off[i]! > 150 && off[i + 1]! < 90) found.red++
+      }
+      return found
+    }, [id, from] as const)
+    // From behind its motor.
+    expect((await through('hip_ph_a', [0, 300, 0])).all).toBeGreaterThan(400)
+    // This one goes into its plug, which hides its end; its middle has nothing before it.
+    const open = await through('bat_out', [300, 0, 40])
+    expect(open.red).toBeGreaterThan(200)
+    expect(open.middle).toBe(0)
+  } finally {
+    await a.cerrar()
+  }
+})
+
 test('in 3D: if the graphics card lets go of it, it says so in its place, and says nothing more once it is back', async ({ page, vigilancia }) => {
   void vigilancia
   await putElectronicsBridge(page)
