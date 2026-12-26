@@ -1527,6 +1527,8 @@ class Advice(unittest.TestCase):
                     states = make()
                     before = [f for f in self.looked(next(states), awg).findings if f["code"] == code and words in f["text"]["en"]]
                     self.assertTrue(before, f"nothing of {code} says «{words}»")
+                    for f in before:                                # two names with nothing in between read as one
+                        self.assertNotRegex(f["text"]["en"] + f["text"]["es"], "» «")
                     tried.update(sites[f["text"]["en"]] for f in before)
                     after = self.looked(next(states), awg)
                     self.assertEqual([(f["code"], f["text"]["en"]) for f in after.findings if f["level"] != "info" or f["code"] == code], [])

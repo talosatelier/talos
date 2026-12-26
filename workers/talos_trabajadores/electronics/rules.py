@@ -1020,8 +1020,8 @@ def uart_not_crossed(c: Circuit):
             sure = uart or all(x["type"] == "in" for _, x in pins)
             what, what_es = ("only listen: nobody talks", "solo escuchan: no habla nadie") if wanted == "rx" else ("only talk: nobody listens", "solo hablan: no escucha nadie")
             if sure:
-                yield found(f"On «{name}» {en} {what}. The TX of each one goes to the RX of the other: change the two wires over at one end.",
-                            f"En «{name}» {es} {what_es}. La TX de cada una va a la RX de la otra: cambia los dos hilos en un extremo.", *(("pin", p) for p in same))
+                yield found(f"On «{name}», {en} {what}. The TX of each one goes to the RX of the other: change the two wires over at one end.",
+                            f"En «{name}», {es} {what_es}. La TX de cada una va a la RX de la otra: cambia los dos hilos en un extremo.", *(("pin", p) for p in same))
             else:
                 yield found(f"«{name}» joins the {wanted.upper()} of {en}: if it is a serial port, they {what}, and the TX of each one goes to the RX of the other: change the two wires over at one end.",
                             f"«{name}» une las {wanted.upper()} de {es}: si es un puerto serie, {what_es}, y la TX de cada una va a la RX de la otra: cambia los dos hilos en un extremo.",
@@ -2116,8 +2116,8 @@ def _by_either(c: Circuit, look):
     for f in look(Circuit(c.design, c.parts, whole=True)):
         new = [a for a in f["at"] if (a["kind"], a["id"]) not in lit]
         if new and f["level"] != "info":
-            yield found(f"It is not known by which of its ways in the current goes: {en}. If it were all by this one: {f['text']['en']} If it is not, say what goes in by each pin (`max_a`).",
-                        f"No se sabe por cuál de sus entradas va la corriente: {es}. Si fuera toda por esta: {f['text']['es']} Si no lo es, di cuánta entra por cada patilla (`max_a`).",
+            yield found(f"It is not known by which of its ways in the current goes: {en}. If it all went by one of them: {f['text']['en']} If it does not, say what goes in by each pin (`max_a`).",
+                        f"No se sabe por cuál de sus entradas va la corriente: {es}. Si fuera toda por una de ellas: {f['text']['es']} Si no es así, di cuánta entra por cada patilla (`max_a`).",
                         *((a["kind"], a["id"]) for a in f["at"]), level="warning")
 
 
