@@ -278,6 +278,23 @@ test('what is read under the pointer is what is drawn now: after opening again, 
   })
 })
 
+test('it says when the graphics card lets go of the 3D, and when it is back; closing it says nothing', async () => {
+  const said: boolean[] = []
+  let kept = 0
+  let canvas: { fire(name: string, e?: object): void } | null = null
+  await show(opened([part('one')], two), async (v) => {
+    v.onLost = (lost) => { said.push(lost) }
+    canvas = v.canvas as unknown as { fire(name: string, e?: object): void }
+    canvas.fire('webglcontextlost', { preventDefault: () => { kept++ } })
+    assert.deepEqual(said, [true])
+    assert.ok(kept > 0, 'without that, the browser never gives it back')
+    canvas.fire('webglcontextrestored')
+    assert.deepEqual(said, [true, false])
+  })
+  canvas!.fire('webglcontextlost')
+  assert.deepEqual(said, [true, false])
+})
+
 test('a wire is framed where it is when all is taken apart', async () => {
   const mesh = { posiciones: Float32Array.from([0, 0, 0, 10, 0, 0, 0, 10, 0]) } as Body['mesh']
   const o = opened([part('one')], [component('a', 'one'), { ...component('b', 'one', 100), body: 'high' }], [wire('w')])

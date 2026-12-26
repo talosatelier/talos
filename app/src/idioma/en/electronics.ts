@@ -373,6 +373,7 @@ export const ELECTRONICS: Traduccion<typeof ES> = {
 
   'electronics.wiring.canvas': '3D view of the wiring: drag to turn it, use the wheel to zoom, click a board or a wire to choose it',
   'electronics.wiring.none': "This computer can't draw in 3D. The schematic and the cards are all still here.",
+  'electronics.wiring.lost': "The 3D has gone off: the graphics card has let go of it. It may come back on its own; if it doesn't, close TALOS and open it again. The schematic and the cards are all still here.",
   'electronics.wiring.drawing': 'Drawing the boards and the cables…',
   'electronics.wiring.unread.files': "Couldn't be read: {files}.",
   'electronics.wiring.broken': "This design couldn't be drawn in 3D. The schematic and the cards are all still here.",

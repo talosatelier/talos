@@ -97,6 +97,8 @@ export class WiringViewer {
   onPick: (what: Selection | null) => void = () => {}
   /** The pointer goes over something else, or over nothing. */
   onHover: (what: Pointed | null) => void = () => {}
+  /** The graphics card has let go of the 3D, and nothing of it is seen (`true`); or it is back, and drawn again (`false`). */
+  onLost: (lost: boolean) => void = () => {}
   private readonly renderer: THREE.WebGLRenderer
   private readonly scene = new THREE.Scene()
   private readonly camera = new THREE.PerspectiveCamera(30, 1, 1, 10000)
@@ -188,7 +190,7 @@ export class WiringViewer {
     this.canvas.addEventListener('pointerleave', this.onLeave)
     this.canvas.addEventListener('pointerdown', this.onDown)
     this.canvas.addEventListener('pointerup', this.onUp)
-    this.canvas.addEventListener('webglcontextlost', keep)
+    this.canvas.addEventListener('webglcontextlost', this.contextGone)
     // After three's own listener, which was put there when the renderer was made.
     this.canvas.addEventListener('webglcontextrestored', this.contextBack)
     this.calm.addEventListener('change', this.draw)
@@ -568,7 +570,7 @@ export class WiringViewer {
     this.renderer.dispose()
     for (const [name, f] of [['pointermove', this.onMove], ['pointerleave', this.onLeave], ['pointerdown', this.onDown], ['pointerup', this.onUp]] as const) this.canvas.removeEventListener(name, f as EventListener)
     // The card gives the memory back now, not when the page is next cleaned up: this section is opened and closed many times.
-    this.canvas.removeEventListener('webglcontextlost', keep)
+    this.canvas.removeEventListener('webglcontextlost', this.contextGone)
     this.canvas.removeEventListener('webglcontextrestored', this.contextBack)
     this.renderer.forceContextLoss()
     this.canvas.remove()
@@ -1064,6 +1066,13 @@ export class WiringViewer {
     this.stale = { shadow: true, floor: true }
     this.version++
     this.takeTheme()
+    this.onLost(false)
+  }
+
+  /** The browser only gives it back if it is told that it is wanted. */
+  private readonly contextGone = (e: Event): void => {
+    e.preventDefault()
+    this.onLost(true)
   }
 
   private fitCanvas(): void {
@@ -1125,9 +1134,6 @@ export class WiringViewer {
     this.frames++
   }
 }
-
-/** Without this the context never comes back. What is done when it does: `contextBack`. */
-const keep = (e: Event): void => e.preventDefault()
 
 /** Lets the page answer between two heavy things. */
 const breath = (): Promise<void> => new Promise((done) => { setTimeout(done, 0) })

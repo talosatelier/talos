@@ -27,6 +27,7 @@ export function WiringView({ store, state, design, bodies, shown }: {
   const host = useRef<HTMLDivElement>(null)
   const viewer = useRef<WiringViewer | null>(null)
   const [none, setNone] = useState(false)
+  const [lost, setLost] = useState(false)
   const [drawing, setDrawing] = useState(true)
   /** What came of drawing it: null, not yet; 'broken', nothing of it can be relied on. */
   const [drawn, setDrawn] = useState<Drawn | 'broken' | null>(null)
@@ -38,8 +39,10 @@ export function WiringView({ store, state, design, bodies, shown }: {
     try {
       const v = new WiringViewer(host.current!, { label: t('electronics.wiring.canvas') })
       viewer.current = v
+      setLost(false)
       v.onPick = (what) => store.select(what)
       v.onHover = setUnder
+      v.onLost = setLost
       const tests = modoPruebas(window.talos)
       if (tests) window.__wiringViewer = v
       return () => {
@@ -103,8 +106,9 @@ export function WiringView({ store, state, design, bodies, shown }: {
       <div className="visor__lienzo">
         <div ref={host} className="visor-host" data-wiring-host />
         {none && <p className="flotante wiring__note" role="alert" data-wiring-none>{t('electronics.wiring.none')}</p>}
-        {!none && drawing && <p className="flotante wiring__note" role="status">{t('electronics.wiring.drawing')}</p>}
-        {!none && !drawing && (drawn === 'broken' || notes.length > 0 || (seen?.failed.length ?? 0) > 0) && (
+        {!none && lost && <p className="flotante wiring__note" role="alert" data-wiring-lost>{t('electronics.wiring.lost')}</p>}
+        {!none && !lost && drawing && <p className="flotante wiring__note" role="status">{t('electronics.wiring.drawing')}</p>}
+        {!none && !lost && !drawing && (drawn === 'broken' || notes.length > 0 || (seen?.failed.length ?? 0) > 0) && (
           <div className="flotante wiring__note" data-wiring-notes>
             {drawn === 'broken' && <div role="alert" data-wiring-failed>{t('electronics.wiring.broken')}</div>}
             {seen && seen.failed.length > 0 && <div role="alert" data-wiring-failed>{withRest(t('electronics.wiring.unread.files', { files: seen.failed.join(', ') }), seen.any)}</div>}

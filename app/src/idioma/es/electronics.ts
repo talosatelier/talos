@@ -370,6 +370,7 @@ export const ELECTRONICS = {
 
   'electronics.wiring.canvas': 'Vista 3D del cableado: arrastra para girar, rueda para acercar, pulsa una placa o un cable para elegirlo',
   'electronics.wiring.none': 'En este equipo no se puede dibujar en 3D. El esquema y las fichas siguen enteros.',
+  'electronics.wiring.lost': 'El 3D se ha apagado: la tarjeta gráfica lo ha soltado. Puede volver solo; si no vuelve, cierra TALOS y ábrelo otra vez. El esquema y las fichas siguen enteros.',
   'electronics.wiring.drawing': 'Dibujando las placas y los cables…',
   'electronics.wiring.unread.files': 'No se ha podido leer: {files}.',
   'electronics.wiring.broken': 'No se ha podido dibujar este diseño en 3D. El esquema y las fichas siguen enteros.',

@@ -228,6 +228,31 @@ test('in 3D: a wire without a path is said by its name, the rest is seen, and a 
   }
 })
 
+test('in 3D: if the graphics card lets go of it, it says so in its place, and says nothing more once it is back', async ({ page, vigilancia }) => {
+  void vigilancia
+  await putElectronicsBridge(page)
+  const a = await open(page)
+  try {
+    await openExample(page, 'wiring')
+    const lost = page.locator('[data-wiring-lost]')
+    await expect(lost).toHaveCount(0)
+    await page.evaluate(() => {
+      const gl = document.querySelector<HTMLCanvasElement>('[data-wiring] canvas')!.getContext('webgl2')!
+      ;(window as any).__card = gl.getExtension('WEBGL_lose_context')
+      ;(window as any).__card.loseContext()
+    })
+    await expect(lost).toContainText('El 3D se ha apagado')
+    await expect(lost).toBeInViewport({ ratio: 1 })
+    const frames = () => page.evaluate(() => (window as any).__wiringViewer.frames as number)
+    const had = await frames()
+    await page.evaluate(() => (window as any).__card.restoreContext())
+    await expect(lost).toHaveCount(0)
+    await expect.poll(frames).toBeGreaterThan(had)
+  } finally {
+    await a.cerrar()
+  }
+})
+
 test('the layers: what is hidden is in none of the views, and it is brought back in one go', async ({ page, vigilancia }) => {
   void vigilancia
   await putElectronicsBridge(page)
