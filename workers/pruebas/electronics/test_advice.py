@@ -136,6 +136,19 @@ def batteries_in_a_ring():
     yield kit
 
 
+@case("short_circuit", "«s» is the other way round beside «r»")
+def a_battery_turned_on_the_line_of_a_regulator():
+    """It ends on the line of the regulator all the same: that is another thing, and it is said once it is right."""
+    kit = Kit(b=battery(volts=(12, 12)), r=regulator(efficiency=figure(0.9)), s=battery("small", volts=(5, 5)), d=one_way(), l=board("l", volts=(3, 6))).net("v", "power", "b:X.1", "r:I.1")
+    kit.net("o", "power", "r:O.1", "l:J.1", "s:X.2").net("g", "ground", "b:X.2", "r:I.2", "l:J.2", "s:X.1")
+    yield kit
+    off(kit, "s:X.1", "s:X.2", "r:O.1")
+    on(kit, "g", "s:X.2")
+    kit.put("e", "diode").net("from_r", "power", "r:O.1", "d:A.1").net("from_s", "power", "s:X.1", "e:A.1")
+    on(kit, "o", "d:K.1", "e:K.1")
+    yield kit
+
+
 @case("short_circuit", "the other way round")
 def a_board_the_other_way_round():
     kit = fed(board("a"), board("c"))
@@ -1330,7 +1343,7 @@ def a_regulator_with_its_enable_on_the_ground():
 
 @case("too_much_current", "Put a fuse in the plus, beside the battery")
 def a_battery_with_no_fuse():
-    kit = Kit(b=battery(says=None), l=board()).net("v", "power", "b:X.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2")
+    kit = Kit(b=battery(cuts=None), l=board()).net("v", "power", "b:X.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2")
     yield kit
     off(kit, "b:X.1")
     kit.put("f", two_ways("fuse", "fuse")).net("u", "power", "b:X.1", "f:A.1")

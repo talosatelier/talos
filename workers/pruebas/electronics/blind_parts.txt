@@ -10,10 +10,10 @@ a17-as5600-pu encoder 3..3.6V abs=4 typical=0.0065 i2c=54,54/4700 plugs=J1:heade
   J1.3 SDA i2c open_drain -/3.6/- role=sda
   J1.4 SCL i2c open_drain -/3.6/- role=scl
   J1.5 DIR control in -/3.6/-
-a17-bat-1s-other battery 2.8..4.2V max=2 plugs=P:JST-PH says="One lithium cell, with its own protection against shorts."
+a17-bat-1s-other battery 2.8..4.2V max=2 cuts=yes plugs=P:JST-PH says="One lithium cell, with its own protection against shorts."
   P.1 - ground passive 0
   P.2 + power power_out 3.7/-/2
-a17-bat-1s-ph battery 2.8..4.2V max=2 plugs=P:JST-PH says="One lithium cell, with its own protection against shorts. Its protection circuitry cuts by itself on a short."
+a17-bat-1s-ph battery 2.8..4.2V max=2 cuts=yes plugs=P:JST-PH says="One lithium cell, with its own protection against shorts. Its protection circuitry cuts by itself on a short."
   P.1 + power power_out 3.7/-/2
   P.2 - ground passive 0
 a17-bat-2s battery 6..8.4V max=30 plugs=P:XT60

@@ -34,7 +34,7 @@ def part(ident, kind, pins, *links, volts=(None, None), amps=None, typical=None,
     inside = [{"id": f"L{i}", "function": f, "level_v": None, "pins": [p for p in ps if p != "one_way"], **({"one_way": True} if "one_way" in ps else {})}
               for i, (f, *ps) in enumerate(links)]
     electrical = {"supply_min_v": figure(volts[0]), "supply_max_v": figure(volts[1]), "supply_abs_max_v": figure(None), "typical_a": figure(typical), "max_a": figure(amps),
-                  "can_termination": termination, **({"can_termination_from": {"origin": "source", "source": "sheet"}} if termination else {}), "i2c": i2c, **{k: more.pop(k) for k in ("linear", "efficiency") if k in more}}
+                  "can_termination": termination, **({"can_termination_from": {"origin": "source", "source": "sheet"}} if termination else {}), "i2c": i2c, **{k: more.pop(k) for k in ("linear", "efficiency", "cuts_itself", "cuts_itself_from", "max_charge_a") if k in more}}
     return {"format": "talos-electronic-part/1", "id": ident, "name": ident, "maker": "Me", "kind": kind, "summary": text("Made up"),
             "drawn": {"by": "Me", "from": None, "licence": None, "note": None}, "model": None, "board": None,
             "shapes": [{"kind": "box", "at": [-5, 5 * (len(ways) - 1), 0], "size_mm": [10, 10 * len(ways) + 50, 4], "radius_mm": 0, "colour": "#222222", "metal": False}],
@@ -48,9 +48,10 @@ def part(ident, kind, pins, *links, volts=(None, None), amps=None, typical=None,
 POWER = [pin("J.1", "power", "power_in", needed=True), pin("J.2", "ground", "power_in", 0, needed=True)]
 
 
-def battery(ident="cell", volts=(24, 24), amps=100, level=None, says="It cuts by itself in a short circuit"):
-    """`says`: what goes in its conditions. With that, it is right without a fuse."""
-    return part(ident, "battery", [pin("X.1", "power", "power_out", level or volts[1]), pin("X.2", "ground", "passive", 0)], volts=volts, amps=amps, **({"conditions": [{"text": text(says)}]} if says else {}))
+def battery(ident="cell", volts=(24, 24), amps=100, level=None, says=None, cuts=True):
+    """`cuts`: whether it cuts by itself in a short circuit, or None if its part does not say it. If it does, it is right without a fuse. `says`: what goes in its conditions."""
+    return part(ident, "battery", [pin("X.1", "power", "power_out", level or volts[1]), pin("X.2", "ground", "passive", 0)], volts=volts, amps=amps,
+                **({"conditions": [{"text": text(says)}]} if says else {}), **({} if cuts is None else {"cuts_itself": cuts, "cuts_itself_from": {"origin": "source", "source": "sheet"}}))
 
 
 def board(ident="board", *pins, kind="mcu_board", volts=(3, 50), amps=1, links=(), **more):

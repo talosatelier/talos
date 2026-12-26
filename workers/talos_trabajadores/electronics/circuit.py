@@ -521,6 +521,7 @@ class Circuit:
                 self.under[minus] = below
         after = {m: [self.supplies[p] for p in pins if self.supplies[p] in self.under] for m, pins in self.under.items()}
         self.round = [sorted(together) for together in in_order(after) if len(together) > 1]    # those that go round
+        self.loops = self._loops()
         self.stands_on = defaultdict(set)                           # component → the lines by whose plus what it gives gets in, through its minus
         for minus in self.under:
             for q in self.with_rail[minus]:
@@ -538,6 +539,25 @@ class Circuit:
         nobody = [(x, None, v) for x, v in said.items() if x not in gives_at and x not in self._known.comes and x not in self._known.above]
         self._volts = Volts([(x, minus, self.own_volts(p) or said.get(x)) for x, minus, p in at] + nobody, diodes, grounds)
         self._gives_at, self.live = gives_at, self._volts.live
+
+    def _loops(self) -> list:
+        """The supplies that go round: from the minus of each one to its plus, that is the minus of another one, and back to the first. Whatever they are, floating or not, it is
+        a short circuit: with nothing in between, there is no voltage that stops what they give. What gives to its own way in is not one of them, for nothing comes out of it. [the pins that give, of each one of these]"""
+        after, ends = defaultdict(list), {}
+        for p, minus in self.supplies.items():
+            low, high = minus and self.node.of(minus), self.node.of(p)
+            if minus and low != high and not any(q in self.on and q not in self.supplies and self.pin[q]["type"] == "power_in" and self.pin[q]["function"] == "power" and self.node.of(q) == high for q in self.pin_of[p.split(":")[0]]):
+                if (volts := self.own_volts(p)) and volts[1] <= 0:      # of one under its ground, its plus is its ground
+                    low, high = high, low
+                ends[p] = low, high
+                after[low].append(high)
+                after.setdefault(high, [])
+        ring = {x: i for i, together in enumerate(in_order(after)) if len(together) > 1 for x in together}
+        out = defaultdict(list)
+        for p, (low, high) in ends.items():
+            if low in ring and ring[low] == ring.get(high):
+                out[ring[low]].append(p)
+        return list(out.values())
 
     def _rings(self) -> set:
         """The lines with wires that close a ring, also if it goes through plugs or servos and its stretches have different names."""
@@ -637,17 +657,19 @@ class Circuit:
             could = self.could_take(c)
             ways[c] = {self.node.of(p) for p in could if p in self.on} if could and self.part[c]["kind"] != "battery" else None
         fed_by_signal = {self.node.of(p) for p in self.on if self.pin[p]["function"] == "power" and self.nets[self.on[p][0]]["function"] not in ("power", "ground")}
-        more = True
+        diodes, more = [(self.node.of(a), [self.node.of(r) for r in ahead]) for a, ahead in self.leads.items()], True
         while more:
             fed = [c for c in left if ways[c] is None or ways[c] & live]
             for c in fed:
                 del left[c]
                 live.update(self.node.of(p) for p in self.pin_of[c] if p in self.on and (
                     self.type[p] == "power_out" or (self.pin[p]["function"] == "power" and self.type[p] == "bidir") or (self.pin[p]["type"] in ("out", "bidir") and self.node.of(p) in fed_by_signal)))
-            for a, ahead in self.leads.items():
-                if self.node.of(a) in live:
-                    live.update(map(self.node.of, ahead))
-            more = bool(fed)
+            on = len(live)
+            for a, ahead in diodes:
+                if a in live:
+                    live.update(ahead)
+            diodes = [(a, ahead) for a, ahead in diodes if a not in live]
+            more = bool(fed) or len(live) > on
         dead = [c for c in left if ways[c] or any(p in self.on and self.type[p] == "power_out" for p in self.pin_of[c])]
         for c in dead:
             near.join((c, *(("line", n) for n in ways[c]), *(("line", self.node.of(p)) for p in self.pin_of[c] if p in self.on and self.type[p] == "power_out")))

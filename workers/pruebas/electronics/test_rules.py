@@ -280,6 +280,8 @@ class EachRule(unittest.TestCase):
 
     def test_level_too_high_of_what_the_design_says(self):
         """The voltage of a battery, to be measured by a pin that takes 3.3 V: nobody knows what gives it, but the line says 7.2 V."""
+        its = self.b.parts["pololu-4091-d36v50f5"]
+        its["links"] = [k for k in its["links"] if not k.get("one_way")]     # as if its part did not say where what there is on its `VRP` comes from
         self.b.net("sense", "analog", "regulator:J1.5", "computer:J8.11", volts=7.2)
         found, = self.breaks("level_too_high", "computer:J8.11", "sense")
         self.assertIn("«SENSE» dice 7,2 V", found["text"]["es"])

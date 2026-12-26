@@ -109,7 +109,7 @@ class Library(unittest.TestCase):
                 self.assertLessEqual({i for b in p["banks"] for i in b["left"] + b["right"]}, set(own))
                 self.assertLessEqual({i for k in p["links"] for i in k["pins"]}, set(own + chips))
                 measured = {i for k in p["links"] if k["function"] == "analog" for i in k["pins"] if i in own and k["pins"].index(i)}
-                linked = [i for k in p["links"] for i in k["pins"] if not (k["function"] == "analog" and i in measured)]
+                linked = [i for k in p["links"] for i in k["pins"] if not k.get("one_way") and not (k["function"] == "analog" and i in measured)]     # a diode goes from one line to another
                 self.assertEqual(len(linked), len(set(linked)), "a pin on two lines")
                 for k in p["links"]:
                     self.assertFalse(k["function"] == "analog" and len(set(k["pins"]) & set(own)) > 1, "a divider that joins two pins")

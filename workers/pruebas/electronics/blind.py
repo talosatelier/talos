@@ -60,6 +60,8 @@ def _part(head, rows):
                 k["family"] = family
     if "hot" in more:
         p["electrical"]["max_a_at"] = [{"temp_c": number(t), "value": number(a), "source": "sheet"} for t, a in (x.split(":") for x in more["hot"].split(","))]
+    if "cuts" in more:                                              # `cuts=yes` or `cuts=no`, as its sheet says
+        p["electrical"].update(cuts_itself=more["cuts"] == "yes", cuts_itself_from={"origin": "source", "source": "sheet"})
     if "says" in more:
         p["conditions"] = [{"text": text(more["says"]), "source": "sheet"}]
     return p
