@@ -161,7 +161,7 @@ function Testing({ check }: { check: Check }): ReactElement {
   return (
     <p className="electronics-paper__first" data-testing>
       <b className="insignia insignia--mirar"><IconoAviso />{t('electronics.testing')}</b> {n === 0 ? t('electronics.testing.short') : (
-        <>{t('electronics.dangers', { n })} <button type="button" className="boton boton--texto boton--peq" onClick={() => toFindings('electronics-dangers')} data-hace="electronics-to-dangers">{t('electronics.dangers.see', { n })}</button></>
+        <>{t('electronics.dangers', { n })} <button type="button" className="boton boton--contorno boton--peq" onClick={() => toFindings('electronics-dangers')} data-hace="electronics-to-dangers">{t('electronics.dangers.see', { n })}</button></>
       )}
     </p>
   )
