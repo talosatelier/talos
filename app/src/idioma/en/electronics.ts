@@ -114,6 +114,7 @@ export const ELECTRONICS: Traduccion<typeof ES> = {
   'electronics.findings': 'Findings',
   'electronics.findings.none': "The rules that ran find nothing. That doesn't mean it works: see what hasn't been checked.",
   'electronics.findings.nothing': 'The rules find nothing',
+  'electronics.findings.failed': 'Nothing has been checked: the check has failed',
   'electronics.findings.error': { one: '{n} error', other: '{n} errors' },
   'electronics.findings.warning': { one: '{n} warning', other: '{n} warnings' },
   'electronics.findings.light': 'Light up all {n}',
@@ -125,6 +126,7 @@ export const ELECTRONICS: Traduccion<typeof ES> = {
   'electronics.findings.level.info': 'To know',
   'electronics.findings.see': 'Point it out',
   'electronics.notChecked': "What the app doesn't look at in any design",
+  'electronics.notChecked.nothing': 'No rule ran: nothing has been checked of this design.',
   'electronics.notChecked.checked': { one: '{n} rule ran. None of this is measured: it comes from the datasheets, the drawing and what is assumed.', other: '{n} rules ran. None of this is measured: it comes from the datasheets, the drawing and what is assumed.' },
   'electronics.boards': 'Boards and components',
 

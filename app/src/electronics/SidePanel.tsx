@@ -32,13 +32,13 @@ export function SidePanel({ store, state }: { store: Electronics; state: Electro
         {state.view === 'wiring' && <Look store={store} state={state} />}
         <section className="seccion" id="electronics-findings" tabIndex={-1} aria-label={t('electronics.findings')}>
           <div className="seccion__cabecera"><h2 className="rotulo-gris">{t('electronics.findings')} <span className="rotulo-gris__cuenta">{check.findings.length}</span></h2></div>
-          {check.findings.length === 0 ? <p className="parrafo">{t('electronics.findings.none')}</p> : (
+          {check.findings.length === 0 ? <p className="parrafo">{t(check.checked.length === 0 ? 'electronics.findings.failed' : 'electronics.findings.none')}</p> : (
             <ul className="electronics-findings">{check.findings.map((f, i) => ({ f, i })).sort((a, b) => LEVELS.indexOf(a.f.level) - LEVELS.indexOf(b.f.level)).map(({ f, i }) => <FindingRow key={i} f={f} i={i} store={store} state={state} />)}</ul>
           )}
           {/* Always in sight: «nothing found» is not «it works». */}
           <h3 className="rotulo-gris">{t('electronics.notChecked')} <span className="rotulo-gris__cuenta">{check.not_checked.length}</span></h3>
           <ul className="lista-puntos" data-not-checked>{check.not_checked.map((n, i) => <li key={i}><Long text={written(n)} /></li>)}</ul>
-          <p className="parrafo texto-mini">{t('electronics.notChecked.checked', { n: check.checked.length })}</p>
+          <p className="parrafo texto-mini">{check.checked.length === 0 ? t('electronics.notChecked.nothing') : t('electronics.notChecked.checked', { n: check.checked.length })}</p>
         </section>
         <section className="seccion" aria-label={t('electronics.boards')}>
           <div className="seccion__cabecera"><h2 className="rotulo-gris">{t('electronics.boards')} <span className="rotulo-gris__cuenta">{design.components.length}</span></h2></div>

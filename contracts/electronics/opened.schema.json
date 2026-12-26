@@ -122,6 +122,26 @@
         "not_checked",
         "wires"
       ],
+      "if": {
+        "properties": {
+          "checked": {
+            "maxItems": 0
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "findings": {
+            "contains": {
+              "properties": {
+                "code": {
+                  "const": "rules_failed"
+                }
+              }
+            }
+          }
+        }
+      },
       "properties": {
         "format": {
           "const": "talos-electronics-check/1"
@@ -176,7 +196,8 @@
                   "wire_off_its_contact",
                   "contact_in_the_air",
                   "bend_too_tight",
-                  "not_checkable"
+                  "not_checkable",
+                  "rules_failed"
                 ]
               },
               "level": {
@@ -219,7 +240,7 @@
           }
         },
         "checked": {
-          "description": "The rules that ran.",
+          "description": "The rules that ran. None if they failed: then `rules_failed` is in the findings, and nothing has been checked.",
           "type": "array",
           "items": {
             "enum": [
@@ -256,8 +277,7 @@
               "not_checkable"
             ]
           },
-          "uniqueItems": true,
-          "minItems": 1
+          "uniqueItems": true
         },
         "not_checked": {
           "description": "What nobody has looked at.",

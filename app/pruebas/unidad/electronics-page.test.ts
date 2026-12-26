@@ -250,6 +250,19 @@ test('the band counts apart what has not been checked of this design and what th
   assert.match(text(page(stateOf(openedOf()))), /\| Lo que la app no mira en ningún diseño \| 2 \|/)
 })
 
+test('with the rules fallen, nowhere does it look as if they had found nothing, nor as if there were one error alone', () => {
+  const failed = { code: 'rules_failed', level: 'error' as const, text: { en: 'The check itself has failed.', es: 'La propia comprobación ha fallado.' }, at: [] }
+  for (const findings of [[failed], []]) {
+    const s = page(stateOf(openedOf({}, { findings, checked: [], wires: {} })))
+    const [, look, band] = /<button type="button" class="([^"]*)" data-hace="electronics-to-findings">(.*?)<\/button>/s.exec(s)!
+    assert.equal(band, 'No se ha comprobado nada: la comprobación ha fallado')
+    assert.match(look!, /estado--falla/)
+    assert.doesNotMatch(s, /no encuentran nada|1 error|0 reglas/)
+    assert.match(text(s), /No ha corrido ninguna regla: de este diseño no se ha comprobado nada\./)
+    if (findings.length > 0) assert.match(s, /La propia comprobación ha fallado\./)
+  }
+})
+
 test('the band says in one line that nobody has built it and how many parts have something assumed; which, one button away', () => {
   const band = (o: Opened) => { const s = page(stateOf(o)); return s.slice(s.indexOf('<div class="electronics-paper"'), s.indexOf('<div class="electronics__body"')) }
   const s = band(openedOf())

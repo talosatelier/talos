@@ -131,10 +131,11 @@ function OnPaper({ state, design }: { state: ElectronicsState; design: OpenDesig
   const assumed = useMemo(() => assumedIn(components, opened.parts), [components, opened])
   const [which, setWhich] = useState(false)
   const id = useId()
-  const { findings, not_checked: never } = opened.check
+  const { findings, not_checked: never, checked } = opened.check
   const count = (level: Level) => findings.filter((f) => f.level === level).length
   const [errors, warnings, unchecked] = [count('error'), count('warning'), count('info')]
-  const counts = [
+  const failed = checked.length === 0 // the rules fell: one error, or none, would be read as all that is wrong
+  const counts = failed ? t('electronics.findings.failed') : [
     // With nothing found it is not left blank, nor does it say that all is right.
     findings.length === 0 && t('electronics.findings.nothing'), errors > 0 && t('electronics.findings.error', { n: errors }), warnings > 0 && t('electronics.findings.warning', { n: warnings }),
     unchecked > 0 && t('electronics.notChecked.count', { n: unchecked }), never.length > 0 && t(unchecked > 0 ? 'electronics.notChecked.never' : 'electronics.notChecked.never.alone', { n: never.length }),
@@ -150,7 +151,7 @@ function OnPaper({ state, design }: { state: ElectronicsState; design: OpenDesig
         {built ? t('electronics.built') : <><b className="insignia insignia--mirar">{t('electronics.unbuilt')}</b> {t('electronics.unbuilt.text')}</>}
         {assumed.length > 0 && <> <span id={`${id}n`}>{t('electronics.assumed.count', { n: assumed.length })}</span> <button type="button" className="boton boton--texto boton--peq" aria-expanded={which} aria-controls={id} aria-describedby={`${id}n`} onClick={() => setWhich(!which)} data-hace="electronics-assumed">{which ? t('electronics.assumed.hide') : t('electronics.assumed.which', { n: assumed.length })}</button></>}
       </p>
-      <button type="button" className={`boton boton--contorno boton--peq${errors > 0 ? ' estado--falla' : ''}`} onClick={go} data-hace="electronics-to-findings">{counts}</button>
+      <button type="button" className={`boton boton--contorno boton--peq${failed || errors > 0 ? ' estado--falla' : ''}`} onClick={go} data-hace="electronics-to-findings">{counts}</button>
       {assumed.length > 0 && <ul id={id} hidden={!which} aria-label={t('electronics.assumed')} data-assumed>{assumedTexts(assumed).map((what) => <li key={what}>{what}</li>)}</ul>}
     </div>
   )

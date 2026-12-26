@@ -204,6 +204,10 @@ fault, with the parts it has to name, and of nothing else; and once it is put ri
 supply taken off, each contact and each thing on the way of a supply gone round by a wire, each battery changed for another one, and one more wire added: if a finding goes away, another one of that
 wire has to say why. And `test_advice.py` does what each finding asks for, of all of them, and looks again: nothing may be left. A finding with new words fails there until it has its case. The window never decides by a code it does not know: it goes by `level`.
 
+**If the rules themselves fail** on a design, by a fault of TALOS, it is opened all the same, for what draws it does not need them, and nothing looks as if it had been checked: `checked` is empty, and the only finding is
+`rules_failed`, an error that says so and what to do. It is no rule, and is not in the table. The schema does not take an empty `checked` without it, and the page, with an empty `checked`, says that nothing has been checked and counts
+neither errors nor warnings. `not_checked` is that of always, `wires` has those that can still be worked out, and the trace goes to the log. A stop, or a full disk, is not this: the design is not opened, as with any other step.
+
 What is said has up to 2000 characters. A name in it is cut at 60, and of a long list the first four are said and how many more there are; `at` has them all, up to 5000.
 Wires that bend too tight, that are too thin, that go to a pin off their line, and lines without all their wires come in one finding each, with the worst or the first
 four. Of one rule and `level`, 200 findings at most, and one more with what the rest light up. A regulator that feeds itself does not count in what it asks for.

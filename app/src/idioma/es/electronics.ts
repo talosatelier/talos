@@ -111,6 +111,7 @@ export const ELECTRONICS = {
   'electronics.findings': 'Avisos',
   'electronics.findings.none': 'Las reglas que han corrido no encuentran nada. Eso no quiere decir que funcione: mira lo que no se ha comprobado.',
   'electronics.findings.nothing': 'Las reglas no encuentran nada',
+  'electronics.findings.failed': 'No se ha comprobado nada: la comprobación ha fallado',
   'electronics.findings.error': { one: '{n} error', other: '{n} errores' },
   'electronics.findings.warning': { one: '{n} aviso', other: '{n} avisos' },
   'electronics.findings.light': 'Iluminar los {n}',
@@ -122,6 +123,7 @@ export const ELECTRONICS = {
   'electronics.findings.level.info': 'Para saber',
   'electronics.findings.see': 'Señalar',
   'electronics.notChecked': 'Lo que la app no mira en ningún diseño',
+  'electronics.notChecked.nothing': 'No ha corrido ninguna regla: de este diseño no se ha comprobado nada.',
   'electronics.notChecked.checked': { one: 'Ha corrido {n} regla. Nada de esto está medido: sale de las fichas, del dibujo y de lo supuesto.', other: 'Han corrido {n} reglas. Nada de esto está medido: sale de las fichas, del dibujo y de lo supuesto.' },
   'electronics.boards': 'Placas y componentes',
 

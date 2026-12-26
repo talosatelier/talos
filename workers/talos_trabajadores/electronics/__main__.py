@@ -23,6 +23,10 @@ SAID = {k: Text(*v) for k, v in {                                   # those of `
     "bad_folder": ("The folder of the preview is not a folder.", "La carpeta de la vista previa no es una carpeta."),
     "internal": ("TALOS has failed. The detail is in the log.", "TALOS ha fallado. El detalle está en el registro."),
 }.items()}
+FAILED = Text("The check itself has failed on this design: nothing has been checked, neither its voltages, nor its currents, nor its wires. That nothing else is said here does not mean that it is right: do not build it or connect it "
+              "trusting this screen. It is a fault of TALOS: report it, with the file of the design. The detail is in the log.",
+              "La propia comprobación ha fallado con este diseño: no se ha comprobado nada, ni sus voltajes, ni sus corrientes, ni sus hilos. Que aquí no salga nada más no quiere decir que esté bien: no lo montes ni lo conectes "
+              "fiándote de esta pantalla. Es un fallo de TALOS: cuéntalo, y manda el fichero del diseño. El detalle está en el registro.")
 
 
 def what_there_is() -> dict:
@@ -72,13 +76,33 @@ def _of_project(project: Path, ident: str) -> tuple[dict, dict]:
     return design, dict(sorted(found.items()))
 
 
+def _checked(design: dict, parts: dict) -> dict:
+    """What the rules say. If they fall, the design is opened all the same, since what draws it does not need them, and what is said of it is that nothing has been checked: with no
+    rule in `checked`, for nobody to read that they found nothing."""
+    from . import harness, rules
+    try:
+        return rules.check(design, parts)
+    except (OSError, D.Fallo):                                      # of the disk, or said already: it is not of the rules
+        raise
+    except Exception:  # noqa: BLE001 — ours: the trace to the log
+        traceback.print_exc()
+    wires = {}
+    for w in design["wires"]:
+        try:
+            wires[w["id"]] = harness.measure(w)
+        except Exception:  # noqa: BLE001 — it may be this that made them fall: of that wire nothing is worked out
+            continue
+    return {"format": "talos-electronics-check/1", "rules": RULES, "findings": [{"code": "rules_failed", "level": "error", "text": FAILED, "at": []}], "checked": [],
+            "not_checked": rules.NOT_CHECKED, "wires": wires}
+
+
 def do(project: str, text: str, preview: str | None) -> dict:
     source, ident = reading.request(text)
     if not Path(project).is_dir():
         raise fail("bad_request", "The folder of the project is not there.", "La carpeta del proyecto no está.", asked=True)
     if not preview:
         raise fail("bad_request", "--preview is missing: the folder to leave it in.", "Falta --preview: la carpeta donde dejarlo.", asked=True)
-    from . import examples, rules
+    from . import examples
     D.decir({"phase": "reading"})
     folder, mechanics = Path(preview), []
     if source == "example" and ident not in examples.ALL:
@@ -98,7 +122,7 @@ def do(project: str, text: str, preview: str | None) -> dict:
         D.decir({"phase": "checking"})
         with D.sin_parar():                                         # the same with what measures the wires
             import numpy  # noqa: F401
-        check = rules.check(design, parts)
+        check = _checked(design, parts)
         D.decir({"phase": "saving"})
         models = {}
         for ident_, p in parts.items():

@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -18,7 +19,7 @@ from jsonschema import Draft202012Validator
 
 from talos_trabajadores import electronics
 from talos_trabajadores.comun import demostracion as D
-from talos_trabajadores.electronics import __main__ as P, examples, library, reading
+from talos_trabajadores.electronics import __main__ as P, circuit, examples, harness, library, reading, rules
 
 from .test_parts import board
 from .test_reading import small
@@ -98,6 +99,52 @@ class Answers(unittest.TestCase):
         self.write({**small(), "components": [], "nets": [], "cables": [], "wires": []})
         self.assertEqual(self.ask()[0], 0)
         self.assertEqual(json.loads((self.preview / "design.json").read_text(encoding="utf-8"))["check"]["findings"], [])
+
+    def test_with_the_rules_fallen_the_design_is_opened_all_the_same(self):
+        """Whoever opens it sees their robot, and that nothing has been checked of it: neither «it cannot be opened», nor a page with no findings."""
+        self.write(small())
+        log = io.StringIO()
+        with mock.patch.object(rules, "check", side_effect=KeyError("n0 0")), mock.patch.object(P.traceback, "print_exc", lambda: log.write(traceback.format_exc())):
+            code, said = self.ask()
+        self.assertEqual((code, said), (0, [{"phase": "reading"}, {"phase": "checking"}, {"phase": "saving"}, {"done": {"id": "preview"}}]))
+        self.assertIn("KeyError: 'n0 0'", log.getvalue())
+        opened = json.loads((self.preview / "design.json").read_text(encoding="utf-8"))
+        self.assertEqual(valid("opened", opened), [])
+        self.assertEqual(opened["design"], small())
+        check = opened["check"]
+        found, = check["findings"]
+        self.assertEqual((found["code"], found["level"], found["at"]), ("rules_failed", "error", []))
+        self.assertIn("nothing has been checked", found["text"]["en"])
+        self.assertIn("no se ha comprobado nada", found["text"]["es"])
+        self.assertEqual((check["checked"], check["not_checked"], check["rules"]), ([], rules.NOT_CHECKED, electronics.RULES))
+        self.assertEqual(set(check["wires"]), {w["id"] for w in small()["wires"]})      # what is worked out of their path does not need the rules
+
+    def test_and_with_what_measures_the_wires_fallen_too(self):
+        self.write(small())
+        with mock.patch.object(circuit, "measure", side_effect=ZeroDivisionError("x")), mock.patch.object(harness, "measure", side_effect=ZeroDivisionError("x")):
+            self.assertEqual(self.ask()[0], 0)                      # the rules fall by it, too
+        opened = json.loads((self.preview / "design.json").read_text(encoding="utf-8"))
+        self.assertEqual(valid("opened", opened), [])
+        self.assertEqual(([f["code"] for f in opened["check"]["findings"]], opened["check"]["wires"]), (["rules_failed"], {}))
+
+    def test_that_nothing_was_checked_is_never_left_unsaid(self):
+        """No rule run and no finding that says so: the contract does not take it."""
+        self.write(small())
+        self.assertEqual(self.ask()[0], 0)
+        opened = json.loads((self.preview / "design.json").read_text(encoding="utf-8"))
+        opened["check"]["checked"] = []
+        self.assertNotEqual(valid("opened", opened), [])
+        opened["check"]["findings"] = []
+        self.assertNotEqual(valid("opened", opened), [])
+
+    def test_a_stop_or_a_full_disk_while_it_checks_is_not_a_fault_of_the_rules(self):
+        self.write(small())
+        with mock.patch.object(rules, "check", side_effect=OSError(errno.ENOSPC, "x")):
+            self.fails(1, "no_space")
+        with mock.patch.object(rules, "check", side_effect=D.Parado(signal.SIGTERM)):
+            code, said = self.ask()
+        self.assertEqual((code, said), (128 + signal.SIGTERM, [{"phase": "reading"}, {"phase": "checking"}]))
+        self.assertFalse((self.preview / "design.json").exists())
 
     def test_what_is_not_there(self):
         self.assertIn("mine", self.fails(1, "no_design")["es"])
