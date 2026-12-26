@@ -302,9 +302,16 @@ class EachRule(unittest.TestCase):
         self.breaks("supply_out_of_range", "computer:USBC.1")
 
     def test_supply_out_of_range_too_low(self):
+        self.b.off("ankle_l:J1.1")
+        self.b.nets["5v"]["pins"].append("ankle_l:J1.1")
+        self.breaks("supply_out_of_range", "ankle_l:J1.1")
+        self.assertNotIn("computer:USBC.1", self.b.lit("supply_out_of_range"))
+
+    def test_supply_out_of_range_through_a_board(self):
+        """That of a hip hands its supply on to the next one: joined to the 5 V, what gets to the computer by it are those of the battery."""
         self.b.off("hip_yaw_l:J1.1")
         self.b.nets["5v"]["pins"].append("hip_yaw_l:J1.1")
-        self.breaks("supply_out_of_range", "hip_yaw_l:J1.1")
+        self.breaks("supply_out_of_range", "computer:USBC.1")
 
     def test_supply_out_of_range_of_a_fuse_and_a_switch(self):
         """A blade fuse is of 32 V and this switch of 30 V: with eight cells the drivers go on being fine, and they do not."""
@@ -343,7 +350,9 @@ class EachRule(unittest.TestCase):
         self.breaks("voltage_differs", "gnd")
 
     def test_not_checkable_when_what_feeds_does_not_say_its_voltage(self):
-        next(p for p in self.b.parts["pololu-4091-d36v50f5"]["pins"] if p["id"] == "J1.1")["level_v"] = None
+        for p in self.b.parts["pololu-4091-d36v50f5"]["pins"]:      # any pin of its way out says it
+            if p["name"] == "VOUT":
+                p["level_v"] = None
         self.b.nets["5v"]["voltage_v"] = 12
         self.assertFalse(self.b.of("voltage_differs"))
         self.assertTrue(any("only what the design says" in f["text"]["en"] for f in self.breaks("not_checkable", "5v", "sda", level="info")))
@@ -460,6 +469,16 @@ class EachRule(unittest.TestCase):
         """The way out of the regulator, on the ground."""
         self.b.nets["gnd"]["pins"].append("regulator:J2.1")
         self.breaks("short_circuit", "regulator:J2.1", "gnd")
+
+    def test_supply_on_another_line_of_what_is_none(self):
+        """A phase, a ground or a signal that is written as another thing."""
+        for net, function in (("hip_yaw_l_a", "control"), ("can_h_l", "power"), ("gnd", "gpio"), ("stop_a", "ground")):
+            with self.subTest(net):
+                self.b = Bench()
+                self.b.nets[net]["function"] = function
+                self.breaks("supply_on_another_line", net, level="warning")
+        self.b.nets["sda"]["function"], self.b.nets["stop_a"]["function"] = "can", "gpio"  # one signal for another one: it hides less
+        self.assertEqual({(f["level"], f["at"][0]["id"]) for f in self.b.of("supply_on_another_line")}, {("info", "sda")})
 
     def test_supply_on_another_line(self):
         self.b.nets["motors_l_b"]["function"] = "control"
@@ -710,13 +729,13 @@ class WhatItSays(unittest.TestCase):
         f = rules.found("«a 1.5» 2.5 A J1.1", "«a 1.5» 2.5 A J1.1")
         self.assertEqual(f["text"]["es"], "«a 1.5» 2,5 A J1.1")
 
-    def many(self, function="gpio", letters=100):
+    def many(self, function="gpio", letters=100, without=("ground",)):
         """A hundred and fifty lines with the longest names there can be, that say a voltage nobody gives, and boards with names as long."""
         b = Bench(empty=True)
         for i in range(60):
             b.put(f"c{i}", "raspberry-pi-zero-2-w", servo_id=7, can_id=7)
             b.components[f"c{i}"]["label"] = {"en": f"{i} ".ljust(letters, "a"), "es": f"{i} ".ljust(letters, "ñ")}
-        pins = [p["id"] for p in b.parts[b.components["c0"]["part"]]["pins"] if p["function"] != "ground"]
+        pins = [p["id"] for p in b.parts[b.components["c0"]["part"]]["pins"] if p["function"] not in without]
         for i in range(150):
             b.net(f"n{i}", function, *(f"c{(i + j) % 60}:{pins[(i // 60 + 3 * j) % len(pins)]}" for j in range(12)), volts=9)
             b.nets[f"n{i}"]["name"] = f"{i} ".ljust(letters, "»" if i % 2 else "x")
@@ -739,7 +758,7 @@ class WhatItSays(unittest.TestCase):
                         self.assertLessEqual(len(f["at"]), rules.MOST_LIT)
 
     def test_a_long_list_says_how_many_more(self):
-        said = next(f for f in self.many("rs485").check()["findings"] if f["code"] == "not_checkable" and "es solo lo que dice el diseño" in f["text"]["es"])
+        said = next(f for f in self.many("rs485", without=("ground", "power")).check()["findings"] if f["code"] == "not_checkable" and "es solo lo que dice el diseño" in f["text"]["es"])
         self.assertIn("y 146 más es solo", said["text"]["es"])
         self.assertIn("and 146 more is only", said["text"]["en"])
         self.assertEqual(len(said["at"]), 150)

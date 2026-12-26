@@ -113,6 +113,11 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
   stretch: the current, the voltage and the bus are followed through the part.
 - **`power_in` / `power_out`**: takes, or gives. A supply pin that does both (`bidir`), such as the 5 V of a Raspberry Pi, takes if something else gives. Those of a fuse
   and of a contact are `passive`: the current gets in from the side where there is voltage.
+- **What each line is, its pins say**, going on through plugs and fuses, and not through contacts: a button to the ground does not make a ground of a signal. `function` is what whoever reads the drawing
+  sees, and it only decides where the pins leave it open. If it says another thing, the line is looked at as what it is, and that is said.
+- **A supply pin gives** if its part makes the voltage of its rail (another pin of the rail is `power_out`, and none takes it from outside); **it takes** if not, also when it is `passive` or `bidir`.
+- **A voltage is that of one line over another one**, and what a pin gets is the one of its line over the ground of its own part. Batteries in series add up, one on the ground of another gives a voltage
+  under it, and the middle of two batteries is as good a ground as any for what hangs from the upper one. A pin for a voltage under its ground says so with its `level_v` (−12).
 - **`electrical.max_a`**: of a battery, a regulator, a fuse, a connector or a distribution board, what it gives or lets through; of a `switch` or an `estop`, what
   it **breaks**, in direct current; of the others, what it takes. `max_power_w` and `max_a` in the `settings` of a component go first: what it has been told to take.
   If only `typical_a` is known, it takes at least that.
@@ -140,8 +145,8 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 | Rule | What it finds |
 |---|---|
 | `no_common_ground` | a part that shares a line with others and not their ground: the one, or ones, out of the biggest ground there is on its lines. If there is no biggest one, all. The line and the ground go on through a plug, a fuse or a contact, though they have another name past it; these need no ground themselves. A `warning`: a ground that is lost when a contact opens, and one through a part that may be isolated |
-| `short_circuit` | what gives voltage and a ground on one line; an output on a supply; a board with its plus and its minus the other way round; batteries in a ring; a diode from the plus to the ground. With every fuse and contact closed, and also past a plug |
-| `supply_on_another_line` | a part that takes its supply from a line not written as `power`: neither its voltage nor its current would be looked at. From a signal pin, only if this gives little, another voltage, or it is not known (`warning`) |
+| `short_circuit` | what gives voltage and a ground on one line; an output on a supply; a board with its plus and its minus the other way round; batteries in a ring; a diode, or several one after another, from the plus to the ground. Of what gives, any pin of its rail. With every fuse and contact closed, and also past a plug |
+| `supply_on_another_line` | a part that takes its supply from a line not written as `power`: it is looked at as one all the same. From a signal pin, only if this gives little, another voltage, or it is not known (`warning`). And any other line written as what its pins do not say: a ground or a phase, a `warning`; one signal for another, an `info` |
 | `output_against_output` | two outputs on one line, also two phases of one driver. The MISO of a chip with a chip select lets the line go |
 | `bus_lines_crossed` | on one line, pins with a different `role` of the same bus: `canh` and `canl`, `sda` and `scl`, `dp` and `dm`, or two of `sck`, `mosi`, `miso` and `cs`. Pins without a `role`, such as those of an RS485, are not looked at |
 | `uart_not_crossed` | a line where all listen and nobody talks, or all talk and nobody listens. On a line that is not written as `uart`, a `warning` |
@@ -151,8 +156,8 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 | `can_id_twice` | two with the same identifier |
 | `baud_differs` | two with another `baud` on one CAN bus or bus of servos. Not of the parts that are on several |
 | `servo_id_twice` | two servos with the same `servo_id` on one `servo` or `rs485` bus |
-| `level_too_high` | a signal with more voltage than a pin takes, by what drives it, by what feeds it from inside its part, or by what its line says. If it only says its own level and gets more, a `warning` |
-| `supply_out_of_range` | a supply under or over what a part takes; also over what a fuse or a contact can cut. By a pin that only says its own voltage and gets more, a `warning` |
+| `level_too_high` | a signal with more voltage than a pin takes, by what drives it, by what feeds it from inside its part, or by what its line says. If it only says its own level and gets more, a `warning`. Under 5 % over its `max_v`, too: it says how much, and which figure to look for in its sheet; over its `abs_max_v`, always an error |
+| `supply_out_of_range` | a supply under or over what a part takes, or under its ground, by any of its pins and however the line is written; also over what a fuse or a contact can cut, which between two batteries is what the two add up to. By a pin that only says its own voltage and gets more, a `warning`; and, as above, under 5 % over what its part says |
 | `voltage_differs` | a line whose `voltage_v` is not what feeds it gives |
 | `no_supply` | a supply line that nothing gives voltage to. Only the first of those that hang from it. A `warning`: a part with several ways in, and none of them joined to anything |
 | `supplies_in_parallel` | two that feed the same line, also past a fuse or a plug. Not past a switch, which may be open, nor past a diode |
