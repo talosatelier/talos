@@ -112,6 +112,8 @@ export const ELECTRONICS: Traduccion<typeof ES> = {
   'electronics.look.percent': '{n}%',
 
   'electronics.findings': 'Findings',
+  'electronics.testing': 'Rules in testing',
+  'electronics.testing.text': 'These rules are in testing: they may miss a danger or warn for no reason. They look at connections, polarity, voltages, currents and buses, as the design and the datasheets give them. They do not replace a multimeter or someone who knows electronics: before you connect the battery, measure it and have it looked at.',
   'electronics.findings.none': "The rules that ran find nothing. That doesn't mean it works: see what hasn't been checked.",
   'electronics.findings.nothing': 'The rules find nothing',
   'electronics.findings.failed': 'Nothing has been checked: the check has failed',

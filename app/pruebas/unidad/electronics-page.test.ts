@@ -291,6 +291,30 @@ test('with the rules fallen, nowhere does it look as if they had found nothing, 
   }
 })
 
+test('the rules say they are in testing, in the band that is always in sight and at the top of the findings, whatever they have found', async () => {
+  const some = { code: 'x', level: 'error' as const, text: { en: 'x', es: 'x' }, at: [] }
+  const { ponerIdioma } = (await vite.ssrLoadModule('/src/idioma/idioma.ts')) as { ponerIdioma: (i: string) => void }
+  const cases: ['es' | 'en', string, RegExp][] = [
+    ['es', 'Reglas en pruebas', /pueden callar un peligro o avisar sin motivo.*No sustituyen a un polímetro ni a alguien que sepa de electrónica/],
+    ['en', 'Rules in testing', /may miss a danger or warn for no reason.*do not replace a multimeter or someone who knows electronics/],
+  ]
+  try {
+    for (const [language, mark, says] of cases) {
+      ponerIdioma(language)
+      for (const check of [{ findings: [some] }, { findings: [] }, { findings: [], checked: [], wires: {} }]) {
+        const s = seen(page(stateOf(openedOf({}, check))))
+        const band = s.slice(s.indexOf('<div class="electronics-paper"'), s.indexOf('<div class="electronics__body"'))
+        assert.ok(text(band).includes(`| ${mark} |`), text(band))
+        const found = s.slice(s.indexOf('id="electronics-findings"'))
+        assert.match(text(found), says)
+        assert.ok(found.search(/data-testing-text/) < found.search(/data-finding=|class="parrafo">|data-not-checked/), 'before what they have found')
+      }
+    }
+  } finally {
+    ponerIdioma('es')
+  }
+})
+
 test('the band says in one line that nobody has built it and how many parts have something assumed; which, one button away', () => {
   const band = (o: Opened) => { const s = page(stateOf(o)); return s.slice(s.indexOf('<div class="electronics-paper"'), s.indexOf('<div class="electronics__body"')) }
   const s = band(openedOf())

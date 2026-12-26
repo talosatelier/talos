@@ -151,7 +151,10 @@ function OnPaper({ state, design }: { state: ElectronicsState; design: OpenDesig
         {built ? t('electronics.built') : <><b className="insignia insignia--mirar">{t('electronics.unbuilt')}</b> {t('electronics.unbuilt.text')}</>}
         {assumed.length > 0 && <> <span id={`${id}n`}>{t('electronics.assumed.count', { n: assumed.length })}</span> <button type="button" className="boton boton--texto boton--peq" aria-expanded={which} aria-controls={id} aria-describedby={`${id}n`} onClick={() => setWhich(!which)} data-hace="electronics-assumed">{which ? t('electronics.assumed.hide') : t('electronics.assumed.which', { n: assumed.length })}</button></>}
       </p>
-      <button type="button" className={`boton boton--contorno boton--peq${failed || errors > 0 ? ' estado--falla' : ''}`} onClick={go} data-hace="electronics-to-findings">{counts}</button>
+      <span className="electronics-paper__checks">
+        <button type="button" className={`boton boton--contorno boton--peq${failed || errors > 0 ? ' estado--falla' : ''}`} onClick={go} data-hace="electronics-to-findings">{counts}</button>
+        <span className="insignia insignia--contorno" data-testing>{t('electronics.testing')}</span>
+      </span>
       {assumed.length > 0 && <ul id={id} hidden={!which} aria-label={t('electronics.assumed')} data-assumed>{assumedTexts(assumed).map((what) => <li key={what}>{what}</li>)}</ul>}
     </div>
   )

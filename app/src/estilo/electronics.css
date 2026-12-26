@@ -45,6 +45,7 @@
 /* A design with many parts does not take the room of the drawing. */
 .electronics-paper ul { flex: 1 0 100%; max-height: 12rem; overflow: auto; margin: 0; padding: 0 0 0 1.1rem; user-select: text; }
 .electronics-paper [hidden] { display: none; }
+.electronics-paper__checks { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--esp-1) var(--esp-2); }
 .electronics-paper b { font-weight: var(--peso-fuerte); }
 
 /* ---------------------------------------------------------------- body */
@@ -168,6 +169,7 @@
 .electronics-slider .deslizador { width: 100%; margin: 0; }
 .electronics-slider output { text-align: right; color: var(--tinta-3); }
 #electronics-findings { outline: none; }
+.electronics-testing { margin: 0 0 var(--esp-2); padding: var(--esp-15) var(--esp-2); border-radius: var(--radio-control); background: var(--fondo-mirar); color: var(--tinta-2); font-size: var(--letra-peq); line-height: var(--interlineado-peq); }
 .electronics-findings { margin: 0 0 var(--esp-2); padding: 0; list-style: none; }
 .electronics-finding { padding: var(--esp-2) 0; border-bottom: 1px solid var(--raya-tabla); font-size: var(--letra-peq); line-height: var(--interlineado-peq); }
 .electronics-finding[data-lit] { box-shadow: inset 2px 0 0 var(--acento); padding-left: var(--esp-2); }

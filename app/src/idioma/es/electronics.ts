@@ -109,6 +109,8 @@ export const ELECTRONICS = {
   'electronics.look.percent': '{n} %',
 
   'electronics.findings': 'Avisos',
+  'electronics.testing': 'Reglas en pruebas',
+  'electronics.testing.text': 'Estas reglas están en pruebas: pueden callar un peligro o avisar sin motivo. Miran conexiones, polaridad, voltajes, corrientes y buses, tal como los dicen el diseño y las fichas. No sustituyen a un polímetro ni a alguien que sepa de electrónica: antes de conectar la batería, mide y pide que lo miren.',
   'electronics.findings.none': 'Las reglas que han corrido no encuentran nada. Eso no quiere decir que funcione: mira lo que no se ha comprobado.',
   'electronics.findings.nothing': 'Las reglas no encuentran nada',
   'electronics.findings.failed': 'No se ha comprobado nada: la comprobación ha fallado',

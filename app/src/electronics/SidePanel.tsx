@@ -32,6 +32,8 @@ export function SidePanel({ store, state }: { store: Electronics; state: Electro
         {state.view === 'wiring' && <Look store={store} state={state} />}
         <section className="seccion" id="electronics-findings" tabIndex={-1} aria-label={t('electronics.findings')}>
           <div className="seccion__cabecera"><h2 className="rotulo-gris">{t('electronics.findings')} <span className="rotulo-gris__cuenta">{check.findings.length}</span></h2></div>
+          {/* Whatever they find: nobody has tried these rules on a robot. */}
+          <p className="electronics-testing" data-testing-text>{t('electronics.testing.text')}</p>
           {check.findings.length === 0 ? <p className="parrafo">{t(check.checked.length === 0 ? 'electronics.findings.failed' : 'electronics.findings.none')}</p> : (
             <ul className="electronics-findings">{check.findings.map((f, i) => ({ f, i })).sort((a, b) => LEVELS.indexOf(a.f.level) - LEVELS.indexOf(b.f.level)).map(({ f, i }) => <FindingRow key={i} f={f} i={i} store={store} state={state} />)}</ul>
           )}
