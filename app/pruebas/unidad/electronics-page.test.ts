@@ -258,7 +258,7 @@ test('with the rules fallen, nowhere does it look as if they had found nothing, 
     assert.equal(band, 'No se ha comprobado nada: la comprobación ha fallado')
     assert.match(look!, /estado--falla/)
     assert.doesNotMatch(s, /no encuentran nada|1 error|0 reglas/)
-    assert.match(text(s), /No ha corrido ninguna regla: de este diseño no se ha comprobado nada\./)
+    assert.match(text(s), /No ha corrido ninguna regla, así que de este diseño no se ha comprobado nada\./)
     if (findings.length > 0) assert.match(s, /La propia comprobación ha fallado\./)
   }
 })
