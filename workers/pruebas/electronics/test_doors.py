@@ -768,6 +768,44 @@ class BackByTheGround(Told):
         self.one_by_one(make, "4.0 A")
 
 
+class OnTheWayOfTheGround(Told):
+    """What is put in the minus: a plug, a fuse, a sensor of current. All that comes back goes by there, and it has its own limit, as in the plus."""
+    def kit(self, what, awg=10):
+        kit = Kit(b=battery(volts=(11, 12)), f=two_ways("fuse", "fuse"), t=what, l=board(volts=(6, 30), amps=8)).net("a", "power", "b:X.1", "f:A.1").net("v", "power", "f:B.1", "l:J.1")
+        kit.net("g", "ground", "b:X.2", "t:A.1").net("h", "ground", "t:B.1", "l:J.2")
+        return kit.wired(awg) if awg else kit
+
+    def test_more_than_what_it_takes(self):
+        """Drawn with its wires or without them, and whatever its two ends are called."""
+        for kind in ("connector", "fuse", "distribution"):
+            for function in ("ground", "power"):
+                for awg in (10, None):
+                    with self.subTest(kind, function=function, awg=awg):
+                        self.assertIn("By «t», which is on the way of the ground, may come back 8.0 A, and it takes 2 A", self.kit(two_ways("t", kind, function, amps=2), awg).said("too_much_current", "error"))
+                        self.quiet(self.kit(two_ways("t", kind, function, amps=10), awg))
+
+    def test_a_diode_in_the_minus(self):
+        for amps in (1, 20):
+            d = two_ways("t", "distribution", "ground", amps=amps)
+            d["links"][0].update(one_way=True, pins=["B.1", "A.1"])     # the current gets in by the end of the load
+            for awg in (10, None):
+                kit = self.kit(d, awg)
+                with self.subTest(amps, awg=awg):
+                    self.quiet(kit) if amps == 20 else self.assertIn("By «t», which is on the way of the ground, may come back 8.0 A, and it takes 1 A", kit.said("too_much_current", "error"))
+
+    def test_a_sensor_with_the_ground_of_its_own_logic(self):
+        """It is in the minus of the motors, and its own ground goes to the computer: the two are not one, and there is no ring. It lets the ground through: nobody is told to join it round the sensor."""
+        def make(most):
+            sensor = part("ina", "distribution", [pin("J.1", "power", "power_in", None, 5.5, needed=True), pin("J.2", "ground", "power_in", 0, needed=True), pin("S.1", "power", "passive", None, 26, most), pin("S.2", "power", "passive", None, 26, most)],
+                          ("power", "S.1", "S.2"), volts=(3, 5.5), amps=most)
+            kit = Kit(b=battery(volts=(11, 12)), f=two_ways("fuse", "fuse"), r=regulator(), c=board("computer", pin("O.1", "power", "power_out", 3.3, None, 0.5), volts=(4, 6), amps=1), t=sensor, l=board(volts=(6, 30), amps=8))
+            kit.net("a", "power", "b:X.1", "f:A.1").net("v", "power", "f:B.1", "l:J.1", "r:I.1").net("five", "power", "r:O.1", "c:J.1").net("three", "power", "c:O.1", "t:J.1").net("h", "ground", "t:S.2", "l:J.2")
+            return kit.net("g", "ground", "b:X.2", "t:S.1", "r:I.2", "c:J.2", "t:J.2").wired(10)
+        self.assertIn("«t», which is on the way of the ground, may come back 8.0 A, and it takes 3.2 A", make(3.2).said("too_much_current", "error"))
+        self.quiet(make(20))
+        self.assertNotIn("ground_rings", make(20).codes())
+
+
 class WhatIsLeft(Told):
     """Of a design with something taken off its line, what comes only of that is not a second fault."""
     def test_a_supply_that_only_the_rules_leave_with_nobody_to_feed(self):

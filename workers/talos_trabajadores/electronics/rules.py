@@ -177,6 +177,11 @@ def role(c: Circuit, wanted: str):
             yield nets, pins
 
 
+def _on_its_way(c: Circuit, pin: str) -> bool:
+    """Whether this pin is one of a sensor of current, or of another thing that lets the current through, and it is on a line of ground, whatever its part calls it."""
+    return c.part[owner(pin)]["kind"] == "distribution" and c.pin[pin]["function"] != "ground" and pin in c.goes_through and any(c.nets[n]["function"] == "ground" for n in c.on.get(pin, ()))
+
+
 def _ground(c: Circuit, pin: str, strict: bool = False, broken: frozenset = frozenset()) -> str | None:
     """What this pin is joined to as a ground: a plug only hands on what it joins; the ground of any other part is all of it one, unless its part
     says which of its pins are joined and leaves some apart. `strict`: also if it does not say it. `broken`: the rails of the contacts that are
@@ -184,6 +189,8 @@ def _ground(c: Circuit, pin: str, strict: bool = False, broken: frozenset = froz
     rail, x = c.rail[pin], owner(pin)
     if c.kind(pin) in HANDS_ON:
         return pin if rail in broken else rail
+    if _on_its_way(c, pin):
+        return rail                                                 # the one of its own logic is another one
     if len(c.grounds.get(x, ())) < 2 or not (strict or any(k["function"] == "ground" for k in c.part[x]["links"])):
         return x
     return rail if c.pin[pin]["function"] == "ground" else c.ground_of(pin)
@@ -202,7 +209,7 @@ def _no_ground(c: Circuit, strict: bool = False, broken: frozenset = frozenset()
     grounds = [n for n in c.nets.values() if n["function"] == "ground"]     # by stretches: an open contact leaves them in two
     held = {}                                                       # what is one line → a ground there is on it, whatever it is drawn as
     for n in (*grounds, *nets):
-        pins = [p for p in n["pins"] if c.pin[p]["function"] == "ground" or c.kind(p) in HANDS_ON]
+        pins = [p for p in n["pins"] if c.pin[p]["function"] == "ground" or c.kind(p) in HANDS_ON or _on_its_way(c, p)]
         if n["function"] == "ground" or any(c.pin[p]["function"] == "ground" for p in pins):
             ground.join(map(at, pins))
         held.update((c.node.of(p), at(p)) for p in pins if c.pin[p]["function"] == "ground" and c.kind(p) not in HANDS_ON)
@@ -2532,25 +2539,39 @@ def _goes_back(c: Circuit) -> list:
 MOST_WAYS = 32                                                      # by which what a part takes may get to it: with more, it is not known, and it is said
 
 
-def _goes_back_by(c: Circuit, joined: list) -> list:
-    """[(amperes, the wires of ground by which all of them go back, for there is no other way)]. Each part gives what it takes back to the minus of what feeds it, by whatever wires of ground there
+def _goes_back_by(c: Circuit, joined: list) -> tuple[list, list]:
+    """([(amperes, the wires of ground by which all of them go back, for there is no other way)], [(amperes, the two pins)] the same, of what is on the way of the ground and lets it through: a plug, a fuse, a diode, a sensor of current). Each part gives what it takes back to the minus of what feeds it, by whatever wires of ground there
     are, also those of a signal or of a USB. Of what goes by several ways, nobody knows how much goes by each one. `joined`: [(two pins)] that are looked at as if they were joined.
 
     It is the most that each wire may carry, and not what is left once all of it is added up: what goes one way and what goes the other are of two parts, and one of them may be off. Of a part that several supplies may feed, by diodes, it
     is that of the worst one. What a regulator takes because of a part goes with what that part takes: the one is never there without the other."""
-    if not c.design["wires"]:
-        return []
-    one = Joined()                                                  # what is one ground, with no wire in between
+    grounds = [n for n in c.whole.values() if n["function"] == "ground"]
+    blank = {n["id"] for n, _ in _without_wires(c)} if c.design["wires"] else {n["id"] for n in grounds}
+    beside = {frozenset((w["from"], w["to"])) for w in c.design["wires"]}
+    through = [pins for x, part in c.part.items() if part["kind"] in IN_THE_WAY for r in dict.fromkeys(c.rail[p] for p in c.pin_of[x])
+               if len(pins := [p for p in c.with_rail[r] if p in c.goes_through]) == 2 and all(any(c.nets[n]["function"] == "ground" for n in c.on.get(p, ())) for p in pins)
+               and frozenset(pins) not in beside and not set(c.on[pins[0]]) & set(c.on[pins[1]])]
+    diodes = {pair: [p for r in pair for p in c.with_rail[c.rail[r]] if p in c.on] for pair in c.back if c.part[owner(pair[0])]["kind"] in IN_THE_WAY}
+    diodes = {pair: pins for pair, pins in diodes.items() if len(pins) == 2 and frozenset(pins) not in beside}      # one in the minus
+    through += diodes.values()
+    if not c.design["wires"] and not through:
+        return [], []
+    one, ends_of = Joined(), {p for pins in through for p in pins}  # what is one ground, with no wire in between, nor any of these
 
     def at(p: str) -> str:
-        return _inside(c, p)
-    grounds, blank = [n for n in c.whole.values() if n["function"] == "ground"], {n["id"] for n, _ in _without_wires(c)}
-    for pins in (*(n["pins"] for n in grounds if n["id"] in blank), *c.back, *joined):
+        return p if p in ends_of else _inside(c, p)
+    for pins in (*(n["pins"] for n in grounds if n["id"] in blank), *(pair for pair in c.back if pair not in diodes), *joined):
         one.join(map(at, pins))
     ids, between = {n["id"] for n in grounds}, defaultdict(list)
     for w in c.design["wires"]:
         if w["net"] in ids and w["from"] in c.pin and w["to"] in c.pin and (a := one.of(at(w["from"]))) != (b := one.of(at(w["to"]))):
             between[frozenset((a, b))].append(w)
+    links = defaultdict(list)
+    for a, b in through:
+        if (one_end := one.of(a)) != (other := one.of(b)):
+            links[frozenset((one_end, other))].append((a, b))
+    for pair in links:
+        between.setdefault(pair, [])
     rings, near, whole = in_rings([tuple(pair) for pair in between]), defaultdict(list), Joined()
     for pair in between:
         if pair in rings:
@@ -2674,10 +2695,11 @@ def _goes_back_by(c: Circuit, joined: list) -> list:
                 goes = [each.get(pair, 0.0) * amps for each in there]
                 most[pair][0] += max(0.0, *goes)
                 most[pair][1] += max(0.0, *(-a for a in goes))
-    return [(max(two), between[pair]) for pair, two in most.items() if max(two) > 1e-6]
+    alone = [(max(two), pair) for pair, two in most.items() if max(two) > 1e-6]
+    return [(amps, between[pair]) for amps, pair in alone if pair not in links], [(amps, links[pair][0]) for amps, pair in alone if pair in links and not between[pair] and len(links[pair]) == 1]
 
 
-def _minus_by_others(c: Circuit) -> tuple[list, list]:
+def _minus_by_others(c: Circuit) -> tuple[list, list, list]:
     """([(part, the pin of its plus, that of its ground, amperes, the wires)] of what takes its plus as it should, and has the ground that goes with it joined to nothing: what it takes goes back by other parts
     and by thin wires, that are not made for it; and what goes by each wire of ground once those, and the ones of `_lone_grounds`, are joined where they are told to), as `_goes_back_by` gives it."""
     if c.returns is None:
@@ -2689,7 +2711,7 @@ def _minus_by_others(c: Circuit) -> tuple[list, list]:
         def minus(p: str) -> list:
             return [m for n in c.on[p] for q in c.sources(n) if (m := c.minus_of(q))]
         wired, joined = {p for w in c.design["wires"] for p in (w["from"], w["to"])}, [(its[0], *minus(p)) for _, p, its in _lone_grounds(c)]
-        now, said = _goes_back_by(c, joined), []
+        (now, through), said = _goes_back_by(c, joined), []
         for x in c.part if (left := thin(now)) else ():
             for p in c.ways_in(x) if c.part[x]["kind"] not in HANDS_ON else ():
                 plug, g = p.rpartition(".")[0], c.minus_of(p)
@@ -2697,13 +2719,32 @@ def _minus_by_others(c: Circuit) -> tuple[list, list]:
                 if not free or not minus(p):
                     continue
                 pin = min(free, key=lambda q: (not c.pin[q]["needed"], q.rpartition(".")[0] != plug))
-                ways = _goes_back_by(c, [*joined, (pin, *minus(p))])
+                ways, by = _goes_back_by(c, [*joined, (pin, *minus(p))])
                 if gone := left.keys() - thin(ways).keys():
                     amps, wires = max((left[k] for k in sorted(gone)), key=lambda a: max(-1 if w["awg"] is None else w["awg"] for w in a[1]))
                     said.append((x, p, pin, amps, wires))
-                    joined, left, now = [*joined, (pin, *minus(p))], thin(ways), ways
-        c.returns = said, now
+                    joined, left, now, through = [*joined, (pin, *minus(p))], thin(ways), ways, by
+        c.returns = said, now, through
     return c.returns
+
+
+def _by_the_ground(c: Circuit, said: set):
+    """What is on the way of the ground, such as a plug, a fuse, a diode or a sensor of current, against what comes back by it. Of a contact, `breaks_too_much` says it; and of what is already over by its plus, it is said there."""
+    for amps, pins in _minus_by_others(c)[2]:
+        x, known = owner(pins[0]), [(c.pin[p]["max_a"], doubt_pin(c, p, "max_a")) for p in pins if c.pin[p]["max_a"] is not None]
+        if (whole := c.figure(x, "max_a")) is not None:
+            known.append((whole, doubt_of(c, x, "max_a")))
+        if not known:
+            c.lack("gives", x)
+            continue
+        most, sure = min(known, key=lambda a: a[0])
+        c.holds("amps", x, amps, most)
+        if x in said or not over(amps, most):
+            continue
+        (en, es), blows = both([c.name(x)]), c.part[x]["kind"] == "fuse"
+        yield found(f"By {en}, which is on the way of the ground, may come back {ampere(amps)}, and it takes {ampere(most, True)}{sure[0]}: {'it blows' if blows else 'it may burn'}. Use one that takes that, or take some of what comes back by there to another way.",
+                    f"Por {es}, que está en el camino de la masa, pueden volver {ampere(amps)}, y aguanta {ampere(most, True)}{sure[1]}: {'salta' if blows else 'puede quemarse'}. Pon uno que los aguante, o lleva por otro camino parte de lo que vuelve por ahí.",
+                    ("component", x), *(("pin", p) for p in pins))
 
 
 def _too_much_current(c: Circuit):
@@ -2711,6 +2752,7 @@ def _too_much_current(c: Circuit):
     yield from _gives_too_much(c, of)
     yield from _takes_too_much(c, of)
     yield from _when_hot(c, of)
+    yield from _by_the_ground(c, of)
     said, phases = _phases(c)
     yield from said
     live, place = Counter(), {w["id"]: i for i, w in enumerate(c.design["wires"])}
@@ -3119,7 +3161,7 @@ def _stops(c: Circuit):
             yield found(f"Opening {en} turns {what} on{why}.", f"Abrir {es} enciende {what_es}{why_es}.", ("component", stop), ("component", x), *more, level="error" if not by or relays[by[0]][2] else "warning")
         cut = [x for x in movers if x in before and x not in after]
         by_hand = {c.part[x]["kind"] for x in cut}
-        left = [x for x in movers if x in before & after and (c.part[x]["kind"] != "motor" or not cut or "motor" in by_hand)]
+        left = [x for x in movers if x in before & after and (c.part[x]["kind"] != "motor" or not cut or any(kind == "motor" for kind in by_hand))]
         told = dict.fromkeys(owner(q) for p in c.pin_of[stop] if p in c.on for q in c.on_node(p) if c.pin[q]["function"] not in ("power", "ground", "phase") and c.kind(q) not in HANDS_ON)      # who is told to stop
         by_itself = any(c.part[x]["kind"] in ("distribution", "regulator", "battery") and x not in hit.off for x in told)      # a power board that opens what goes through it, and what it opens its part does not say
         if doubt:
@@ -3431,7 +3473,7 @@ def _lone_grounds(c: Circuit) -> list:
     back = Joined()                                                 # what is one ground without going by the plugs of the signals, that is, by those with no plus on them
     for n in c.nets.values():
         if n["function"] == "ground" or any(c.pin[p]["function"] == "ground" for p in n["pins"]):
-            back.join([p if c.kind(p) not in HANDS_ON else c.rail[p] for p in n["pins"]])
+            back.join([p if c.kind(p) not in HANDS_ON and not _on_its_way(c, p) else c.rail[p] for p in n["pins"]])
     thick = {x: [p for k, pins in plugs.items() for p in pins if _loose(plug[x][k]) or k in plus[x] or c.type[p] == "power_in"] for x, plugs in grounds.items()}
     for x, pins in thick.items():
         of = defaultdict(list)
@@ -4063,7 +4105,7 @@ HURTS = tuple(f.__name__ for f in (short_circuit, supplies_in_parallel, supply_o
 
 def first(text: dict) -> Text:
     """What is said of what is out of its place, when there is more: with that put right the rest may well be another thing."""
-    return Text(f"Do this first: {text['en']}"[:LONGEST], f"Haz esto primero: {text['es']}"[:LONGEST])
+    return Text(("Do this first: " + text["en"])[:LONGEST], ("Haz esto primero: " + text["es"])[:LONGEST])
 
 
 def named(c: Circuit, text: dict, left: bool = False, where: tuple | None = None) -> Text:
@@ -4071,7 +4113,7 @@ def named(c: Circuit, text: dict, left: bool = False, where: tuple | None = None
     right (`left`), and where the contacts that choose have to be for it to be so (`where`, in the two languages)."""
     if left or where:
         en, es = (f"With {where[0]}{', and that put right' * left}:", f"Con {where[1]}{', y eso arreglado' * left}:") if where else (ONCE_RIGHT, "Con eso arreglado:")
-        text = Text(f"{en} {text['en']}"[:LONGEST], f"{es} {text['es']}"[:LONGEST])
+        text = Text((f"{en} " + text["en"])[:LONGEST], (f"{es} " + text["es"])[:LONGEST])
     def one(said: str):
         def name(m) -> str:
             p = m[0]

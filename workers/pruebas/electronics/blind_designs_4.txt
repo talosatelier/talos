@@ -1613,6 +1613,7 @@ PWM2 pwm 5 | ard:L.3>s2:S.3/22
 PWM3 pwm 5 | ard:L.4>s3:S.3/22
 PWM4 pwm 5 | ard:L.5>s4:S.3/22
 == m35b < m35 drawn another way
+! error too_much_current px
 ! error too_much_current wire
 all no-volts
 px=plug-ph2

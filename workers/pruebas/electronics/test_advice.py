@@ -1491,6 +1491,13 @@ def stopping(latch="s:A.1", drivers=("K.2",)):
     return kit
 
 
+@case("too_much_current", "Use one that takes that, or take some of what comes back by there to another way", 10)
+def a_small_plug_in_the_minus():
+    for amps in (2, 10):
+        yield Kit(b=battery(volts=(11, 12)), f=two_ways("fuse", "fuse"), t=two_ways("t", "connector", "ground", amps=amps), l=board(volts=(6, 30), amps=8)).net("a", "power", "b:X.1", "f:A.1").net(
+            "v", "power", "f:B.1", "l:J.1").net("g", "ground", "b:X.2", "t:A.1").net("h", "ground", "t:B.1", "l:J.2")
+
+
 @case("own_switch_in_parallel", "Leave only the one of the fuse")
 def a_holder_with_two_ways_between_two_lines():
     holder = part("holder", "fuse", [pin(f"D.{i}", "power", "passive", None, 60, 30) for i in (1, 2, 3)], ("power", "D.1", "D.3"), ("power", "D.1", "D.2"), volts=(None, 32), amps=10)
@@ -1715,7 +1722,7 @@ class Advice(unittest.TestCase):
         def named(c, text, *more):
             """The same, with the name of each pin."""
             new = with_names(c, text, *more)
-            sites[new["en"]] = sites[f"Do this first: {new['en']}"] = sites.get(text["en"])
+            sites[new["en"]] = sites["Do this first: " + new["en"]] = sites.get(text["en"])
             return new
         with mock.patch.object(rules, "found", found), mock.patch.object(rules, "named", named):
             for name, code, words, awg, make in CASES:
