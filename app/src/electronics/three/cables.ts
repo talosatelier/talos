@@ -338,7 +338,7 @@ export function drawCables(design: Design, parts: Record<string, Part>): CablesD
     const high = board && standing ? (p.k.out[2] > 0 ? p.k.at[2] : -p.k.at[2] - board.thickness_mm) : null
     const place = frameOf(components.get(p.component)!).multiply(mouthOf(p.k))
     p.from = solid.triangles
-    if (!solid.attempt(() => solid.placed(place, () => { p.pieces = drawPlug(solid, p.k, p.ends, design.wires.length + i, high, groundOf(p.part, p.k)) }))) said.push({ why: 'failed', kind: 'connector', id: `${p.component}:${p.connector}` })
+    if (!solid.attempt(() => solid.placed(place, () => { p.pieces = drawPlug(solid, p.k, p.ends, design.wires.length + i, high, groundOf(p.part, p.k), !board) }))) said.push({ why: 'failed', kind: 'connector', id: `${p.component}:${p.connector}` })
     p.until = solid.triangles
   })
   return { solid, said, wires, plugs: [...plugs.values()].map(({ ends: _, k: __, part: ___, ...p }) => p) }

@@ -408,6 +408,102 @@ test('each family of connector is drawn whole, lying and standing up, with its p
   }
 })
 
+// On which side of its contacts each JST has its latch, for who looks into its mouth with way 1 on the left: up, 1, or down, -1. The EH is the only
+// one that has it down. Read in the sheets of JST: EH, 2023-12-15, p. 2, «Top entry type», «(Locking side)», and p. 3; PH, 2026-01-27, pp. 2 and 3;
+// ZH, 2024-03-11, p. 2; GH, 2026-04-10, pp. 2 and 3; SH, 2024-10-04, pp. 1 and 3; XH, 2008 catalogue, p. 39, «Circuit No.1 mark». The footprints of
+// KiCad say the same of the six.
+const LATCH: Record<string, 1 | -1> = { 'JST-EH': -1, 'JST-XH': 1, 'JST-PH': 1, 'JST-ZH': 1, 'JST-GH': 1, 'JST-SH': 1 }
+const PITCH: Record<string, number> = { 'JST-EH': 2.5, 'JST-XH': 2.5, 'JST-PH': 2, 'JST-ZH': 1.5, 'JST-GH': 1.25, 'JST-SH': 1 }
+const three = (k: Connector): Parameters<typeof drawPlug>[2] => Array.from({ length: k.ways }, (_, i) => ({ way: i + 1, d: 1, awg: 26, owner: i, straight: 6 }))
+/** Towards which side of Y a housing has no wall between contact and contact, a bit inside its mouth: 0 if it has it on both or on none. */
+function openSide(s: Solid, x: number): number {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(s.position, 3))
+  g.setIndex(s.index)
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
+  const walls = [1, -1].map((side) => new THREE.Raycaster(new THREE.Vector3(x, 0.4 * side, -1), new THREE.Vector3(0, side, 0)).intersectObject(mesh).length > 0)
+  return Number(!walls[0]) - Number(!walls[1])
+}
+/** Towards which side of the direction `up` a plug is narrower along `across`: there it has its latch. */
+function latchSide(at: readonly THREE.Vector3[], up: THREE.Vector3, across: THREE.Vector3): number {
+  const [ups, wides] = [at.map((p) => p.dot(up)), at.map((p) => p.dot(across))]
+  const wide = (end: number): number => { const w = wides.filter((_, i) => Math.abs(ups[i]! - end) < 0.12); return Math.max(...w) - Math.min(...w) }
+  const [top, low] = [wide(Math.max(...ups)), wide(Math.min(...ups))]
+  return Math.abs(top - low) < 0.2 ? 0 : top < low ? 1 : -1
+}
+const [X, Y] = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)]
+
+test('a JST that stands up has its latch on the side that its sheet says, against its way 1, and so does its plug', () => {
+  for (const [family, side] of Object.entries(LATCH)) {
+    for (const ways of [2, 3, 6]) {
+      const k: Connector = { ...pads, family, ways, pitch_mm: PITCH[family]!, at: [0, 0, 6], out: [0, 0, 1], along: [1, 0, 0] }
+      const [socket, plug, loose] = [new Solid(), new Solid(), new Solid()]
+      const say = `${family}, ${ways} ways`
+      const feet = drawSocket(socket, k, 6, false, false, null)
+      drawPlug(plug, k, three(k), 0, 6, null)
+      drawPlug(loose, k, three(k), 0, null, null, true)
+      assert.ok(wayAt(k, 1)[0] < 0)
+      // Those that are soldered on the face of the board have their contacts bent away from the latch.
+      if (feet.length > ways) for (const f of feet.slice(0, ways)) assert.equal(Math.sign(f.z), -side, `${say}: its pads`)
+      if (['JST-EH', 'JST-XH', 'JST-PH'].includes(family)) assert.equal(openSide(socket, ways % 2 === 0 ? 0 : 0.45 * k.pitch_mm), side, `${say}: its open side`)
+      if (family === 'JST-ZH') continue // nothing sticks out of its plug
+      for (const [name, s] of [['on its board', plug], ['of a part without a board', loose]] as const) {
+        assert.equal(latchSide(Array.from({ length: s.vertices }, (_, i) => point(s, i)), Y, X), side, `${say}: its plug, ${name}`)
+      }
+    }
+  }
+})
+
+test('a JST of the library is numbered from the side that its latch says', () => {
+  // The same plug goes into the one that stands up and into the one that lies on the board, whose latch is always on the side away from it.
+  let seen = 0
+  for (const part of PARTS) {
+    for (const k of part.connectors) {
+      if (!own(LATCH, k.family) || !part.board || Math.abs(k.out[2]) > 0.5) continue
+      const up = mouthOf(k).elements[6]! * (k.at[2] < -part.board.thickness_mm / 2 ? -1 : 1)
+      assert.equal(Math.sign(Math.round(up)), LATCH[k.family], `${part.id} ${k.id}`)
+      seen++
+    }
+  }
+  assert.ok(seen >= 8, `${seen}`)
+})
+
+// The two that stand up on the OpenRB are drawn within their print on the board, and open towards where it does: Gerber of ROBOTIS, rev. B, tss.pho.
+test('the ports of the OpenRB and of the XL330 are as their maker has them', () => {
+  const openrb = PARTS.find((p) => p.id === 'openrb-150')!
+  for (const [id, y] of [['J8', [-3.9, -0.1]], ['J9', [0.2, 4]]] as const) {
+    const k = openrb.connectors.find((c) => c.id === id)!
+    const [there, alone] = [new Solid(), new Solid()]
+    there.placed(mouthOf(k), () => drawSocket(there, k, k.at[2], false, false, null))
+    drawSocket(alone, k, k.at[2], false, false, null)
+    const ys = Array.from({ length: there.vertices }, (_, i) => there.position[i * 3 + 1]!)
+    assert.equal(openSide(alone, 0.45 * k.pitch_mm) * Math.sign(mouthOf(k).elements[5]!), 1, `${id} opens towards +Y of its board`)
+    near(Math.min(...ys), y[0], 0.06, id)
+    near(Math.max(...ys), y[1], 0.06, id)
+  }
+  // The solid of the X330 (ROBOTIS, XL,XC-330.stp, 2020-07-27): its two B3B-EH take from 6.1 to 9.9 mm of its axis, with their contacts at 7.7 and
+  // their open side outwards. With it down and looking into the mouth, way 1 is on the left (e-Manual, Connector Information, PCB Header).
+  const servo = PARTS.find((p) => p.id === 'xl330-m288-t')!
+  for (const [id, side] of [['TTL-A', 1], ['TTL-B', -1]] as const) {
+    const k = servo.connectors.find((c) => c.id === id)!
+    const ways = [1, 2, 3].map((way) => new THREE.Vector3(...wayAt(k, way)).applyMatrix4(mouthOf(k)))
+    ways.forEach((p, i) => { assert.ok(p.distanceTo(new THREE.Vector3(side * 7.7, -9 + side * 2.5 * (1 - i), -16.4)) < 0.01, `${id}.${i + 1}: ${p.toArray().join()}`) })
+    assert.deepEqual([1, 2, 3].map((way) => servo.pins.find((p) => p.id === `${id}.${way}`)!.name), ['GND', 'VDD', 'DATA'])
+    // As the cables of a design draw its plug: within its place, and with its latch outwards.
+    const d = design(false)
+    d.components = [{ ...d.components[1]!, id: 'servo', part: servo.id, position_mm: [0, 0, 0], rotation: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] }]
+    d.wires = [{ ...d.wires[0]!, from: `servo:${id}.1`, to: `servo:${id}.1`, path_mm: [ways[0]!.toArray(), [ways[0]!.x, ways[0]!.y, -60]] }]
+    d.cables = []
+    const c = drawCables(d, { [servo.id]: servo })
+    assert.equal(c.plugs.length, 1)
+    const { from, until } = c.plugs[0]!
+    const at = c.solid.index.slice(from * 3, until * 3).map((v) => point(c.solid, v))
+    assert.equal(latchSide(at, X, Y), side, `${id}: its plug`)
+    const xs = at.map((p) => p.x * side)
+    assert.ok(Math.min(...xs) >= 6.1 && Math.max(...xs) <= 9.9, `${id}: from ${Math.min(...xs)} to ${Math.max(...xs)}`)
+  }
+})
+
 // The negative pole of an XT is the one with its corners cut. In the housings of Amass that lie on a board, seen from their mouth and with the board
 // under them, it is on the left in the XT30PW-M and on the right in the XT90PW-M: measured in the solids and the pads of moteus-c1 r1.2 and of
 // mjpower-ss r2 (Apache-2.0), and the same in the footprints of KiCad.

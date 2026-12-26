@@ -33,16 +33,17 @@ const SLEEVES: Record<'red' | 'blue' | 'yellow' | 'grey', Ink> = { grey: ink('#8
  * the two that keep it down, `beside` the last contact and of size `tab`. Without them, its contacts go through the board. */
 interface Pads { row: number; pad: Vec2; hold?: number; beside?: number; tab?: Vec2 }
 /** `margin`: what the housing is wider than its row of contacts. `deep`: lying down, how far back it goes. `thick`: standing up, of which `front`
- * is from its contacts to the side its latch is on. `out`: how much of the plug is seen. `high`: how thick the plug is. `cheek`: how thick its
+ * is from its contacts to the side its latch is on: up, for who looks into its mouth with way 1 on the left, and down if it is `turned`, which only
+ * the EH is («Locking side» in p. 2 of its sheet, JST, 2023-12-15). `out`: how much of the plug is seen. `high`: how thick the plug is. `cheek`: how thick its
  * two ends are. `roof`: what its upper wall is like: whole with two windows, with one wide window in its mouth for the latch, or open in the
  * middle with a slot at each side. */
-interface Housing { margin: number; deep: number; thick: number; front: number; out: number; high: number; pin: number; cheek: number; roof: 'windows' | 'latch' | 'open'; lies: Pads; stands: Pads }
+interface Housing { margin: number; deep: number; thick: number; front: number; out: number; high: number; pin: number; cheek: number; roof: 'windows' | 'latch' | 'open'; turned?: true; lies: Pads; stands: Pads }
 const JST: Record<string, Housing> = {
   'JST-SH': { margin: 3, deep: 4.25, thick: 2.9, front: 1.45, out: 1.3, high: 1.9, pin: 0.25, cheek: 0.5, roof: 'latch', lies: { row: 4.575, pad: [0.6, 1.55], hold: 0.7, beside: 1.3, tab: [1.2, 1.8] }, stands: { row: 1.775, pad: [0.6, 1.55], hold: -0.75, beside: 1.3, tab: [1.2, 1.8] } },
   'JST-GH': { margin: 4.5, deep: 4.05, thick: 4.25, front: 2.1, out: 1.8, high: 3, pin: 0.2, cheek: 0.7, roof: 'latch', lies: { row: 4.3, pad: [0.6, 1.7], hold: 1.1, beside: 1.85, tab: [1, 2.7] }, stands: { row: 2.325, pad: [0.6, 1.7], hold: -1.025, beside: 1.85, tab: [1, 2.8] } },
   'JST-ZH': { margin: 4.5, deep: 6, thick: 3.7, front: 1.3, out: 2, high: 2.9, pin: 0.5, cheek: 1.25, roof: 'windows', lies: { row: 5.6, pad: [0.7, 2.5], hold: 1.95, beside: 1.95, tab: [1.1, 1.9] }, stands: { row: 2.4, pad: [0.7, 3.4], hold: 0.45, beside: 2.05, tab: [1.6, 2.4] } },
   'JST-PH': { margin: 5.9, deep: 7.6, thick: 5, front: 1.9, out: 2.6, high: 4.1, pin: 0.5, cheek: 1.65, roof: 'windows', lies: { row: 7.25, pad: [1, 3.5], hold: 1.5, beside: 2.35, tab: [1.5, 3.4] }, stands: { row: 2.85, pad: [1, 5.5], hold: 0.6, beside: 2.4, tab: [1.6, 3] } },
-  'JST-EH': { margin: 5, deep: 8.2, thick: 3.8, front: 1.9, out: 2.8, high: 3.4, pin: 0.6, cheek: 0.7, roof: 'open', lies: { row: 6.7, pad: [1.7, 1.95] }, stands: { row: 0, pad: [1.7, 1.95] } },
+  'JST-EH': { margin: 5, deep: 8.2, thick: 3.8, front: 2.2, out: 2.8, high: 3.4, pin: 0.6, cheek: 0.7, roof: 'open', turned: true, lies: { row: 6.7, pad: [1.7, 1.95] }, stands: { row: 0, pad: [1.7, 1.95] } },
   'JST-XH': { margin: 4.9, deep: 11.5, thick: 5.75, front: 2.87, out: 3, high: 4.8, pin: 0.64, cheek: 0.8, roof: 'open', lies: { row: 9.2, pad: [1.7, 1.95] }, stands: { row: 0, pad: [1.7, 1.95] } },
 }
 /** Of an XT: how wide its housing is, how thick and how deep, how round its two upper edges are, and how thick its contacts are. `closed`: how much
@@ -145,6 +146,8 @@ export function drawSocket(s: Solid, k: Connector, high: number, lying: boolean,
   }
 }
 
+/** Draws something as it is or turned half a turn around the axis its plug goes in along. */
+const halfTurn = (s: Solid, turned: boolean, draw: () => void): void => (turned ? s.placed(new THREE.Matrix4().makeRotationZ(Math.PI), draw) : draw())
 const rect = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
 /** What is left open in the middle of an open upper wall, from its axis to each side. */
 const gapOf = (h: Housing, w: number): number => Math.max(w * 0.2, w - h.margin * 0.6)
@@ -226,7 +229,7 @@ function jstSocket(s: Solid, h: Housing, ways: Vec2[], row: number, high: number
     return feet
   }
   const [near, far] = [h.front - h.thick, h.front]
-  jstHousing(s, h, w, near, far, high / 0.79, xs, ridge(h, xs)) // what there is behind its back is, standing up, under the board
+  halfTurn(s, h.turned === true, () => jstHousing(s, h, w, near, far, high / 0.79, xs, ridge(h, xs))) // what there is behind its back is, standing up, under the board
   const feet = soldered(h.stands, xs)
   for (const x of xs) {
     s.box([x, 0, -high * 0.45], [h.pin, h.pin, high * 0.5], 0.04, TIN)
@@ -371,9 +374,10 @@ export interface End { way: number; d: number; awg: number | null; owner: number
 /**
  * Draws what there is on the end of a cable. `owner`: its row in the table of the cables; the ring of a dupont and the solder of a pad are of
  * their own wire. `high`: from the board to the mouth of a connector that stands up, or null. `minus`: the way that is ground (`groundOf`).
+ * `loose`: its part has no board, so that only its ways say how it is turned.
  * Answers its pieces, if it is not one for all its ways.
  */
-export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: number, high: number | null, minus: number | null): Piece[] {
+export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: number, high: number | null, minus: number | null, loose = false): Piece[] {
   const pieces: Piece[] = []
   if (ends.length === 0) return pieces
   const straight = Math.min(...ends.map((e) => e.straight))
@@ -387,7 +391,7 @@ export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: nu
       const wall = Math.min(0.7, h.thick * 0.16)
       // From the board to its middle, if it lies on it; and which side is away from the board.
       const over = Math.abs(k.at[2]) > 0.8 && Math.abs(k.at[2]) < 5 ? Math.abs(k.at[2]) : h.thick / 2
-      const [low, top, deep] = high === null ? [-over, over * 0.96, h.deep] : [h.front - h.thick, h.front, high]
+      const [low, top, deep] = high === null && !loose ? [-over, over * 0.96, h.deep] : [h.front - h.thick, h.front, high ?? h.deep]
       const away = k.out[0] * k.along[1] - k.out[1] * k.along[0]
       const out = far(h.out)
       const body = (): void => {
@@ -399,8 +403,7 @@ export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: nu
         if (key > 0) s.block([-key, roof - 0.1, -deep * (latch ? 0.6 : 0.46)], [key, top - (latch ? (top - low) * 0.16 : h.roof === 'windows' ? wall * 0.75 : 0.05), out * 0.8], 0.08, NATURAL) // its latch, or what goes in the gap
         s.block([-outside, low + wall * 0.5, Math.min(0.15, out * 0.2)], [outside, Math.max(roof, top - wall * 1.4), out * 0.62], 0.1, NATURAL) // the rim that the fingers pull
       }
-      if (high === null && (k.at[2] < 0 ? -away : away) < 0) s.placed(new THREE.Matrix4().makeRotationZ(Math.PI), body)
-      else body()
+      halfTurn(s, high === null && !loose ? (k.at[2] < 0 ? -away : away) < 0 : h.turned === true, body)
       return pieces
     }
     case 'xt': {
