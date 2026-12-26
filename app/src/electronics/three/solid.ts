@@ -24,6 +24,9 @@ export class Solid {
   /** What else each vertex says; only the cables use them. */
   readonly wire: number[] = []
   readonly along: number[] = []
+  /** Whose each triangle is: the way of its connector that it was drawn for (`of`); 0, of none, or of several of them. */
+  readonly ways: number[] = []
+  private way = 0
   owner = 0
   /** How far along its wire is what is drawn, if it does not say it itself. */
   run = 0
@@ -49,10 +52,18 @@ export class Solid {
     this.at = this.stack.pop()!
   }
 
+  /** Runs `draw`: what it draws is of that way of its connector, and of no other. Who draws knows it; afterwards, by what is near, it can only be guessed. */
+  of(way: number, draw: () => void): void {
+    const had = this.way
+    this.way = way
+    draw()
+    this.way = had
+  }
+
   /** Runs `draw`; if it fails, what it had drawn is taken away and everything is as it was. Says if it went well. */
   attempt(draw: () => void): boolean {
-    const lists = [this.position, this.normal, this.colour, this.finish, this.index, this.wire, this.along]
-    const [had, at, deep, owner, run] = [lists.map((l) => l.length), this.at, this.stack.length, this.owner, this.run]
+    const lists = [this.position, this.normal, this.colour, this.finish, this.index, this.wire, this.along, this.ways]
+    const [had, at, deep, owner, run, way] = [lists.map((l) => l.length), this.at, this.stack.length, this.owner, this.run, this.way]
     try {
       draw()
       return true
@@ -62,6 +73,7 @@ export class Solid {
       this.stack.length = deep
       this.owner = owner
       this.run = run
+      this.way = way
       return false
     }
   }
@@ -82,8 +94,14 @@ export class Solid {
     return this.vertices - 1
   }
 
-  tri(a: number, b: number, c: number): void { this.index.push(a, b, c) }
-  quad(a: number, b: number, c: number, d: number): void { this.index.push(a, b, c, a, c, d) }
+  tri(a: number, b: number, c: number): void {
+    this.index.push(a, b, c)
+    this.ways.push(this.way)
+  }
+  quad(a: number, b: number, c: number, d: number): void {
+    this.tri(a, b, c)
+    this.tri(a, c, d)
+  }
 
   /** A flat face of points in order, seen from the side its normal points to. */
   face(points: readonly Vec3[], normal: Vec3, k: Ink): void {

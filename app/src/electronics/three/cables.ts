@@ -3,7 +3,7 @@
 
 import type { Connector, Design, Part, Vec2, Vec3, Wire } from '../types.ts'
 import { own } from './colours.ts'
-import { drawPlug, groundOf, seatOf, type End, type Piece } from './connectors.ts'
+import { drawPlug, groundOf, seatOf, type End } from './connectors.ts'
 import { frameOf, mouthOf, splitPin, wayAt, wayOf } from './places.ts'
 import type { Remark } from './remarks.ts'
 import { ink, Solid } from './solid.ts'
@@ -230,8 +230,8 @@ export function drawTube(s: Solid, line: readonly Vec3[], d: number, sides: numb
   return total
 }
 
-/** One end of a cable on a connector. `from`, `until`: its triangles; `pieces`: those that are of one of its ways only. */
-export interface Plug { component: string; connector: string; wires: string[]; from: number; until: number; pieces: Piece[] }
+/** One end of a cable on a connector. `from`, `until`: its triangles. */
+export interface Plug { component: string; connector: string; wires: string[]; from: number; until: number }
 export interface CablesDrawn {
   solid: Solid
   /** What is not drawn as the design says it. */
@@ -326,7 +326,7 @@ export function drawCables(design: Design, parts: Record<string, Part>): CablesD
       const m = place.elements
       const world: Vec3 = [0, 1, 2].map((r) => m[r]! * out[0] + m[r + 4]! * out[1] + m[r + 8]! * out[2]) as Vec3
       const key = `${component}:${connector}`
-      const plug = plugs.get(key) ?? { component, connector, wires: [], from: 0, until: 0, pieces: [], ends: [], k: e.k, part: e.part }
+      const plug = plugs.get(key) ?? { component, connector, wires: [], from: 0, until: 0, ends: [], k: e.k, part: e.part }
       plug.wires.push(w.id)
       if (!plug.ends.some((x) => x.way === way)) plug.ends.push({ way, d: w.d_mm, awg: w.awg, owner: row, straight: straightRun(i ? [...line].reverse() : line, world, Math.max(0.5, w.d_mm * 0.35)), run: i ? length : 0 })
       plugs.set(key, plug)
@@ -339,7 +339,7 @@ export function drawCables(design: Design, parts: Record<string, Part>): CablesD
     const high = seat && !seat.lies ? seat.high : null
     const place = frameOf(components.get(p.component)!).multiply(mouthOf(p.k))
     p.from = solid.triangles
-    if (!solid.attempt(() => solid.placed(place, () => { p.pieces = drawPlug(solid, p.k, p.ends, design.wires.length + i, high, groundOf(p.part, p.k), !board, seat?.high) }))) said.push({ why: 'failed', kind: 'connector', id: `${p.component}:${p.connector}` })
+    if (!solid.attempt(() => solid.placed(place, () => drawPlug(solid, p.k, p.ends, design.wires.length + i, high, groundOf(p.part, p.k), !board, seat?.high)))) said.push({ why: 'failed', kind: 'connector', id: `${p.component}:${p.connector}` })
     p.until = solid.triangles
   })
   return { solid, said, wires, plugs: [...plugs.values()].map(({ ends: _, k: __, part: ___, ...p }) => p) }

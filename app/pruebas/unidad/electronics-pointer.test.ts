@@ -11,6 +11,7 @@ import { WiringViewer, type View } from '../../src/electronics/three/viewer.ts'
 import { pointedName } from '../../src/electronics/names.ts'
 import { readOpened } from '../../src/electronics/read.ts'
 import { index } from '../../src/electronics/related.ts'
+import { drawBoard, faceGeometry } from '../../src/electronics/three/board.ts'
 import type { CablesDrawn } from '../../src/electronics/three/cables.ts'
 import { firstMet } from '../../src/electronics/three/under.ts'
 import type { Component, Connector, Opened, Part, Vec3, Wire } from '../../src/electronics/types.ts'
@@ -388,6 +389,35 @@ function boardWith(...connectors: Connector[]): Part {
     board: { ...pi.board!, outline: [[-30, -30], [30, -30], [30, 30], [-30, 30]], thickness_mm: 1.6, holes: [], placed: [] },
   }
 }
+/** A `.glb` with those triangles, as the solid that a maker gives of its board: nobody says in it whose each one is. */
+function glbOf(points: readonly THREE.Vector3[]): ArrayBuffer {
+  const bin = Buffer.from(new Float32Array(points.flatMap((p) => p.toArray())).buffer)
+  const [low, high] = [new THREE.Box3().setFromPoints([...points])].flatMap((b) => [b.min.toArray(), b.max.toArray()])
+  const json = Buffer.from(JSON.stringify({
+    asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }], materials: [{}],
+    accessors: [{ bufferView: 0, componentType: 5126, count: points.length, type: 'VEC3', min: low, max: high }], bufferViews: [{ buffer: 0, byteLength: bin.length }], buffers: [{ byteLength: bin.length }],
+  }))
+  const text = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4, ' ')])
+  const words = (...n: number[]): Buffer => Buffer.from(new Uint32Array(n).buffer)
+  return new Uint8Array(Buffer.concat([words(0x46546c67, 2, 28 + text.length + bin.length, text.length, 0x4e4f534a), text, words(bin.length, 0x004e4942), bin])).buffer
+}
+/** The same part, whose board is drawn with the solid of its maker: that is just as the page draws it, but it is not known whose each triangle is. */
+async function showSolid(part: Part, run: (v: WiringViewer) => void): Promise<void> {
+  const { solid, faces, thickness } = drawBoard(part, part.board!)
+  const points = [solid.geometry(), ...faces.map((f) => faceGeometry(f, thickness))].flatMap((g) => Array.from(g.index!.array, (i) => new THREE.Vector3().fromBufferAttribute(g.getAttribute('position'), i)))
+  const o = wired(part, part.connectors[0]!, [])
+  o.parts[part.id] = { ...o.parts[part.id]!, model: 'models/its.glb' }
+  o.models = { [part.id]: 'its.glb' }
+  const v = new WiringViewer(host())
+  try {
+    assert.deepEqual((await v.open(o, () => Promise.resolve(glbOf(points)))).failed, [])
+    nextFrame()
+    run(v)
+  } finally {
+    v.destroy()
+    card.pixels = null
+  }
+}
 /** Looks from there at something. */
 function lookFrom(v: WiringViewer, at: THREE.Vector3, from: Vec3, far: number): void {
   const { camera } = inside(v)
@@ -465,6 +495,8 @@ test('with no plug, a connector is never told as another one of its board: neith
               const real = [...part.connectors].sort((a, b) => off(a) - off(b)).find((k) => {
                 if (k.at[2] < 0) return false
                 if (k.family.startsWith('pads')) return Math.abs(at.z) < 0.6 && off(k) < (k.ways === 1 ? 2.31 : 0.96)
+                // The solder of a strip that lies, around where its elbow goes through the board, 10.04 mm behind its tips.
+                if (k.family.startsWith('header') && k.out[1] === -1 && Math.abs(at.z) < 1e-3) return Array.from({ length: k.ways }, (_, i) => contact(k, i + 1)).some((c) => Math.hypot(at.x - c.x, at.y - c.y - 10.04) < 0.91)
                 return at.z > 0.01 && (k.family === 'JST-PH' ? at.y > -4.7 : k.family === 'JST-XH' ? at.y > -18.9 : at.y < -19.5)
               })
               const now = v.at(x, y)
@@ -699,6 +731,102 @@ test('the solder of a strip is of its pins also from the other side of its board
         }
       }
       assert.ok(given.A > 8 && given.B > 8, JSON.stringify(given))
+    })
+  }
+})
+
+/** What a right-angle strip of two rows is like (PinHeader_2x05_P2.54mm_Horizontal of KiCad): how far behind its tips each row goes down, that of the board side first, and half of how thick a pin is. */
+const ELBOW = [10.04, 12.58] as const
+const HALF_PIN = 0.32
+
+test('of a strip that lies, with two rows or with one, each bent leg is of its own pin, over its board and under it, and so is its solder on the two faces', async () => {
+  for (const [ways, rows, high, up] of [[10, 2, 2.5, 1], [6, 2, 2.5, -1], [6, 2, 3.8, 1], [4, 1, 1.3, 1]] as const) {
+    const k: Connector = { ...GAP, id: 'J', family: 'header-2.54', ways, rows, at: [0, -30, up > 0 ? high : -1.6 - high], out: [0, -1, 0] }
+    const all = Array.from({ length: ways }, (_, i) => ({ way: i + 1, at: contact(k, i + 1) }))
+    // The row that is far from the board, and the one beside it.
+    const far = (way: number): boolean => (contact(k, way).z - k.at[2]) * up > 0
+    // Drawn by the page, and with the solid of its maker: there, what goes at the height of another row is not said.
+    for (const its of [show.bind(null, wired(boardWith(k), k, [])), ...(ways === 6 ? [showSolid.bind(null, boardWith(k))] : [])]) await its((v) => {
+      only(1)
+      const ours = its.name === 'bound show'
+      const [legs, solder, pins] = [tally(), tally(), tally()]
+      for (const from of [[0.3, 1, 0.9], [0, 0.5, 1], [-0.6, 1, 1.4], [0.4, 1, 0.2], [0.2, 0.3, -1], [-0.3, 0.6, -1]] as Vec3[]) {
+        lookFrom(v, new THREE.Vector3(0, -30 + 11, from[2] > 0 ? k.at[2] : up > 0 ? -1.6 : 0), [from[0], from[1], from[2] * up], 40)
+        const seenAt = sight(v)
+        for (let x = 150; x < 1050; x += 7) {
+          for (let y = 80; y < 720; y += 7) {
+            const at = seenAt(x, y)?.at
+            if (!at) continue
+            const back = at.y + 30
+            const its = all.filter((c) => Math.abs(c.at.x - at.x) < HALF_PIN + 0.01)
+            // Its solder: 1.8 mm around where its leg goes through the board, on either face.
+            const face = Math.abs(at.z) < 1e-3 || Math.abs(at.z + 1.6) < 1e-3
+            const hole = all.find((c) => Math.hypot(c.at.x - at.x, back - ELBOW[far(c.way) ? 1 : 0]) < 0.85)
+            if (face) { if (hole && ours) ask(v, solder, x, y, k, hole.way, false, `solder from ${from}`); continue }
+            // Out of its plastic: the row by how high it goes, and once bent, by how far back it is.
+            if (its.length !== rows || (back > 5.9 && back < 8.6)) continue
+            const [lower, upper] = its.sort((a, b) => Number(far(a.way)) - Number(far(b.way)))
+            const real = upper && (Math.abs(back - ELBOW[1]) < HALF_PIN + 0.01 || Math.abs(at.z - upper.at.z) < HALF_PIN + 0.01) ? upper : lower
+            // As far as its elbow, it is by its height and its place that it is known in any solid.
+            const straight = Math.abs(at.z - real!.at.z) < HALF_PIN + 0.01 && back < ELBOW[real === upper ? 1 : 0] - HALF_PIN
+            ask(v, straight ? pins : legs, x, y, k, real!.way, false, `${straight ? 'pin' : 'leg'} from ${from}`)
+          }
+        }
+      }
+      for (const [t, what] of [[pins, 'pins'], [legs, 'legs'], [solder, 'solder']] as const) {
+        assert.deepEqual(t.wrong.slice(0, 5), [], `${what}: ${t.wrong.length} of ${t.right + t.unsaid + t.wrong.length}`)
+        if (ours || t === pins) assert.ok(t.right > 8 * t.unsaid && t.given.size === ways, `${what}: ${t.right} said, ${t.unsaid} not; of ${[...t.given.keys()]}`)
+      }
+    })
+  }
+})
+
+test('where two things are drawn in one place, each of another way, neither is said: three strips one over another, and housings wider than what there is between two pins', async () => {
+  // Each one its own connector, as the G, V and S of a servo board: their elbows are drawn all three in one place.
+  const strip = (id: string, z: number): Connector => ({ ...GAP, id, family: 'header-2.54', at: [0, -30, z], out: [0, -1, 0] })
+  const [g, w, s] = [strip('G', 1.27), strip('V', 3.81), strip('S', 6.35)]
+  for (const ks of [[g, w, s], [s, w, g], [w, s, g]]) {
+    await show(wired(boardWith(...ks), ks[0]!, []), (v) => {
+      only(1)
+      const [alone, wrong, both] = [new Set<string>(), [] as string[], { n: 0 }]
+      for (const from of [[0.1, 1, 0.35], [-0.5, 1, 0.6]] as Vec3[]) {
+        lookFrom(v, new THREE.Vector3(0, -20, 3), from, 45)
+        const seenAt = sight(v)
+        for (let x = 200; x < 1000; x += 7) {
+          for (let y = 100; y < 700; y += 7) {
+            const at = seenAt(x, y)?.at
+            // The back of the legs: over the middle strip, only the upper one has any.
+            if (!at || Math.abs(at.y + 30 - 10.36) > 0.02 || at.z < 0.1 || Math.abs(at.z - 3.81) < 0.4) continue
+            const said = v.at(x, y)
+            if (at.z > 3.81) { if (said?.kind === 'pin') { if (said.id === `a:S.${nearestTo(s, at)}`) alone.add(said.id); else wrong.push(said.id) } continue }
+            both.n++
+            if (said?.kind === 'pin') wrong.push(`${at.toArray()}: ${said.id}`)
+          }
+        }
+      }
+      assert.deepEqual(wrong.slice(0, 5), [], `${wrong.length}`)
+      assert.ok(alone.size === 4 && both.n > 60, `${[...alone]}, ${both.n}`)
+    })
+  }
+  const close: Connector = { ...GAP, id: 'J6', family: 'header-2.0', ways: 5, at: [0, 0, 8.5], pitch_mm: 2 }
+  for (const used of [[], [1, 2, 3, 4, 5]]) {
+    await show(wired(boardWith(close), close, used), (v) => {
+      const t = tally()
+      for (const from of [[0, -1, 0.5], [0.4, -0.8, 1], [0, 1, 0.7]] as Vec3[]) {
+        lookFrom(v, new THREE.Vector3(...close.at), from, 45)
+        const seenAt = sight(v)
+        for (let x = 300; x < 900; x += 9) {
+          for (let y = 150; y < 650; y += 9) {
+            const seen = seenAt(x, y)
+            // Its plastic, or its duponts: the way whose contact is beside what is touched.
+            if (!seen || seen.number !== (used.length ? 2 + 5 + 1 : 1) || (used.length ? seen.at.z < 3 : seen.at.z < 0.1 || seen.at.z > 2.4) || Math.abs(Math.abs(seen.at.y) - 1.25) > 0.02) continue
+            only(seen.number)
+            ask(v, t, x, y, close, nearestTo(close, seen.at), used.length > 0, `${used.length} from ${from}`)
+          }
+        }
+      }
+      assert.deepEqual(t.wrong.slice(0, 5), [], `${t.wrong.length}`)
+      assert.ok(t.right > 4 * t.unsaid && t.given.size === 5, `${t.right} said, ${t.unsaid} not; of ${[...t.given.keys()]}`)
     })
   }
 })

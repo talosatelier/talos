@@ -123,13 +123,13 @@ function shell(s: Solid, outline: Vec2[], hole: Vec2[], back: number, floor: num
   s.wall([...hole].reverse(), floor, 0, k)
 }
 
-/** A pad of a connector, in its own frame: `x` along it, and `z` towards where the plug comes out. */
-interface Foot { x: number; z: number; w: number; h: number; round?: boolean }
+/** A pad of a connector, in its own frame: `x` along it, and `z` towards where the plug comes out. `way`: the one of its contacts that it is of, if it is of one. */
+interface Foot { x: number; z: number; w: number; h: number; round?: boolean; way?: number }
 
 /**
  * Draws the half on the board. `high`: from the board to the middle of its contacts, or to its mouth if it stands up. `lying`: the plug goes in
  * along the board, whose top is then towards Y (the caller turns it if it has to). `flip`: turned half a turn for that. `minus`: the way that
- * is ground (`groundOf`).
+ * is ground (`groundOf`). What is of one contact goes in the solid with its way (`Solid.of`), and what is of them all, with none.
  */
 export function drawSocket(s: Solid, k: Connector, high: number, lying: boolean, flip: boolean, minus: number | null): Foot[] {
   const ways = Array.from({ length: k.ways }, (_, i) => wayAt(k, i + 1)).map(([x, y]): Vec2 => (flip ? [-x, -y] : [x, y]))
@@ -140,7 +140,7 @@ export function drawSocket(s: Solid, k: Connector, high: number, lying: boolean,
     case 'header': return header(s, ways, high, lying)
     case 'pads': {
       const d = padOf(k)
-      return ways.map(([x, y]) => ({ x, z: y, w: d, h: d, round: true }))
+      return ways.map(([x, y], i) => ({ x, z: y, w: d, h: d, round: true, way: i + 1 }))
     }
     case 'screw': return screws(s, k, ways, row, high, lying)
     case 'usb': return family(k) === 'usb-c' && lying ? usbC(s, high) : usbMouth(s, family(k))
@@ -160,11 +160,17 @@ const gapOf = (h: Housing, w: number): number => Math.max(w * 0.2, w - h.margin 
 /** Half of the way a PH has for the ridge of its plug: 2.6 mm with three contacts and 3.6 with four. The others have none. */
 const ridge = (h: Housing, xs: readonly number[]): number => (h.margin > 5 ? (xs.length - 0.4) / 2 : 0)
 
-/** The pads of a connector: those of its contacts, in the rows `xs`, and the two that hold it. */
-function soldered(p: Pads, xs: readonly number[]): Foot[] {
+/** A contact of a connector that is drawn in one row: how far along it, and its way, or 0 if there are two in one place, that are drawn as one. */
+interface Contact { x: number; way: number }
+/** Those of a connector, from left to right. */
+const lined = (ways: readonly Vec2[]): Contact[] =>
+  ways.map(([x], i): Contact => ({ x, way: ways.some(([a], j) => j !== i && Math.abs(a - x) < 1e-6) ? 0 : i + 1 })).sort((a, b) => a.x - b.x)
+
+/** The pads of a connector: those of its contacts, and the two that hold it. */
+function soldered(p: Pads, contacts: readonly Contact[]): Foot[] {
   const round = p.tab === undefined
-  const feet: Foot[] = xs.map((x) => ({ x, z: -p.row, w: p.pad[0], h: p.pad[1], round }))
-  const last = Math.max(...xs)
+  const feet: Foot[] = contacts.map(({ x, way }) => ({ x, z: -p.row, w: p.pad[0], h: p.pad[1], round, way }))
+  const last = Math.max(...contacts.map((c) => c.x))
   if (p.tab) for (const side of [-1, 1]) feet.push({ x: side * (last + p.beside!), z: -p.hold!, w: p.tab[0], h: p.tab[1] })
   return feet
 }
@@ -220,26 +226,31 @@ function jstHousing(s: Solid, h: Housing, w: number, low: number, top: number, d
 
 function jstSocket(s: Solid, h: Housing, ways: Vec2[], row: number, high: number, lying: boolean): Foot[] {
   const w = row / 2 + h.margin / 2
-  const xs = ways.map(([x]) => x).sort((a, b) => a - b)
+  const contacts = lined(ways)
+  const xs = contacts.map((c) => c.x)
   if (lying) {
-    const feet = soldered(h.lies, xs)
+    const feet = soldered(h.lies, contacts)
     jstHousing(s, h, w, -high, h.roof === 'latch' ? 4.25 * (h.margin / 4.5) - high : high * 0.98, h.deep, xs, 0)
     for (const f of feet.slice(xs.length)) s.block([f.x - Math.sign(f.x) * 0.3, -high, f.z - h.lies.tab![1] * 0.36], [Math.sign(f.x) * (w + 0.02), -high + 0.3, f.z + h.lies.tab![1] * 0.36], 0.04, TIN)
     const back = -h.deep * (h.roof === 'latch' ? 1 : 0.79)
-    for (const x of xs) {
-      s.box([x, 0, -h.deep * 0.45], [h.pin, h.pin, h.deep * 0.62], 0.04, TIN)
-      if (!h.lies.tab) continue // they go down through the board
-      s.block([x - h.pin / 2, -high + 0.05, back - 0.25], [x + h.pin / 2, -high * 0.3, back + 0.02], 0.03, TIN)
-      s.block([x - h.pin / 2, -high + 0.02, -h.lies.row - h.lies.pad[1] * 0.38], [x + h.pin / 2, -high + 0.24, back], 0.03, TIN)
+    for (const { x, way } of contacts) {
+      s.of(way, () => {
+        s.box([x, 0, -h.deep * 0.45], [h.pin, h.pin, h.deep * 0.62], 0.04, TIN)
+        if (!h.lies.tab) return // they go down through the board
+        s.block([x - h.pin / 2, -high + 0.05, back - 0.25], [x + h.pin / 2, -high * 0.3, back + 0.02], 0.03, TIN)
+        s.block([x - h.pin / 2, -high + 0.02, -h.lies.row - h.lies.pad[1] * 0.38], [x + h.pin / 2, -high + 0.24, back], 0.03, TIN)
+      })
     }
     return feet
   }
   const [near, far] = [h.front - h.thick, h.front]
   halfTurn(s, h.turned === true, () => jstHousing(s, h, w, near, far, high / 0.79, xs, ridge(h, xs))) // what there is behind its back is, standing up, under the board
-  const feet = soldered(h.stands, xs)
-  for (const x of xs) {
-    s.box([x, 0, -high * 0.45], [h.pin, h.pin, high * 0.5], 0.04, TIN)
-    if (h.stands.tab) s.block([x - h.pin / 2, -h.stands.row - h.stands.pad[1] * 0.3, -high + 0.02], [x + h.pin / 2, near + 0.1, -high + 0.24], 0.03, TIN)
+  const feet = soldered(h.stands, contacts)
+  for (const { x, way } of contacts) {
+    s.of(way, () => {
+      s.box([x, 0, -high * 0.45], [h.pin, h.pin, high * 0.5], 0.04, TIN)
+      if (h.stands.tab) s.block([x - h.pin / 2, -h.stands.row - h.stands.pad[1] * 0.3, -high + 0.02], [x + h.pin / 2, near + 0.1, -high + 0.24], 0.03, TIN)
+    })
   }
   for (const f of feet.slice(xs.length)) s.block([f.x - Math.sign(f.x) * 0.3, f.z - h.stands.tab![1] * 0.36, -high], [Math.sign(f.x) * (w + 0.02), f.z + h.stands.tab![1] * 0.36, -high + 0.3], 0.04, TIN)
   return feet
@@ -253,12 +264,13 @@ function xtSocket(s: Solid, k: Connector, ways: Vec2[], high: number, lying: boo
     const [bore, foot] = [x.pin * 0.72, -high + Math.min(3.4, high * 0.4)]
     s.prism(turned(xtOutline(k, -0.1, minus)), -high, foot, 0.12, YELLOW)
     s.prism(hole, foot - 0.05, 0, 0.12, YELLOW, ways.map(([a, b]) => circle(a, b, bore, 20)), YELLOW)
-    for (const [a, b] of ways) s.moved(a, b, 0, () => s.lathe([[bore * 0.98, -0.25], [bore * 0.72, -0.3], [bore * 0.72, -high * 0.36]], 20, GOLD))
-    return ways.map(([a, b]) => ({ x: a, z: b, w: x.pin * 1.9, h: x.pin * 1.9, round: true }))
+    ways.forEach(([a, b], i) => s.of(i + 1, () => s.moved(a, b, 0, () => s.lathe([[bore * 0.98, -0.25], [bore * 0.72, -0.3], [bore * 0.72, -high * 0.36]], 20, GOLD))))
+    return ways.map(([a, b], i) => ({ x: a, z: b, w: x.pin * 1.9, h: x.pin * 1.9, round: true, way: i + 1 }))
   }
   // Lying down: its shell, with the two pins in it, and what holds it to the board.
   const up = x.high / 2 - high
-  const feet = soldered(x.lies, ways.map(([a]) => a).sort((a, b) => a - b))
+  const contacts = lined(ways)
+  const feet = soldered(x.lies, contacts)
   const rear = -(x.deep - x.closed)
   s.moved(0, up, 0, () => {
     shell(s, xtHousing(k), hole, rear, -Math.min(x.deep * 0.68, 15), YELLOW, BORE)
@@ -266,16 +278,18 @@ function xtSocket(s: Solid, k: Connector, ways: Vec2[], high: number, lying: boo
   })
   for (const f of feet) f.round = f.w === f.h
   const wide = x.wide / 2
-  for (const [a] of ways) s.moved(a, 0, 0, () => s.cylinder(x.pin / 2, -Math.min(x.deep * 0.7, 15.2), -x.deep * 0.1, 0.3, 20, GOLD))
+  for (const c of contacts) s.of(c.way, () => s.moved(c.x, 0, 0, () => s.cylinder(x.pin / 2, -Math.min(x.deep * 0.7, 15.2), -x.deep * 0.1, 0.3, 20, GOLD)))
   if (x.closed) {
     for (const f of feet.slice(ways.length)) s.block([Math.sign(f.x) * (wide - x.wall + 0.05), -high, f.z - 0.5], [Math.sign(f.x) * (wide + 0.03), x.high - high - 1, f.z + 0.5], 0.05, TIN)
     return feet
   }
-  for (const [a] of ways) {
+  for (const c of contacts) {
     // The barrel of each contact, that comes out behind, and its leg, bent down into the board.
     const [r, leg] = [x.pin * 0.625, x.pin / 2]
-    s.placed(new THREE.Matrix4().makeRotationX(Math.PI).setPosition(a, 0, -x.deep + 0.05), () => s.lathe([[r, 0], [r, 1.9], [r - 0.12, 2.05], [leg, 2.05], [leg, x.lies.row - x.deep]], 24, CUP))
-    s.placed(new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(a, 0, -x.lies.row), () => s.lathe([[leg, -high], [leg, 0], [leg * 0.92, leg * 0.38], [leg * 0.71, leg * 0.71], [leg * 0.38, leg * 0.92], [0, leg]], 24, CUP))
+    s.of(c.way, () => {
+      s.placed(new THREE.Matrix4().makeRotationX(Math.PI).setPosition(c.x, 0, -x.deep + 0.05), () => s.lathe([[r, 0], [r, 1.9], [r - 0.12, 2.05], [leg, 2.05], [leg, x.lies.row - x.deep]], 24, CUP))
+      s.placed(new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(c.x, 0, -x.lies.row), () => s.lathe([[leg, -high], [leg, 0], [leg * 0.92, leg * 0.38], [leg * 0.71, leg * 0.71], [leg * 0.38, leg * 0.92], [0, leg]], 24, CUP))
+    })
   }
   for (const f of feet.slice(ways.length)) { // its two ears, each with its pin
     const side = Math.sign(f.x)
@@ -313,36 +327,42 @@ function hood(s: Solid, outline: Vec2[], from: number, long: number, high: numbe
 function header(s: Solid, ways: Vec2[], high: number, lying: boolean): Foot[] {
   if (lying) {
     const rows = [...new Set(ways.map(([, y]) => y))].sort((a, b) => a - b)
-    return ways.map(([x, y]) => {
+    return ways.map(([x, y], i) => {
       const back = -10.04 - 2.54 * rows.indexOf(y)
-      s.box([x, y, -7.27], [2.52, 2.52, 2.54], 0.28, BLACK)
-      s.block([x - 0.32, y - 0.32, back - 0.32], [x + 0.32, y + 0.32, 0], 0.14, GOLD)
-      s.block([x - 0.32, -high, back - 0.32], [x + 0.32, y, back + 0.32], 0.1, GOLD)
-      return { x, z: back, w: PIN_PAD, h: PIN_PAD, round: true }
+      s.of(i + 1, () => {
+        s.box([x, y, -7.27], [2.52, 2.52, 2.54], 0.28, BLACK)
+        s.block([x - 0.32, y - 0.32, back - 0.32], [x + 0.32, y + 0.32, 0], 0.14, GOLD)
+        s.block([x - 0.32, -high, back - 0.32], [x + 0.32, y, back + 0.32], 0.1, GOLD)
+      })
+      return { x, z: back, w: PIN_PAD, h: PIN_PAD, round: true, way: i + 1 }
     })
   }
   const foot = Math.min(2.5, high * 0.4)
-  for (const [x, y] of ways) {
-    s.box([x, y, -high + foot / 2], [2.52, 2.52, foot], 0.28, BLACK)
-    s.box([x, y, -high / 2 + 0.3], [0.64, 0.64, high + 0.6 - 0.02], 0.14, GOLD)
-  }
-  return ways.map(([x, y]) => ({ x, z: y, w: PIN_PAD, h: PIN_PAD, round: true }))
+  return ways.map(([x, y], i) => {
+    s.of(i + 1, () => {
+      s.box([x, y, -high + foot / 2], [2.52, 2.52, foot], 0.28, BLACK)
+      s.box([x, y, -high / 2 + 0.3], [0.64, 0.64, high + 0.6 - 0.02], 0.14, GOLD)
+    })
+    return { x, z: y, w: PIN_PAD, h: PIN_PAD, round: true, way: i + 1 }
+  })
 }
 
 function screws(s: Solid, k: Connector, ways: Vec2[], row: number, high: number, lying: boolean): Foot[] {
-  if (!lying) return ways.map(([x, y]) => ({ x, z: y, w: 3, h: 3, round: true }))
+  if (!lying) return ways.map(([x, y], i) => ({ x, z: y, w: 3, h: 3, round: true, way: i + 1 }))
   const p = k.pitch_mm || 3.5
   const [w, tall, deep] = [row / 2 + p / 2 + 0.3, high * 2 + p * 0.7, p * 1.9]
   s.block([-w, -high, -deep], [w, tall - high, -0.3], 0.3, GREEN)
-  for (const [x] of ways) {
-    s.box([x, 0, -0.3], [p * 0.66, p * 0.72, 0.1], 0, BORE)
-    s.box([x, 0, -0.9], [p * 0.5, p * 0.12, 1.3], 0.05, TIN)
-    s.placed(new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(x, tall - high, -deep * 0.52), () => {
-      s.cylinder(p * 0.36, -0.1, 0.05, 0.03, 24, STEEL)
-      s.box([0, 0, 0.055], [p * 0.6, p * 0.09, 0.02], 0, BORE)
+  return lined(ways).map(({ x, way }) => {
+    s.of(way, () => {
+      s.box([x, 0, -0.3], [p * 0.66, p * 0.72, 0.1], 0, BORE)
+      s.box([x, 0, -0.9], [p * 0.5, p * 0.12, 1.3], 0.05, TIN)
+      s.placed(new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(x, tall - high, -deep * 0.52), () => {
+        s.cylinder(p * 0.36, -0.1, 0.05, 0.03, 24, STEEL)
+        s.box([0, 0, 0.055], [p * 0.6, p * 0.09, 0.02], 0, BORE)
+      })
     })
-  }
-  return ways.map(([x]) => ({ x, z: -deep * 0.5, w: 2.4, h: 2.4, round: true }))
+    return { x, z: -deep * 0.5, w: 2.4, h: 2.4, round: true, way }
+  })
 }
 
 /** The body of the other USB is in the shapes of its board: here, only its opening. */
@@ -371,9 +391,6 @@ function usbC(s: Solid, high: number): Foot[] {
   return feet
 }
 
-/** A piece that is of one way only: the triangles of the drawing from the piece before up to `until`. */
-export interface Piece { until: number; way: number }
-
 /** One end of a cable: which ways of the connector have a wire, how thick it is, its row in the table of the cables, how far it goes
  * straight, and how far along its wire this end is: with that, what is of the wire moves with this end of it when all is taken apart. */
 export interface End { way: number; d: number; awg: number | null; owner: number; straight: number; run?: number }
@@ -382,18 +399,17 @@ export interface End { way: number; d: number; awg: number | null; owner: number
  * Draws what there is on the end of a cable. `owner`: its row in the table of the cables; the ring of a dupont and the solder of a pad are of
  * their own wire. `high`: from the board to the mouth of a connector that stands up, or null. `minus`: the way that is ground (`groundOf`).
  * `loose`: its part has no board, so that only its ways say how it is turned. `lift`: how far from the face of its board it is, if it lies on it.
- * Answers its pieces, if it is not one for all its ways.
+ * What is of one way only goes in the solid with it (`Solid.of`): a housing for all of them, with none.
  */
-export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: number, high: number | null, minus: number | null, loose = false, lift = Math.abs(k.at[2])): Piece[] {
-  const pieces: Piece[] = []
-  if (ends.length === 0) return pieces
+export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: number, high: number | null, minus: number | null, loose = false, lift = Math.abs(k.at[2])): void {
+  if (ends.length === 0) return
   const straight = Math.min(...ends.map((e) => e.straight))
   const far = (wanted: number): number => Math.max(0.6, Math.min(wanted, straight))
   const f = family(k)
   s.owner = owner
   const ofWire = (e: End, draw: () => void): void => {
     [s.owner, s.run] = [e.owner, e.run ?? 0]
-    draw()
+    s.of(e.way, draw)
     ;[s.owner, s.run] = [owner, 0]
   }
   switch (kind(k)) {
@@ -416,7 +432,7 @@ export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: nu
         s.block([-outside, low + wall * 0.5, Math.min(0.15, out * 0.2)], [outside, Math.max(roof, top - wall * 1.4), out * 0.62], 0.1, NATURAL) // the rim that the fingers pull
       }
       halfTurn(s, high === null && !loose ? (k.at[2] < 0 ? -away : away) < 0 : h.turned === true, body)
-      return pieces
+      return
     }
     case 'xt': {
       const x = XT[f]!
@@ -429,26 +445,25 @@ export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: nu
       s.prism(tail, out * 0.1, out * 0.34, out * 0.03, YELLOW)
       s.prism(waist, out * 0.33, out * 0.42, 0, YELLOW_DEEP)
       s.prism(tail, out * 0.41, out, out * 0.05, YELLOW)
-      return pieces
+      return
     }
     case 'header': {
       const base = high === null ? 6 : high - Math.min(2.5, high * 0.4)
       for (const e of ends) {
         const [x, y] = wayAt(k, e.way)
         const top = Math.max(0.6, Math.min(14 - base, e.straight))
-        s.block([x - 1.24, y - 1.24, -base + 0.05], [x + 1.24, y + 1.24, top - 0.55], 0.16, BLACK)
+        s.of(e.way, () => s.block([x - 1.24, y - 1.24, -base + 0.05], [x + 1.24, y + 1.24, top - 0.55], 0.16, BLACK))
         // The end of its housing, in the colour of its wire.
         ofWire(e, () => s.block([x - 1.27, y - 1.27, top - 0.95], [x + 1.27, y + 1.27, top], 0.2, RING))
-        pieces.push({ until: s.triangles, way: e.way })
       }
-      return pieces
+      return
     }
     case 'usb': {
       const [tip, mould, long]: [Vec3, Vec3, number] = f === 'usb-a' ? [[12, 4.5, 0.2], [15.4, 7.6, 1.6], 17] : f === 'usb-c' ? [[8.2, 2.35, 1.1], [11.6, 5.8, 2.2], 13] : [[6.8, 1.8, 0.4], [10.4, 6, 1.6], 12]
       const out = far(long)
       s.prism(rounded(...tip), -5.5, 0.4, 0, STEEL)
       s.prism(rounded(...mould), 0.2, Math.max(0.9, out), 0.35, RUBBER)
-      return pieces
+      return
     }
     case 'pads': {
       for (const e of ends) {
@@ -456,7 +471,7 @@ export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: nu
         // The tin that has run up the wire.
         ofWire(e, () => s.moved(...wayAt(k, e.way), () => s.lathe([[r * 1.55, 0], [r * 1.35, r * 0.25], [r * 0.98, r * 0.75], [r * 0.8, r * 1.35], [r * 0.72, r * 1.5]], 18, TIN)))
       }
-      return pieces
+      return
     }
     case 'screw': {
       for (const e of ends) {
@@ -468,34 +483,37 @@ export function drawPlug(s: Solid, k: Connector, ends: readonly End[], owner: nu
           s.lathe([[r * 1.2, -0.4], [r * 1.2, 0.5], [r * 1.65, 0.7], [r * 1.65, long * 0.75], [r * 1.35, long], [r * 1.02, long]], 20, (i) => (i < 2 ? TIN : SLEEVES[colour]))
         }))
       }
-      return pieces
+      return
     }
-    default: return pieces
+    default:
   }
 }
 
 /** The pads of a connector on the face of its board: `m` takes its frame there. */
-export function padsOf(feet: readonly Foot[], m: THREE.Matrix4, lying: boolean): Pad[] {
+export function padsOf(feet: readonly Foot[], m: THREE.Matrix4, lying: boolean): (Pad & { way?: number })[] {
   const along = new THREE.Vector3(1, 0, 0).transformDirection(m)
   const turn = Math.atan2(along.y, along.x)
   return feet.map((f) => {
     const p = new THREE.Vector3(f.x, lying ? 0 : f.z, lying ? f.z : 0).applyMatrix4(m)
-    return { x: p.x, y: p.y, w: f.w, h: f.h, round: f.round, turn }
+    return { x: p.x, y: p.y, w: f.w, h: f.h, round: f.round, turn, way: f.way }
   })
 }
 
-/** How far the mouth of a connector is from the face of its board, or its contacts, if it lies on it (`lies`). */
-export function seatOf(k: Connector, board: Pick<NonNullable<Part['board']>, 'thickness_mm'>): { high: number; lies: boolean } {
-  const lies = Math.abs(k.out[2]) <= 0.5
-  const below = lies ? k.at[2] < -board.thickness_mm : k.out[2] < 0
-  return { high: below ? -k.at[2] - board.thickness_mm : k.at[2], lies }
+type Thick = Pick<NonNullable<Part['board']>, 'thickness_mm'>
+/** Which face of its board a connector is on: the one it looks out of or, if it lies, the one it is over. A bare pad is on the face itself: that of the nearer one. */
+export function sideOf(k: Connector, { thickness_mm: t }: Thick): 'top' | 'bottom' {
+  return (Math.abs(k.out[2]) > 0.5 ? k.out[2] < 0 : k.at[2] < (bare(k) ? -t / 2 : -t)) ? 'bottom' : 'top'
 }
+
+/** How far the mouth of a connector is from the face of its board, or its contacts, if it lies on it (`lies`). */
+export const seatOf = (k: Connector, board: Thick): { high: number; lies: boolean } =>
+  ({ high: sideOf(k, board) === 'bottom' ? -k.at[2] - board.thickness_mm : k.at[2], lies: Math.abs(k.out[2]) <= 0.5 })
 
 /**
  * What of a connector is of one of its ways, to point at it: a box around its contact, in the frame of the connector, from a little out of the
  * mouth to where the contact ends. No bigger than what is drawn of it, or than its sheet says if its board is a solid: what is beside it is of another.
  */
-export function gripOf(k: Connector, way: number, board: Pick<NonNullable<Part['board']>, 'thickness_mm'> | null = null): { at: Vec3; size: Vec3 } {
+export function gripOf(k: Connector, way: number, board: Thick | null = null): { at: Vec3; size: Vec3 } {
   const [x, y] = wayAt(k, way)
   const [what, f, seat] = [kind(k), family(k), board && seatOf(k, board)]
   const wide = k.pitch_mm > 0 ? k.pitch_mm : 4
@@ -510,17 +528,24 @@ export function gripOf(k: Connector, way: number, board: Pick<NonNullable<Part['
     }
     case 'xt': { const half = XT[f]!.high / 2 - 0.05; return box(-half, half, stands ? seat.high : XT[f]!.deep) }
     // Standing, down to its solder, on the other side of its board; and a bare pad, that is on both. That of a wire that leaves along its board is on one.
-    case 'header': return box(-wide / 2, wide / 2, stands ? seat.high + board!.thickness_mm + 0.05 : 10.4 + 2.54 * (k.rows - 1))
+    case 'header': {
+      if (stands) return box(-wide / 2, wide / 2, seat.high + board!.thickness_mm + 0.05)
+      // Lying, up to its elbow. That of the row far from the board is behind that of the other one, and its leg goes down at the height of the pins of that one: no box takes it in.
+      const up = (k.out[0] * k.along[1] - k.out[1] * k.along[0]) * (board && sideOf(k, board) === 'bottom' ? -1 : 1)
+      return box(-wide / 2, wide / 2, 10.4 + (y * up > 0 ? 2.54 : 0))
+    }
     case 'pads': { const half = padOf(k) / 2; return seat?.lies ? box(-0.3, 0.3, half, half, 2 * half) : box(-half, half, seat ? seat.high + board!.thickness_mm + 0.05 : 0.5, 0.9, 2 * half) }
     default: { const half = k.rows === 2 ? wide / 2 : Math.max(1.2, Math.min(wide * 0.8, 2.5)); return box(-half, half, 2.3, what === 'none' ? 2.7 : 0.9) }
   }
 }
 
-/** How far from its contact, to any side, its pad goes, that is round: a bare one, or that of a pin on the `face` of its board. No limit for the others, that have their box. */
-export const roundOf = (k: Connector, face: boolean): number => (kind(k) === 'pads' ? padOf(k) / 2 : kind(k) === 'header' && face ? PIN_PAD / 2 : Infinity)
+/** How far from its contact, to any side, a bare pad goes, that is round. No limit for the others, that have their box. */
+export const roundOf = (k: Connector): number => (kind(k) === 'pads' ? padOf(k) / 2 : Infinity)
 
-/** If the contacts of a connector are seen on the faces of its board, and not only in its body. */
-export const onFaces = (k: Connector): boolean => kind(k) === 'pads' || kind(k) === 'header'
+/** If its contacts are pads and no more: they have no body, and are on the face of their board. */
+export const bare = (k: Connector): boolean => kind(k) === 'pads'
+/** If its contacts are seen on both faces of its board: the pins that go through it, and the pads that are holes. */
+export const through = (k: Connector): boolean => bare(k) || kind(k) === 'header'
 
 /** If the data say where each contact of a connector is. Not of a USB: the contract counts it as four ways, and its contacts are others, in another order. */
 export const spread = (k: Connector): boolean => kind(k) !== 'usb'

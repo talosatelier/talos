@@ -4,7 +4,7 @@
 
 import * as THREE from 'three'
 import type { Connector, Part, Placed, Vec2 } from '../types.ts'
-import { drawSocket, groundOf, padsOf } from './connectors.ts'
+import { bare, drawSocket, groundOf, padsOf, sideOf, through } from './connectors.ts'
 import { drawPackage, footprint, pinOneBelow, type Pad } from './packages.ts'
 import { mouthOf } from './places.ts'
 import { circle, ink, Solid, wound } from './solid.ts'
@@ -26,7 +26,8 @@ export interface Face {
   side: 'top' | 'bottom'
   outline: Vec2[]
   holes: { at: Vec2; d_mm: number }[]
-  pads: (Pad & { hole?: number })[]
+  /** `of`: the contact of a connector that it is of, for who points at it. */
+  pads: (Pad & { hole?: number; of?: { k: Connector; way: number } })[]
   shades: Shade[]
   /** Lines of the silkscreen that go with the parts. */
   marks: Mark[]
@@ -95,30 +96,31 @@ function drawSide(solid: Solid, part: Part, board: Board, side: 'top' | 'bottom'
       wanted.push({ text: p.ref, near: covers, size: Math.max(p.size_mm[0], p.size_mm[1]) })
     }
   })
-  for (const k of part.connectors) {
-    const up = k.out[2] > 0.5 ? 'top' : k.out[2] < -0.5 ? 'bottom' : k.at[2] < -board.thickness_mm ? 'bottom' : 'top'
-    const through = /^(pads|header)/.test(k.family) // their contacts go to the other side
-    if (up !== side && !through) continue
+  const set = part.connectors.flatMap((k) => {
+    const own = sideOf(k, board) === side
+    if (!own && !through(k)) return []
     const lying = Math.abs(k.out[2]) < 0.5
     const m = back.clone().multiply(mouthOf(k))
     const e = m.elements
-    const high = up === side ? e[14]! : 0
-    const turned = lying && e[6]! < 0 // Y of its frame looks down: it is drawn turned over
+    const high = own ? e[14]! : 0
+    const turned = lying && (own ? e[6]! < 0 : e[6]! > 0) // Y of its frame looks down, on the side it is on: it is drawn turned over
     if (turned) m.multiply(new THREE.Matrix4().makeRotationZ(Math.PI))
-    const drawn = up === side ? solid : new Solid()
+    const drawn = own ? solid : new Solid()
     const [from, first] = [solid.vertices, solid.triangles]
     let feet: Parameters<typeof padsOf>[0] = []
     drawn.placed(frame.clone().multiply(m), () => { feet = drawSocket(drawn, k, high, lying, turned, groundOf(part, k)) })
     if (solid.triangles > first) sockets.set(k.id, [first, solid.triangles])
-    const drill = k.ways === 1 ? 0 : /^pads/.test(k.family) && k.pitch_mm >= 2.5 ? 1 : 0
+    const drill = k.ways === 1 ? 0 : bare(k) && k.pitch_mm >= 2.5 ? 1 : 0
     const pads = padsOf(feet, m, lying).map((p) => (drill ? { ...p, hole: drill } : p))
-    face.pads.push(...pads)
-    const body = drawn === solid && solid.vertices > from ? extent(solid, from, back) : null // bare pads have none
+    return [{ k, own, pads, body: drawn === solid && solid.vertices > from ? extent(solid, from, back) : null }] // bare pads have none
+  })
+  for (const { k, own, pads, body } of set) {
+    face.pads.push(...pads.map(({ way, ...p }) => ({ ...p, ...(way && through(k) ? { of: { k, way } } : {}) })))
     const covers = join([...pads.map((p) => around(p.x, p.y, p.w, p.h, p.turn ?? 0)), ...(body ? [body.rect] : [])])
     if (!covers) continue
     taken.push(...(body ? [flat(covers), body] : pads.map((p) => flat(around(p.x, p.y, p.w + 0.2, p.h + 0.2, p.turn ?? 0)))))
     if (body) face.shades.push({ x: (covers[0] + covers[2]) / 2, y: (covers[1] + covers[3]) / 2, w: covers[2] - covers[0], h: covers[3] - covers[1], turn: 0, high: 3 })
-    if (up === side || k.ways > 1) wanted.push({ text: k.id, near: covers, size: 20, gaps: [0.34, 1, 1.8] }, ...namesOf(part, k, pads).map((n) => ({ ...n, gaps: [0.34] })))
+    if (own || k.ways > 1) wanted.push({ text: k.id, near: covers, size: 20, gaps: [0.34, 1, 1.8] }, ...namesOf(part, k, pads).map((n) => ({ ...n, gaps: [0.34] })))
   }
   const inside = (r: Rect): boolean => corners(r).every((p) => within(face.outline, p, 0.35))
   // First the sockets and what is soldered to, then the name of the board, and then its parts, the big ones first: that is how they are looked for.
@@ -210,10 +212,10 @@ const crosses = (line: readonly Vec2[], r: Rect): boolean => line.slice(1).some(
 const wider = (r: Rect, by: number): Rect => [r[0] - by, r[1] - by, r[2] + by, r[3] + by]
 
 /** The names of the contacts of a row of pads, beside each one, as in the boards that are soldered by hand. */
-function namesOf(part: Part, k: Connector, pads: readonly Pad[]): { text: string; near: Rect; size: number }[] {
-  if (!k.family.startsWith('pads') || k.ways > 12) return []
-  return pads.flatMap((p, i) => {
-    const pin = part.pins.find((q) => q.id === `${k.id}.${i + 1}`)
+function namesOf(part: Part, k: Connector, pads: readonly (Pad & { way?: number })[]): { text: string; near: Rect; size: number }[] {
+  if (!bare(k) || k.ways > 12) return []
+  return pads.flatMap((p) => {
+    const pin = part.pins.find((q) => q.id === `${k.id}.${p.way}`)
     const text = pin?.name.split(/[\s(/]/)[0] ?? ''
     return text && text.length <= 6 && text !== k.id ? [{ text, near: around(p.x, p.y, p.w, p.h, p.turn ?? 0), size: 10 }] : []
   })
