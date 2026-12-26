@@ -85,8 +85,13 @@ test('with a design open it is said in sight that nobody has built it, what is a
     await expect(page.locator('[data-finding]').first()).toContainText('Algo que solo sabe mirar un TALOS posterior.')
     await expect(page.locator('[data-finding="a_rule_of_tomorrow"] .insignia')).toHaveText('Error')
     // What is assumed carries its mark in the card.
+    await page.locator('[data-component="battery"]').click()
+    await expect(card(page).locator('dd', { hasText: '130 A' }).locator('[data-origin="assumed"]')).toHaveText('supuesto')
+    await expect(card(page).locator('li', { hasText: 'Cuál de los dos contactos es el positivo' }).locator('[data-origin="assumed"]')).toHaveText('supuesto')
+    // Of the motor nobody publishes anything: none of its figures passes for one, and its text says what it is.
     await page.locator('[data-component="hip_motor"]').click()
-    await expect(card(page).locator('[data-origin="assumed"]')).toHaveText('supuesto')
+    await expect(card(page).locator('[data-origin="not_published"]').first()).toHaveText('no publicado')
+    await expect(card(page).locator('[data-origin="source"]')).toHaveCount(0)
     await expect(card(page)).toContainText('No es un motor a la venta')
   } finally {
     await a.cerrar()
