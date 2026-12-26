@@ -781,6 +781,50 @@ test('of a strip that lies, with two rows or with one, each bent leg is of its o
   }
 })
 
+test('with pads on its two faces, each one is of the face that it looks out of, and goes through to the other only where there is no pad of another', async () => {
+  const above: Connector = { ...GAP, id: 'J1', ways: 6 }
+  const radius = Math.min(GAP.pitch_mm * 0.74, 1.9) / 2
+  for (const [dx, dy, ways] of [[1.27, 0, 3], [0.8, 0, 3], [0, 1, 3], [0, 0, 3], [0, 0, 6]] as const) {
+    // Its first way under the first one of the other: with half as many, the last ones of the upper row have nothing under them.
+    const below: Connector = { ...GAP, id: 'J2', ways, at: [dx - (6 - ways) * 1.27, dy, -1.6], out: [0, 0, -1] }
+    for (const ks of [[above, below], [below, above]]) {
+      await show(wired(boardWith(...ks), above, []), (v) => {
+        only(1)
+        for (const [own, other, side] of [[above, below, 1], [below, above, -1]] as const) {
+          const z = side > 0 ? 0 : -1.6
+          const off = (k: Connector, way: number, p: THREE.Vector3): number => { const c = contact(k, way); return Math.hypot(p.x - c.x, p.y - c.y) }
+          // A pad of the other face that has none of this one on it.
+          const free = (way: number): boolean => Array.from({ length: own.ways }, (_, i) => off(own, i + 1, contact(other, way))).every((far) => far > 2 * radius)
+          const [given, mute] = [new Map<string, number>(), [] as string[]]
+          for (const from of [[0, 0.3, side], [0.7, 0.5, side]] as Vec3[]) {
+            lookFrom(v, new THREE.Vector3(0, 0, z), from, 40)
+            const seenAt = sight(v)
+            for (let x = 200; x < 1000; x += 9) {
+              for (let y = 250; y < 550; y += 9) {
+                const at = seenAt(x, y)?.at
+                if (!at || Math.abs(at.z - z) > 1e-3) continue
+                const [mine, its] = [nearestTo(own, at), nearestTo(other, at)]
+                if ([off(own, mine, at), off(other, its, at)].some((far) => Math.abs(far - radius) < 0.03)) continue // on its very edge
+                const real = off(own, mine, at) < radius ? `a:${own.id}.${mine}` : off(other, its, at) < radius && free(its) ? `a:${other.id}.${its}` : null
+                const said = v.at(x, y)
+                const id = said?.kind === 'pin' ? said.id : null
+                const say = `${dx} ${dy} ${ways}, ${ks[0]!.id} first, from ${from}, ${x},${y}`
+                if (id === null && real !== null) { mute.push(`${say}: on ${real}`); continue }
+                assert.equal(id, real, say)
+                if (id !== null) given.set(id, (given.get(id) ?? 0) + 1)
+              }
+            }
+          }
+          const all = Array.from({ length: own.ways }, (_, i) => `a:${own.id}.${i + 1}`).concat(side < 0 && ways === 3 ? [...(dx === 0 ? ['a:J1.4'] : []), 'a:J1.5', 'a:J1.6'] : [])
+          assert.deepEqual([...given.keys()].sort(), all.sort(), `${dx} ${dy} ${ways}, on the face of ${own.id}`)
+          const said = [...given.values()].reduce((a, b) => a + b, 0)
+          assert.ok(said > 8 * mute.length, `${dx} ${dy}: ${said} said on the face of ${own.id}, ${mute.length} not: ${mute.slice(0, 2)}`)
+        }
+      })
+    }
+  }
+})
+
 test('where two things are drawn in one place, each of another way, neither is said: three strips one over another, and housings wider than what there is between two pins', async () => {
   // Each one its own connector, as the G, V and S of a servo board: their elbows are drawn all three in one place.
   const strip = (id: string, z: number): Connector => ({ ...GAP, id, family: 'header-2.54', at: [0, -30, z], out: [0, -1, 0] })

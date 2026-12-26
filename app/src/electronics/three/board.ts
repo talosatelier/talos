@@ -96,6 +96,7 @@ function drawSide(solid: Solid, part: Part, board: Board, side: 'top' | 'bottom'
       wanted.push({ text: p.ref, near: covers, size: Math.max(p.size_mm[0], p.size_mm[1]) })
     }
   })
+  // First all of them, and then what of each one is printed here: a pad does not go through to where another connector of this side has its own.
   const set = part.connectors.flatMap((k) => {
     const own = sideOf(k, board) === side
     if (!own && !through(k)) return []
@@ -114,7 +115,9 @@ function drawSide(solid: Solid, part: Part, board: Board, side: 'top' | 'bottom'
     const pads = padsOf(feet, m, lying).map((p) => (drill ? { ...p, hole: drill } : p))
     return [{ k, own, pads, body: drawn === solid && solid.vertices > from ? extent(solid, from, back) : null }] // bare pads have none
   })
-  for (const { k, own, pads, body } of set) {
+  const mine = set.filter((c) => c.own).map((c) => ({ k: c.k, pads: c.pads }))
+  for (const { k, own, pads: all, body } of set) {
+    const pads = own || !bare(k) ? all : all.filter((p) => !mine.some((c) => c.pads.some((q) => overlap(p, q))))
     face.pads.push(...pads.map(({ way, ...p }) => ({ ...p, ...(way && through(k) ? { of: { k, way } } : {}) })))
     const covers = join([...pads.map((p) => around(p.x, p.y, p.w, p.h, p.turn ?? 0)), ...(body ? [body.rect] : [])])
     if (!covers) continue
@@ -302,6 +305,9 @@ function boxOf(f: Rect, x: number, y: number, turn: number): Rect {
   const all = corners(f).map(([a, b]): Vec2 => [x + a * c - b * n, y + a * n + b * c])
   return [Math.min(...all.map((p) => p[0])), Math.min(...all.map((p) => p[1])), Math.max(...all.map((p) => p[0])), Math.max(...all.map((p) => p[1]))]
 }
+
+/** If two pads are one on the other. */
+const overlap = (p: Pad, q: Pad): boolean => (p.round && q.round ? Math.hypot(p.x - q.x, p.y - q.y) < (Math.min(p.w, p.h) + Math.min(q.w, q.h)) / 2 : meet(around(p.x, p.y, p.w, p.h, p.turn ?? 0), around(q.x, q.y, q.w, q.h, q.turn ?? 0)))
 
 /** What has been drawn from a vertex on, seen from the side. There has to be something. */
 function extent(s: Solid, from: number, back: THREE.Matrix4): Taken {
