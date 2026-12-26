@@ -43,10 +43,14 @@ class Servos(unittest.TestCase):
         b.design["nets"] = [n for n in b.design["nets"] if n["id"] not in ("v2", "v3", "v4")]
         self.assertEqual(self.errors(b), {"too_much_current"})
 
-    def test_two_ports_of_the_board_share_what_it_gives(self):
+    def test_two_ports_of_the_board_may_share_what_it_gives(self):
+        """Its manual says 3 A, and not whether that is of each port: it is a doubt, and it is told as one."""
         b = chain(2, amps=1.6)
         b.nets["v2"]["pins"][0], b.nets["d2"]["pins"][0] = "board:J9.2", "board:J9.3"
-        self.assertEqual(self.errors(b), {"too_much_current"})
+        self.assertEqual(self.errors(b), set())
+        said, = [f for f in b.check()["findings"] if f["code"] == "too_much_current" and any(a["id"] == "board" for a in f["at"])]
+        self.assertEqual(said["level"], "warning")
+        self.assertIn("does not say whether that is of each one or of them all together", said["text"]["en"])
 
     def test_nobody_feeds_the_chain(self):
         b = chain()

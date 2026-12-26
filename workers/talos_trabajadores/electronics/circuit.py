@@ -307,13 +307,20 @@ class Circuit:
         ground = self.ground_of(pin)
         return ground and self.node.of(ground)
 
+    def one_ground(self, pin: str) -> str:
+        """What is one ground with this pin inside its part: all those of the part, unless it says which ones are joined and leaves some apart."""
+        x = pin.split(":")[0]
+        if self.kind(pin) in ("fuse", "connector", *CONTACTS) or (len(self.grounds.get(x, ())) > 1 and any(k["function"] == "ground" for k in self.part[x]["links"])):
+            return self.rail[pin]
+        return x
+
     def _stretches(self, net: dict, wires: list):
         """A supply line that keeps its name past a plug, a fuse or a servo of a chain is one line for each stretch, as if its author had given
-        them different names: what goes through a part is what hangs from it. Its wires say where each one ends. Without all of them nobody
-        knows (`blind`: the parts it cannot be said of), and the line is left whole."""
+        them different names: what goes through a part is what hangs from it. A ground, only at each contact, which leaves it in two when it opens. Its wires say where
+        each one ends. Without all of them nobody knows (`blind`: the parts it cannot be said of), and the line is left whole."""
         ways = defaultdict(list)                                    # those that are one line inside their part
-        for p in net["pins"] if net["function"] == "power" else ():
-            ways[self.rail[p]].append(p)
+        for p in net["pins"] if net["function"] in ("power", "ground") else ():
+            ways[self.rail[p] if net["function"] == "power" or self.kind(p) in CONTACTS else self.one_ground(p)].append(p)
         between, whole = Joined(), Joined()
         for w in wires:
             if w["from"] in self.pin and w["to"] in self.pin:
@@ -322,10 +329,13 @@ class Circuit:
         parted = set()
         for pins in ways.values():
             whole.join(pins)
-            through = self.kind(pins[0]) in PASSES or all(self.type[p] in ("power_in", "bidir") for p in pins)
+            kind = self.kind(pins[0])
+            through = kind in CONTACTS if net["function"] == "ground" else kind in PASSES or all(self.type[p] in ("power_in", "bidir") for p in pins)
             plugs = defaultdict(list)
             for p in pins:
                 plugs[p.rsplit(".", 1)[0] if through else ""].append(p)
+            if len(plugs) < 2 and kind in (*CONTACTS, "fuse"):      # its two ends are two ways of one connector
+                plugs = {p: [p] for p in pins}
             for one in plugs.values():
                 between.join(one)
             if len(plugs) > 1:

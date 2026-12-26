@@ -18,7 +18,7 @@ One JSON line per thing said, exit code 0 done, 1 could not be done, 2 bad reque
 One line, without loading CadQuery (< 1 s):
 
 ```json
-{"electronics": {"version": "0.1.0", "rules": 5,
+{"electronics": {"version": "0.1.0", "rules": 9,
   "examples": [{"id": "foc_biped", "name": {"en": "", "es": ""}, "description": {"en": "", "es": ""}}],
   "parts":    [{"id": "moteus-c1", "name": "moteus-c1", "maker": "mjbots", "kind": "foc_driver"}]}}
 ```
@@ -125,13 +125,15 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 - **`max_a` of a pin**: what it gives, or what gets in by it, **without stopping**. What its document gives for a moment is its `peak_a`, and no rule takes it for a current that goes
   on: of a driver with only that, the wires of its motor are not looked at, and `not_checkable` says so, until `max_phase_a`, in its `settings`, says what it has been told to give. That goes
   first, and it is an error over the peak. The peak is only looked at against what the motor takes (`warning`).
-  Several pins that are one line inside the part have one limit between them, the greatest: that of what gives them the current. Of a fuse, a connector or a
+  Several pins that are one line inside the part each have their own, and what they all give between them is what its `shared_limits` say. If it does not say it, it is not known whether the figure is of
+  each one or of them all: over the greatest of them it is a `warning`, told as a doubt. Several by which the current of one line gets in share it alike. Of a fuse, a connector or a
   distribution board with its own `electrical.max_a`, each pin has its own, that of its plug, and the whole part, that of the part.
 - **`max_v` and `abs_max_v` of a pin**: the first is the most that may be put on it **in use**; the second, optional, the most it takes **without harm**, as the table of absolute maximum ratings of its
   document says. Over the first it is out of what its maker allows, and over the second it breaks. Without `abs_max_v`, or with a null, it is not known which of the two its `max_v` is. Of the supply of
   a whole part, the same with `supply_max_v` and `supply_abs_max_v`.
 - **`electrical.max_a_at`**: optional, what a part lets through without stopping with each temperature around it, such as a fuse: a list of `temp_c`, `value` (amperes), `source` and `at`, from the
-  coldest to the hottest. `max_a` does not change: it is its rating. One without `source` is assumed.
+  coldest to the hottest. `max_a` does not change: it is its rating, and over it, it is an error. Over what it lets through at 20 °C it is a `warning`, and at up to 65 °C, those of a closed box beside what gets hot, an `info`
+  (both temperatures, assumed). One without `source` is assumed.
 - **`shared_limits`**: what several pins give between them all, such as the USB ports of a computer. With `raised`, the limit is another one when that setting is `true`.
 - **`efficiency`** or **`linear`** of a regulator: what gets in is worked out with it. A linear one takes as many amperes as it gives.
 - **`own_switches`**: those of the board itself, in parallel with two of its pins. In the `settings` of the component, by their `id`: `false`, open; `true`, closed.
@@ -153,17 +155,17 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 | `uart_not_crossed` | a line where all listen and nobody talks, or all talk and nobody listens. On a line that is not written as `uart`, a `warning` |
 | `i2c_address_twice`, `i2c_no_pullup` | two with the same address; a bus with no pull-up |
 | `spi_cs_shared`, `spi_no_cs` | two that answer on one line with the same chip select, or with it on the ground; one that nobody can choose, or with it on the supply |
-| `can_termination` | not two terminations of 120 Ω, not at the two ends, or a bus with branches (`warning`). Up to 500 mm, with one, a `warning`. With some of which it is not known whether they are on, an `info` |
+| `can_termination` | not two terminations of 120 Ω, counting those that the settings of a component put (`can_termination`: `true`) whatever its part says, not at the two ends, or a bus with branches (`warning`). Up to 500 mm, with one, a `warning`. With some of which it is not known whether they are on, an `info` |
 | `can_id_twice` | two with the same identifier |
 | `baud_differs` | two with another `baud` on one CAN bus or bus of servos. Not of the parts that are on several |
 | `servo_id_twice` | two servos with the same `servo_id` on one `servo` or `rs485` bus |
 | `level_too_high` | a signal with more voltage than a pin takes, by what drives it, by what feeds it from inside its part, or by what its line says. If it only says its own level and gets more, a `warning`. Under 5 % over its `max_v`, too: it says how much, and which figure to look for in its sheet; over its `abs_max_v`, always an error |
-| `supply_out_of_range` | a supply under or over what a part takes, or under its ground, by any of its pins and however the line is written; also over what a fuse or a contact can cut, which between two batteries is what the two add up to. By a pin that only says its own voltage and gets more, a `warning`; and, as above, under 5 % over what its part says |
+| `supply_out_of_range` | a supply under or over what a part takes, or under its ground, by any of its pins and however the line is written; a linear regulator that says that it gives more than what gets in; also over what a fuse or a contact can cut, which between two batteries is what the two add up to. By a pin that only says its own voltage and gets more, a `warning`; and, as above, under 5 % over what its part says |
 | `voltage_differs` | a line whose `voltage_v` is not what feeds it gives |
 | `no_supply` | a supply line that nothing gives voltage to. Only the first of those that hang from it. A `warning`: a part with several ways in, and none of them joined to anything |
 | `supplies_in_parallel` | two that feed the same line, also past a fuse or a plug. Not past a switch, which may be open, nor when the two come by a diode; if only one does, when it may give more than the one that has none |
-| `too_much_current` | a branch that may ask for more than what feeds it gives, by its pin, by a group of them or by all; what gets in by a pin that does not take it; a wire, also of a phase, that carries more than it takes, or a motor, or a plug on the way to it; a `warning` if it is over a cautious table, or only over the most that a driver could give. What goes through a plug, a fuse or a servo of a chain is what hangs from it following the wires, though the line keeps its name past it; if wires are missing, `not_checkable` says so |
-| `breaks_too_much` | a switch or an emergency stop that opens a line, also of ground, with more current than its contact breaks |
+| `too_much_current` | a branch that may ask for more than what feeds it gives, by its pin, by a group of them or by all; what gets in by a pin that does not take it, also of a fuse; a fuse that lets less through with heat around it; a wire, also of a phase, that carries more than it takes, or a motor, or a plug on the way to it; a `warning` if it is over a cautious table, or only over the most that a driver could give. What goes through a plug, a fuse or a servo of a chain is what hangs from it following the wires, though the line keeps its name past it; if wires are missing, `not_checkable` says so |
+| `breaks_too_much` | a switch or an emergency stop that opens a line, also of ground, with more current than its contact breaks. If the line has the same name on both sides, its wires say what hangs from each one |
 | `own_switch_in_parallel` | a contact on two pins that the board joins with a switch of its own: closed, the contact opens nothing (error); if it is not said how it is, a `warning` |
 | `ground_rings` | more than one way for the ground (`info`) |
 | `needed_pin_free` | a pin its part does not work without, joined to nothing, or alone on its line. A contact with an end that goes nowhere, also past a plug, or with none joined. Half a bus: CAN, I2C or USB by one of their two lines, or SPI without its clock |
