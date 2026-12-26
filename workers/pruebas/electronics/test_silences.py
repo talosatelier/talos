@@ -1860,11 +1860,16 @@ class OwnSwitch(Quiet):
         self.assertIn("«SW1»", kit.said("own_switch_in_parallel"))
 
     def test_the_input_that_is_at_the_voltage_of_the_battery_is_not_told_to_be_joined_to_anything(self):
-        """`SWP` of the mjpower-ss is at the voltage of the battery, and there is no figure for that: it is said that it is not known, and nothing else."""
+        """`SWP` of the mjpower-ss is at the voltage of the battery, and there is no figure for that. Through a stop to the other pin of the same board, it is what it is made for,
+        and nothing is said; and if it gets to a pin of another part, it is said that it is not known, and nothing else."""
         kit = Kit(b=battery(volts=(24, 24)), p="mjpower-ss", s="schneider-xb5as8442").set("p", SW1=False).net("v", "power", "b:X.1", "p:P7.1").net("g", "ground", "b:X.2", "p:P7.2")
         kit.net("a", "control", "p:J2.4", "s:T11.1").net("z", "control", "p:J2.3", "s:T12.1").wired(14)
         self.assertEqual(kit.codes("error") | kit.codes("warning"), set())
-        self.assertIn("p:J2.4", kit.lit("not_checkable"))
+        self.assertNotIn("p:J2.4", kit.lit("not_checkable"))
+        for reads in (pin("K.1", "control", "in", 3.3, 3.6), pin("K.1", "control", "in"), pin("K.1", "gpio", "bidir", 3.3)):
+            kit = Kit(b=battery(volts=(24, 24)), p="mjpower-ss", l=board("l", reads)).set("p", SW1=False).net("v", "power", "b:X.1", "p:P7.1", "l:J.1").net("g", "ground", "b:X.2", "p:P7.2", "l:J.2").net("a", "control", "p:J2.4", "l:K.1").wired(14)
+            self.assertEqual(kit.codes("error") | kit.codes("warning"), set())
+            self.assertTrue({"p:J2.4", "l:K.1"} & kit.lit("not_checkable"))
 
     def test_open_it_is_right_and_so_is_a_board_with_nothing_there(self):
         self.quiet(self.stop(SW1=False))
@@ -1999,6 +2004,67 @@ class ItsOwnGround(Quiet):
             for n in kit.design["nets"]:
                 n["pins"] += {"v": ["x:A.1"], "g": [*more]}.get(n["id"], [])
             self.assertEqual("needed_pin_free" in kit.codes("error"), not more)
+
+
+class FedByData(Quiet):
+    def test_a_supply_pin_on_a_line_of_data_or_on_a_phase(self):
+        """As who puts two wires of a plug in each other's place does: the plus is on the data, that nobody else feeds."""
+        for function, way, type_, role in (("uart", "J.3", "out", "tx"), ("i2c", "J.3", "open_drain", "sda"), ("can", "J.3", "bidir", "canh"), ("servo", "J.3", "bidir", None), ("phase", "J.3", "out", None)):
+            talker = board("a", pin(way, function, type_, 5, 5.5, 0.04, role=role), volts=(4, 6), kind="foc_driver" if function == "phase" else "mcu_board")
+            kit = Kit(b=battery(volts=(5, 5)), a=talker, z=board("z", pin(way, function, "in" if type_ == "out" else type_, None, 5.5, role=None if function == "servo" else role), volts=(4, 6), amps=0.001))
+            kit.net("v", "power", "b:X.1", "a:J.1", "z:J.3").net("g", "ground", "b:X.2", "a:J.2", "z:J.2").net("d", function, "a:J.3", "z:J.1")
+            with self.subTest(function):
+                self.assertIn("z:J.1", kit.lit("supply_on_another_line", "error"), [f["text"]["en"] for f in kit.findings])
+
+
+class MadeForEachOther(Quiet):
+    """What does not say its figures and is looked at all the same: it is with those of its kind."""
+    def can(self, *more, volts=None):
+        blind = [{**p, "max_v": None, "level_v": None} for p in CAN]
+        kit = Kit(b=battery(), **{f"n{i}": board(f"p{i}", *blind, links=CAN_LINKS, kind="foc_driver", termination="fixed") for i in (0, 1)}).fed("n0", "n1").set("n0", can_id=1).set("n1", can_id=2)
+        for net, way in (("h", 1), ("l", 2)):
+            kit.net(net, "can", f"n0:C2.{way}", f"n1:C1.{way}", volts=volts)
+        for x, function, type_, level in more:
+            kit.put("x", board("x", pin("K.1", function, type_, level, 60))).put("q", two_ways("q", "switch", function, 60, 1))
+            kit.design["nets"][0]["pins"].append("x:J.1")
+            kit.design["nets"][1]["pins"].append("x:J.2")
+            kit.net("k", function, "x:K.1", "q:A.1")
+            next(n for n in kit.design["nets"] if n["id"] == "h")["pins"].append("q:B.1")
+        return kit
+
+    def test_can_with_can(self):
+        for kit in (self.can(), self.can(volts=3.5)):
+            self.assertEqual({a["id"] for f in kit.findings for a in f["at"]} - {"h", "l"}, set())
+
+    def test_anything_else_on_that_line_opens_it_again(self):
+        """By a contact too; and what the design says that there is there."""
+        for kit in (self.can(("x", "gpio", "out", 24)), self.can(("x", "gpio", "out", None)), self.can(("x", "control", "in", None)), self.can(volts=12)):
+            pins = {a["id"] for f in kit.findings for a in f["at"] if f["code"] in ("not_checkable", "level_too_high", "bus_lines_crossed")}
+            self.assertLessEqual({"n0:C2.1", "n1:C1.1"}, pins, [f["text"]["en"] for f in kit.findings])
+
+    def stop(self, *more, kind="foc_driver"):
+        """A board with two pins for a stop, that do not say their figures."""
+        kit = Kit(b=battery(), d=board("d", pin("K.1", "control", "out", None), pin("K.2", "control", "in", None), kind=kind), s=two_ways("s", "estop", "control", 60, 1)).fed("d")
+        kit.net("u", "control", "d:K.1", "s:A.1").net("w", "control", "d:K.2", "s:B.1", *(p for _, p in more))
+        for part_, p in more:
+            kit.put("m", part_)
+            kit.design["nets"][0]["pins"].append("m:J.1")
+            kit.design["nets"][1]["pins"].append("m:J.2")
+        return kit
+
+    def test_the_stop_of_a_board_between_two_pins_of_it(self):
+        for kind in ("foc_driver", "distribution"):
+            self.assertEqual({a["id"] for f in self.stop(kind=kind).findings for a in f["at"] if a["kind"] == "pin"}, set())
+        for other in (pin("K.1", "gpio", "in", 3.3, 3.6), pin("K.1", "control", "in", None), pin("K.1", "gpio", "out", 5, 5.5)):
+            kit = self.stop((board("m", other), "m:K.1"))
+            self.assertTrue({"d:K.1", "d:K.2"} & {a["id"] for f in kit.of("not_checkable") for a in f["at"]}, other)
+
+    def test_what_a_pin_neither_gives_nor_takes_is_said_once(self):
+        e = board("e", pin("K.1", "gpio", "out", None), kind="encoder", amps=0.01)
+        kit = Kit(b=battery(), e=e, l=board("l", pin("K.1", "gpio", "in", 3.3, 3.6)), m="e").fed("e", "l", "m").net("a", "gpio", "e:K.1", "l:K.1", "m:K.1")
+        said = [f["text"]["en"] for f in kit.of("not_checkable") if "pins" in f["text"]["en"] or "Outputs" in f["text"]["en"]]
+        self.assertEqual(len(said), 1)
+        self.assertIn("neither what voltage they give nor what they take: 2, of «e» and «m»", said[0])
 
 
 class OneFaultOnce(Quiet):

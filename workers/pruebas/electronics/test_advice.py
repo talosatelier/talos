@@ -1193,6 +1193,16 @@ def a_servo_that_nobody_commands():
     yield kit.net("p", "pwm", "c:K.1", "s:J.3")
 
 
+@case("supply_on_another_line", "look at whether another wire of that plug is changed over too")
+def a_supply_pin_on_a_line_of_data():
+    kit = Kit(b=battery(volts=(5, 5)), a=board("a", pin("J.3", "uart", "out", 5, 5.5, role="tx"), volts=(4, 6)), z=board("z", pin("J.3", "uart", "in", None, 5.5, role="rx"), volts=(4, 6), amps=0.001))
+    yield kit.net("v", "power", "b:X.1", "a:J.1").net("g", "ground", "b:X.2", "a:J.2", "z:J.2").net("d", "uart", "a:J.3", "z:J.1")
+    off(kit, "z:J.1")
+    on(kit, "v", "z:J.1")
+    on(kit, "d", "z:J.3")
+    yield kit
+
+
 @case("no_supply", "the supply goes into the anode")
 def a_diode_the_other_way_round():
     kit = Kit(b=battery(), d=one_way(), l=board()).net("v", "power", "b:X.1", "d:K.1").net("w", "power", "d:A.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2")
