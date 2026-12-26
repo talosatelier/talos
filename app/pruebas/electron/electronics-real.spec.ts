@@ -30,8 +30,8 @@ test('the example that comes with TALOS: opened by the real program, in 3D, its 
     await expect(ventana.locator('[data-wiring="ready"]')).toBeVisible({ timeout: 4 * 60_000 })
     await expect(ventana.locator('[data-wiring-failed]')).toHaveCount(0)
     const drawn = await ventana.evaluate(() => (window as any).__wiringViewer.state() as { components: number; wires: number })
-    expect(drawn.components).toBeGreaterThan(30)
-    expect(drawn.wires).toBeGreaterThan(100)
+    // All that the example has: if it changes, these change with it. The CAN cables carry no ground (D-443).
+    expect([drawn.components, drawn.wires]).toEqual([33, 98])
     await expect(ventana.locator('.electronics-paper .insignia--mirar')).toBeVisible()
     await photo('2_wiring')
     await ventana.locator('.electronics__head [data-view="schematic"]').click()
