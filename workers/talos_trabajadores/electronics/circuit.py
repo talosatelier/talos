@@ -544,6 +544,37 @@ class Circuit:
             self._places[pin] = contact(self.components[c], self.part[c], way)
         return self._places[pin]
 
+    def could_take(self, component: str) -> list:
+        """The pins by which a part could take its supply, whether they are joined to anything or not, and whether they also give or not."""
+        return [p for p in self.pin_of[component] if self.pin[p]["function"] == "power" and p in self.outer and self.rail[p] not in self.makes and self.pin[p]["type"] not in ("power_out", "not_connected")]
+
+    def unpowered(self) -> list:
+        """The parts that take a supply and to which none gets from something that has it of itself, in groups that share their lines. That one gives to
+        another one, and this one to the first, is no supply: a part gives once something feeds it, and the first of all is a battery, or what has no way in."""
+        ways, live, left, near = {}, set(), dict.fromkeys(c for c in self.components if self.part[c]["kind"] not in PASSES), Joined()
+        for c in left:
+            could = self.could_take(c)
+            ways[c] = {self.node.of(p) for p in could if p in self.on} if could and self.part[c]["kind"] != "battery" else None
+        fed_by_signal = {self.node.of(p) for p in self.on if self.pin[p]["function"] == "power" and self.nets[self.on[p][0]]["function"] not in ("power", "ground")}
+        more = True
+        while more:
+            fed = [c for c in left if ways[c] is None or ways[c] & live]
+            for c in fed:
+                del left[c]
+                live.update(self.node.of(p) for p in self.pin_of[c] if p in self.on and (
+                    self.type[p] == "power_out" or (self.pin[p]["function"] == "power" and self.type[p] == "bidir") or (self.pin[p]["type"] in ("out", "bidir") and self.node.of(p) in fed_by_signal)))
+            for a, ahead in self.leads.items():
+                if self.node.of(a) in live:
+                    live.update(map(self.node.of, ahead))
+            more = bool(fed)
+        dead = [c for c in left if ways[c] or any(p in self.on and self.type[p] == "power_out" for p in self.pin_of[c])]
+        for c in dead:
+            near.join((c, *(("line", n) for n in ways[c]), *(("line", self.node.of(p)) for p in self.pin_of[c] if p in self.on and self.type[p] == "power_out")))
+        groups = defaultdict(list)
+        for c in dead:
+            groups[near.of(c)].append(c)
+        return list(groups.values())
+
     def on_node(self, it: str) -> list:
         """The pins that are one line with this one, or that are on this line, with every fuse and contact closed."""
         if self._on_node is None:

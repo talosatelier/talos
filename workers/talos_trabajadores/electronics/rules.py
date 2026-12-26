@@ -836,6 +836,12 @@ def level_too_high(c: Circuit):
                     continue
             if supplied and not reach and not said:
                 continue                                            # `not_checkable` says that the voltage of that supply is not known
+            if most is None and breaks is not None and reach and over(gets, breaks):
+                c.seen("volts", p)
+                (en, es), (en2, es2) = both([c.name(owner(by_whom))]), both([c.name(owner(p))])
+                yield found(f"{en} puts {gets:g} V on «{x['name']}» of {en2}: over {breaks:g} V, says its sheet, it is damaged. Take it off that line, or give it less.",
+                            f"{es} pone {gets:g} V en «{x['name']}» de {es2}: por encima de {breaks:g} V, dice su hoja, se estropea. Sácala de esa línea, o dale menos voltaje.", ("pin", p), ("pin", by_whom))
+                continue
             if most is None and x["level_v"] is None:
                 if reach or unknown or said:
                     c.lack("max_v", p, of=("volts", p))
@@ -887,11 +893,10 @@ def _harm(past: str, gets: float, most: float, breaks: float | None) -> tuple[tu
     if past == "breaks":
         return (f"over {breaks:g} V, says its sheet, it is damaged.", f"por encima de {breaks:g} V, dice su hoja, se estropea."), None
     more = 100 * (gets / most - 1) if most else 0
-    if past == "over":
-        return (("it may be damaged.", "se puede estropear.") if breaks is None else
-                (f"it is over what its maker allows, though under what damages it, {breaks:g} V.", f"es más de lo que permite su fabricante, aunque menos de lo que la estropea, {breaks:g} V.")), None
+    if past == "over":                                              # `breaks` is said with the best of conditions: that it is under it does not say that it holds
+        return ("it may be damaged.", "se puede estropear."), None
     if breaks is not None:
-        return (f"it is {more:.1f} % over what its maker allows, and under what damages it, {breaks:g} V.", f"se pasa un {more:.1f} % de lo que permite su fabricante, y es menos de lo que la estropea, {breaks:g} V."), "warning"
+        return (f"it is {more:.1f} % over what its maker allows in use, and nobody says that it holds.", f"se pasa un {more:.1f} % de lo que su fabricante permite en uso, y nadie dice que lo aguante."), "warning"
     return (f"it is {more:.1f} % over. Look in its sheet at whether that figure is what it may be used at or what damages it.",
             f"se pasa un {more:.1f} %. Mira en su hoja si esa cifra es la de uso o la que lo estropea."), "warning"
 
@@ -1018,10 +1023,29 @@ def no_supply(c: Circuit):
         en, es = both([c.name(owner(p))])
         yield found(f"{en} is joined to «{n['name']}», which nothing gives voltage to.", f"{es} va a «{n['name']}», a la que nada le da voltaje.",
                     ("pin", p), ("net", n["id"]))
+    told, off = {owner(p) for p in (*(p for p, _ in dead.values()), *c.turned, *(p for p in _free(c) if c.pin[p]["function"] == "power"))}, set()
+    for group in c.unpowered():                                     # they feed each other, and nothing feeds the first one
+        off.update(group)
+        if told & set(group):
+            continue                                                # it is said of the first one, here or in `needed_pin_free`
+        if first := [x for x in group if not any(p in c.on for p in c.could_take(x))]:
+            (en, es), (rest, rest_es) = both([c.name(x) for x in first]), both([c.name(x) for x in group if x not in first] or [c.name(first[0])])
+            c.seen("volts", *(p for x in group for p in c.pin_of[x] if p in c.on and c.pin[p]["function"] == "power"))
+            yield found(f"Nothing feeds {en}: no pin by which it could take its supply is joined to anything, and what hangs from it, {rest}, does not turn on either. Join the supply to one of its ways in.",
+                        f"Nada alimenta a {es}: ninguna patilla por la que podría tomar su alimentación va a ningún sitio, y lo que cuelga de él, {rest_es}, tampoco se enciende. Lleva la alimentación a una de sus entradas.",
+                        *(("component", x) for x in first))
+            continue
+        (en, es), one = both([c.name(x) for x in group]), len(group) == 1
+        pins = [p for x in group for p in c.pin_of[x] if p in c.on and c.pin[p]["function"] == "power"]
+        nets = list(dict.fromkeys(c.line(n) for p in pins for n in c.on[p]))
+        c.seen("volts", *pins)
+        yield found(f"Nothing feeds {en}: {'it is' if one else 'they are'} joined to {c.called(nets)[0]}, and no battery, and nothing that is fed, gets there. {'It does' if one else 'They do'} not turn on. Join the supply to one of its ways in.",
+                    f"Nada alimenta a {es}: {'va' if one else 'van'} a {c.called(nets)[1]}, y ahí no llega ninguna batería, ni nada que esté alimentado. No se {'enciende' if one else 'encienden'}. Lleva la alimentación a una de sus entradas.",
+                    *(("component", x) for x in group), *(("pin", p) for p in pins), *(("net", n) for n in nets))
     alone = []                                                      # with several ways in, none is `needed`, and `needed_pin_free` says nothing
     for x, part in c.part.items():
         ways = [p for p in part["pins"] if p["function"] == "power" and p["type"] in ("power_in", "bidir")] if part["kind"] not in (*PASSES, "battery") else []
-        if ways and not any(p["needed"] for p in ways) and not c.ways_in(x) and any(p in c.on for p in c.pin_of[x]):
+        if ways and x not in off and not any(p["needed"] for p in ways) and not c.ways_in(x) and any(p in c.on for p in c.pin_of[x]):
             alone.append(x)
     if alone:
         en, es = both([c.name(x) for x in alone])
@@ -1453,17 +1477,19 @@ def _half_a_bus(c: Circuit):
                         *(("component", x) for x in who), *(("pin", p) for p in free), *(("net", n) for n in nets))
 
 
+def _free(c: Circuit) -> list:
+    """The pins that their parts need, and that are joined to nothing. Of a way in, a pin of the same line that gives does not count."""
+    joined, taking = joined_to_something(c), {c.rail[p] for p, nets in c.on.items() if nets and c.type[p] == "power_in"}
+    return [p for p, x in c.pin.items() if x["needed"] and c.rail[p] not in (taking if x["function"] == "power" and x["type"] == "power_in" else joined)]
+
+
 @rule("error")
 def needed_pin_free(c: Circuit):
     yield from _loose_contacts(c)
     yield from _half_a_bus(c)
-    joined = joined_to_something(c)
-    taking = {c.rail[p] for p, nets in c.on.items() if nets and c.type[p] == "power_in"}
-    for p, x in c.pin.items():
-        fed = x["function"] == "power" and x["type"] == "power_in"  # then a pin of the same line that gives does not count
-        if x["needed"] and c.rail[p] not in (taking if fed else joined):
-            en, es = both([c.name(owner(p))])
-            yield found(f"{en} needs its pin «{x['name']}» and it is not joined to anything.", f"{es} necesita su patilla «{x['name']}» y no va a ningún sitio.", ("pin", p))
+    for p in _free(c):
+        (en, es), name = both([c.name(owner(p))]), c.pin[p]["name"]
+        yield found(f"{en} needs its pin «{name}» and it is not joined to anything.", f"{es} necesita su patilla «{name}» y no va a ningún sitio.", ("pin", p))
 
 
 @rule("error")

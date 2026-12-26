@@ -633,8 +633,9 @@ class Edges(Quiet):
         return Kit(b=battery(volts=(5, 5)), a=a, c=c).fed("a", "c").net("s", function, "a:J.3", "c:J.3").wired()
 
     def test_what_may_be_put_on_it_is_not_what_breaks_it(self):
-        """With both figures (`abs_max_v`), it says which of the two it goes over; and nothing says that it burns under the one that breaks it."""
-        for gets, breaks, level, words in ((5.1, None, "warning", "2.0 % over. Look in its sheet"), (5.1, 6.5, "warning", "under what damages it, 6.5 V"), (6, 6.5, "error", "under what damages it, 6.5 V"),
+        """`abs_max_v` is said with the best of conditions (that of an STM32, with the board on and without its own resistor): over it, it breaks. Under it, nothing
+        says that it holds, and what is over the figure of use is an error as without it."""
+        for gets, breaks, level, words in ((5.1, None, "warning", "2.0 % over. Look in its sheet"), (5.1, 6.5, "warning", "2.0 % over what its maker allows in use"), (6, 6.5, "error", "may be damaged"),
                                            (7, 6.5, "error", "over 6.5 V, says its sheet, it is damaged"), (5.1, 5.05, "error", "over 5.05 V, says its sheet"), (6, None, "error", "may be damaged")):
             with self.subTest(gets, breaks=breaks):
                 fed = Kit(b=battery(volts=(gets, gets)), l=board(volts=(3, 5))).fed("l").wired()
@@ -645,6 +646,7 @@ class Edges(Quiet):
                     self.assertEqual(f["level"], level)
                     self.assertIn(words, f["text"]["en"])
                     self.assertNotIn("burn", f["text"]["en"])
+                    self.assertEqual("6.5" in f["text"]["en"], gets == 7)   # it is not told that there is room up to it
 
     def test_a_pin_that_gets_a_little_more_than_it_takes(self):
         """Under 5 %, how much, and a look at its sheet: that figure may be the one of use, with room over it. It is never said that it burns."""
@@ -657,6 +659,13 @@ class Edges(Quiet):
         self.quiet(self.signal(3.3, 3.6, "analog"))
         self.assertEqual(self.signal(5, 3.6, "analog").codes("error"), {"level_too_high"})
         self.assertIn("divider", self.signal(5, 3.6, "analog").said("level_too_high"))
+
+    def test_a_pin_of_which_only_what_breaks_it_is_known(self):
+        for gets, code in ((3.3, "not_checkable"), (5, "level_too_high")):
+            kit = Kit(a=board("a", pin("J.3", "gpio", "out", gets)), z=board("z", {**pin("J.3", "gpio", "in"), "abs_max_v": 4})).net("s", "gpio", "a:J.3", "z:J.3").net("g", "ground", "a:J.2", "z:J.2").wired()
+            with self.subTest(gets):
+                self.assertIn("z:J.3", kit.lit(code))
+                self.assertEqual("level_too_high" in kit.codes("error"), gets == 5)
 
     def test_a_battery_is_looked_at_full_and_empty(self):
         for volts, words, level in (((9, 12.6), None, None), ((9.1, 13), "at least 9.1 V", "error"), ((8, 12.5), "up to 12.5 V", "warning"), ((8, 12), "up to 12 V", "error")):
@@ -1219,6 +1228,42 @@ class Joined(Quiet):
 
 
 class NothingFeedsIt(Quiet):
+    def servo(self, *more):
+        """An OpenRB-150 with a servo on one of its ports, whose supply pins give or take, and what it is fed by."""
+        kit = Kit(o="openrb-150", s="xl330-m288-t", b=battery(volts=(5, 5))).set("o", max_a=0.3).set("s", servo_id=1)
+        kit.net("vs", "power", "o:J8.2", "s:TTL-A.2").net("gs", "ground", "o:J8.1", "s:TTL-A.1", *(["b:X.2"] if more else [])).net("ds", "servo", "o:J8.3", "s:TTL-A.3")
+        for i, way in enumerate(more):
+            kit.net(f"v{i}", "power", "b:X.1", way)
+        return kit.wired(18)
+
+    def test_two_that_feed_each_other_are_not_fed(self):
+        kit = self.servo()
+        self.assertEqual(kit.codes("error"), {"no_supply"})
+        self.assertLessEqual({"o", "s", "vs"}, kit.lit("no_supply"))
+        for way in ("o:J4.2", "o:J5.2", "o:J1.1", "o:J7.13", "o:J9.2"):     # by any of its ways in, and by another of its ports
+            with self.subTest(way):
+                self.quiet(self.servo(way))
+
+    def test_nor_a_chain_nor_a_board_that_goes_on_by_a_diode(self):
+        kit = Kit(o="openrb-150", s="xl330-m288-t", s2="xl330-m288-t").set("s", servo_id=1).set("s2", servo_id=2)
+        kit.net("v", "power", "o:J8.2", "s:TTL-A.2").net("w", "power", "s:TTL-B.2", "s2:TTL-A.2").net("g", "ground", "o:J8.1", "s:TTL-A.1").net("h", "ground", "s:TTL-B.1", "s2:TTL-A.1").wired(18)
+        self.assertEqual(kit.lit("no_supply", "error") & {"o", "s", "s2"}, {"o", "s", "s2"})
+        both = [board(x, pin("V.1", "power", "bidir", 5, 5.5), links=[("power", "J.1", "V.1", "one_way")], volts=(4, 6)) for x in "ab"]
+        for p in both:
+            p["pins"][0]["needed"] = False
+        kit = Kit(a=both[0], z=both[1]).net("v", "power", "a:V.1", "z:V.1").net("g", "ground", "a:J.2", "z:J.2").wired()
+        self.assertEqual(kit.lit("no_supply", "error") & {"a", "z"}, {"a", "z"})
+
+    def test_a_computer_that_is_off_feeds_nothing(self):
+        """The 5 V of a Raspberry Pi give and take; and what it is asked for is said once, of the first one."""
+        for part_, way, ground in (("raspberry-pi-5", "J8.2", "J8.6"), ("raspberry-pi-zero-2-w", "J8.2", "J8.6")):
+            kit = Kit(pi=part_, l=board(volts=(4, 6))).net("v", "power", f"pi:{way}", "l:J.1").net("g", "ground", f"pi:{ground}", "l:J.2").wired()
+            with self.subTest(part_):
+                self.assertEqual(len([f for f in kit.findings if f["level"] == "error"]), 1)
+                self.assertLessEqual(kit.codes("error"), {"no_supply", "needed_pin_free"})
+                kit = Kit(b=battery(volts=(5, 5)), pi=part_, l=board(volts=(4, 6))).net("v", "power", f"pi:{way}", "l:J.1", "b:X.1").net("g", "ground", f"pi:{ground}", "l:J.2", "b:X.2").wired(12)
+                self.quiet(kit)
+
     def two_inputs(self, *used):
         """A board that is fed by one of two pins, whichever, and gives 3.3 V to a sensor."""
         m = part("m", "mcu_board", [pin("U.1", "power", "power_in", 5), pin("J.1", "power", "power_in", 5), pin("J.2", "ground", "power_in", 0, needed=True),
@@ -1238,8 +1283,8 @@ class NothingFeedsIt(Quiet):
 
     def test_a_board_with_two_ways_in_and_none_of_them_used(self):
         kit = self.two_inputs()
-        self.assertEqual({(f["code"], f["level"]) for f in kit.findings if f["level"] != "info"}, {("no_supply", "warning")})
-        self.assertEqual(kit.lit("no_supply"), {"m"})
+        self.assertEqual({(f["code"], f["level"]) for f in kit.findings if f["level"] != "info"}, {("no_supply", "error")})
+        self.assertEqual(kit.lit("no_supply"), {"m"})               # the first one, and not the sensor that is off because of it
         for one in ("m:U.1", "m:J.1"):
             self.quiet(self.two_inputs(one))
 
