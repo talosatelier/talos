@@ -2632,7 +2632,7 @@ def _goes_back_by(c: Circuit, joined: list) -> list:
                 doing.add((y, n))
                 before = [[]]
                 for m in [m for m in c.nets if y in c.takers(m)]:
-                    more, share = ways(y, m), because(y, n, m) if n in asks[y] else 0.0
+                    more, share = ways(y, m), because(y, n, m)     # also of a line that it feeds through another part
                     if share and more is None:
                         before = None
                         break
@@ -3127,11 +3127,19 @@ def _stops(c: Circuit):
         if by_itself and not cut:
             c.lack("stops", stop)
         if left and not cut and not by_itself and not gone.intersection((stop, *let_go)) and not any(a["id"] == stop for f in _loose_contacts(c) for a in f["at"]):      # if it is only half joined, `needed_pin_free` says it
-            (rest, rest_es), (who, who_es) = both([c.name(x) for x in left]), both([c.name(x) for x in told or left])
-            only, only_es = (f" It only tells {who}, and it stops if {'its program answers' if len(told) == 1 else 'their programs answer'}.", f" Solo avisa a {who_es}, y para si {'su programa responde' if len(told) == 1 else 'sus programas responden'}.") if told else ("", "")
+            may = [x for x in told if c.part[x]["kind"] in ("sbc", "mcu_board", *MOVES)]      # of those it tells, who can stop what moves
+            half = [x for x in left if any(run.c.node.of(p) in run.lit and hit.c.node.of(p) not in hit.lit for p in c.pin_of[x] if p in c.on and c.pin[p]["function"] == "power")]
+            (rest, rest_es), (who, who_es), one = both([c.name(x) for x in left]), both([c.name(x) for x in may or half or left]), len(may or half) == 1
+            only, only_es = "", ""
+            if may:
+                what, what_es = (("its program answers", "su programa responde") if one else ("their programs answer", "sus programas responden")) if any(c.part[x]["kind"] in ("sbc", "mcu_board") for x in may) else \
+                    ("it answers" if one else "they answer", "responde" if one else "responden")
+                only, only_es = f" It only tells {who}, and it stops if {what}.", f" Solo avisa a {who_es}, y para si {what_es}."
+            elif half:
+                only, only_es = f" It only takes from {who} another supply, such as that of its logic, and whether it stops with that is in its sheet.", f" Solo le quita a {who_es} otra alimentación, como la de su lógica, y si con eso para lo dice su hoja."
             yield found(f"Opening {en} cuts nothing of what moves: {rest} go{'es' * (len(left) == 1)} on with {'its' if len(left) == 1 else 'their'} supply.{only} Put it in the plus that feeds {'it' if len(left) == 1 else 'them'}, after the fuse, or in the coil of a contactor that feeds {'it' if len(left) == 1 else 'them'}.",
                         f"Abrir {es} no corta nada de lo que se mueve: {rest_es} sigue{'n' * (len(left) > 1)} con alimentación.{only_es} Ponla en el positivo que {'lo' if len(left) == 1 else 'los'} alimenta, detrás del fusible, o en la bobina de un contactor que {'lo' if len(left) == 1 else 'los'} alimente.",
-                        ("component", stop), *(("component", x) for x in left), level="warning")
+                        ("component", stop), *(("component", x) for x in left), level="warning" if may or half else "error")     # with nobody told that may stop it, it is as if there were no stop
         if cut and left:
             (some_, some_es), (rest, rest_es), one = both([c.name(x) for x in cut]), both([c.name(x) for x in left]), len(left) == 1
             yield found(f"Opening {en} cuts {some_}, and {rest} go{'es' * one} on with {'its' if one else 'their'} supply. If {'it has' if one else 'they have'} to stop too, take {'it' if one else 'them'} to the line that feeds {some_}; if {'it is' if one else 'they are'} left on on purpose, it is right.",
@@ -3245,6 +3253,22 @@ def _left_out(c: Circuit):
                     ("component", x), *(("component", y) for y in closed), *(("pin", p) for p in dict.fromkeys((*(p for p, _ in way), *fed.values()))), *(("net", m) for m in nets))
 
 
+def _side_by_side(c: Circuit):
+    """A holder of fuses with two of its ways between the same two lines: two fuses let through what the two do, and if one of the two is only one more screw, there is no fuse."""
+    for x, part in c.part.items():
+        between = defaultdict(list)
+        for k in part["links"] if part["kind"] == "fuse" else ():
+            pins = [p for q in k["pins"] if (p := f"{x}:{q}") in c.on]
+            if len(pins) == len(k["pins"]) == 2 and len(pair := frozenset(map(c.line, (n for p in pins for n in c.on[p])))) == 2:
+                between[pair].append(pins)
+        for ways in between.values():
+            if len(ways) > 1:
+                (en, es), (names, names_es) = both([c.name(x)]), (listed([" to ".join(w) for w in ways], "and"), listed([" a ".join(w) for w in ways], "y"))
+                yield found(f"{en} has {len(ways)} of its ways between the same two lines: {names}. If each one is a fuse, all of them let through together; if one of them is only a screw, joined inside, the current goes by there and the fuse protects nothing. Leave only the one of the fuse.",
+                            f"{es} tiene {len(ways)} de sus vías entre las mismas dos líneas: {names_es}. Si cada una es un fusible, dejan pasar lo de todos juntos; si una es solo un tornillo, unido por dentro, la corriente va por ahí y el fusible no protege nada. Deja solo la del fusible.",
+                            ("component", x), *(("pin", p) for p in dict.fromkeys(p for w in ways for p in w)))
+
+
 @rule("warning")
 def own_switch_in_parallel(c: Circuit):
     """What goes on having voltage with a contact open: because something goes round it, or because the board it is joined to has a switch of its own between
@@ -3252,6 +3276,7 @@ def own_switch_in_parallel(c: Circuit):
     yield from _cuts_nothing(c)
     yield from _stops(c)
     yield from _left_out(c)
+    yield from _side_by_side(c)
     for x, part in c.part.items():
         for s in part.get("own_switches", ()):
             pins = [f"{x}:{p}" for p in s["pins"]]
@@ -3927,8 +3952,8 @@ def not_checkable(c: Circuit, others: tuple = ()):
                     f"No se sabe cuánta corriente pasa por {es}: {names_es} {'está' if len(both_sides) == 1 else 'están'} a los dos lados, y faltan los hilos que dicen qué cuelga de cada uno.",
                     *(("component", x) for x in who), *(("net", n) for n in both_sides))
     if gauges:
-        yield found(f"The gauge of {len(gauges)} wires is not known, or not how much it takes: neither their resistance nor whether they are thick enough has been checked.",
-                    f"De {len(gauges)} hilos no se sabe el calibre, o cuánto aguanta: no se ha mirado su resistencia ni si son bastante gruesos.",
+        yield found(f"The gauge of {'one wire' if len(gauges) == 1 else f'{len(gauges)} wires'} is not known, or not how much it takes: neither {'its' if len(gauges) == 1 else 'their'} resistance nor whether {'it is' if len(gauges) == 1 else 'they are'} thick enough has been checked.",
+                    f"De {'un hilo' if len(gauges) == 1 else f'{len(gauges)} hilos'} no se sabe el calibre, o cuánto aguanta: no se ha mirado su resistencia ni si {'es bastante grueso' if len(gauges) == 1 else 'son bastante gruesos'}.",
                     *(("wire", w) for w in gauges))
     between = {}
     for w in c.design["wires"]:
@@ -4079,13 +4104,15 @@ def _looked(design: dict, parts: dict, at: dict | None = None) -> tuple[Circuit,
     first = [id(f) for ones in right.put_right.values() for f in ones]
     rules = [x for x in ALL if x[0] != not_checkable.__name__]
     already = {f["text"]["en"] for code, _, look in rules if right is not c and code not in AS_DRAWN for f in look(c)}
-    out, renamed = [], right.misread.keys() - c.misread.keys()
+    out, renamed, moved = [], right.misread.keys() - c.misread.keys(), {c.node.of(p) for n in off if n in c.nets for p in c.nets[n]["pins"] if p in c.on}
     for code, level, look in rules:
         for f in look(c if code in AS_DRAWN else right):
             level_, lit = f["level"] or level, tuple(dict.fromkeys((a["kind"], c.line(a["id"]) if a["kind"] == "net" else a["id"]) for a in f["at"]))
             left = right is not c and code not in AS_DRAWN and id(f) not in first and level_ != "info" and f["text"]["en"] not in already
             if left and off and code == too_much_current.__name__ and all(kind == "wire" for kind, _ in lit) and all(right.whole[w["net"]]["function"] == "ground" for w in right.design["wires"] if ("wire", w["id"]) in lit):
                 continue                                            # by which wires of ground the current goes back is another thing once what has been taken off is where it goes
+            if left and code == needed_pin_free.__name__ and any(c.node.of(i) in moved for kind, i in lit if kind == "pin" and i in c.on):
+                continue                                            # what is left with nobody to feed, or with nobody that feeds it, only because of what has been taken off its line
             if left and ((code in ("supply_on_another_line", "voltage_differs") and (renamed | off) & {right.line(i) for kind, i in lit if kind == "net"}) or off & {owner(i) for kind, i in lit if kind in ("pin", "component")}):
                 continue                                            # which name is right goes by the end that is changed; and what has been taken off goes somewhere else
             out.append((code, level_, f["text"], lit, left, f["always"] or code in AS_DRAWN))

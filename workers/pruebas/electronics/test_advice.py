@@ -1491,6 +1491,15 @@ def stopping(latch="s:A.1", drivers=("K.2",)):
     return kit
 
 
+@case("own_switch_in_parallel", "Leave only the one of the fuse")
+def a_holder_with_two_ways_between_two_lines():
+    holder = part("holder", "fuse", [pin(f"D.{i}", "power", "passive", None, 60, 30) for i in (1, 2, 3)], ("power", "D.1", "D.3"), ("power", "D.1", "D.2"), volts=(None, 32), amps=10)
+    kit = Kit(b=battery(volts=(11, 12)), x=holder, l=board(volts=(6, 30), amps=2)).net("a", "power", "b:X.1", "x:D.1").net("r", "power", "x:D.2", "x:D.3", "l:J.1").net("g", "ground", "b:X.2", "l:J.2")
+    yield kit
+    off(kit, "x:D.3")
+    yield kit
+
+
 @case("own_switch_in_parallel", "beside the button that turns it on, and not round what turns it off")
 def a_contactor_that_holds_itself_round_the_stop():
     yield stopping("e:A.1")

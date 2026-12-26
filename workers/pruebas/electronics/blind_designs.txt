@@ -882,7 +882,7 @@ stop_a control | pd:J2.4>estop:T11.1>sw:T2.1/24
 stop_b control | estop:T12.1>pd:J2.3/24 estop:T12.1>sw:T3.1/24
 == m44 < m42 mushroom that only cuts the computer
 ! error breaks_too_much estop
-! warning own_switch_in_parallel estop m1 m2
+! error own_switch_in_parallel estop m1 m2
 > without vl2
 > pd=mjpower-ss{SW1=false}
 > bat_fuse_logic power 22.2 | fuse_logic:OUT.1>reg:J1.4/20
