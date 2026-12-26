@@ -475,9 +475,10 @@ export class WiringViewer {
 
   /** The points of a wire where they are now: when all is taken apart its ends go with what they are on, and the rest between them, as in `movedBy` (paint.ts). */
   private pathOf(i: number): THREE.Vector3[] {
-    const w = this.opened!.design.wires[i]!
+    const w = this.cables?.wires[i]
+    if (!w) return []
     const k = this.shared.apart.value
-    const points = w.path_mm.map((p) => new THREE.Vector3(...p))
+    const points = w.path.map((p) => new THREE.Vector3(...p))
     const [from, to] = [w.from, w.to].map((id) => this.drawn.get(splitPin(id)[0])?.apart ?? new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3]
     let sum = 0
     const far = points.map((p, j) => (sum += j ? p.distanceTo(points[j - 1]!) : 0))

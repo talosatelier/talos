@@ -916,3 +916,56 @@ test('the ring of a pin of another component does not take the place of the cont
     }
   }
 })
+
+test('a wire is drawn alike whichever of its ends its path is written from: at rest, taken apart, twisted, and when it is framed', async () => {
+  const [plug, pads]: Connector[] = [{ ...GAP, id: 'J', family: 'JST-XH', ways: 3, at: [0, 0, 7], pitch_mm: 2.5 }, { ...GAP, id: 'P', ways: 3, at: [0, 12, 0] }]
+  const part = boardWith(plug!, pads!)
+  const far = new THREE.Vector3(60, 0, 0)
+  const mesh = (x: number) => ({ posiciones: Float32Array.from([x, 0, 0, x + 10, 0, 0, x, 10, 0]) }) as Parameters<WiringViewer['mechanics']>[0][number]['mesh']
+  // What is seen of the cables, point by point, however the wires are written; and where the camera goes to see one.
+  const seen = async (back: readonly number[], twist: boolean): Promise<{ rest: number[][]; apart: number[][]; ends: number; eye: number[]; said: unknown }> => {
+    const o = wired(part, plug!, [])
+    const base = o.design.components[0]!
+    o.design.components = [{ ...base, body: 'low' }, { ...base, id: 'b', position_mm: far.toArray(), body: 'high' }]
+    o.design.cables = twist ? [{ id: 'c', name: text, function: 'can', twisted: true }] : []
+    o.design.wires = [1, 2, 3].map((way, i): Wire => {
+      const [from, to] = [contact(plug!, way), contact(pads!, way).add(far)]
+      const path = [from, from.clone().add(new THREE.Vector3(0, 0, 20 + i)), new THREE.Vector3(30, 6 + i, 25), to.clone().add(new THREE.Vector3(0, 0, 20 + i)), to].map((p) => p.toArray() as Vec3)
+      return { id: `w${way}`, net: 'n', from: `a:J.${way}`, to: `b:P.${way}`, cable: twist && way < 3 ? 'c' : null, awg: 26, colour: null, d_mm: 1.2, path_mm: back.includes(way) ? path.reverse() : path }
+    })
+    const v = new WiringViewer(host())
+    try {
+      const { said } = await v.open(o, () => Promise.reject(new Error('no file')))
+      await v.mechanics([{ id: 'low', mesh: mesh(0), placement: null }, { id: 'high', mesh: mesh(200), placement: null }])
+      const cables = (): { p: THREE.Vector3; row: number }[] => {
+        let its: { p: THREE.Vector3; row: number }[] = []
+        inside(v).numbers.traverse((q) => { if (q instanceof THREE.Mesh && (q as Numbered).material.uniforms.uTable) { const { position, index } = shownBy(q as Numbered); its = Array.from(index, (i) => ({ p: new THREE.Vector3().fromArray(position, i * 3), row: q.geometry.attributes.wire!.getX(i) })) } })
+        return its
+      }
+      // The rings of a tube begin at another side of it if it is gone over the other way: it is where they are that counts, and not each of their points.
+      const boxes = (points: { p: THREE.Vector3 }[]): number[][] => [...new Set(points.map(({ p }) => p.toArray().map((x) => Math.round(x / 4)).join()))].sort().map((id) => id.split(',').map(Number))
+      const rest = boxes(cables())
+      v.explode(1)
+      nextFrame()
+      const points = cables()
+      const ends = Math.max(...o.design.wires.flatMap((w, i) => [w.from, w.to].map((id) => { const p = (v as unknown as { pinAt(id: string): THREE.Vector3 }).pinAt(id); return Math.min(...points.filter((q) => q.row === i).map((q) => q.p.distanceTo(p))) })))
+      v.fit({ kind: 'wire', id: 'w2' })
+      return { rest, apart: boxes(points), ends, eye: inside(v).camera.position.toArray(), said }
+    } finally {
+      v.destroy()
+    }
+  }
+  for (const twist of [false, true]) {
+    const asIs = await seen([], twist)
+    assert.ok(asIs.ends < 0.7, `${asIs.ends}`)
+    for (const back of [[1], [2], [1, 2, 3]]) {
+      const other = await seen(back, twist)
+      const say = `${twist ? 'twisted' : 'loose'}, ${back} written from the other end`
+      assert.ok(other.ends < 0.7, `${say}: taken apart, an end is ${other.ends.toFixed(1)} mm from its contact`)
+      other.eye.forEach((x, i) => assert.ok(Math.abs(x - asIs.eye[i]!) < 0.01, `${say}: framed from ${other.eye}, and not from ${asIs.eye}`))
+      const has = (all: number[][], [x, y, z]: number[]): boolean => all.some(([a, b, c]) => Math.max(Math.abs(a! - x!), Math.abs(b! - y!), Math.abs(c! - z!)) <= 1)
+      for (const how of ['rest', 'apart'] as const) assert.deepEqual([...asIs[how].filter((p) => !has(other[how], p)), ...other[how].filter((p) => !has(asIs[how], p))], [], `${say}, ${how}`)
+      assert.deepEqual(other.said, asIs.said)
+    }
+  }
+})

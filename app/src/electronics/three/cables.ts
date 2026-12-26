@@ -1,6 +1,7 @@
 // The wires: a smooth tube along the path of each one, as thick as its insulation, with its plugs. They all go in one mesh: what changes
 // (which are seen, which are lit, where their ends have moved to) is in a small table, a column for each wire and each plug.
 
+import { Vector3 } from 'three'
 import type { Connector, Design, Part, Vec2, Vec3, Wire } from '../types.ts'
 import { own } from './colours.ts'
 import { drawPlug, groundOf, seatOf, type End } from './connectors.ts'
@@ -21,6 +22,17 @@ export function traced(path: readonly Vec3[]): Vec3[] {
   const out: Vec3[] = []
   for (const p of path) if (out.length === 0 || long(sub(p, out.at(-1)!)) > 1e-4) out.push(p)
   return out
+}
+
+/**
+ * The path of a wire from its `from` to its `to`: who writes a design may have begun it at either one. By where its two contacts are, as the rule
+ * that looks at its ends does (`ends_at`, in `harness.py`); null, one that is not known.
+ */
+export function forward(path: readonly Vec3[], from: Vec3 | null, to: Vec3 | null): readonly Vec3[] {
+  const [first, last] = [path[0], path.at(-1)]
+  if (!first || !last) return path
+  const off = (a: Vec3, b: Vec3): number => Math.max(from ? long(sub(a, from)) : 0, to ? long(sub(b, to)) : 0)
+  return off(first, last) <= off(last, first) ? path : [...path].reverse()
 }
 
 /** The line through the points, smooth, with a point at least every `step` where it bends and fewer where it goes straight. It goes through them all. */
@@ -236,8 +248,8 @@ export interface CablesDrawn {
   solid: Solid
   /** What is not drawn as the design says it. */
   said: Remark[]
-  /** The columns of the table: first the wires, in the order of the design, and then the plugs. */
-  wires: { id: string; net: string; from: string; to: string; length: number }[]
+  /** The columns of the table: first the wires, in the order of the design, and then the plugs. `path`: as it is in the design, from its `from` to its `to`. */
+  wires: { id: string; net: string; from: string; to: string; length: number; path: readonly Vec3[] }[]
   plugs: Plug[]
 }
 
@@ -271,7 +283,16 @@ export function drawCables(design: Design, parts: Record<string, Part>): CablesD
     const k = way && part?.connectors.find((x) => x.id === way[0])
     return k && part ? { k, part } : null
   }
-  const lines = new Map(design.wires.map((w) => [w.id, traced(w.path_mm)]))
+  /** Where the contact of a pin is in the assembly; null if it is not of a connector. */
+  const contactOf = (id: string): Vec3 | null => {
+    const [component, pin] = splitPin(id)
+    const c = components.get(component)
+    const part = c && own(parts, c.part)
+    const place = part && pinPlace(part, pin)
+    return place ? new Vector3(...place.at).applyMatrix4(frameOf(c)).toArray() : null
+  }
+  const paths = new Map(design.wires.map((w) => [w.id, forward(w.path_mm, contactOf(w.from), contactOf(w.to))]))
+  const lines = new Map(design.wires.map((w) => [w.id, traced(paths.get(w.id)!)]))
   for (const [id, line] of lines) if (line.length < 2) said.push({ why: 'untraced', kind: 'wire', id })
   const wound = new Set<string>()
   let room = MOST.wound
@@ -331,7 +352,7 @@ export function drawCables(design: Design, parts: Record<string, Part>): CablesD
       if (!plug.ends.some((x) => x.way === way)) plug.ends.push({ way, d: w.d_mm, awg: w.awg, owner: row, straight: straightRun(i ? [...line].reverse() : line, world, Math.max(0.5, w.d_mm * 0.35)), run: i ? length : 0 })
       plugs.set(key, plug)
     })
-    return { id: w.id, net: w.net, from: w.from, to: w.to, length }
+    return { id: w.id, net: w.net, from: w.from, to: w.to, length, path: paths.get(w.id)! }
   })
   ;[...plugs.values()].forEach((p, i) => {
     const board = p.part.board
