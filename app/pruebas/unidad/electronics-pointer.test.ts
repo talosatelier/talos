@@ -996,6 +996,21 @@ test('the two pads for an XT60 of the OpenRB are seen and pointed at from both f
         assert.ok(t.right > 25 && t.right > 6 * t.unsaid && t.given.size === 2, `${what}, side ${side}: ${t.right} said, ${t.unsaid} not; of ${[...t.given.keys()]}`)
       }
     }
+    // The wall of its hole is all that it has of the board: the edge beside it, and the holes for the screws, are of nobody.
+    let edge = 0
+    for (const [target, from] of [[[-33, 0, -0.8], [-1, 0.2, 0.15]], [[-33, 0, -0.8], [-1, -0.5, -0.4]]] as [Vec3, Vec3][]) {
+      lookFrom(v, new THREE.Vector3(...target), from, 40)
+      const seenAt = sight(v)
+      for (let x = 200; x < 1000; x += 13) {
+        for (let y = 380; y < 420; y += 4) {
+          const at = seenAt(x, y)?.at
+          if (!at || at.z > -0.1 || at.z < -1.5 || Math.hypot(at.x + 24.26, Math.abs(at.y) - 3.6) < 2) continue
+          assert.deepEqual(v.at(x, y), { kind: 'component', id: 'a' }, `the edge, at ${at.toArray()}`)
+          edge++
+        }
+      }
+    }
+    assert.ok(edge > 60, `${edge}`)
   })
 })
 
