@@ -90,7 +90,9 @@ class Servos(unittest.TestCase):
         self.assertNotIn("output_against_output", self.errors(b))
         b.nets["a"]["pins"][1] = "board:J12.4"
         b.nets["b"]["pins"][1] = "board:J12.3"
-        self.assertLessEqual({"uart_not_crossed", "output_against_output"}, self.errors(b))
+        self.assertIn("output_against_output", self.errors(b))       # TX with TX and RX with RX are one thing, that is said once
+        self.assertNotIn("uart_not_crossed", self.errors(b))
+        self.assertTrue(any("On «B» they only listen" in f["text"]["en"] for f in b.of("output_against_output")))
 
     def test_two_supplies_at_the_two_ends_of_a_chain(self):
         b = chain()

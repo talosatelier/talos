@@ -910,7 +910,7 @@ class Edges(Quiet):
 
     def test_a_supply_pin_that_only_says_of_what_voltage_it_is(self):
         """A little more, it may take; over twice, no; and with less it may not start."""
-        for gets, level, words in ((5, None, None), (6, "warning", "it may burn"), (12, "error", "over 2 times its voltage"), (3.3, "warning", "it may not start")):
+        for gets, level, words in ((5, None, None), (6, "warning", "it may be damaged"), (12, "error", "over 2 times its voltage"), (3.3, "warning", "it may not start")):
             kit = Kit(b=battery(volts=(gets, gets)), l=part("l", "mcu_board", [pin("J.1", "power", "power_in", 5), pin("J.2", "ground", "power_in", 0)], amps=1)).fed("l").wired()
             with self.subTest(gets):
                 self.assertEqual({f["level"] for f in kit.of("supply_out_of_range")}, {level} - {None})
@@ -1999,6 +1999,46 @@ class ItsOwnGround(Quiet):
             for n in kit.design["nets"]:
                 n["pins"] += {"v": ["x:A.1"], "g": [*more]}.get(n["id"], [])
             self.assertEqual("needed_pin_free" in kit.codes("error"), not more)
+
+
+class OneFaultOnce(Quiet):
+    """What comes of a fault is not another one, with an advice of its own."""
+    def serious(self, kit):
+        return [f for f in kit.findings if f["level"] != "info"]
+
+    def test_two_wires_of_a_serial_port(self):
+        kit = Kit(b=battery(volts=(5, 5)), a=board("a", *UART, volts=(3, 6)), z="a").fed("a", "z").net("t", "uart", "a:J.3", "z:J.3").net("r", "uart", "a:J.4", "z:J.4")
+        found, = self.serious(kit)
+        self.assertEqual(found["code"], "output_against_output")
+        self.assertIn("they only listen, because of the same", found["text"]["en"])
+
+    def test_a_bus_crossed_at_one_part_has_no_terminations_missing(self):
+        """And one that is missing besides is said."""
+        for ends in (("fixed", "none", "fixed"), ("fixed", "none", "none")):
+            kit = Kit(b=battery())
+            for i, end in enumerate(ends):
+                kit.put(f"n{i}", board(f"p{i}", *CAN, links=CAN_LINKS, kind="foc_driver", termination=end), can_id=i)
+            kit.fed("n0", "n1", "n2")
+            for net, way, other in (("h", 1, 2), ("l", 2, 1)):
+                kit.net(net, "can", f"n0:C2.{way}", f"n1:C1.{way}", f"n1:C2.{way}", f"n2:C1.{other}")
+            with self.subTest(ends):
+                first, *rest = self.serious(kit)
+                self.assertEqual(first["code"], "bus_lines_crossed")
+                self.assertIn("Change its two wires over at «n2»", first["text"]["en"])
+                self.assertEqual([f["code"] for f in rest], ["can_termination"] * (ends[2] == "none"))
+
+    def test_a_wire_on_the_pin_beside(self):
+        """It is told where it had to go, and the pin that it leaves without any is not another fault."""
+        kit = Kit(b=battery(), l=board("l", pin("J.3", "gpio", "in", None, 60))).net("v", "power", "b:X.1", "l:J.1").net("g", "ground", "b:X.2", "l:J.2").wired(14)
+        next(w for w in kit.design["wires"] if w["net"] == "v")["to"] = "l:J.3"
+        found = [f for f in self.serious(kit) if f["code"] in ("wire_off_its_net", "net_not_wired")]
+        self.assertEqual([f["code"] for f in found], ["wire_off_its_net"])
+        self.assertIn("Take that end to l:J.1, which no wire gets to", found[0]["text"]["en"])
+
+    def test_what_a_line_says_when_two_fight_for_it(self):
+        kit = Kit(b=battery("a", (18, 25.2)), z=battery("b", (12, 16.8)), l=board()).net("v", "power", "b:X.1", "z:X.1", "l:J.1").net("g", "ground", "b:X.2", "z:X.2", "l:J.2")
+        kit.design["nets"][0]["voltage_v"] = 40
+        self.assertEqual({f["code"] for f in self.serious(kit)}, {"supplies_in_parallel"})
 
 
 class APoleLoose(Quiet):

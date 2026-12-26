@@ -194,7 +194,7 @@ def a_ground_on_a_signal():
     yield kit
 
 
-@case("short_circuit", "What hangs from it would burn")
+@case("short_circuit", "What hangs from it may be damaged")
 def a_strip_the_other_way_round():
     strip = part("strip", "distribution", [pin(f"{s}{k}.1", f, "passive", *a) for s, f, a in (("P", "power", (None, 60)), ("N", "ground", (0,))) for k in (1, 2)], ("power", "P1.1", "P2.1"), ("ground", "N1.1", "N2.1"), volts=(None, 60))
     kit = Kit(b=battery(volts=(5, 5)), p=strip, l=board("a")).net("v", "power", "b:X.1", "p:N1.1").net("g", "ground", "b:X.2", "p:P1.1").net("w", "power", "p:P2.1", "l:J.1").net("wg", "ground", "p:N2.1", "l:J.2")
@@ -323,7 +323,7 @@ def an_output_on_a_supply():
     yield kit
 
 
-@case("short_circuit", "goes to an output of its driver")
+@case("short_circuit", "to an output of its driver")
 def a_motor_on_the_supply():
     kit = Kit(b=battery(), d=driver(), m=motor()).set("d", max_phase_a=5, max_a=5).fed("d")
     on(kit, "v", "m:PH.1")
@@ -432,7 +432,7 @@ def fed_by_a_signal_pin_that_does_not_say_what_it_gives():
 
 
 # ------------------------------------------------------------------------------------------------ signals
-@case("output_against_output", "Each phase of a motor goes to one output of one driver")
+@case("output_against_output", "Take each phase of a motor to one output of one driver")
 def two_drivers_on_one_motor():
     kit = Kit(b=battery(), d=driver(), e="drv", m=motor()).set("d", max_phase_a=5, max_a=5).set("e", max_phase_a=5, max_a=5).fed("d", "e")
     right.phases(kit)
@@ -829,7 +829,7 @@ def a_pin_of_5_v_that_gets_3():
     yield kit
 
 
-@case("supply_out_of_range", "unless its sheet says otherwise. Give it its voltage")
+@case("supply_out_of_range", "it will most likely be damaged. Give it its voltage")
 def a_pin_of_5_v_that_gets_12():
     kit = of_five_volts(12)
     yield kit
@@ -837,7 +837,7 @@ def a_pin_of_5_v_that_gets_12():
     yield kit
 
 
-@case("supply_out_of_range", "it may burn. Look for it in its sheet")
+@case("supply_out_of_range", "it may be damaged. Look for it in its sheet")
 def a_pin_of_5_v_that_gets_6():
     kit = of_five_volts(6)
     yield kit
@@ -1033,6 +1033,21 @@ def a_board_that_hands_on_more_than_what_gets_in():
     yield kit
 
 
+@case("too_much_current", "feed the end of the row by another way", 10)
+def a_row_of_servos_that_hand_on_more_than_they_let_through():
+    who = [f"s{i}" for i in range(5)]
+    kit = Kit(b=battery(volts=(5, 5)), c=board("c", pin("K.1", "servo", "bidir", 3.3, 5.5), volts=(4, 6), amps=0.1), **{x: "xl330-m288-t" for x in who}).net("v", "power", "b:X.1", "c:J.1", "s0:TTL-A.2").net("g", "ground", "b:X.2", "c:J.2", "s0:TTL-A.1").net("d", "servo", "c:K.1", "s0:TTL-A.3")
+    for i, x in enumerate(who):
+        kit.set(x, servo_id=i + 1, max_a=1)
+    for a, b in zip(who, who[1:]):
+        for n, (net, function) in enumerate((("g", "ground"), ("v", "power"), ("d", "servo")), 1):
+            kit.net(f"{net}_{b}", function, f"{a}:TTL-B.{n}", f"{b}:TTL-A.{n}")
+    yield kit
+    off(kit, "s1:TTL-B.2", "s2:TTL-A.2")
+    on(kit, "v", "s2:TTL-A.2")
+    yield kit
+
+
 @case("too_much_current", "Leave out the one that takes less", 12)
 def two_pins_that_do_not_take_the_same():
     wide = part("l", "mcu_board", [pin("J.1", "power", "power_in", max_a=1), pin("J.2", "ground", "power_in", 0), pin("J.3", "power", "power_in", max_a=20)], ("power", "J.1", "J.3"), volts=(3, 50), amps=8)
@@ -1047,19 +1062,19 @@ def robot(told=None, gives=20, takes=30):
     return kit if told is None else kit.set("d", max_phase_a=told)
 
 
-@case("too_much_current", "Lower it.", 10)
+@case("too_much_current", "Tell it less.", 10)
 def a_driver_told_more_than_it_gives():
     yield robot(told=25)
     yield robot(told=20)
 
 
-@case("too_much_current", "Lower its `max_phase_a`", 10)
+@case("too_much_current", "Tell the driver to give less, in its firmware and here", 10)
 def a_driver_that_gives_more_than_what_the_motor_takes():
     yield robot(told=15, takes=5)
     yield robot(told=5, takes=5)
 
 
-@case("too_much_current", "tell the driver how much, in its firmware and here (`max_phase_a`)", 10)
+@case("too_much_current", "tell the driver how much to give, in its firmware and here", 10)
 def a_driver_that_nobody_has_told():
     yield robot(takes=5)
     yield robot(told=5, takes=5)
@@ -1326,7 +1341,7 @@ def two_wires_to_another_line():
     yield kit
 
 
-@case("net_not_wired", "«v» is missing wires: none gets to", None)
+@case("net_not_wired", "Draw the ones that are missing", None)
 def a_line_with_a_wire_missing():
     kit = fed(board("a")).wired(only=("g",))
     yield kit
@@ -1409,13 +1424,19 @@ class Advice(unittest.TestCase):
         return kit
 
     def test_done_what_it_says_nothing_is_left(self):
-        sites, real, tried = {}, rules.found, set()
+        sites, real, tried, with_names = {}, rules.found, set(), rules.named
 
         def found(*a, **k):
             f = real(*a, **k)
             sites[f["text"]["en"]] = sys._getframe(1).f_lineno
             return f
-        with mock.patch.object(rules, "found", found):
+
+        def named(c, text):
+            """The same, with the name of each pin."""
+            new = with_names(c, text)
+            sites[new["en"]] = sites.get(text["en"])
+            return new
+        with mock.patch.object(rules, "found", found), mock.patch.object(rules, "named", named):
             for name, code, words, awg, make in CASES:
                 with self.subTest(name):
                     states = make()
