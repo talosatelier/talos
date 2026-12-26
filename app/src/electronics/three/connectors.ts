@@ -509,9 +509,9 @@ export function gripOf(k: Connector, way: number, board: Pick<NonNullable<Part['
       return box(low, top, stands ? seat.high : h.deep)
     }
     case 'xt': { const half = XT[f]!.high / 2 - 0.05; return box(-half, half, stands ? seat.high : XT[f]!.deep) }
-    // Standing, down to its solder, on the other side of its board; and a bare pad, that is on both.
+    // Standing, down to its solder, on the other side of its board; and a bare pad, that is on both. That of a wire that leaves along its board is on one.
     case 'header': return box(-wide / 2, wide / 2, stands ? seat.high + board!.thickness_mm + 0.05 : 10.4 + 2.54 * (k.rows - 1))
-    case 'pads': { const half = padOf(k) / 2; return box(-half, half, seat ? seat.high + board!.thickness_mm + 0.05 : 0.5, 0.9, 2 * half) }
+    case 'pads': { const half = padOf(k) / 2; return seat?.lies ? box(-0.3, 0.3, half, half, 2 * half) : box(-half, half, seat ? seat.high + board!.thickness_mm + 0.05 : 0.5, 0.9, 2 * half) }
     default: { const half = k.rows === 2 ? wide / 2 : Math.max(1.2, Math.min(wide * 0.8, 2.5)); return box(-half, half, 2.3, what === 'none' ? 2.7 : 0.9) }
   }
 }

@@ -666,6 +666,19 @@ test('the solder of a strip is of its pins also from the other side of its board
       assert.equal(given.size, says ? 4 : 0, [...given].join())
     })
   }
+  // Pads whose wire leaves along the board lie on one face: all of each one, and nothing around it.
+  for (const [z, side] of [[0, 1], [-1.6, -1]] as const) {
+    const lying: Connector = { ...GAP, at: [0, 0, z], out: [0, -1, 0], pitch_mm: 5 }
+    await show(wired(boardWith(lying), lying, []), (v) => {
+      only(1)
+      for (const [way, x, y, on] of [[2, 0, 0, true], [2, 0.7, 0, true], [2, -0.7, 0, true], [2, 0, 0.7, true], [2, 0, -0.7, true], [3, 0, 0.7, true], [2, 1.6, 0, false], [2, 0, 1.6, false], [2, 0, -1.6, false]] as [number, number, number, boolean][]) {
+        lookFrom(v, contact(lying, way), [0, 0.02, side], 40)
+        const at = contact(lying, way).add(new THREE.Vector3(x, y, 0)).project(inside(v).camera)
+        const said = v.at((at.x + 1) * 600, (1 - at.y) * 400)
+        assert.equal(said?.kind === 'pin' ? said.id : null, on ? `a:A.${way}` : null, `${x},${y} from ${way}, at ${z}`)
+      }
+    })
+  }
   // Two connectors with their pads one half on the other: of what is of both, the one whose contact is nearer, whichever is written first.
   const [pads, beside]: Connector[] = [GAP, { ...GAP, id: 'B', at: [0.9, 0, 0] }]
   for (const ks of [[pads!, beside!], [beside!, pads!]]) {
