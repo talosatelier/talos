@@ -2,12 +2,16 @@
 
 import { idioma, numero, t } from '../idioma/idioma.ts'
 import { voltsLabel } from './lines.ts'
+import { plain } from './quoted.ts'
 import { splitPin } from './read.ts'
 import { pinAt, type Indexed } from './related.ts'
 import type { Words } from './scheme.ts'
 import type { Function, Pin, Selection, Text } from './types.ts'
 
-export const say = (x: Text): string => x[idioma()]
+/** As it was written, for `Said`, which paints its code. */
+export const written = (x: Text): string => x[idioma()]
+/** For a name, or wherever only text goes. */
+export const say = (x: Text): string => plain(written(x))
 export const functionName = (f: Function): string => t(`electronics.fn.${f}`)
 export const words = (): Words => ({ say, fn: (f) => t(`electronics.short.${f}`) })
 

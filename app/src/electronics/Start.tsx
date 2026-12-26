@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react'
 import { IconElectronics } from '../componentes/iconos.tsx'
 import { t } from '../idioma/idioma.ts'
-import { say } from './names.ts'
+import { say, written } from './names.ts'
+import { Said } from './Said.tsx'
 import type { Electronics, ElectronicsState } from './store.ts'
 
 /** The first time, and to change design: those of the project, the examples, said to be examples, and how to have one's own. */
@@ -19,7 +20,7 @@ export function Start({ store, state }: { store: Electronics; state: Electronics
 
         <section aria-label={t('electronics.start.project')}>
           <h2 className="rotulo-gris">{t('electronics.start.project')}</h2>
-          {listTrouble !== null ? <><p className="parrafo estado--mirar" role="alert" data-list-trouble>{listTrouble}</p>{again}</> : list === null ? <p className="parrafo" role="status">{t('electronics.start.reading')}</p>
+          {listTrouble !== null ? <><p className="parrafo estado--mirar" role="alert" data-list-trouble><Said text={listTrouble} /></p>{again}</> : list === null ? <p className="parrafo" role="status">{t('electronics.start.reading')}</p>
             : !list.project ? <p className="parrafo" data-no-project>{t('electronics.start.noProject')}</p>
             : list.designs.length + list.misnamed.length === 0 ? <p className="parrafo" data-no-designs>{t('electronics.start.none')}</p> : (
               <div className="lista">
@@ -47,7 +48,7 @@ export function Start({ store, state }: { store: Electronics; state: Electronics
             {can.examples.map((e) => (
               <article key={e.id} className="electronics-example" data-example={e.id}>
                 <h3>{say(e.name)} <span className="insignia insignia--ejemplo">{t('electronics.start.example')}</span></h3>
-                <p className="parrafo">{say(e.description)}</p>
+                <p className="parrafo"><Said text={written(e.description)} /></p>
                 <button type="button" className="boton" disabled={busy || cannot !== null} onClick={() => void store.openDesign({ source: 'example', id: e.id })} data-hace="electronics-open-example">{t('electronics.start.open')}</button>
               </article>
             ))}

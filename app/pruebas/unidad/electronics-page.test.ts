@@ -41,7 +41,19 @@ function page(state: ElectronicsState): string {
   store.state = state
   return renderToStaticMarkup(createElement(Page, { store, state, assembly: null, loading: false }))
 }
-const text = (s: string) => s.replace(/<svg.*?<\/svg>/gs, '').replace(/<[^>]+>/g, '|').replace(/\s*\|[\s|]*/g, ' | ')
+const text = (s: string): string => s.replace(/<svg.*?<\/svg>/gs, '').replace(/<[^>]+>/g, '|').replace(/\s*\|[\s|]*/g, ' | ')
+/** What is in sight: without what is folded, which is in the page and hidden. */
+function seen(s: string): string {
+  let [out, depth, hidden] = ['', 0, 0]
+  for (const [piece] of s.replace(/<svg.*?<\/svg>/gs, '').matchAll(/<[^>]+>|[^<]+/g)) {
+    if (piece.startsWith('</')) { if (hidden === 0) out += piece; if (depth === hidden) hidden = 0; depth--; continue }
+    const opens = /^<[a-z]/.test(piece) && !/\/>$/.test(piece) && !/^<(input|br|hr|img)\b/.test(piece)
+    if (opens) depth++
+    if (opens && hidden === 0 && / hidden=""/.test(piece)) hidden = depth
+    if (hidden === 0) out += piece
+  }
+  return out
+}
 /** The row of the card of that name. */
 const row = (s: string, name: string) => text(new RegExp(`<dt>${name}</dt><dd>(.*?)</dd>`, 's').exec(s)?.[1] ?? 'no row')
 
@@ -131,4 +143,25 @@ test('however much there is to say, two lines are in sight and the rest are one 
   assert.doesNotMatch(page(stateOf(openedOf())), /electronics-notices|data-bar/)
   // With the designs on screen, what is of the one that is open is not said.
   assert.deepEqual(noticesOf({ ...state, choosing: true }, null).map((n) => n.mark), ['failure', 'cannot'])
+})
+
+test('what the program writes between backticks is seen as code, in every place where a text of it is, and in no name that is read out', () => {
+  const tick = (what: string) => ({ en: `See \`${what}\` here`, es: `Mira \`${what}\` aquí` })
+  const p = battery()
+  const own = { ...p, summary: tick('in.summary'), summary_from: [{ source: 'sheet', at: 'p. 4' }], conditions: [{ text: tick('in.condition'), source: 'sheet', at: 'p. 5: «see `in.cite`»' }], drawn: { ...p.drawn, note: tick('in.drawn') },
+    electrical: { ...p.electrical, max_a: { value: 130, origin: 'source' as const, source: 'sheet', at: 'p. 1', note: 'See `in.note`', condition: tick('in.figure') } } }
+  const o = openedOf({ description: tick('in.description'), name: tick('in.name') }, { findings: [{ code: 'x', level: 'warning', text: tick('in.finding'), at: [] }], not_checked: [tick('in.list')] }, { [p.id]: own })
+  const s = page(stateOf(o, { selection: { kind: 'component', id: 'battery' }, failure: { do: 'open', design: { source: 'project', id: 'other' }, text: 'Falta `in.failure`.', code: null } }))
+  for (const what of ['summary', 'condition', 'cite', 'drawn', 'note', 'figure', 'description', 'finding', 'list', 'failure']) assert.ok(s.includes(`<code class="mono">in.${what}</code>`), what)
+  assert.match(s, /title="Mira in\.name aquí"/)
+  assert.doesNotMatch(s, /`/)
+  // And one without its pair, as it was written.
+  assert.match(page(stateOf(openedOf({}, { not_checked: [{ en: 'x', es: 'Un `suelto' }] }))), /Un `suelto/)
+})
+
+test('what takes many words is not cut in the middle of what is code', () => {
+  const long = `${'a'.repeat(410)} \`servo.max_voltage\` ${'b'.repeat(200)}`
+  const s = page(stateOf(openedOf({}, { not_checked: [{ en: long, es: long }] })))
+  assert.match(seen(s), /a{410}… /)
+  assert.doesNotMatch(s, /`|servo\.max/)
 })

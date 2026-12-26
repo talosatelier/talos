@@ -3,8 +3,10 @@ import { IconInfo, IconoAviso } from '../componentes/iconos.tsx'
 import { t } from '../idioma/idioma.ts'
 import { Card, Swatch } from './Card.tsx'
 import { batteryNets } from './lines.ts'
-import { functionName, say, selectionName, voltageName } from './names.ts'
+import { functionName, say, selectionName, voltageName, written } from './names.ts'
+import { cutAt } from './quoted.ts'
 import { partOf } from './related.ts'
+import { Said } from './Said.tsx'
 import { GHOST, type Electronics, type ElectronicsState } from './store.ts'
 import { FUNCTIONS } from './three/colours.ts'
 import type { Finding, Level, Selection } from './types.ts'
@@ -35,7 +37,7 @@ export function SidePanel({ store, state }: { store: Electronics; state: Electro
           )}
           {/* Always in sight: «nothing found» is not «it works». */}
           <h3 className="rotulo-gris">{t('electronics.notChecked')} <span className="rotulo-gris__cuenta">{check.not_checked.length}</span></h3>
-          <ul className="lista-puntos" data-not-checked>{check.not_checked.map((n, i) => <li key={i}><Long text={say(n)} /></li>)}</ul>
+          <ul className="lista-puntos" data-not-checked>{check.not_checked.map((n, i) => <li key={i}><Long text={written(n)} /></li>)}</ul>
           <p className="parrafo texto-mini">{t('electronics.notChecked.checked', { n: check.checked.length })}</p>
         </section>
         <section className="seccion" aria-label={t('electronics.boards')}>
@@ -53,7 +55,7 @@ export function SidePanel({ store, state }: { store: Electronics; state: Electro
         </section>
         <section className="seccion" aria-label={t('electronics.about')}>
           <div className="seccion__cabecera"><h2 className="rotulo-gris">{t('electronics.about')}</h2></div>
-          <p className="parrafo" data-description>{say(design.description)}</p>
+          <p className="parrafo" data-description><Said text={written(design.description)} /></p>
         </section>
       </div>
     </aside>
@@ -66,8 +68,8 @@ const sameAs = (a: Selection, b: Selection | null): boolean => b !== null && a.k
 const LONG = 420
 function Long({ text }: { text: string }): ReactElement {
   const [whole, setWhole] = useState(false)
-  if (text.length <= LONG + 60) return <>{text}</>
-  return <>{whole ? text : `${text.slice(0, LONG).trimEnd()}…`} <button type="button" className="boton boton--texto boton--peq" aria-expanded={whole} onClick={() => setWhole(!whole)} data-hace="electronics-whole-text">{t(whole ? 'electronics.findings.less' : 'electronics.findings.whole')}</button></>
+  if (text.length <= LONG + 60) return <Said text={text} />
+  return <><Said text={whole ? text : `${text.slice(0, cutAt(text, LONG)).trimEnd()}…`} /> <button type="button" className="boton boton--texto boton--peq" aria-expanded={whole} onClick={() => setWhole(!whole)} data-hace="electronics-whole-text">{t(whole ? 'electronics.findings.less' : 'electronics.findings.whole')}</button></>
 }
 
 /** The places a finding names one by one; the rest are lit with the button of all of them. */
@@ -81,7 +83,7 @@ function FindingRow({ f, i, store, state }: { f: Finding; i: number; store: Elec
   return (
     <li className="electronics-finding" data-finding={f.code} data-level={f.level} data-lit={lit || undefined}>
       <span className={`insignia insignia--${TONE[f.level]}`}>{f.level === 'info' ? <IconInfo /> : <IconoAviso />}{t(`electronics.findings.level.${f.level}`)}</span>
-      <p className="electronics-finding__text"><Long text={say(f.text)} /></p>
+      <p className="electronics-finding__text"><Long text={written(f.text)} /></p>
       {f.at.length > 0 && (
         <div className="electronics-finding__at" role="group" aria-label={t('electronics.findings.see')}>
           {f.at.length > 1 && <button type="button" className="boton boton--contorno boton--peq electronics-finding__all" aria-pressed={lit} onClick={() => store.light(i)} data-hace="electronics-light">{t('electronics.findings.light', { n: f.at.length })}</button>}

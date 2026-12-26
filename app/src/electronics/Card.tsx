@@ -3,9 +3,10 @@ import { IconoCerrar, IconoCubo, IconoRotulo, IconSchematic } from '../component
 import { lista, numero, t } from '../idioma/idioma.ts'
 import { terminated, voltsLabel, batteryNets } from './lines.ts'
 import { citationOf, figuresOf, figuresOfPin, settingsOf, uncited, type Stated } from './facts.ts'
-import { alternatesOf, componentName, functionName, pinName, say, voltageName } from './names.ts'
+import { alternatesOf, componentName, functionName, pinName, say, voltageName, written } from './names.ts'
 import { splitPin } from './read.ts'
 import { linkAt, partOf, pinAt, type Indexed } from './related.ts'
+import { Said } from './Said.tsx'
 import type { Electronics, ElectronicsState } from './store.ts'
 import { FUNCTION_COLOURS } from './three/colours.ts'
 import type { Figure, Function, Net, Origin, Part, Selection, Text } from './types.ts'
@@ -24,7 +25,7 @@ function Cited({ part, of }: { part: Part; of: Pick<Figure, 'origin' | 'source' 
   return (
     <>
       {c.whose === 'other' && <span className="insignia insignia--mirar" data-not-of-maker>{t('electronics.cite.other')}</span>}
-      <span className="electronics-note" data-cited={of.source}>{c.text}</span>
+      <span className="electronics-note" data-cited={of.source}><Said text={c.text} /></span>
       {c.missing.length > 0 && <span className="electronics-note estado--mirar" data-citation-lacks={c.missing.join(' ')}>{t('electronics.cite.missing', { what: c.missing.map((k) => t(`electronics.cite.missing.${k}`)).join(', ') })}</span>}
     </>
   )
@@ -66,14 +67,16 @@ function Go({ store, to, fn, children, meta }: { store: Electronics; to: Selecti
   )
 }
 /** What has to be so for a figure to hold: it is not a detail, and it is not left out. */
-const Condition = ({ text }: { text: Text | undefined }): ReactElement | null => (text ? <span className="electronics-note estado--mirar" data-condition>{say(text)}</span> : null)
-/** Its value, where it comes from and, if it says why, why. The notes of the library are only in English (contracts/electronics). */
+const Condition = ({ text }: { text: Text | undefined }): ReactElement | null => (text ? <span className="electronics-note estado--mirar" data-condition><Said text={written(text)} /></span> : null)
+/** How it was arrived at. The notes of the library are only in English (contracts/electronics). */
+const Note = ({ text }: { text: string | undefined }): ReactElement | null => (text ? <span className="electronics-note" lang="en"><Said text={text} /></span> : null)
+/** Its value, where it comes from and, if it says why, why. */
 function FigureRow({ part, stated: { name, value, figure } }: { part: Part; stated: Stated }): ReactElement {
   return (
     <Of name={name}>
       {value !== null && <span className="electronics-figure">{value}</span>} <OriginMark origin={figure.origin} /> <Cited part={part} of={figure} />
       <Condition text={figure.condition} />
-      {figure.note && <span className="electronics-note" lang="en">{figure.note}</span>}
+      <Note text={figure.note} />
     </Of>
   )
 }
@@ -93,12 +96,12 @@ function OfComponent({ x, store, id }: Shared & { id: string }): ReactElement {
   return (
     <>
       <Title>{say(c.label)}</Title>
-      <p className="parrafo electronics-card__what">{say(p.summary)}</p>
+      <p className="parrafo electronics-card__what"><Said text={written(p.summary)} /></p>
       {p.summary_from?.map((f, i) => <p key={i} className="parrafo texto-mini"><Cited part={p} of={{ origin: 'source', ...f }} /></p>)}
       {uncited(p) && <p className="parrafo texto-mini estado--mirar" data-uncited>{t('electronics.cite.summary')}</p>}
       {p.conditions && (
         <ul className="lista-puntos" data-conditions aria-label={t('electronics.card.conditions')}>
-          {p.conditions.map((c, i) => <li key={i}>{say(c.text)} {c.source === undefined ? <OriginMark origin="assumed" /> : <Cited part={p} of={{ ...c, origin: 'source' }} />}</li>)}
+          {p.conditions.map((c, i) => <li key={i}><Said text={written(c.text)} /> {c.source === undefined ? <OriginMark origin="assumed" /> : <Cited part={p} of={{ ...c, origin: 'source' }} />}</li>)}
         </ul>
       )}
       <Rows>
@@ -107,7 +110,7 @@ function OfComponent({ x, store, id }: Shared & { id: string }): ReactElement {
         {(e.can_termination !== null || from || on !== false) && (
           <Of name={t('electronics.card.termination')}>
             {e.can_termination === null ? !from && t('electronics.card.termination.noPart') : t(e.can_termination === 'none' ? 'electronics.card.termination.none' : e.can_termination === 'fixed' ? 'electronics.card.termination.fixed' : on === null ? 'electronics.card.termination.unsaid' : on ? 'electronics.card.termination.on' : 'electronics.card.termination.off')}
-            {from ? <> <OriginMark origin={from.origin} /> <Cited part={p} of={from} /><Condition text={from.condition} />{from.note && <span className="electronics-note" lang="en">{from.note}</span>}</> : e.can_termination !== null && <span className="electronics-note estado--mirar" data-cited="none">{t('electronics.cite.none')}</span>}
+            {from ? <> <OriginMark origin={from.origin} /> <Cited part={p} of={from} /><Condition text={from.condition} /><Note text={from.note} /></> : e.can_termination !== null && <span className="electronics-note estado--mirar" data-cited="none">{t('electronics.cite.none')}</span>}
           </Of>
         )}
         {figuresOf(p).map((f) => <FigureRow key={f.key} part={p} stated={f} />)}
@@ -115,9 +118,9 @@ function OfComponent({ x, store, id }: Shared & { id: string }): ReactElement {
       {nets.length > 0 && <><Sub>{t('electronics.card.lines')}</Sub><div className="lista electronics-list">{nets.map((n) => <Go key={n.id} store={store} to={{ kind: 'net', id: n.id }} fn={n.function} meta={voltsLabel(n.voltage_v, battery.has(n.id))}>{n.name}</Go>)}</div></>}
       <Sub>{t('electronics.card.drawn')}</Sub>
       <p className="parrafo texto-mini">
-        {t('electronics.card.drawn.by', { by: p.drawn.by })}{p.drawn.from !== null && ` ${t('electronics.card.drawn.from', { from: p.drawn.from })}`}{p.drawn.licence !== null && ` ${t('electronics.card.drawn.licence', { licence: p.drawn.licence })}`}{p.drawn.note && ` ${say(p.drawn.note)}`}
+        <Said text={[t('electronics.card.drawn.by', { by: p.drawn.by }), p.drawn.from !== null && t('electronics.card.drawn.from', { from: p.drawn.from }), p.drawn.licence !== null && t('electronics.card.drawn.licence', { licence: p.drawn.licence }), p.drawn.note && written(p.drawn.note)].filter(Boolean).join(' ')} />
       </p>
-      {p.sources.length > 0 && <><Sub>{t('electronics.card.sources')}</Sub><ul className="electronics-sources">{p.sources.map((s) => <li key={s.id}>{s.title}<span className="electronics-note">{[s.revision, t(`electronics.cite.${s.kind ?? 'unsaid'}`), s.url, t('electronics.card.read', { date: s.read })].filter(Boolean).join(' · ')}</span></li>)}</ul></>}
+      {p.sources.length > 0 && <><Sub>{t('electronics.card.sources')}</Sub><ul className="electronics-sources">{p.sources.map((s) => <li key={s.id}><Said text={s.title} /><span className="electronics-note">{[s.revision, t(`electronics.cite.${s.kind ?? 'unsaid'}`), s.url, t('electronics.card.read', { date: s.read })].filter(Boolean).join(' · ')}</span></li>)}</ul></>}
     </>
   )
 }
@@ -142,7 +145,7 @@ function OfPin({ x, store, id }: Shared & { id: string }): ReactElement {
         {p.role !== null && <Of name={t('electronics.card.role')}><span className="mono">{p.role.toUpperCase()}</span></Of>}
         {figuresOfPin(p).map(({ key, name, value, from }) => (
           <Of key={key} name={name}>
-            {value}{from ? <> <OriginMark origin={from.origin} /> <Cited part={part} of={from} /><Condition text={from.condition} />{from.note && <span className="electronics-note" lang="en">{from.note}</span>}</> : doubt}
+            {value}{from ? <> <OriginMark origin={from.origin} /> <Cited part={part} of={from} /><Condition text={from.condition} /><Note text={from.note} /></> : doubt}
           </Of>
         ))}
         {p.condition && <Of name={t('electronics.card.condition')}><Condition text={p.condition} /></Of>}

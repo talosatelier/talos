@@ -7,6 +7,7 @@ import { mechanicsNote, type OpenAssembly } from './mechanics.ts'
 import { say } from './names.ts'
 import { IN_SIGHT, noticesOf } from './notices.ts'
 import { takesFocus } from './roving.ts'
+import { Said } from './Said.tsx'
 import { SchematicView } from './SchematicView.tsx'
 import { SidePanel } from './SidePanel.tsx'
 import { Start } from './Start.tsx'
@@ -109,7 +110,7 @@ function Bars({ store, state, note }: { store: Electronics; state: ElectronicsSt
     <>
       {(whole ? all : all.slice(0, IN_SIGHT)).map(({ mark, text, alert, act, close }) => (
         <div key={mark} className="electronics-bar" role={alert ? 'alert' : 'status'} data-bar={mark}>
-          <span>{text}</span>
+          <span><Said text={text} /></span>
           {act && <button type="button" className="boton boton--contorno boton--peq" onClick={acts[act]} data-hace={HACE[act]}>{t(NAMES[act])}</button>}
           {close && <button type="button" className="boton-icono" title={t('electronics.dismiss')} aria-label={t('electronics.dismiss')} onClick={() => store.dismiss(close)} data-hace="electronics-dismiss"><IconoCerrar /></button>}
         </div>
