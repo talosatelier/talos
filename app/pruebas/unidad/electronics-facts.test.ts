@@ -1,7 +1,7 @@
 // What the card and the band say of a part and of what it is set to: where each figure comes from, and what nobody uses or has looked at.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { assumedIn, assumedText, citationOf, figuresOf, figuresOfPin, settingsOf, type Stated } from '../../src/electronics/facts.ts'
+import { assumedIn, assumedText, citationOf, figuresOf, figuresOfPin, pinDoes, settingsOf, type Stated } from '../../src/electronics/facts.ts'
 import { readOpened } from '../../src/electronics/read.ts'
 import type { Component, Part } from '../../src/electronics/types.ts'
 import { openedOf, partOf } from '../electronics-design.mjs'
@@ -95,6 +95,27 @@ test('each figure of a pin says where it comes from, if it is not where the pin 
     { key: 'max_v', name: 'Aguanta hasta', value: '51 V', from: null }, { key: 'max_a', name: 'Corriente máxima', value: null, from: from.max_a },
     { key: 'peak_a', name: 'Corriente de pico, un momento', value: '20 A', from: from.peak_a },
   ])
+})
+
+test('the voltage of a pin is called by what the contract says it is of that pin: only the one that gives it, gives it', () => {
+  const { figures_from: _, abs_max_v: __, peak_a: ___, ...plain } = board().pins[0]!
+  type Pin = Part['pins'][number]
+  const name = (type: Pin['type'], fn: Pin['function'], level_v = 3.3) => figuresOfPin({ ...plain, max_v: null, max_a: null, type, function: fn, level_v }).map((f) => f.name).join()
+  assert.equal(name('power_out', 'power'), 'Voltaje que da')
+  assert.deepEqual([name('power_in', 'power'), name('power_in', 'power', -12), name('in', 'power')], Array(3).fill('Voltaje al que va'))
+  // One that does the two, one of which nobody says it, a ground and what is not a one or a zero.
+  assert.deepEqual([name('bidir', 'power'), name('passive', 'power'), name('passive', 'usb'), name('power_in', 'ground', 0), name('passive', 'ground', 0), name('out', 'analog'), name('bidir', 'analog'), name('out', 'phase')], Array(8).fill('Su voltaje'))
+  // Of a signal, it is that of its 1.
+  assert.deepEqual([name('out', 'uart'), name('in', 'spi'), name('bidir', 'gpio'), name('open_drain', 'i2c')], Array(4).fill('Voltaje de su nivel alto'))
+})
+
+test('what a pin does is said by its type, and by what it is when its type alone would mislead', () => {
+  type Pin = Part['pins'][number]
+  const does = (type: Pin['type'], fn: Pin['function']) => pinDoes({ type, function: fn })
+  assert.deepEqual([does('power_in', 'power'), does('power_out', 'power'), does('bidir', 'gpio'), does('passive', 'phase')], ['recibe alimentación', 'da alimentación', 'entrada y salida', 'pasivo'])
+  assert.deepEqual([does('power_in', 'ground'), does('passive', 'ground')], Array(2).fill('por ella vuelve la corriente'), 'a ground is no supply that it takes')
+  assert.equal(does('bidir', 'power'), 'da o recibe alimentación')
+  assert.equal(does('not_connected', 'ground'), 'sin conectar por dentro')
 })
 
 test('what a pin takes in use is not what breaks it: with both, each one has its name', () => {

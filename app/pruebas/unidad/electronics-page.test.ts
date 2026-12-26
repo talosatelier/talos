@@ -272,3 +272,13 @@ test('the band says in one line that nobody has built it and how many parts have
   assert.match(text(seen(band(openedOf({}, {}, { ...all, 'moteus-c1': partOf('moteus-c1') })))), /\| 1 modelo de pieza lleva datos supuestos o sin confirmar \| Ver cuál \|/)
   assert.doesNotMatch(band(openedOf({}, {}, all)), /supuestos|data-assumed|electronics-assumed/)
 })
+
+test('a pin that takes its supply does not say that it gives a voltage, and one that is joined inside its board is not said to be on nothing', () => {
+  const of = (id: string) => page(stateOf(openedOf(), { selection: { kind: 'pin', id } }))
+  const vbat = of('knee:U3.VBAT')
+  assert.equal(row(vbat, 'Voltaje al que va'), '3,3 V')
+  assert.equal(row(vbat, 'Qué hace'), 'recibe alimentación')
+  assert.doesNotMatch(vbat, /Voltaje que da/)
+  assert.deepEqual([row(vbat, 'Línea dentro de la placa').trim(), row(vbat, 'Línea del diseño')], ['| 3V3 |', 'ninguna'])
+  assert.match(row(of('regulator:J1.1'), 'Voltaje que da'), /^5 V \| con fuente \|/)
+})

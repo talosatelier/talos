@@ -2,7 +2,7 @@ import { useId, useState, type ReactElement, type ReactNode } from 'react'
 import { IconoCerrar, IconoCubo, IconoRotulo, IconSchematic } from '../componentes/iconos.tsx'
 import { lista, numero, t } from '../idioma/idioma.ts'
 import { terminated, voltsLabel, batteryNets } from './lines.ts'
-import { citationOf, figuresOf, figuresOfPin, settingsOf, uncited, type Stated } from './facts.ts'
+import { citationOf, figuresOf, figuresOfPin, pinDoes, settingsOf, uncited, type Stated } from './facts.ts'
 import { alternatesOf, componentName, functionName, pinName, say, voltageName, written } from './names.ts'
 import { splitPin } from './read.ts'
 import { linkAt, partOf, pinAt, type Indexed } from './related.ts'
@@ -176,7 +176,7 @@ function OfPin({ x, store, id }: Shared & { id: string }): ReactElement {
       <Rows>
         <Of name={t('electronics.kind.pin')}><span className="mono">{pin}</span></Of>
         <Of name={t('electronics.card.function')}><Swatch fn={p.function} /> {functionName(p.function)}</Of>
-        <Of name={t('electronics.card.type')}>{t(`electronics.pinType.${p.type}`)}</Of>
+        <Of name={t('electronics.card.type')}>{pinDoes(p)}</Of>
         {p.role !== null && <Of name={t('electronics.card.role')}><span className="mono">{p.role.toUpperCase()}</span></Of>}
         {figuresOfPin(p).map(({ key, name, value, from }) => (
           <Of key={key} name={name} under={from && underOf(part, from)}>{value}{from ? <> <OriginMark origin={from.origin} /></> : doubt}</Of>
@@ -185,7 +185,7 @@ function OfPin({ x, store, id }: Shared & { id: string }): ReactElement {
         {link && link.pins.length > 1 && <Of name={t('electronics.card.inside')}><span className="mono">{link.id}</span></Of>}
         <Of name={t('electronics.card.origin')} under={underOf(part, { origin: p.origin, source: p.source, at: p.at })}><OriginMark origin={p.origin} /></Of>
         {also.length > 0 && <Of name={t('electronics.card.alternates')} under={<><span className="electronics-alternates">{also.map((a) => <span key={a.text} className="mono"><Swatch fn={a.fn} /> {a.text}</span>)}</span>{others && <><OriginMark origin={others.origin} /> {underOf(part, others)}</>}</>} />}
-        {nets.length === 0 && <Of name={t('electronics.card.onLine')}>{t('electronics.card.onNothing')}</Of>}
+        {nets.length === 0 && <Of name={t('electronics.card.onLine.design')}>{t('electronics.card.onNothing')}</Of>}
       </Rows>
       <div className="lista electronics-list">
         {nets.map((n) => <Go key={n.id} store={store} to={{ kind: 'net', id: n.id }} fn={n.function} meta={t('electronics.card.onLine')}>{n.name}</Go>)}

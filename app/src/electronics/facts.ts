@@ -59,13 +59,29 @@ export function figuresOf(part: Part): Stated[] {
 }
 
 const OF_A_PIN = { level_v: ['electronics.card.level', 'v'], max_v: ['electronics.card.maxVolts', 'v'], abs_max_v: ['electronics.card.absolute', 'v'], max_a: ['electronics.card.maxAmps', 'a'], peak_a: ['electronics.card.peakAmps', 'a'] } as const satisfies Partial<Record<PinFigure, readonly [string, 'v' | 'a']>>
+/**
+ * What `level_v` is of this pin (contracts/electronics): what it gives if it is `power_out`, what it goes at if it takes it, and the high
+ * level of a signal. Of the rest, such as a ground, a supply that gives or takes, or what is not a one or a zero, only its voltage.
+ */
+function levelName({ type, function: fn }: Pick<Pin, 'type' | 'function'>): 'electronics.card.level' | 'electronics.card.level.gives' | 'electronics.card.level.takes' | 'electronics.card.level.high' {
+  if (fn === 'ground') return 'electronics.card.level'
+  if (type === 'power_out') return 'electronics.card.level.gives'
+  if (type === 'power_in' || (type === 'in' && fn === 'power')) return 'electronics.card.level.takes'
+  return type === 'passive' || type === 'not_connected' || fn === 'power' || fn === 'analog' || fn === 'phase' ? 'electronics.card.level' : 'electronics.card.level.high'
+}
+/** How it behaves, in words. A ground may be written as one that takes a supply, and a supply that gives or takes, as `bidir`: said so, it would mislead. */
+export function pinDoes({ type, function: fn }: Pick<Pin, 'type' | 'function'>): string {
+  if (type !== 'not_connected' && fn === 'ground') return t('electronics.pinType.ground')
+  return t(type === 'bidir' && fn === 'power' ? 'electronics.pinType.power_bidir' : `electronics.pinType.${type}`)
+}
+
 export interface StatedOfPin { key: PinFigure; name: string; value: string | null; from: Omit<Figure, 'value'> | null }
 /** Those of a pin: the ones it has, and the ones of which it is said that nobody knows them. `from`: null, it comes from where the pin does. */
 export function figuresOfPin(pin: Pin): StatedOfPin[] {
   return (Object.keys(OF_A_PIN) as (keyof typeof OF_A_PIN)[]).flatMap((key) => {
     const [value, from, [name, unit]] = [pin[key] ?? null, pin.figures_from?.[key] ?? null, OF_A_PIN[key]]
     // Only when it is said what breaks it, or that nobody publishes it, is it known that the other one is what it takes in use.
-    const called = key === 'max_v' && (typeof pin.abs_max_v === 'number' || pin.figures_from?.abs_max_v?.origin === 'not_published') ? 'electronics.card.inUse' : name
+    const called = key === 'max_v' && (typeof pin.abs_max_v === 'number' || pin.figures_from?.abs_max_v?.origin === 'not_published') ? 'electronics.card.inUse' : key === 'level_v' ? levelName(pin) : name
     return value === null && from === null ? [] : [{ key, name: t(called), value: value === null ? null : t(`electronics.unit.${unit}`, { n: numero(value, 3) }), from }]
   })
 }
