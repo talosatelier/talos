@@ -34,9 +34,8 @@ The line on top is where we are going: from a sketch to a robot that walks, with
 checks parts and assemblies, exports the robot for simulators and plans how to machine its parts; the rest is not built
 yet (see the [roadmap](ROADMAP.md)).
 
-> **The download is older than this page.** The packages of
-> [`v0.1.0-beta`](https://github.com/talosatelier/talos/releases/tag/v0.1.0-beta) are from 22 December 2026. For what
-> came [after them](#new-since-the-beta), [build the app](#build-the-app-appimage-and-deb) from `main`.
+> **Download:** [`v0.2.0-beta`](https://github.com/talosatelier/talos/releases/tag/v0.2.0-beta), as an AppImage or a
+> `.deb` for Linux x86_64. [How to install it](#install), and [what is new](#new-in-020).
 
 ## What works today
 
@@ -87,9 +86,9 @@ Around those checks:
 - **Component datasheets.** [`datasheets/`](datasheets/) holds bought components as data (today: the ROBOTIS XL330-M288-T
   servo).
 
-### New since the beta
+### New in 0.2.0
 
-On `main`, and not in the `v0.1.0-beta` packages:
+What `v0.2.0-beta` has and `v0.1.0-beta` did not:
 
 - **Machining** and **Export**, both described above. *Machining* says that nothing it writes has been cut on a real machine
   yet, and marks what is supposed of each reference machine and tool. It drills blind holes drawn with a flat bottom,
@@ -99,8 +98,8 @@ On `main`, and not in the `v0.1.0-beta` packages:
   size limit. That `holds` calculation still takes longer than a job is given: check it by parts, one assembly per leg.
 - **Stricter checks.** `fits` now looks at the head of each screw against the bought components it holds and the printed
   part it threads into, and the volume of parts with free-form faces is right. A design that passed before can fail now.
-- **Everything in English:** commands, fields, codes and files. In the beta they are in Spanish, and a project from then
-  [needs converting](#repository-layout).
+- **Everything in English:** commands, fields, codes and files. In `v0.1.0-beta` they were in Spanish, and a project from
+  then [needs converting](#coming-from-v010-beta).
 - **Agents easier to read.** What an agent writes is shown with its format (bold, code, lists, tables), its permissions say
   in words what it wants to do, and the long explanations under the box are behind an ⓘ.
 - **Fixes.** The packaged app no longer asks Google for the spellchecker's dictionary, and the 3D viewer comes back by
@@ -129,9 +128,11 @@ TALOS is a **beta**. Before you try it:
 - **Languages.** The app's interface is in English and Spanish: choose in *Settings → Appearance* (until you choose, it
   follows the system). The terminal, the receipts and the names in the files are in English only.
 - **Packages.** Linux x86_64 only; not signed and no automatic updates. Tested on Ubuntu 22.04 and 24.04 (official
-  images in virtual machines, with the Ubuntu Desktop packages and a virtual display, not a real desktop session) with
-  the `v0.1.0-beta` packages: the app opens, `talos setup` sets up CadQuery, and the agent's sandbox reaches
-  TALOS's own commands and that Python. Not tried with a real model on those machines.
+  images in virtual machines, with the Ubuntu Desktop packages and a virtual display: not a real desktop session, and no
+  graphics card): they install, the app opens, `talos setup` sets up its Python and Bambu Studio, the five checks run on
+  the example, the app makes a machining plan with its G-code, the example is exported as MJCF, and they uninstall. Agents
+  have not been tried on those machines with this version; with `v0.1.0-beta`, the agent's sandbox reached TALOS's own
+  commands and that Python there, without a real model.
 - **Simulations are demos.** Stress fields are shown to help you look, never as proof. The proof is the receipt.
 - **Machining plans have only been simulated.** The simulation sees the material, the tool and what holds the part, not
   forces: bending, vibration or a part that slips are not in it. Start slowly, over the block first, with a hand on the
@@ -187,6 +188,49 @@ More in [`docs/esquema.md`](docs/esquema.md) and [`docs/arquitectura.md`](docs/a
 
 ## Getting started
 
+### Install
+
+From the [`v0.2.0-beta` release](https://github.com/talosatelier/talos/releases/tag/v0.2.0-beta), for Linux x86_64 with
+systemd. Agents in the app also need `bubblewrap` (the `.deb` recommends it, and `apt` normally brings it), and `prints`
+needs Bambu Studio (AppImage).
+
+**`.deb`** (recommended on Ubuntu 24.04):
+
+```sh
+sudo apt update                                           # with an old list of packages, the next line can fail
+sudo apt install ./TALOS-0.2.0-amd64.deb
+talos setup --bambu <path to Bambu_Studio….AppImage>    # its own Python and libraries (asks first); --bambu can wait
+talos doctor                                              # what is installed, what is missing
+talos                                                     # opens the app
+```
+
+**AppImage:**
+
+```sh
+chmod +x TALOS-0.2.0-x86_64.AppImage
+./TALOS-0.2.0-x86_64.AppImage setup --bambu <path to Bambu_Studio….AppImage>
+./TALOS-0.2.0-x86_64.AppImage                             # opens the app
+```
+
+On Ubuntu 24.04 the AppImage does not open until it has an AppArmor profile: it says so, with the command to copy.
+
+**To remove it:** `talos uninstall` (or `./TALOS-0.2.0-x86_64.AppImage uninstall`) takes away what `setup` put in. Then,
+`sudo apt purge talos`, or delete the AppImage. Your settings stay in `~/.config/TALOS`, and the jobs in
+`~/.local/state/talos`. If you gave the AppImage an AppArmor profile, [how to remove it](app/README.md#packaging-and-installing).
+
+#### Coming from `v0.1.0-beta`
+
+- **Run `setup` again**, with `--bambu`: it downloads its Python whole and removes what the old version had set up.
+- **An AppImage with an AppArmor profile needs a new one**: the profile is for one path, and the file has another name.
+- **Your projects have to be converted.** Their files and fields are in Spanish, and this version does not read them.
+  `talos convert <project> <new folder>` makes a copy with today's names and does not touch yours; the app offers it too when
+  you open one. The receipts and the sign-offs do not pass: run the checks again and sign off again.
+- **Scripts and agents of yours** have to use the names in English, of commands, fields and variables. The
+  [release notes](https://github.com/talosatelier/talos/releases/tag/v0.2.0-beta) have the list of the commands.
+- **The jobs of before are not read**, and stay where they were.
+
+### Build it yourself
+
 > **Requirements:** Linux x86_64. To build: `git`, a C compiler and linker (on Ubuntu, `sudo apt install git
 > build-essential`: without it, Rust stops at «linker `cc` not found»), Rust 1.94.1 (with
 > [rustup](https://rustup.rs), `cargo` downloads that version by itself:
@@ -195,7 +239,7 @@ More in [`docs/esquema.md`](docs/esquema.md) and [`docs/arquitectura.md`](docs/a
 > On Ubuntu 24.04, running from source needs [one more step](#ubuntu-2404-from-source).
 > Bambu Studio (AppImage) is needed only for `prints`.
 
-### Build the app (AppImage and `.deb`)
+#### Build the app (AppImage and `.deb`)
 
 ```sh
 cd app && npm ci && bash empaquetar.sh       # → AppImage and .deb in app/salidas/paquete/
@@ -213,7 +257,7 @@ TALOS example ~/knee                                      # an example project f
 `setup` needs no admin rights and does not touch the system Python. Details in
 [`install/README.md`](install/README.md) and [`app/README.md`](app/README.md).
 
-### From source
+#### From source
 
 From the repository root, in this order (the same as the CI):
 
@@ -229,7 +273,7 @@ npx electron . --project <project folder> --server ../core/target/debug/talos-ve
 The last line opens a window. On an Ubuntu without a desktop, the checks also need `libgl1 libxrender1`, and Electron
 `libgtk-3-0t64 libnss3 libasound2t64 libgbm1` (on 22.04, `libgtk-3-0` and `libasound2`) and a display.
 
-#### Ubuntu 24.04, from source
+##### Ubuntu 24.04, from source
 
 Ubuntu 24.04 only lets programs with an AppArmor profile create user namespaces, and both Electron's sandbox and the
 agent's need them: without a profile the window does not open («The SUID sandbox helper binary was found, but is not
@@ -285,9 +329,8 @@ and the comments of the older code are still in Spanish, and they change little 
 inside the folders: `talos-nucleo` = core, `talos-contrato` = contracts, `talos-ventana` = server of the desktop app,
 `talos_trabajadores` = the checks, `pruebas` = tests.
 
-**A project from before 23-12-2026** has its files and fields in Spanish, and this version does not read them.
-`talos convert <project> <new folder>` makes a copy with today's names and does not touch yours. The receipts and the
-sign-offs do not pass: run the checks again and sign off again.
+**A project from before 23-12-2026**, as those of `v0.1.0-beta`, has its files and fields in Spanish and
+[has to be converted](#coming-from-v010-beta).
 
 ## Contributing
 

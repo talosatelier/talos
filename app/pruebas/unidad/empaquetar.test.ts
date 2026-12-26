@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 const VENTANA = join(import.meta.dirname, '..', '..')
+const VERSION = (JSON.parse(readFileSync(join(VENTANA, 'package.json'), 'utf8')) as { version: string }).version
 
 /** Un repo de mentira con el empaquetar.sh de verdad; `comprobacion` es lo que hace la autocomprobación (guion de sh). */
 function empaquetar(raiz: string, comprobacion: string) {
@@ -22,9 +23,9 @@ function empaquetar(raiz: string, comprobacion: string) {
     '#!/bin/sh',
     'case "$*" in',
     `  *"require('electron')"*) echo '${join(bin, 'electron')}' ;;`,
-    '  *paquete/construir.mjs*) touch "$2/TALOS-0.1.0-x86_64.AppImage" "$2/TALOS-0.1.0-amd64.deb" ;;',
+    `  *paquete/construir.mjs*) touch "$2/TALOS-${VERSION}-x86_64.AppImage" "$2/TALOS-${VERSION}-amd64.deb" ;;`,
     `  *paquete/autocomprobacion.mjs*) ls salidas/paquete/*.parcial > '${join(raiz, 'comprobados')}'; printf '%s\\n' "$@" > '${join(raiz, 'self-check-args')}'; ${comprobacion} ;;`,
-    '  *) echo 0.1.0 ;;',
+    `  *) echo ${VERSION} ;;`,
     'esac',
   ].join('\n')
   writeFileSync(join(bin, 'node'), `${node}\n`, { mode: 0o755 })
@@ -45,7 +46,7 @@ for (const [cuando, comprobacion, codigo] of [
       assert.equal(r.codigo, codigo, r.salida)
       assert.ok(r.comprobo, `no llegó a la autocomprobación: ${r.salida}`)
       assert.deepEqual(r.quedan, [], r.salida)
-      for (const f of ['TALOS-0.1.0-x86_64.AppImage.parcial', 'TALOS-0.1.0-amd64.deb.parcial']) assert.ok(r.salida.includes(`deleted ${f}`), r.salida)
+      for (const f of [`TALOS-${VERSION}-x86_64.AppImage.parcial`, `TALOS-${VERSION}-amd64.deb.parcial`]) assert.ok(r.salida.includes(`deleted ${f}`), r.salida)
     } finally {
       rmSync(raiz, { recursive: true, force: true })
     }
@@ -57,7 +58,7 @@ test('si todo casa, quedan los dos paquetes con su nombre final', () => {
   try {
     const r = empaquetar(raiz, 'exit 0')
     assert.equal(r.codigo, 0, r.salida)
-    assert.deepEqual(r.quedan, ['TALOS-0.1.0-amd64.deb', 'TALOS-0.1.0-x86_64.AppImage'])
+    assert.deepEqual(r.quedan, [`TALOS-${VERSION}-amd64.deb`, `TALOS-${VERSION}-x86_64.AppImage`])
   } finally {
     rmSync(raiz, { recursive: true, force: true })
   }
