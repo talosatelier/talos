@@ -998,3 +998,68 @@ test('the two pads for an XT60 of the OpenRB are seen and pointed at from both f
     }
   })
 })
+
+test('of an empty JST, the way is said on its contacts and on the walls of its housing beside each one, as deep as it goes: standing or lying, drawn by the page or with the solid of its maker', async () => {
+  // How deep the housing of each one goes, lying (the sheets of JST).
+  for (const [family, pitch_mm, deep] of [['JST-SH', 1, 4.25], ['JST-GH', 1.25, 4.05], ['JST-ZH', 1.5, 6], ['JST-PH', 2, 7.6], ['JST-EH', 2.5, 8.2], ['JST-XH', 2.5, 11.5]] as const) {
+    for (const [lies, theirs] of [[true, false], [true, true], [false, family === 'JST-GH' || family === 'JST-EH']]) {
+      const k: Connector = lies ? { ...GAP, family, at: [0, -5, 2.5], out: [0, -1, 0], pitch_mm } : { ...GAP, family, at: [0, 0, 7], pitch_mm }
+      const [out, along] = [k.out, k.along].map((u) => new THREE.Vector3(...u)) as [THREE.Vector3, THREE.Vector3]
+      const across = out.clone().cross(along)
+      const run = (v: WiringViewer): void => {
+        only(1)
+        const its = new Map<string, Tally>()
+        for (const from of lies ? [[0.05, -1, 0.1], [0.4, -1, 0.9], [0, 0.05, 1], [-0.5, 1, 1]] : [[0, 0.05, 1], [0.3, 1, 0.5], [-0.3, -1, 0.5]]) {
+          lookFrom(v, new THREE.Vector3(...k.at).addScaledVector(out, -3), from as Vec3, 30)
+          const seenAt = sight(v)
+          for (let x = 252; x < 950; x += 11) {
+            for (let y = 102; y < 700; y += 11) {
+              const at = seenAt(x, y)?.at
+              if (!at || at.z < 0.02) continue
+              const way = nearestTo(k, at)
+              const p = at.clone().sub(contact(k, way))
+              const behind = -p.dot(out)
+              // Well beside it, and not in what goes on behind its housing.
+              if (Math.abs(p.dot(along)) > 0.3 * pitch_mm || (lies && behind > deep)) continue
+              const what = Math.max(Math.abs(p.dot(across)), Math.abs(p.dot(along))) < 0.33 ? 'contact' : `${p.dot(across) > 0 ? 'upper' : 'lower'} wall, ${behind < (lies ? deep : 7) / 2 ? 'before' : 'behind'}`
+              if (!its.has(what)) its.set(what, tally())
+              ask(v, its.get(what)!, x, y, k, way, false, `${what} from ${from}`)
+            }
+          }
+        }
+        const where = `${family} ${lies ? 'lying' : 'standing'}, ${theirs ? 'of its maker' : 'of the page'}`
+        assert.ok(its.has('contact') && its.size >= 4, `${where}: ${[...its.keys()]}`)
+        for (const [what, t] of its) {
+          assert.deepEqual(t.wrong, [])
+          assert.ok(t.right >= 8 * t.unsaid, `${where}, ${what}: ${t.right} said, ${t.unsaid} not`)
+        }
+      }
+      await (theirs ? showSolid(boardWith(k), run) : show(wired(boardWith(k), k, []), run))
+    }
+  }
+})
+
+test('beside something whose way nobody knows, the way of what is touched is said all the same: up to where it ends', async () => {
+  const k: Connector = { ...GAP, family: 'JST-XH', at: [0, 0, 7], pitch_mm: 2.5 }
+  await show(wired(boardWith(k), k, []), (v) => {
+    only(1)
+    lookFrom(v, new THREE.Vector3(0, 0, 4), [0, -1, 0.05], 40)
+    const seenAt = sight(v)
+    const px = 40 * Math.tan(THREE.MathUtils.degToRad(inside(v).camera.fov / 2)) / 400 // mm of a pixel there
+    // Past the last contact its housing goes on, and is of none: the way ends half a pitch from it.
+    const said = { inside: [0, 0], outside: [0, 0] }
+    for (let x = 100; x < 1100; x++) {
+      for (let y = 380; y < 440; y += 6) {
+        const at = seenAt(x, y)?.at
+        if (!at || at.z < 0.5 || at.y > -1) continue
+        const past = Math.abs(at.x) - 5
+        if (Math.abs(past) > 1.4 * px || Math.abs(past) < 0.05 * px) continue
+        const now = v.at(x, y)
+        const its = said[past < 0 ? 'inside' : 'outside']
+        its[1]!++
+        if (now?.kind === 'pin') { assert.equal(now.id, `a:A.${at.x < 0 ? 1 : 4}`); its[0]!++ } else assert.deepEqual(now, { kind: 'component', id: 'a', connector: 'A' })
+      }
+    }
+    assert.ok(said.inside[1]! >= 12 && said.inside[0] === said.inside[1] && said.outside[1]! >= 12 && said.outside[0] === 0, JSON.stringify(said))
+  })
+})

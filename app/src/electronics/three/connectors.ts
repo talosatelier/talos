@@ -511,6 +511,9 @@ export function sideOf(k: Connector, { thickness_mm: t }: Thick): 'top' | 'botto
 export const seatOf = (k: Connector, board: Thick): { high: number; lies: boolean } =>
   ({ high: sideOf(k, board) === 'bottom' ? -k.at[2] - board.thickness_mm : k.at[2], lies: Math.abs(k.out[2]) <= 0.5 })
 
+/** The walls of a housing are seen by their outer face, that is just where its box ends: with no more, by rounding, half of its points were out of it. */
+const SKIN = 0.02
+
 /**
  * What of a connector is of one of its ways, to point at it: a box around its contact, in the frame of the connector, from a little out of the
  * mouth to where the contact ends. No bigger than what is drawn of it, or than its sheet says if its board is a solid: what is beside it is of another.
@@ -524,9 +527,9 @@ export function gripOf(k: Connector, way: number, board: Thick | null = null): {
   switch (what) {
     case 'jst': {
       const h = JST[f]!
-      if (seat?.lies) return box(-seat.high, seat.high, h.deep)
+      if (seat?.lies) return box(-seat.high - SKIN, seat.high + SKIN, h.deep + SKIN)
       const [low, top] = h.turned ? [-h.front, h.thick - h.front] : [h.front - h.thick, h.front]
-      return box(low, top, stands ? seat.high : h.deep)
+      return box(low - SKIN, top + SKIN, stands ? seat.high : h.deep)
     }
     case 'xt': { const half = XT[f]!.high / 2 - 0.05; return box(-half, half, stands ? seat.high : XT[f]!.deep) }
     // Standing, down to its solder, on the other side of its board; and a bare pad, that is on both. That of a wire that leaves along its board is on one.

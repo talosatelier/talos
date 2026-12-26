@@ -393,16 +393,21 @@ test('a wire that is hidden is neither seen, nor gives a shadow, nor is pointed 
   for (const s of [...sources, cableNumbers(shared, 1).vertexShader]) assert.match(s, /rowOf\(1\)\.y < 0\.5\s*(\)|\?)[^;]*vec4\(2\.0, 2\.0, 2\.0, 0\.0\)/)
 })
 
-test('something that fails half way leaves nothing of itself, and the rest goes on in its place', () => {
+test('something that fails half way leaves nothing of itself, and the rest goes on in its place, of its own wire, end and way', () => {
   const s = new Solid()
   const k = { c: [1, 1, 1] as Vec3, rough: 1, metal: 0, tint: 0 }
-  s.box([0, 0, 0], [1, 1, 1], 0, k)
-  const before = JSON.stringify([s.position, s.index, s.wire])
-  assert.equal(s.attempt(() => s.moved(5, 5, 5, () => { s.owner = 7; s.box([0, 0, 0], [1, 1, 1], 0, k); throw new Error('no') })), false)
-  assert.equal(JSON.stringify([s.position, s.index, s.wire]), before)
-  assert.equal(s.attempt(() => s.box([0, 0, 0], [1, 1, 1], 0, k)), true)
+  const all = (): number[][] => [s.position, s.index, s.wire, s.along, s.ways, s.normal, s.colour, s.finish]
+  s.of(3, () => {
+    s.run = 9
+    s.box([0, 0, 0], [1, 1, 1], 0, k)
+    const before = JSON.stringify(all())
+    assert.equal(s.attempt(() => s.moved(5, 5, 5, () => { s.owner = 7; s.run = 40; s.of(2, () => { s.box([0, 0, 0], [1, 1, 1], 0, k); throw new Error('no') }) })), false)
+    assert.equal(JSON.stringify(all()), before)
+    assert.equal(s.attempt(() => s.box([0, 0, 0], [1, 1, 1], 0, k)), true)
+  })
   assert.deepEqual(s.position.slice(s.position.length / 2), s.position.slice(0, s.position.length / 2))
-  assert.ok(s.wire.every((o) => o === 0))
+  assert.ok(s.wire.every((o) => o === 0) && s.along.every((x) => x === 9))
+  assert.deepEqual(s.ways, Array.from({ length: s.triangles }, () => 3))
 })
 
 // ---------------------------------------------------------------- what nobody has drawn
