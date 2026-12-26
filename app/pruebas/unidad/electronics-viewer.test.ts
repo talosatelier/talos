@@ -72,7 +72,7 @@ test('with nothing drawn but wires the camera looks at them, and with nothing at
   await show(opened([bare], two, [wire('w')]), (v, r) => {
     assert.ok(looksAt(v).distanceTo(new THREE.Vector3(0, 0, 51)) < 10, `${looksAt(v).toArray()}`)
     for (const view of ['front', 'side', 'top', 'iso'] as const) { v.view(view); assert.ok(finite(v), view) }
-    assert.deepEqual(r.said, [{ why: 'unshaped', kind: 'component', id: 'a' }])
+    assert.deepEqual(r.said, ['a', 'b'].map((id) => ({ why: 'unshaped', kind: 'component', id })))
     v.fit({ kind: 'component', id: 'a' })
     assert.ok(finite(v) && inside(v).camera.position.distanceTo(looksAt(v)) > 4.99)
   })
@@ -103,7 +103,7 @@ test('the page says it by its name, a line for each reason, and counts what does
   assert.deepEqual(notes.map((n) => [n.why, n.alert, n.text]), [
     ['failed', true, 'No se han podido dibujar: Placa a, torso. El resto sí se ve.'],
     ['untraced', false, '5 hilos están sin trazar y no se ven: w1, w2, w3, y 2 más.'],
-    ['unshaped', false, 'Sin forma en los datos, y por eso no se ve: The two · J1.'],
+    ['unshaped', false, 'Sin forma en los datos, y por eso no se ven: Placa t · J1, Placa u · J1.'],
     ['untwisted', false, 'Dibujado sin trenzar, porque pide demasiados puntos o porque sus hilos no van todos de una misma pieza a otra: Par CAN.'],
   ])
   assert.deepEqual(undrawnNotes(x, []), [])
@@ -132,7 +132,7 @@ test('every reason why something is not drawn as it is has its line on the page'
     const [note, ...more] = undrawnNotes(x, [{ why, kind: 'connector', id: 'a:J1' }])
     assert.ok(note && more.length === 0, why)
     assert.match(note.text, how)
-    assert.ok(note.text.includes('The one · J1') && !note.text.includes('electronics.wiring'), note.text)
+    assert.ok(note.text.includes('Placa a · J1') && !note.text.includes('electronics.wiring'), note.text)
   }
 })
 
@@ -157,10 +157,22 @@ test('what the page is told is what came of the drawing and of the mechanics tog
   } finally { v.destroy() }
 })
 
-test('a connector nobody has drawn, or without its poles, is said once for all the components of its part', async () => {
+test('what nobody has drawn, or has no poles, is said of each component that has it, by its name, though all of them are of one part', async () => {
   const board = { ...library('moteus-c1').board!, placed: [] }
   const odd = part('one', { board, shapes: [], connectors: [{ ...jst, family: 'Molex-PicoBlade' }, { ...jst, id: 'J2', family: 'XT30', ways: 2, pitch_mm: 5 }] })
-  await show(opened([odd], two), (_, r) => { assert.deepEqual(r.said, [{ why: 'unshaped', kind: 'connector', id: 'a:J1' }, { why: 'unkeyed', kind: 'connector', id: 'a:J2' }]) })
+  await show(opened([odd], two), (_, r) => {
+    assert.deepEqual(r.said, ['a', 'b'].flatMap((id) => [{ why: 'unshaped', kind: 'connector', id: `${id}:J1` }, { why: 'unkeyed', kind: 'connector', id: `${id}:J2` }]))
+  })
+  const servos = [1, 2, 3, 4, 5].map((n) => ({ ...component(`s${n}`, 'bare', n * 20), label: { en: `Servo ${n}`, es: `Servo ${n}` } }))
+  const o = opened([part('bare', { shapes: [], connectors: [] })], servos)
+  await show(o, (_, r) => { assert.deepEqual(undrawnNotes(index(o), r.said).map((n) => n.text), ['Sin forma en los datos, y por eso no se ven: Servo 1, Servo 2, Servo 3, y 2 más.']) })
+  // Its plug is drawn, though nothing is of the part itself: that its poles are not marked is said too.
+  const lone = opened([part('one', { shapes: [], connectors: [{ ...jst, family: 'XT60', ways: 2, pitch_mm: 7.2 }] })], [component('a', 'one')], [wire('w', { to: 'a:J1.2' })])
+  await show(lone, (_, r) => { assert.deepEqual(r.said, [{ why: 'unshaped', kind: 'component', id: 'a' }, { why: 'unkeyed', kind: 'connector', id: 'a:J1' }]) })
+  // Two parts of one's own that have the same name, with the same connector.
+  const esc = ['e1', 'e2'].map((id) => part(id, { name: 'ESC', connectors: [{ ...jst, family: 'XT60', ways: 2, pitch_mm: 7.2 }] }))
+  const both = opened(esc, [component('a', 'e1'), component('b', 'e2', 90)], [wire('w')])
+  await show(both, (_, r) => { assert.match(undrawnNotes(index(both), r.said).map((n) => n.text).join(), /^Polaridad sin marcar en Placa a · J1, Placa b · J1: sus piezas no dicen/) })
 })
 
 test('a click on a plug gives the way of it that is touched, and one on a ring gives its pin', async () => {

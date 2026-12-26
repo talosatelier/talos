@@ -320,8 +320,13 @@ test('a twisted pair is drawn twisted whichever end each of its wires is written
     assert.ok(c.wires.every((w) => w.length > 100.5))
     assert.deepEqual([c.wires[i]!.from, c.wires[i]!.to], [`b:P.${i + 1}`, `a:P.${i + 1}`])
     assert.equal(c.plugs.length, 2)
-    const ringAt = (z: number): Vec3[] => Array.from({ length: c.solid.vertices }, (_, v) => at(c.solid, v)).filter((p) => Math.abs(p[2] - z) < 1e-6)
-    assert.ok(ringAt(0).length > 0 && ringAt(100).length > 0)
+    // Each one begins where its `from` is and ends where its `to` is: taken apart, each end goes with the part that is there.
+    c.wires.forEach((w, j) => {
+      const its = Array.from({ length: c.solid.vertices }, (_, v) => v).filter((v) => c.solid.wire[v] === j)
+      const [first, last] = [its.filter((v) => c.solid.along[v]! < 1), its.filter((v) => c.solid.along[v]! > w.length - 1)].map((some) => some.map((v) => at(c.solid, v)[2])) as [number[], number[]]
+      const [from, to] = [w.from, w.to].map((id) => (id.startsWith('a:') ? 0 : 100)) as [number, number]
+      assert.ok(first.length > 10 && last.length > 10 && first.every((z) => Math.abs(z - from) < 2) && last.every((z) => Math.abs(z - to) < 2), `wire ${j + 1}, with ${i + 1} written the other way`)
+    })
   }
   // From a component to itself there is no first end by its name: it is that which is nearer.
   const loop = bundle(2, { twisted: true })

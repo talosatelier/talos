@@ -35,7 +35,8 @@ export interface Face {
   patch: Label | null
 }
 
-export interface BoardDrawn { solid: Solid; faces: Face[]; thickness: number; colour: string }
+/** `sockets`: the triangles of the solid that are the body of each connector, from the first one up to the second. */
+export interface BoardDrawn { solid: Solid; faces: Face[]; thickness: number; colour: string; sockets: Map<string, Vec2> }
 
 const FIBRE = ink('#ded3a6', 0.66)
 const FIBRE_DARK = ink('#dacea1', 0.67)
@@ -59,11 +60,12 @@ export function drawBoard(part: Part, board: Board): BoardDrawn {
     const { at } = board.holes[i]!
     solid.wall([...h].reverse(), -t, 0, open.some((o) => Math.hypot(o[0] - at[0], o[1] - at[1]) < 0.6) ? PLATED : FIBRE)
   })
-  const faces = (['top', 'bottom'] as const).map((side) => drawSide(solid, part, board, side))
-  return { solid, faces, thickness: t, colour: board.colour }
+  const sockets = new Map<string, Vec2>()
+  const faces = (['top', 'bottom'] as const).map((side) => drawSide(solid, part, board, side, sockets))
+  return { solid, faces, thickness: t, colour: board.colour, sockets }
 }
 
-function drawSide(solid: Solid, part: Part, board: Board, side: 'top' | 'bottom'): Face {
+function drawSide(solid: Solid, part: Part, board: Board, side: 'top' | 'bottom', sockets: Map<string, Vec2>): Face {
   const flip = side === 'bottom' ? -1 : 1
   const frame = sideFrame(side, board.thickness_mm)
   const back = frame.clone().invert()
@@ -104,9 +106,10 @@ function drawSide(solid: Solid, part: Part, board: Board, side: 'top' | 'bottom'
     const turned = lying && e[6]! < 0 // Y of its frame looks down: it is drawn turned over
     if (turned) m.multiply(new THREE.Matrix4().makeRotationZ(Math.PI))
     const drawn = up === side ? solid : new Solid()
-    const from = solid.vertices
+    const [from, first] = [solid.vertices, solid.triangles]
     let feet: Parameters<typeof padsOf>[0] = []
     drawn.placed(frame.clone().multiply(m), () => { feet = drawSocket(drawn, k, high, lying, turned, groundOf(part, k)) })
+    if (solid.triangles > first) sockets.set(k.id, [first, solid.triangles])
     const drill = k.ways === 1 ? 0 : /^pads/.test(k.family) && k.pitch_mm >= 2.5 ? 1 : 0
     const pads = padsOf(feet, m, lying).map((p) => (drill ? { ...p, hole: drill } : p))
     face.pads.push(...pads)

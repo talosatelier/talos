@@ -57,22 +57,38 @@ interface Inside { camera: THREE.PerspectiveCamera; numbers: THREE.Scene; drawn:
 const inside = (v: WiringViewer): Inside => v as unknown as Inside
 type Numbered = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
 const through = (camera: THREE.Camera, x: number, y: number): THREE.Raycaster => { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(((x + 0.5) / 1200) * 2 - 1, 1 - ((y + 0.5) / 800) * 2), camera); return r }
+/** The triangles of a thing as they are shown now: of the cables, only what is seen of them, and where its table has taken it (`cableNumbers`). */
+function shownBy(mesh: Numbered): { position: ArrayLike<number>; index: ArrayLike<number> } {
+  const { position, wire, along } = mesh.geometry.attributes
+  const index = mesh.geometry.index!.array
+  const table = mesh.material.uniforms.uTable?.value as THREE.DataTexture | undefined
+  if (!table) return { position: position!.array, index }
+  const { data, width } = table.image as unknown as { data: Float32Array; width: number }
+  const of = (row: number, vertex: number): number[] => { const at = (row * width + wire!.getX(vertex)) * 4; return [...data.slice(at, at + 4)] }
+  const moved = Array.from({ length: position!.count }, (_, i) => {
+    const [a, b] = [of(2, i), of(3, i)]
+    const t = a[3]! > 0 ? THREE.MathUtils.smoothstep(along!.getX(i) / a[3]!, 0, 1) : 0
+    return [0, 1, 2].map((e) => position!.getComponent(i, e) + (a[e]! * (1 - t) + b[e]! * t) * (mesh.material.uniforms.uApart!.value as number))
+  })
+  const seen = Array.from({ length: index.length / 3 }, (_, t) => t).filter((t) => of(1, index[t * 3]!)[1]! > 0.5)
+  return { position: moved.flat(), index: seen.flatMap((t) => [index[t * 3]!, index[t * 3 + 1]!, index[t * 3 + 2]!]) }
+}
 /** What the card would have in a point, with the camera and all the rest as they are now: the number of the first thing that is met, and where. */
 function sight(v: WiringViewer): (x: number, y: number) => { number: number; at: THREE.Vector3 } | null {
   const { camera, numbers, drawn } = inside(v)
   camera.updateMatrixWorld()
   numbers.updateMatrixWorld(true)
-  const meshes: { mesh: Numbered; back: THREE.Matrix4 }[] = []
-  numbers.traverse((o) => { if (o instanceof THREE.Mesh) meshes.push({ mesh: o as Numbered, back: o.matrixWorld.clone().invert() }) })
+  const meshes: { mesh: Numbered; back: THREE.Matrix4; position: ArrayLike<number>; index: ArrayLike<number> }[] = []
+  numbers.traverse((o) => { if (o instanceof THREE.Mesh) meshes.push({ mesh: o as Numbered, back: o.matrixWorld.clone().invert(), ...shownBy(o as Numbered) }) })
   return (x, y) => {
     const { ray } = through(camera, x, y)
     let best: { number: number; at: THREE.Vector3; far: number } | null = null
-    for (const { mesh, back } of meshes) {
-      const { position, wire } = mesh.geometry.attributes
-      const met = firstMet(position!.array, mesh.geometry.index!.array, ray.clone().applyMatrix4(back))
+    for (const { mesh, back, position, index } of meshes) {
+      const { wire } = mesh.geometry.attributes
+      const met = firstMet(position, index, ray.clone().applyMatrix4(back))
       if (!met || (best && met.far >= best.far)) continue
       const id = mesh.material.uniforms.uId
-      best = { far: met.far, at: met.at.applyMatrix4(mesh.matrixWorld), number: id ? (id.value as number) : drawn.size + 1 + wire!.getX(mesh.geometry.index!.getX(met.triangle * 3)) }
+      best = { far: met.far, at: met.at.applyMatrix4(mesh.matrixWorld), number: id ? (id.value as number) : drawn.size + 1 + wire!.getX(index[met.triangle * 3]!) }
     }
     return best
   }
@@ -360,4 +376,210 @@ test('with all taken apart, the plug is looked for where it has gone', async () 
   for (const way of [1, 2, 3]) { const p = v.whereIs(`a:J1.${way}`)!; assert.deepEqual(v.at(Math.round(p.x + 6), Math.round(p.y)), { kind: 'pin', id: `a:J1.${way}` }) }
   card.pixels = null
   v.destroy()
+})
+
+const GAP: Connector = { id: 'A', family: 'pads', ways: 4, rows: 1, at: [0, 0, 0], out: [0, 0, 1], along: [1, 0, 0], pitch_mm: 2.54 }
+/** A board of one's own, with those connectors and nothing else. */
+function boardWith(...connectors: Connector[]): Part {
+  const pi = partOf('raspberry-pi-5')
+  const pins = connectors.flatMap((k) => Array.from({ length: k.ways }, (_, i) => ({ ...pi.pins[0]!, id: `${k.id}.${i + 1}` })))
+  return {
+    ...pi, model: null, shapes: [], links: [], devices: [], shared_limits: [], own_switches: [], connectors, pins, banks: [{ name: text, left: pins.map((p) => p.id), right: [], verified: true }],
+    board: { ...pi.board!, outline: [[-30, -30], [30, -30], [30, 30], [-30, 30]], thickness_mm: 1.6, holes: [], placed: [] },
+  }
+}
+/** Looks from there at something. */
+function lookFrom(v: WiringViewer, at: THREE.Vector3, from: Vec3, far: number): void {
+  const { camera } = inside(v)
+  camera.position.copy(at).addScaledVector(new THREE.Vector3(...from).normalize(), far)
+  camera.up.set(0, 0, 1)
+  camera.lookAt(at)
+  camera.updateMatrixWorld()
+}
+
+test('with a layer off, the housing of a dupont is not told as the one whose coloured end is hidden', async () => {
+  let hidden = 0
+  for (const [id, connector, ways] of [['raspberry-pi-5', 'J8', [1, 2, 3, 4, 5, 6, 8, 9, 10]], ['openrb-150', 'J7', [10, 11, 12, 13, 14]], ['openrb-150', 'J8', null], ['openrb-150', 'J9', null]] as const) {
+    const part = partOf(id)
+    const k = part.connectors.find((x) => x.id === connector)!
+    const used: readonly number[] = ways ?? Array.from({ length: k.ways }, (_, i) => i + 1)
+    const o = wired(part, k, used)
+    o.design.nets = used.map((way) => ({ ...o.design.nets[0]!, id: `n${way}`, function: part.pins.find((p) => p.id === `${connector}.${way}`)!.function }))
+    o.design.wires.forEach((w) => { w.net = `n${w.id.slice(1)}` })
+    const does = [...new Set(o.design.nets.map((n) => n.function))]
+    await show(o, (v) => {
+      for (const off of does) {
+        v.layers({ functions: new Set(does.filter((f) => f !== off)), voltages: null, mechanics: false })
+        const t = tally()
+        for (const from of [[0.5, -0.5, 1], [-0.8, 0.4, 0.6], [1, 0, 0.35], [0, 1, 0.5], [0, 0, 1]] as Vec3[]) {
+          const middle = contact(k, used[used.length >> 1]!)
+          lookFrom(v, middle, new THREE.Vector3(...k.out).multiplyScalar(from[2]).addScaledVector(new THREE.Vector3(...k.along), from[0]).addScaledVector(new THREE.Vector3(...k.out).cross(new THREE.Vector3(...k.along)), from[1]).toArray(), 60)
+          const seenAt = sight(v)
+          for (const [x, y] of overPlug(v, 26)) {
+            const seen = seenAt(x, y)
+            if (seen?.number !== 2 + used.length + 1) continue
+            only(seen.number)
+            const across = new THREE.Vector3(...k.out).cross(new THREE.Vector3(...k.along))
+            const real = used.find((way) => { const d = seen.at.clone().sub(contact(k, way)); return Math.max(Math.abs(d.dot(new THREE.Vector3(...k.along))), Math.abs(d.dot(across))) < 1.27 })
+            if (real !== undefined) ask(v, t, x, y, k, real, true, `${off} off, from ${from}`)
+          }
+        }
+        assert.deepEqual(t.wrong, [], `${id} ${connector}`)
+        if (used.length < 5 || t.seen.size === 0) continue
+        assert.ok(t.right > t.unsaid, `${id} ${connector}: ${t.right} said, ${t.unsaid} not`)
+        hidden++
+      }
+    })
+  }
+  assert.ok(hidden >= 6, `${hidden}`)
+})
+
+test('with no plug, a connector is never told as another one of its board: neither its pads nor its body', async () => {
+  const [pads, lies, stands]: Connector[] = [GAP, { ...GAP, family: 'header-2.54', ways: 8, at: [0, -30, 2.5], out: [0, -1, 0] }, { ...GAP, id: 'B', family: 'JST-XH', ways: 3, at: [0, -30 + 10.36 + 1.5 + 2.9, 7], pitch_mm: 2.5 }]
+  const servo = [['G', 0], ['V', -2.54], ['S', -5.08]].map(([id, y]): Connector => ({ ...pads!, id: id as string, ways: 8, at: [0, y as number, 0] }))
+  const poles = [['BP', 2], ['BN', -2]].map(([id, y]): Connector => ({ ...pads!, id: id as string, ways: 1, pitch_mm: 0, at: [0, y as number, 0] }))
+  const under = (family: string, pitch_mm: number, high: number): Connector[] => [{ ...pads!, family, ways: 2, pitch_mm, at: [0, 0, -1.6 - high], out: [0, 0, -1] }, { ...pads!, id: 'B', family: 'JST-PH', at: [0, 4, 3.2], out: [0, 1, 0], pitch_mm: 2 }]
+  const boards: [Part, Vec3[]][] = [
+    [partOf('pololu-4091-d36v50f5'), [[0, -0.02, 1], [0.5, -0.5, 1]]], [boardWith(...servo), [[0, -0.02, 1], [0.3, 0.9, 1]]], [boardWith(...poles), [[0, -0.02, 1], [-0.6, 0.5, 1]]],
+    ...[[lies!, stands!], [stands!, lies!]].map((ks): [Part, Vec3[]] => [boardWith(...ks), [[0, -1, 0.8], [0.6, -1, 1], [0, -0.4, 1]]]),
+    [boardWith(...under('XT90', 10.9, 20)), [[0, 0.8, 1], [0.5, 0.3, 1]]], [boardWith(...under('XT60', 7.2, 16)), [[0, 0.8, 1], [0.5, 0.3, 1]]],
+  ]
+  for (const [part, views] of boards) {
+    await show(wired(part, part.connectors[0]!, []), (v) => {
+      const said = new Map(part.connectors.map((k) => [k.id, 0]))
+      const wrong: string[] = []
+      let bodies = 0
+      only(1)
+      for (const target of part.connectors) {
+        for (const from of views) {
+          lookFrom(v, new THREE.Vector3(...target.at).setZ(Math.max(0, target.at[2] / 2)), from, 45)
+          const seenAt = sight(v)
+          for (let x = 304; x < 900; x += 13) {
+            for (let y = 154; y < 650; y += 13) {
+              const at = seenAt(x, y)?.at
+              if (!at || at.z < -0.1) continue
+              // Whose is what is seen there: a pad, 0.94 mm around its contact and 2.3 if it is alone; or a body, by the room that it takes in the board.
+              const off = (k: Connector): number => Math.min(...Array.from({ length: k.ways }, (_, i) => contact(k, i + 1).distanceTo(at)))
+              const real = [...part.connectors].sort((a, b) => off(a) - off(b)).find((k) => {
+                if (k.at[2] < 0) return false
+                if (k.family.startsWith('pads')) return Math.abs(at.z) < 0.6 && off(k) < (k.ways === 1 ? 2.31 : 0.96)
+                return at.z > 0.01 && (k.family === 'JST-PH' ? at.y > -4.7 : k.family === 'JST-XH' ? at.y > -18.9 : at.y < -19.5)
+              })
+              const now = v.at(x, y)
+              const [, its] = now?.kind === 'pin' ? now.id.split(':') as [string, string] : [null, now?.kind === 'component' && now.connector !== undefined ? `${now.connector}.` : null]
+              if (its === null) continue
+              const which = its.slice(0, its.lastIndexOf('.'))
+              if (!real || real.id !== which) { if (real || now?.kind === 'pin') wrong.push(`${part.id} from ${from}, ${x},${y}: on ${real?.id}, and it says ${its}`); continue }
+              if (now?.kind === 'pin') said.set(which, said.get(which)! + 1)
+              else bodies++
+            }
+          }
+        }
+      }
+      assert.deepEqual(wrong.slice(0, 9), [], `${wrong.length}`)
+      for (const [id, n] of said) if (part.connectors.find((k) => k.id === id)!.at[2] >= 0) assert.ok(n > 8, `${part.id} ${id}: ${n}`)
+      // On its walls, that are of none of its ways, it says which connector it is.
+      if (part.connectors.some((k) => k.family.startsWith('JST'))) assert.ok(bodies > 8, `${bodies}`)
+    })
+  }
+})
+
+test('of the two rows of an empty strip, each pin is itself', async () => {
+  const pi = partOf('raspberry-pi-5')
+  const k = pi.connectors.find((x) => x.id === 'J8')!
+  await show(wired(pi, k, []), (v) => {
+    only(1)
+    const given = new Set<string>()
+    for (const end of [6, 20, 34]) {
+      lookFrom(v, contact(k, end), [0.05, -0.1, 1], 50)
+      for (let way = 1; way <= k.ways; way++) {
+        const p = v.whereIs(`a:J8.${way}`)!
+        if (p.x < 5 || p.x > 1194 || p.y < 5 || p.y > 794) continue
+        const said = v.at(p.x, p.y)
+        assert.equal(said?.kind === 'pin' ? said.id : null, `a:J8.${way}`)
+        given.add(`${way}`)
+      }
+    }
+    assert.equal(given.size, 40)
+  })
+})
+
+test('with all taken apart, each dupont is where its board has gone, with its coloured end, and another plug that was before it is not told', async () => {
+  const k: Connector = { ...GAP, family: 'header-2.54', at: [0, 0, 8.5] }
+  const o = wired(boardWith(k), k, [1, 2, 3, 4])
+  // The far end, with another strip, that at rest is just before the first one for who looks from there.
+  const strip: Connector = { ...k, id: 'P', at: [0, 0, 0], out: [0, 0, -1] }
+  o.parts[FAR]!.connectors[0] = strip
+  o.design.components[1]!.position_mm = [0, -14, 22]
+  o.design.wires.forEach((w, i) => { w.to = `b:P.${i + 1}`; w.path_mm = [w.path_mm[0]!, [w.path_mm[0]![0], 0, 15], [w.path_mm[0]![0], -14, 10], [w.path_mm[0]![0], -14, 22]] })
+  // One of them is written from the other end.
+  const w = o.design.wires[1]!
+  ;[w.from, w.to] = [w.to, w.from]
+  w.path_mm.reverse()
+  o.design.components.forEach((c, i) => { c.body = ['low', 'high'][i]! })
+  const v = new WiringViewer(host())
+  await v.open(o, () => Promise.reject(new Error('no file')))
+  const mesh = (x: number) => ({ posiciones: Float32Array.from([x, 0, 0, x + 10, 0, 0, x, 10, 0]) }) as Parameters<WiringViewer['mechanics']>[0][number]['mesh']
+  await v.mechanics([{ id: 'low', mesh: mesh(0), placement: null }, { id: 'high', mesh: mesh(400), placement: null }])
+  v.explode(1)
+  nextFrame()
+  const { cables, drawn } = inside(v)
+  for (const [component, connector, from] of [['a', k, [0, -1, 0.3]], ['b', { ...strip, at: [0, -14, 22] }, [0, -1, -0.3]]] as [string, Connector, Vec3][]) {
+    const gone = (drawn.get(component) as { group: THREE.Group }).group.position
+    assert.ok(gone.length() > 20)
+    const t = tally()
+    const rings = new Set<number>()
+    for (const [a, b, c] of [from, [0.7, from[1], from[2]], [-0.7, from[1], from[2]]] as Vec3[]) {
+      lookFrom(v, new THREE.Vector3(...connector.at).add(gone), [a, b, c], 60)
+      const seenAt = sight(v)
+      for (let x = 100; x < 1100; x += 17) {
+        for (let y = 60; y < 740; y += 17) {
+          const seen = seenAt(x, y)
+          if (!seen) continue
+          const at = seen.at.sub(gone)
+          const real = [1, 2, 3, 4].find((way) => { const d = at.clone().sub(contact(connector, way)); return Math.max(Math.abs(d.x), Math.abs(d.y)) < 1.271 })
+          const wire = cables.wires[seen.number - 1 - drawn.size]
+          // The coloured end of its housing, that is of its wire, and is thicker than it.
+          const off = real === undefined ? null : at.clone().sub(contact(connector, real))
+          if (wire && off && Math.max(Math.abs(off.x), Math.abs(off.y)) > 1) { assert.equal(wire.id, `w${real}`); rings.add(real!) }
+          if (cables.plugs[seen.number - 1 - drawn.size - cables.wires.length]?.component !== component) continue
+          only(seen.number)
+          assert.ok(real !== undefined, `${at.toArray()}`)
+          const said = v.at(x, y)
+          if (said?.kind === 'pin' && said.id !== `${component}:${connector.id}.${real}`) t.wrong.push(`${component} ${x},${y}: on ${real}, and it says ${said.id}`)
+          else if (said?.kind === 'pin') one(t.given, real)
+        }
+      }
+    }
+    assert.deepEqual(t.wrong, [])
+    assert.equal(rings.size, 4, `${component}: the coloured ends of ${[...rings]}`)
+    assert.equal(t.given.size, 4, `${component}: ${[...t.given]}`)
+  }
+  card.pixels = null
+  v.destroy()
+})
+
+test('with the camera among the duponts, it says the connector, and not the way that is behind what is cut', async () => {
+  const pi = partOf('raspberry-pi-5')
+  const k = pi.connectors.find((x) => x.id === 'J8')!
+  const used = Array.from({ length: 16 }, (_, i) => i + 9)
+  await show(wired(pi, k, used), (v) => {
+    const { camera } = inside(v)
+    let within = 0
+    for (const way of [14, 17, 20]) {
+      for (const from of [[0.8, 0.3, 0.5], [-0.6, 0.9, 0.4], [0.2, -1, 0.9]] as Vec3[]) {
+        for (const far of [3, 4, 5, 6]) {
+          lookFrom(v, contact(k, way).addScaledVector(new THREE.Vector3(...k.out), 3), from, far)
+          const p = camera.position
+          // In one of the housings: 2.48 mm wide, from its foot to 0.55 mm from its top.
+          const housed = used.find((w) => { const d = p.clone().sub(contact(k, w)); return Math.max(Math.abs(d.x), Math.abs(d.y)) < 1.2 && d.z < 7 && d.z > -5 })
+          if (housed === undefined) continue
+          within++
+          only(2 + used.length + 1)
+          for (let x = 60; x < 1200; x += 108) for (let y = 40; y < 800; y += 72) assert.notEqual(v.at(x, y)?.kind, 'pin', `from inside of ${housed}, ${x},${y}`)
+        }
+      }
+    }
+    assert.ok(within >= 5, `${within}`)
+  })
 })

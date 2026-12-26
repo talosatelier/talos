@@ -25,6 +25,8 @@ export class Solid {
   readonly wire: number[] = []
   readonly along: number[] = []
   owner = 0
+  /** How far along its wire is what is drawn, if it does not say it itself. */
+  run = 0
   private at = new THREE.Matrix4()
   private readonly stack: THREE.Matrix4[] = []
   private readonly p = new THREE.Vector3()
@@ -50,7 +52,7 @@ export class Solid {
   /** Runs `draw`; if it fails, what it had drawn is taken away and everything is as it was. Says if it went well. */
   attempt(draw: () => void): boolean {
     const lists = [this.position, this.normal, this.colour, this.finish, this.index, this.wire, this.along]
-    const [had, at, deep, owner] = [lists.map((l) => l.length), this.at, this.stack.length, this.owner]
+    const [had, at, deep, owner, run] = [lists.map((l) => l.length), this.at, this.stack.length, this.owner, this.run]
     try {
       draw()
       return true
@@ -59,6 +61,7 @@ export class Solid {
       this.at = at
       this.stack.length = deep
       this.owner = owner
+      this.run = run
       return false
     }
   }
@@ -67,7 +70,7 @@ export class Solid {
     this.placed(new THREE.Matrix4().makeRotationZ(turn).setPosition(x, y, z), draw)
   }
 
-  vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, k: Ink, along = 0): number {
+  vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, k: Ink, along = this.run): number {
     this.p.set(x, y, z).applyMatrix4(this.at)
     this.n.set(nx, ny, nz).transformDirection(this.at)
     this.position.push(this.p.x, this.p.y, this.p.z)

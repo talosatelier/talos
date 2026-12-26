@@ -6,18 +6,18 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { matrizColocacion, type Colocacion } from '../../dominio/colocacion.ts'
 import { leerStlBinario, type MallaLeida } from '../../dominio/stl.ts'
 import type { Component, Function, Opened, Part, Selection, Vec3 } from '../types.ts'
-import { drawBoard, faceGeometry, paintFace, printOf } from './board.ts'
+import { drawBoard, faceGeometry, paintFace, printOf, type BoardDrawn } from './board.ts'
 import { drawCables, pinPlace, type CablesDrawn, type Plug } from './cables.ts'
 import { colourOf, own } from './colours.ts'
 import { approximate, gripOf, unkeyed, unshaped } from './connectors.ts'
 import { Ghost, ORDER } from './ghost.ts'
 import { CAN_OHMS, drawResistor, drawShape, isResistor, readModel } from './model.ts'
 import { cableNumbers, cablePaint, cableShadow, facePaint, numberPaint, ROWS, Shared, solidPaint } from './paint.ts'
-import { boundsOf, frameOf, mouthOf, splitPin, still, wayAt } from './places.ts'
+import { boundsOf, frameOf, splitPin, still, wayAt } from './places.ts'
 import type { Remark } from './remarks.ts'
 import { Solid } from './solid.ts'
 import { Studio } from './studio.ts'
-import { firstMet, inMouth, mouthBox, wayTouched, type Met } from './under.ts'
+import { firstMet, socketsOf, touchedSocket, wayTouched, type Met, type Socket } from './under.ts'
 
 /** What lights up with what is chosen (it is worked out by `related.ts`). `pins`: `component:pin`. */
 export interface Related { components: ReadonlySet<string>; pins: ReadonlySet<string>; nets: ReadonlySet<string>; wires: ReadonlySet<string> }
@@ -86,7 +86,7 @@ interface Drawn {
   sphere: THREE.Sphere
 }
 
-interface PartDrawn { solid: THREE.BufferGeometry; faces: { geometry: THREE.BufferGeometry; texture: THREE.Texture; area: ReturnType<typeof printOf>; colour: string }[]; sphere: THREE.Sphere }
+interface PartDrawn { solid: THREE.BufferGeometry; faces: { geometry: THREE.BufferGeometry; texture: THREE.Texture; area: ReturnType<typeof printOf>; colour: string }[]; sphere: THREE.Sphere; sockets: Socket[] }
 
 export class WiringViewer {
   readonly canvas: HTMLCanvasElement
@@ -263,24 +263,18 @@ export class WiringViewer {
     }
   }
 
-  /** What nobody has drawn, once for each part: a part without a shape, a connector without a body, or one whose poles are not known. */
+  /** What nobody has drawn, of each component: one without a shape, a connector without a body, or one whose poles are not known. */
   private shapeless(modelled: ReadonlySet<string>): Remark[] {
-    const said: Remark[] = []
     const plugged = new Set(this.cables!.plugs.map((p) => `${p.component}:${p.connector}`))
-    const parts = new Map<string, string[]>()
-    for (const d of this.drawn.values()) parts.set(d.part.id, [...(parts.get(d.part.id) ?? []), d.c.id])
-    for (const [id, its] of parts) {
-      const { part } = this.drawn.get(its[0]!)!
-      if (!modelled.has(id) && part.board === null && part.shapes.length === 0) said.push({ why: 'unshaped', kind: 'component', id: its[0]! })
-      for (const k of part.connectors) {
-        const at = its.find((c) => plugged.has(`${c}:${k.id}`))
-        const name = `${at ?? its[0]!}:${k.id}`
-        if (!modelled.has(id) && (part.board !== null || part.shapes.length > 0) && unshaped(k, part)) said.push({ why: 'unshaped', kind: 'connector', id: name })
-        const why = at !== undefined || (part.board !== null && !modelled.has(id)) ? unkeyed(part, k) : null
-        if (why) said.push({ why, kind: 'connector', id: name })
-      }
-    }
-    return said
+    return [...this.drawn.values()].flatMap(({ c, part }): Remark[] => {
+      const own = !modelled.has(part.id)
+      const nothing = own && part.board === null && part.shapes.length === 0
+      return [...(nothing ? [{ why: 'unshaped', kind: 'component', id: c.id } as const] : []), ...part.connectors.flatMap((k): Remark[] => {
+        const id = `${c.id}:${k.id}`
+        const why = plugged.has(id) || (part.board !== null && own) ? unkeyed(part, k) : null
+        return [...(own && !nothing && unshaped(k, part) ? ['unshaped' as const] : []), ...(why ? [why] : [])].map((w) => ({ why: w, kind: 'connector', id }))
+      })]
+    })
   }
 
   /**
@@ -616,11 +610,13 @@ export class WiringViewer {
     if (had) return had
     let solid = new Solid()
     const faces: PartDrawn['faces'] = []
+    let bodies: BoardDrawn['sockets'] = new Map()
     if (model) model(solid)
     else {
       if (part.board) {
         const b = drawBoard(part, part.board)
         solid = b.solid
+        bodies = b.sockets
         for (const f of b.faces) {
           const canvas = document.createElement('canvas')
           paintFace(f, canvas)
@@ -638,7 +634,7 @@ export class WiringViewer {
     }
     const geometry = solid.geometry()
     geometry.computeBoundingSphere()
-    const made = { solid: geometry, faces, sphere: geometry.boundingSphere ?? new THREE.Sphere(new THREE.Vector3(), 1) }
+    const made = { solid: geometry, faces, sphere: geometry.boundingSphere ?? new THREE.Sphere(new THREE.Vector3(), 1), sockets: socketsOf(part, solid.position, solid.index, bodies) }
     this.partsDrawn.set(part.id, made)
     return made
   }
@@ -893,32 +889,44 @@ export class WiringViewer {
    */
   private touchedOf(d: Drawn, x: number, y: number, plug?: Plug): { connector: string; way: number | null } | null {
     const home = frameOf(d.c).invert()
-    const its = d.part.connectors.filter((k) => !plug || k.id === plug.connector).map((k) => ({ k, inside: mouthOf(k).invert(), box: mouthBox(k) }))
+    const { sockets } = this.partsDrawn.get(d.part.id)!
+    const plugged = plug && sockets.find((s) => s.k.id === plug.connector)
     const touch = (dx: number, dy: number): { connector: string; way: number | null } | null => {
       const ray = this.rayAt(Math.floor(x) + dx, Math.floor(y) + dy)
       ray.origin.sub(d.group.position) // where it was drawn, before being taken apart
-      const near = plug ? its : its.filter(({ inside, box }) => ray.clone().applyMatrix4(inside.clone().multiply(home)).intersectsBox(box))
-      if (near.length === 0) return null
-      const met = plug ? firstMet(this.cables!.solid.position, this.cables!.solid.index, ray, plug.from, plug.until) : this.metOf(d.part, ray.applyMatrix4(home))
+      const local = ray.clone().applyMatrix4(home)
+      if (!plug && !sockets.some((s) => local.intersectsBox(s.box))) return null
+      const met: (Met & { face?: boolean }) | null = plug ? firstMet(this.cables!.solid.position, this.cables!.solid.index, ray, plug.from, plug.until, this.isDrawn) : this.metOf(d.part, local)
       if (!met) return null
       const at = plug ? met.at.applyMatrix4(home) : met.at
-      const { k, inside } = near.find((n) => plug || inMouth(n.k, at.clone().applyMatrix4(n.inside))) ?? {}
-      if (!k || (k.ways > 1 && this.widthOf(k.pitch_mm, at.clone().applyMatrix4(frameOf(d.c)).add(d.group.position)) < GRIP_PX)) return null
-      return { connector: k.id, way: wayTouched(k, at.clone().applyMatrix4(inside!), plug?.pieces.find((piece) => met.triangle < piece.until)?.way) }
+      const on = plugged
+        ? { connector: plugged.k.id, way: plug!.pieces.find((piece) => met.triangle < piece.until)?.way ?? wayTouched(plugged.k, at.clone().applyMatrix4(plugged.inside)) }
+        : touchedSocket(sockets, at, met.face ? null : met.triangle)
+      if (!on) return null
+      const { k } = sockets.find((s) => s.k.id === on.connector)!
+      if (k.ways > 1 && this.widthOf(k.pitch_mm, at.applyMatrix4(frameOf(d.c)).add(d.group.position)) < GRIP_PX) return null
+      // From inside of something, or so near that it is cut, what is seen there is not what the ray meets.
+      return met.back || met.far * ray.direction.dot(this.camera.getWorldDirection(new THREE.Vector3())) < this.camera.near ? { ...on, way: null } : on
     }
     const on = touch(0, 0)
     if (!on || on.way === null) return on
     // And the very point that is told, that may not be the middle of the one of the canvas.
     const very: [number, number] = [x - Math.floor(x) - 0.5, y - Math.floor(y) - 0.5]
-    return [very, ...TIP].every(([dx, dy]) => { const o = touch(dx, dy); return !o || (o.connector === on.connector && o.way === on.way) }) ? on : { connector: on.connector, way: null }
+    return [very, ...TIP].every(([dx, dy]) => { const o = touch(dx, dy); return !o || (o.connector === on.connector && (o.way === on.way || o.way === null)) }) ? on : { connector: on.connector, way: null }
   }
 
-  /** The first thing of a part that a ray in its frame meets. */
-  private metOf(part: Part, ray: THREE.Ray): Met | null {
+  /** If what has that vertex of the cables is drawn now: what is of a wire that the layers hide is not. */
+  private readonly isDrawn = (vertex: number): boolean => {
+    const { data, width } = this.shared.table.value!.image as unknown as { data: Float32Array; width: number }
+    return data[(width + this.cables!.solid.wire[vertex]!) * 4 + 1]! > 0.5
+  }
+
+  /** The first thing of a part that a ray in its frame meets. `face`: it is a face of its board, and not its solid. */
+  private metOf(part: Part, ray: THREE.Ray): (Met & { face: boolean }) | null {
     const { solid, faces } = this.partsDrawn.get(part.id)!
-    return [solid, ...faces.map((f) => f.geometry)].reduce<Met | null>((best, g) => {
+    return [solid, ...faces.map((f) => f.geometry)].reduce<(Met & { face: boolean }) | null>((best, g) => {
       const met = firstMet(g.getAttribute('position').array, g.index!.array, ray)
-      return met && (!best || met.far < best.far) ? met : best
+      return met && (!best || met.far < best.far) ? { ...met, face: g !== solid } : best
     }, null)
   }
 
