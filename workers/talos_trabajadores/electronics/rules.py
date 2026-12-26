@@ -1081,6 +1081,12 @@ def _to_a_transceiver(c: Circuit, nets: list) -> bool:
     return any(c.role[p] in ("tx", "rx") and x["function"] == "can" for p, x in c.pins_of(nets))
 
 
+def _one_talks_to_the_rest(c: Circuit, nets: list) -> bool:
+    """Whether one part gives on this line and the others take, by the type of their pins: the TXD of a transceiver of RS485, or of a module that is called by what goes to it, is an input, and a TX goes to it."""
+    ends = [(owner(p), x["type"]) for p, x in c.pins_of(nets) if c.role[p] in ("tx", "rx")]
+    return len(ends) > 1 and len({who for who, _ in ends}) == len(ends) and sorted(way for _, way in ends) == [*["in"] * (len(ends) - 1), "out"]
+
+
 def _crossed_to_its_transceiver(c: Circuit) -> dict:
     """line → its TX and RX pins, of those of a CAN controller and its transceiver that are changed over."""
     out = {}
@@ -1205,7 +1211,7 @@ def uart_not_crossed(c: Circuit):
     for wanted, other in (("rx", "tx"), ("tx", "rx")):
         for nets, same in role(c, wanted):
             pins, name = c.pins_of(nets), c.nets[nets[0]]["name"]
-            if _to_a_transceiver(c, nets) or len({owner(p) for p in same}) < 2 or any(c.role[p] == other for p, _ in pins) or sum(x["type"] == "out" for _, x in pins) > 1:
+            if _to_a_transceiver(c, nets) or _one_talks_to_the_rest(c, nets) or len({owner(p) for p in same}) < 2 or any(c.role[p] == other for p, _ in pins) or sum(x["type"] == "out" for _, x in pins) > 1:
                 continue                                            # two that push are of `output_against_output`
             if wanted == "rx" and any({owner(p) for p in same} <= who for who in fight) and nets[0] in {n for n, _ in _only_listen(c)}:
                 continue

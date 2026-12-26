@@ -1,6 +1,7 @@
 """The doors of the fourth review of the rules, made without looking at them (26-12-2026): each one a small design that kept silent about a danger, or whose advice broke what was
 right. Beside each wrong one, the right one that is like it, which is told nothing."""
 import copy
+import itertools
 import re
 import unittest
 
@@ -1097,7 +1098,32 @@ class ToItsTransceiver(Told):
         self.assertEqual(kit.codes("error", "warning"), {"bus_lines_crossed"})
 
     def test_a_serial_port_is_still_one(self):
-        self.assertIn("change the two wires over at one end", self.kit(function="uart", kinds=("uart", "uart")).said("uart_not_crossed", "error"))
+        """Two that give, or that may: what takes on the TX of the other is another thing, and right (`test_which_way_each_pin_goes_is_its_type`)."""
+        self.assertIn("change the two wires over at one end", self.serial("out", "in").said("output_against_output", "error"))
+        self.assertIn("change the two wires over at one end", self.serial("bidir", "bidir").said("uart_not_crossed", "error"))
+
+
+    def serial(self, tx="in", rx="out", crossed=False, kind="can_transceiver", line="uart"):
+        """A module of RS485, of USB or of radio: its TXD is an input, or an output, by its type."""
+        mcu = board("mcu", pin("S.1", "uart", "out", 3.3, 3.6, role="tx"), pin("S.2", "uart", "in", 3.3, 3.6, role="rx"), volts=(3, 5.5))
+        mod = board("mod", pin("S.1", "uart", tx, 3.3, 3.6, role="tx"), pin("S.2", "uart", rx, 3.3, 3.6, role="rx"), kind=kind, volts=(3, 5.5))
+        kit = Kit(b=battery(volts=(5, 5), amps=2), m=mcu, t=mod).net("v", "power", "b:X.1", "m:J.1", "t:J.1").net("g", "ground", "b:X.2", "m:J.2", "t:J.2")
+        one, two = ("t:S.2", "t:S.1") if crossed else ("t:S.1", "t:S.2")
+        return kit.net("tx", line, "m:S.1", one).net("rx", line, "m:S.2", two)
+
+    def test_which_way_each_pin_goes_is_its_type(self):
+        """What it is called is of whoever made it: some call their pins by what goes to them."""
+        for line, kind in itertools.product(("uart", "control"), ("can_transceiver", "mcu_board")):
+            with self.subTest(line, kind=kind):
+                self.quiet(self.serial(kind=kind, line=line))                  # TX to the TXD that takes it
+                self.quiet(self.serial("out", "in", True, kind=kind, line=line))
+                self.assertIn("The outputs of «m» and «t» are joined on «tx»", self.serial(crossed=True, kind=kind, line=line).said("output_against_output", "error"))
+                self.assertIn("The outputs of «m» and «t» are joined on «tx»", self.serial("out", "in", kind=kind, line=line).said("output_against_output", "error"))
+
+    def test_two_that_take_and_nobody_gives(self):
+        kit = Kit(b=battery(volts=(5, 5), amps=2), **{x: board(x, pin("S.1", "uart", "in", 3.3, 3.6, role="rx"), volts=(3, 5.5)) for x in ("m", "t")})
+        kit.net("v", "power", "b:X.1", "m:J.1", "t:J.1").net("g", "ground", "b:X.2", "m:J.2", "t:J.2").net("rx", "uart", "m:S.1", "t:S.1")
+        self.assertIn("«m» and «t» only listen: nobody talks", kit.said("uart_not_crossed", "error"))
 
 
 class AnIsolatedInput(Told):
