@@ -222,3 +222,53 @@ test('what has to be so for a figure to hold is in sight, under it', () => {
   const s = page(stateOf(openedOf({}, {}, { [p.id]: { ...p, electrical: { ...p.electrical, max_a: { value: 130, origin: 'source', source: 'sheet', at: 'p. 1', condition: { en: 'At 20 °C', es: 'A 20 °C' } } } } }), { selection: { kind: 'component', id: 'battery' } }))
   assert.equal(row(seen(s), 'Corriente máxima'), ' | 130 A | con fuente | Datasheet · Rev. 2 · p. 1 | A 20 °C | ')
 })
+
+const COUNTS = /data-hace="electronics-to-findings">(.*?)<\/button>/
+test('the band counts apart what has not been checked of this design and what the app does not look at in any; with none of the first, it does not look as if all were right', async () => {
+  type F = Opened['check']['findings'][number]
+  const said = { en: 'x', es: 'x' }
+  const finding = (level: F['level']): F => ({ code: 'x', level, text: said, at: [] })
+  const of = (levels: F['level'][], never: number) => COUNTS.exec(page(stateOf(openedOf({}, { findings: levels.map(finding), not_checked: Array(never).fill(said) }))))![1]
+  const cases: [F['level'][], number, string, string][] = [
+    [['warning', ...Array(6).fill('info')], 18, '1 aviso · 6 cosas sin comprobar · 18 que la app no mira', "1 warning · 6 things not checked · 18 the app doesn't look at"],
+    [['error', 'error', 'info'], 1, '2 errores · 1 cosa sin comprobar · 1 que la app no mira', "2 errors · 1 thing not checked · 1 the app doesn't look at"],
+    [['warning'], 18, '1 aviso · 18 cosas que la app no mira', "1 warning · 18 things the app doesn't look at"],
+    [[], 18, 'Las reglas no encuentran nada · 18 cosas que la app no mira', "The rules find nothing · 18 things the app doesn't look at"],
+    [[], 1, 'Las reglas no encuentran nada · 1 cosa que la app no mira', "The rules find nothing · 1 thing the app doesn't look at"],
+    [['info'], 0, '1 cosa sin comprobar', '1 thing not checked'],
+    [[], 0, 'Las reglas no encuentran nada', 'The rules find nothing'],
+  ]
+  const { ponerIdioma } = (await vite.ssrLoadModule('/src/idioma/idioma.ts')) as { ponerIdioma: (i: string) => void }
+  try {
+    for (const [levels, never, es] of cases) assert.equal(of(levels, never), es)
+    ponerIdioma('en')
+    for (const [levels, never, , en] of cases) assert.equal(of(levels, never)!.replaceAll('&#x27;', "'"), en)
+  } finally {
+    ponerIdioma('es')
+  }
+  // And the list says it is the same for every design.
+  assert.match(text(page(stateOf(openedOf()))), /\| Lo que la app no mira en ningún diseño \| 2 \|/)
+})
+
+test('the band says in one line that nobody has built it and how many parts have something assumed; which, one button away', () => {
+  const band = (o: Opened) => { const s = page(stateOf(o)); return s.slice(s.indexOf('<div class="electronics-paper"'), s.indexOf('<div class="electronics__body"')) }
+  const s = band(openedOf())
+  assert.match(text(seen(s)), /^ \| Nadie lo ha construido \| Es un diseño sobre el papel: aquí nada se ha medido en un robot de verdad\. \| 6 modelos de pieza llevan datos supuestos o sin confirmar \| Ver cuáles \| 1 error · /)
+  assert.doesNotMatch(seen(s), /Raspberry|FunFly/)
+  assert.match(s, /<button[^>]*aria-expanded="false"[^>]*data-hace="electronics-assumed"/)
+  const list = /<ul[^>]*data-assumed="true"[^>]*>.*<\/ul>/s.exec(s)![0]
+  assert.equal([...list.matchAll(/<li>/g)].length, 6)
+  for (const part of ['FunFly 6S 1300 mAh', 'Raspberry Pi 5', 'moteus-c1 r1.2']) assert.ok(list.includes(part), part)
+  assert.ok(s.includes(`aria-controls="${/ id="([^"]+)"/.exec(list)![1]}"`))
+  // One of them; and with nothing assumed, nothing to open.
+  const sure = (p: Part): Part => {
+    const pin = ({ figures_from: _, ...q }: Part['pins'][number]) => ({ ...q, origin: 'measured' as const })
+    const figure = { value: 1, origin: 'measured' as const }
+    const { can_termination_from: __, efficiency: ___, max_a_at: ____, ...e } = p.electrical
+    const { shared_limits: _____, ...rest } = p
+    return { ...rest, pins: p.pins.map(pin), devices: p.devices.map((d) => ({ ...d, pins: d.pins.map(pin) })), electrical: { ...e, supply_min_v: figure, supply_max_v: figure, supply_abs_max_v: figure, typical_a: figure, max_a: figure } }
+  }
+  const all = Object.fromEntries(Object.entries(openedOf().parts).map(([id, p]) => [id, sure(p)]))
+  assert.match(text(seen(band(openedOf({}, {}, { ...all, 'moteus-c1': partOf('moteus-c1') })))), /\| 1 modelo de pieza lleva datos supuestos o sin confirmar \| Ver cuál \|/)
+  assert.doesNotMatch(band(openedOf({}, {}, all)), /supuestos|data-assumed|electronics-assumed/)
+})

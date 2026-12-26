@@ -74,7 +74,10 @@ export const ELECTRONICS = {
   'electronics.unbuilt': 'Nadie lo ha construido',
   'electronics.unbuilt.text': 'Es un diseño sobre el papel: aquí nada se ha medido en un robot de verdad.',
   'electronics.built': 'Construido, según quien lo diseñó. TALOS no ha medido nada en él.',
-  'electronics.assumed': 'Supuesto, sin comprobar: {what}.',
+  'electronics.assumed': 'Supuesto, sin comprobar',
+  'electronics.assumed.count': { one: '{n} modelo de pieza lleva datos supuestos o sin confirmar', other: '{n} modelos de pieza llevan datos supuestos o sin confirmar' },
+  'electronics.assumed.which': { one: 'Ver cuál', other: 'Ver cuáles' },
+  'electronics.assumed.hide': 'Ocultar',
   'electronics.assumed.part': '{kind} «{part}» ({figures})',
   'electronics.assumed.pinFigures': { one: '{n} cifra de sus pines', other: '{n} cifras de sus pines' },
   'electronics.assumed.pins': 'el orden de sus pines',
@@ -85,6 +88,8 @@ export const ELECTRONICS = {
   'electronics.assumed.onlyPins': 'el orden de los pines de {parts}',
   'electronics.quoted': '«{name}»',
   'electronics.notChecked.count': { one: '{n} cosa sin comprobar', other: '{n} cosas sin comprobar' },
+  'electronics.notChecked.never': { one: '{n} que la app no mira', other: '{n} que la app no mira' },
+  'electronics.notChecked.never.alone': { one: '{n} cosa que la app no mira', other: '{n} cosas que la app no mira' },
   'electronics.example': 'ejemplo',
 
   'electronics.panel': 'Capas, avisos y ficha',
@@ -105,6 +110,7 @@ export const ELECTRONICS = {
 
   'electronics.findings': 'Avisos',
   'electronics.findings.none': 'Las reglas que han corrido no encuentran nada. Eso no quiere decir que funcione: mira lo que no se ha comprobado.',
+  'electronics.findings.nothing': 'Las reglas no encuentran nada',
   'electronics.findings.error': { one: '{n} error', other: '{n} errores' },
   'electronics.findings.warning': { one: '{n} aviso', other: '{n} avisos' },
   'electronics.findings.light': 'Iluminar los {n}',
@@ -115,7 +121,7 @@ export const ELECTRONICS = {
   'electronics.findings.level.warning': 'Aviso',
   'electronics.findings.level.info': 'Para saber',
   'electronics.findings.see': 'Señalar',
-  'electronics.notChecked': 'Nadie lo ha comprobado',
+  'electronics.notChecked': 'Lo que la app no mira en ningún diseño',
   'electronics.notChecked.checked': { one: 'Ha corrido {n} regla. Nada de esto está medido: sale de las fichas, del dibujo y de lo supuesto.', other: 'Han corrido {n} reglas. Nada de esto está medido: sale de las fichas, del dibujo y de lo supuesto.' },
   'electronics.boards': 'Placas y componentes',
 

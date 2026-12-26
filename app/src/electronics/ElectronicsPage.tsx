@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react'
 import { Luego } from '../componentes/Apagado.tsx'
 import { Ficha, IconElectronics, IconoCerrar, IconoCodigo, IconoCubo, IconoRotulo, IconoVolver, IconSchematic, IconThermal } from '../componentes/iconos.tsx'
 import { t } from '../idioma/idioma.ts'
@@ -12,6 +12,7 @@ import { SchematicView } from './SchematicView.tsx'
 import { SidePanel } from './SidePanel.tsx'
 import { Start } from './Start.tsx'
 import { VIEWS, type Electronics, type ElectronicsState, type OpenDesign } from './store.ts'
+import type { Level } from './types.ts'
 import { WiringView } from './WiringView.tsx'
 
 const nothing = () => () => undefined
@@ -120,17 +121,24 @@ function Bars({ store, state, note }: { store: Electronics; state: ElectronicsSt
   )
 }
 
-/** Always in sight, whatever is chosen: nobody has built it, what is assumed in it, and how much nobody has looked at. */
+/**
+ * Always in sight, whatever is chosen: nobody has built it, in how much of it something is assumed, what has not been checked of it, and what
+ * the app does not look at. The last is the same list for every design: in one figure with the other, the two said nothing.
+ */
 function OnPaper({ state, design }: { state: ElectronicsState; design: OpenDesign }): ReactElement {
   const { opened } = design.index
   const { built, components } = opened.design
   const assumed = useMemo(() => assumedIn(components, opened.parts), [components, opened])
-  const { findings, not_checked: unchecked } = opened.check
-  const count = (level: string) => findings.filter((f) => f.level === level).length
+  const [which, setWhich] = useState(false)
+  const id = useId()
+  const { findings, not_checked: never } = opened.check
+  const count = (level: Level) => findings.filter((f) => f.level === level).length
+  const [errors, warnings, unchecked] = [count('error'), count('warning'), count('info')]
   const counts = [
-    ...(count('error') > 0 ? [t('electronics.findings.error', { n: count('error') })] : []), ...(count('warning') > 0 ? [t('electronics.findings.warning', { n: count('warning') })] : []),
-    t('electronics.notChecked.count', { n: count('info') + unchecked.length }),
-  ].join(' · ')
+    // With nothing found it is not left blank, nor does it say that all is right.
+    findings.length === 0 && t('electronics.findings.nothing'), errors > 0 && t('electronics.findings.error', { n: errors }), warnings > 0 && t('electronics.findings.warning', { n: warnings }),
+    unchecked > 0 && t('electronics.notChecked.count', { n: unchecked }), never.length > 0 && t(unchecked > 0 ? 'electronics.notChecked.never' : 'electronics.notChecked.never.alone', { n: never.length }),
+  ].filter(Boolean).join(' · ')
   const go = () => {
     const el = document.getElementById('electronics-findings')
     el?.scrollIntoView({ block: 'start' })
@@ -140,9 +148,10 @@ function OnPaper({ state, design }: { state: ElectronicsState; design: OpenDesig
     <div className="electronics-paper" data-built={built} data-view={state.view}>
       <p>
         {built ? t('electronics.built') : <><b className="insignia insignia--mirar">{t('electronics.unbuilt')}</b> {t('electronics.unbuilt.text')}</>}
-        {assumed.length > 0 && <> <span data-assumed>{t('electronics.assumed', { what: assumedTexts(assumed).join(' · ') })}</span></>}
+        {assumed.length > 0 && <> <span id={`${id}n`}>{t('electronics.assumed.count', { n: assumed.length })}</span> <button type="button" className="boton boton--texto boton--peq" aria-expanded={which} aria-controls={id} aria-describedby={`${id}n`} onClick={() => setWhich(!which)} data-hace="electronics-assumed">{which ? t('electronics.assumed.hide') : t('electronics.assumed.which', { n: assumed.length })}</button></>}
       </p>
-      <button type="button" className={`boton boton--contorno boton--peq${count('error') > 0 ? ' estado--falla' : ''}`} onClick={go} data-hace="electronics-to-findings">{counts}</button>
+      <button type="button" className={`boton boton--contorno boton--peq${errors > 0 ? ' estado--falla' : ''}`} onClick={go} data-hace="electronics-to-findings">{counts}</button>
+      {assumed.length > 0 && <ul id={id} hidden={!which} aria-label={t('electronics.assumed')} data-assumed>{assumedTexts(assumed).map((what) => <li key={what}>{what}</li>)}</ul>}
     </div>
   )
 }

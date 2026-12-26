@@ -77,7 +77,10 @@ export const ELECTRONICS: Traduccion<typeof ES> = {
   'electronics.unbuilt': 'Nobody has built it',
   'electronics.unbuilt.text': 'It is a design on paper: nothing here has been measured on a real robot.',
   'electronics.built': 'Built, according to whoever designed it. TALOS has measured nothing on it.',
-  'electronics.assumed': 'Assumed, not checked: {what}.',
+  'electronics.assumed': 'Assumed, not checked',
+  'electronics.assumed.count': { one: '{n} part model has assumed or unconfirmed figures', other: '{n} part models have assumed or unconfirmed figures' },
+  'electronics.assumed.which': { one: 'See which one', other: 'See which ones' },
+  'electronics.assumed.hide': 'Hide',
   'electronics.assumed.part': '{kind} “{part}” ({figures})',
   'electronics.assumed.pinFigures': { one: '{n} figure of its pins', other: '{n} figures of its pins' },
   'electronics.assumed.pins': 'the order of its pins',
@@ -88,6 +91,8 @@ export const ELECTRONICS: Traduccion<typeof ES> = {
   'electronics.assumed.onlyPins': 'the order of the pins of {parts}',
   'electronics.quoted': '“{name}”',
   'electronics.notChecked.count': { one: '{n} thing not checked', other: '{n} things not checked' },
+  'electronics.notChecked.never': { one: "{n} the app doesn't look at", other: "{n} the app doesn't look at" },
+  'electronics.notChecked.never.alone': { one: "{n} thing the app doesn't look at", other: "{n} things the app doesn't look at" },
   'electronics.example': 'example',
 
   'electronics.panel': 'Layers, findings and card',
@@ -108,6 +113,7 @@ export const ELECTRONICS: Traduccion<typeof ES> = {
 
   'electronics.findings': 'Findings',
   'electronics.findings.none': "The rules that ran find nothing. That doesn't mean it works: see what hasn't been checked.",
+  'electronics.findings.nothing': 'The rules find nothing',
   'electronics.findings.error': { one: '{n} error', other: '{n} errors' },
   'electronics.findings.warning': { one: '{n} warning', other: '{n} warnings' },
   'electronics.findings.light': 'Light up all {n}',
@@ -118,7 +124,7 @@ export const ELECTRONICS: Traduccion<typeof ES> = {
   'electronics.findings.level.warning': 'Warning',
   'electronics.findings.level.info': 'To know',
   'electronics.findings.see': 'Point it out',
-  'electronics.notChecked': 'Nobody has checked this',
+  'electronics.notChecked': "What the app doesn't look at in any design",
   'electronics.notChecked.checked': { one: '{n} rule ran. None of this is measured: it comes from the datasheets, the drawing and what is assumed.', other: '{n} rules ran. None of this is measured: it comes from the datasheets, the drawing and what is assumed.' },
   'electronics.boards': 'Boards and components',
 

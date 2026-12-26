@@ -40,8 +40,11 @@
 .electronics-bar > span { min-width: 0; overflow-wrap: anywhere; user-select: text; }
 .electronics-bar > .boton-icono { flex: 0 0 auto; }
 .electronics-more { flex: 0 0 auto; padding: 0 var(--esp-3); background: var(--fondo-suave); border-bottom: 1px solid var(--raya-suave); }
-.electronics-paper { color: var(--tinta-2); }
-.electronics-paper p { margin: 0; min-width: 0; user-select: text; }
+.electronics-paper { flex-wrap: wrap; row-gap: var(--esp-1); color: var(--tinta-2); }
+.electronics-paper p { flex: 1 1 24rem; margin: 0; min-width: 0; user-select: text; }
+/* A design with many parts does not take the room of the drawing. */
+.electronics-paper ul { flex: 1 0 100%; max-height: 12rem; overflow: auto; margin: 0; padding: 0 0 0 1.1rem; user-select: text; }
+.electronics-paper [hidden] { display: none; }
 .electronics-paper b { font-weight: var(--peso-fuerte); }
 
 /* ---------------------------------------------------------------- body */
