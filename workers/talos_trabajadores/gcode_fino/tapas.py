@@ -12,7 +12,8 @@ debajo de TAPA_CUBIERTA_MIN no tiene tapa.
 Relleno: en cada capa, el interior del corte entero (lejos de las paredes igual que arriba); una capa con interior de
 al menos AREA_RELLENO y cubierta por debajo de RELLENO_CUBIERTA_MIN va vacía por dentro, salvo que otra capa con
 relleno ralo (Sparse infill) a menos de un diámetro de boquilla en z toque su interior (relleno combinado: infill_combination lo pone cada
-dos capas a doble altura; medido en la revisión C7-R, 30-11-2026).
+dos capas a doble altura; medido en la revisión C7-R, 30-11-2026). Here only the beads whose axis enters the interior count: on a sloped side
+the walls overlap its edge by more than that minimum, and layers of an empty sphere would seem to have infill (D-476).
 
 Medido con Bambu Studio 02.08.02.61 y el proyecto neutro (29-11-2026), bloque 20 × 20 × 4: tapa de serie, cubierta
 ≈ 1; sin tapas (top_shell_layers 0), la última capa ≈ 0,03; relleno de serie (15 %) ≈ 0,15–0,2 por capa; 0 %, 0.
@@ -71,12 +72,16 @@ def _interior(region, corte, retiro: float):
     return _solo_area(r.buffer(-APERTURA, quad_segs=6).buffer(APERTURA, quad_segs=6))
 
 
-def _cubierta(n: int, region, solo: set | None = None) -> float:
-    """Fracción del área de `region` bajo cordones de pieza de la capa n (de los tipos `solo`, si se da)."""
+def _cubierta(n: int, region, solo: set | None = None, axis_inside: bool = False) -> float:
+    """Fracción del área de `region` bajo cordones de pieza de la capa n (de los tipos `solo`, si se da). With `axis_inside`, only the beads
+    whose axis enters the region count, not those that run outside it and cover its edge."""
     T, tipo, lin, arbol = _capa_tramos(n)
     if arbol is None or region.is_empty:
         return 0.0
-    idx = arbol.query(region, predicate="intersects")
+    if axis_inside:
+        idx = arbol.query(region, predicate="intersects")
+    else:       # as far as the widest bead of the layer reaches from its axis; what each one covers is measured below, with its own width
+        idx = arbol.query(region, predicate="dwithin", distance=float(T[:, 4].max()) / 2)
     idx = idx[~shapely.is_empty(lin[idx])] if len(idx) else idx
     idx = [j for j in idx if tipo[j] not in NO_PIEZA and (solo is None or tipo[j] in solo)]
     if not idx:
@@ -214,13 +219,13 @@ def mirar(capas: list, cab: dict) -> dict:
             dentro = _interior(actual, actual, retiro)
             if dentro.area >= AREA_RELLENO:
                 con_interior += 1
-                cub = _cubierta(c["n"], dentro)
+                cub = _cubierta(c["n"], dentro, axis_inside=True)
                 interiores.append((c, dentro, cub))
         previo, actual = actual, siguiente
     # relleno por ventana de capas (C7-R: con infill_combination el relleno va cada dos capas a doble altura): una
     # capa sin relleno con otra con relleno a menos de la boquilla en z no va vacía
     llenas = [(c["z"], d) for c, d, cub in interiores
-              if cub >= RELLENO_CUBIERTA_MIN and _cubierta(c["n"], d, RALO) >= RELLENO_CUBIERTA_MIN]
+              if cub >= RELLENO_CUBIERTA_MIN and _cubierta(c["n"], d, RALO, axis_inside=True) >= RELLENO_CUBIERTA_MIN]
     for c, dentro, cub in interiores:
         if cub < RELLENO_CUBIERTA_MIN and not any(abs(z - c["z"]) < boq - 1e-6 and d.intersects(dentro)
                                                   for z, d in llenas):
