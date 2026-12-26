@@ -166,5 +166,45 @@ class InTheAir(unittest.TestCase):
                 self.assertEqual({w: round(float(mm), 1) for w, mm in zip(ways, far) if mm > rules.NEAR_MM}, {})
 
 
+class InAnotherHole(unittest.TestCase):
+    """What a wire that is drawn on the wrong contact is said, whatever its line says."""
+    def drawn(self, to, l=None, pins=("l:J.1",), more=(), **path):
+        kit = Kit(b=K.battery(), f=K.two_ways("fuse", "fuse"), l=l or K.board()).net("a", "power", "b:X.1", "f:A.1").net("o", "power", "f:B.1", *pins).net("g", "ground", "b:X.2", "l:J.2", *more).wired(12)
+        w = next(w for w in kit.design["wires"] if w["id"] == path.get("of", "w0"))
+        w["path_mm"] = [w["path_mm"][0], kit.at(to) if isinstance(to, str) else to]
+        return kit
+
+    def test_a_wire_on_the_other_side_of_a_fuse_goes_round_it(self):
+        self.assertFalse(self.drawn("f:A.1").of("wire_off_its_contact"))
+        kit = self.drawn("f:B.1")
+        found, = kit.of("wire_off_its_contact")
+        self.assertEqual((found["level"], kit.lit("wire_off_its_contact")), ("error", {"w0", "f:A.1", "f:B.1"}))
+        for tongue in ("en", "es"):
+            for word in ("«w0»", "f:A.1", "f:B.1"):
+                self.assertIn(word, found["text"][tongue])
+
+    def test_two_contacts_that_are_one_line_are_one_place(self):
+        l = K.board("l", K.pin("J.3", "ground", "passive", 0), links=[("ground", "J.2", "J.3")])
+        kit = self.drawn("l:J.3", l, of="w2")                       # the ground of the board, on its other contact of ground, that nothing goes to
+        self.assertEqual([w["to"] for w in kit.design["wires"] if w["id"] == "w2"], ["l:J.2"])
+        self.assertFalse(kit.of("wire_off_its_contact"))
+
+    def test_a_wire_that_gets_to_no_contact_is_in_no_hole(self):
+        """Its end is 30 mm from everything, and the contact of another line happens to be the least far one."""
+        kit = self.drawn("f:A.1")
+        own, other = kit.at("f:A.1"), kit.at("f:B.1")
+        away = [(b - a) / math.dist(own, other) for a, b in zip(own, other)]
+        for mm, level in ((rules.NEAR_MM - 1, "error"), (rules.NEAR_MM + 1, "warning"), (30, "warning")):
+            with self.subTest(mm):
+                found, = self.drawn([b + mm * u for b, u in zip(other, away)]).of("wire_off_its_contact")
+                self.assertEqual((found["level"], "f:B.1" in {a["id"] for a in found["at"]}), (level, level == "error"))
+
+    def test_a_wire_that_has_no_path_yet_is_in_no_hole(self):
+        kit = self.drawn("f:A.1")
+        w = kit.design["wires"][0]
+        w["path_mm"] = [kit.at("l:J.1")] * 2
+        self.assertEqual({f["level"] for f in kit.of("wire_off_its_contact")}, {"warning"})
+
+
 if __name__ == "__main__":
     unittest.main()

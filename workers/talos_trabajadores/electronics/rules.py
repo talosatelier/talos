@@ -10,7 +10,7 @@ from collections import Counter, defaultdict
 from . import RULES
 from .circuit import CATEGORIES, CONTACTS, EFFICIENCY, PASSES, PLAIN, SERIAL, Circuit, Joined, in_rings, listed, over, tidy, tidy_part
 from .drawn import away
-from .harness import OVER, TIGHTEST, contact
+from .harness import OVER, TIGHTEST, contact, ends_at, length, misplaced
 from .reading import Text
 from .volts import widest
 
@@ -2197,17 +2197,46 @@ def net_not_wired(c: Circuit):
         yield found(f"{len(missing)} lines are missing wires, that would get: {en}.", f"A {len(missing)} líneas les faltan hilos, que llegarían: {es}.", *light)
 
 
+def _in_another_hole(c: Circuit, traced: list) -> list:
+    """`misplaced`, with the contacts that have one of these ends near enough to be taken for theirs, and their own."""
+    def cell(at: list) -> tuple:
+        return tuple(int(v // NEAR_MM) for v in at)
+    round_it = [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)]
+    reached = {tuple(a + b for a, b in zip(at, step)) for at in {cell(at) for _, at, _ in traced} for step in round_it}
+    near = {p: at for p in (c.pin if traced else ()) if (at := c.place(p)) is not None and cell(at) in reached}
+    line, own = Joined(), {p for *_, p in traced}                   # the two sides of a fuse or of a contact are two places: a wire on the wrong one goes round it
+    for p, rail in c.rail.items() if near else ():
+        if c.kind(p) not in (*CONTACTS, "fuse"):
+            line.join((rail, p))
+    for n in c.whole.values() if near else ():
+        line.join(n["pins"])
+    return misplaced(traced, {**near, **{p: c.place(p) for p in own}}, {p: line.of(p) for p in {*near, *own}}) if near else []
+
+
 @rule("warning")
 def wire_off_its_contact(c: Circuit):
-    """What is worked out of a wire is that of its path: if it does not get to its contacts, neither its length nor its resistance is right."""
-    off = []
+    """What is worked out of a wire is that of its path: if it does not get to its contacts, neither its length nor its resistance is right. And one that
+    is drawn on a contact of another line is an error, however near that is of its own: the page draws it there, and who solders by it joins it there."""
+    ends = {}
     for w in c.design["wires"]:
-        path, (a, b) = w["path_mm"], c.ends[w["id"]]
-        if a is None or b is None:
-            continue
-        far = min((max((math.dist(p, a), w["from"]), (math.dist(q, b), w["to"])) for p, q in ((path[0], path[-1]), (path[-1], path[0]))), key=lambda x: x[0])
-        if far[0] > NEAR_MM:
-            off.append((*far, w["id"]))
+        if None not in c.ends[w["id"]]:
+            ends[w["id"]] = list(zip(ends_at(w["path_mm"], *c.ends[w["id"]]), (w["from"], w["to"]), c.ends[w["id"]]))
+    traced = [(w["id"], at, p) for w in c.design["wires"] if length(w["path_mm"]) for at, p, _ in ends.get(w["id"], ())]
+    # Farther than that from every contact it gets to none, and nobody would join it to the least far of them: it is what is said below
+    wrong = [x for x in _in_another_hole(c, traced) if x[-1] <= NEAR_MM]
+    light = [x for w, p, _, q, _ in wrong for x in (("wire", w), ("pin", p), ("pin", q))]
+    if len(wrong) == 1:
+        (w, p, own, q, mm), = wrong
+        yield found(f"The wire «{w}» is drawn nearer to {q}, of another line, than to its own contact, {p}: {mm:.1f} mm and {own:.1f} mm. Who solders by the drawing joins it there. Take its path to {p}.",
+                    f"El hilo «{w}» está dibujado más cerca de {q}, de otra línea, que de su contacto, {p}: a {mm:.1f} mm y a {own:.1f} mm. Quien suelde por el dibujo lo unirá ahí. Lleva su camino a {p}.",
+                    *light, level="error")
+    elif wrong:
+        en, es = some([(f"«{w}», at {q} and not at {p}", f"«{w}», en {q} y no en {p}") for w, p, _, q, _ in wrong])
+        yield found(f"{len(wrong)} ends of wires are drawn nearer to a contact of another line than to their own: {en}. Who solders by the drawing joins them there. Take their paths to their contacts.",
+                    f"{len(wrong)} extremos de hilos están dibujados más cerca de un contacto de otra línea que del suyo: {es}. Quien suelde por el dibujo los unirá ahí. Lleva sus caminos a sus contactos.",
+                    *light, level="error")
+    off = [(*max((math.dist(at, there), p) for at, p, there in its), w) for w, its in ends.items() if w not in {x[0] for x in wrong}]
+    off = [x for x in off if x[0] > NEAR_MM]
     if not off:
         return
     off.sort(key=lambda a: -a[0])

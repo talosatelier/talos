@@ -1255,6 +1255,28 @@ def a_wire_that_does_not_get_there():
     yield kit
 
 
+@case("wire_off_its_contact", "The wire «w0» is drawn nearer to l1:J.2, of another line,", None)
+def a_wire_drawn_in_the_hole_of_another_line():
+    kit = fed(board("a")).wired()
+    wire = kit.design["wires"][0]
+    path, wire["path_mm"] = wire["path_mm"], [wire["path_mm"][0], kit.at("l1:J.2")]
+    yield kit
+    wire["path_mm"] = path
+    yield kit
+
+
+@case("wire_off_its_contact", "2 ends of wires are drawn nearer to a contact of another line", None)
+def two_wires_drawn_each_in_the_hole_of_the_other():
+    kit = fed(board("a")).wired()
+    one, other = kit.design["wires"][:2]
+    ends = [[a, d] for (a, _), (_, d) in ((one["path_mm"], other["path_mm"]), (other["path_mm"], one["path_mm"]))]
+    was = [w["path_mm"] for w in (one, other)]
+    one["path_mm"], other["path_mm"] = ends
+    yield kit
+    one["path_mm"], other["path_mm"] = was
+    yield kit
+
+
 @case("contact_in_the_air", "Correct where the connector is (`at`)")
 def a_connector_away_from_its_part():
     kit = fed(board("a"))

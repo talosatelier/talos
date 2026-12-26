@@ -41,7 +41,8 @@ class RightDesigns(unittest.TestCase):
         kit = right.library_sensor_by_i2c()
         next(n for n in kit.design["nets"] if n["id"] == "v3")["pins"][0] = "pi:J8.2"
         for w in kit.design["wires"]:
-            w["from"] = "pi:J8.2" if w["from"] == "pi:J8.1" else w["from"]
+            if w["from"] == "pi:J8.1":
+                w["from"], w["path_mm"][0] = "pi:J8.2", kit.at("pi:J8.2")
         self.assertEqual([(f["code"], f["level"]) for f in kit.findings if f["level"] != "info"], [("supply_out_of_range", "warning")])
         self.assertIn("2.0 %", kit.said("supply_out_of_range"))
 

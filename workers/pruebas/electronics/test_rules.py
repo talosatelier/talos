@@ -511,8 +511,21 @@ class EachRule(unittest.TestCase):
 
     def test_wire_off_its_contact(self):
         self.assertFalse(self.b.of("wire_off_its_contact"))
-        self.b.wire("imu_1")["path_mm"] = [[x + 9, y, z] for x, y, z in self.b.wire("imu_1")["path_mm"]]
+        self.b.wire("imu_1")["path_mm"] = [[x, y, z - 9] for x, y, z in self.b.wire("imu_1")["path_mm"]]
         self.breaks("wire_off_its_contact", "imu_1", level="warning")
+
+    def test_a_wire_in_the_hole_of_another_line(self):
+        """However near they are: 1 mm in the sensor, 2.54 in the regulator."""
+        for one, other, end in (("logic_plus", "logic_minus", -1), ("imu_1", "imu_2", -1)):
+            with self.subTest(one):
+                b = Bench()
+                p, q = b.wire(one), b.wire(other)
+                pins = [w["from" if end == 0 else "to"] for w in (p, q)]
+                p["path_mm"][end], q["path_mm"][end] = q["path_mm"][end], p["path_mm"][end]
+                self.b = b
+                self.breaks("wire_off_its_contact", one, other, *pins)
+                b.wire(one)["path_mm"].reverse()                   # written from its other end, it says the same
+                self.breaks("wire_off_its_contact", one, other, *pins)
 
     def test_contact_in_the_air(self):
         self.assertFalse(self.b.of("contact_in_the_air"))
