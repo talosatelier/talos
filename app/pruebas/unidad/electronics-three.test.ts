@@ -548,7 +548,10 @@ test('a connector and a switch stand on the pads that the real board has for the
       [14.15, -10.05], [14.15, -6.3], [14.15, -2.55], [17.35, -0.7], [17.35, -11.9], // AUX2, an SM07B-GHS
       [-13.36, 2.45], [-13.36, -5.05], [-16.96, 4.4], [-16.96, -7], // SWD1, an S6B-ZR-SM4A
     ],
-    'mjpower-ss': [[-18.02, -9.095], [-23.1, -12.905], [-28.18, -9.095]], // SW1, a G-107-0513
+    'mjpower-ss': [
+      [-18.02, -9.095], [-23.1, -12.905], [-28.18, -9.095], // SW1, a G-107-0513
+      [-10.3, 10.35], [-10.3, -0.55], [-19.7, 14.35], [-19.7, -4.55], // P7, an XT90PW-M: its two contacts and what holds it
+    ],
   }
   for (const [id, pads] of Object.entries(REAL)) {
     const part = PARTS.find((p) => p.id === id)!

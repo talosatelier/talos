@@ -276,7 +276,8 @@ export class WiringViewer {
         const at = its.find((c) => plugged.has(`${c}:${k.id}`))
         const name = `${at ?? its[0]!}:${k.id}`
         if (!modelled.has(id) && (part.board !== null || part.shapes.length > 0) && unshaped(k, part)) said.push({ why: 'unshaped', kind: 'connector', id: name })
-        if ((at !== undefined || (part.board !== null && !modelled.has(id))) && unkeyed(part, k)) said.push({ why: 'unkeyed', kind: 'connector', id: name })
+        const why = at !== undefined || (part.board !== null && !modelled.has(id)) ? unkeyed(part, k) : null
+        if (why) said.push({ why, kind: 'connector', id: name })
       }
     }
     return said
@@ -907,7 +908,9 @@ export class WiringViewer {
     }
     const on = touch(0, 0)
     if (!on || on.way === null) return on
-    return TIP.every(([dx, dy]) => { const o = touch(dx, dy); return !o || (o.connector === on.connector && o.way === on.way) }) ? on : { connector: on.connector, way: null }
+    // And the very point that is told, that may not be the middle of the one of the canvas.
+    const very: [number, number] = [x - Math.floor(x) - 0.5, y - Math.floor(y) - 0.5]
+    return [very, ...TIP].every(([dx, dy]) => { const o = touch(dx, dy); return !o || (o.connector === on.connector && o.way === on.way) }) ? on : { connector: on.connector, way: null }
   }
 
   /** The first thing of a part that a ray in its frame meets. */

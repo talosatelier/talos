@@ -4,9 +4,9 @@ import { t, type ClaveSimple } from '../idioma/idioma.ts'
 import { modoPruebas } from '../conexion.ts'
 import { pointedName } from './names.ts'
 import type { Electronics, ElectronicsState, OpenDesign } from './store.ts'
-import { WiringViewer, type Body, type Drawing, type Pointed, type View } from './three/viewer.ts'
+import { WiringViewer, type Body, type Pointed, type View } from './three/viewer.ts'
 import type { Function } from './types.ts'
-import { undrawnNotes } from './undrawn.ts'
+import { drawAll, undrawnNotes, withRest, type Drawn } from './undrawn.ts'
 
 declare global {
   interface Window {
@@ -29,7 +29,7 @@ export function WiringView({ store, state, design, bodies, shown }: {
   const [none, setNone] = useState(false)
   const [drawing, setDrawing] = useState(true)
   /** What came of drawing it: null, not yet; 'broken', nothing of it can be relied on. */
-  const [drawn, setDrawn] = useState<Drawing | 'broken' | null>(null)
+  const [drawn, setDrawn] = useState<Drawn | 'broken' | null>(null)
   const [under, setUnder] = useState<Pointed | null>(null)
   const { selection, related, finding, hidden, mechanics, ghost, explode, flow, byFunction, from, pointed } = state
   const { opened } = design.index
@@ -59,13 +59,10 @@ export function WiringView({ store, state, design, bodies, shown }: {
     let stale = false
     setDrawing(true)
     setDrawn(null)
-    // The parts of the project are already in the app: those the program leaves are only of the examples.
-    v.open(bodies ? { ...opened, mechanics: [] } : opened, (file) => store.file(file).then(bufferOf)).then(async (r) => {
-      if (stale) return
-      // It draws them a few at a time: until the last one is in, it is still drawing.
-      const more = bodies ? await v.mechanics(bodies) : []
-      if (stale) return
-      setDrawn({ ...r, said: [...r.said, ...more] })
+    // It draws the mechanics a few at a time: until the last one is in, it is still drawing.
+    drawAll(v, opened, bodies, (file) => store.file(file).then(bufferOf), () => !stale).then((all) => {
+      if (stale || !all) return
+      setDrawn(all)
       setDrawing(false)
     }).catch(() => { if (!stale) { setDrawn('broken'); setDrawing(false) } })
     return () => { stale = true }
@@ -100,7 +97,7 @@ export function WiringView({ store, state, design, bodies, shown }: {
 
   const named = under ?? selection
   const seen = drawn === 'broken' ? null : drawn
-  const notes = useMemo(() => undrawnNotes(design.index, seen?.said ?? []), [design.index, seen])
+  const notes = useMemo(() => undrawnNotes(design.index, seen?.said ?? [], seen?.any), [design.index, seen])
   return (
     <div className="visor wiring" hidden={!shown} role="group" aria-label={t('electronics.view.wiring')} data-wiring={drawing ? 'drawing' : 'ready'}>
       <div className="visor__lienzo">
@@ -110,7 +107,7 @@ export function WiringView({ store, state, design, bodies, shown }: {
         {!none && !drawing && (drawn === 'broken' || notes.length > 0 || (seen?.failed.length ?? 0) > 0) && (
           <div className="flotante wiring__note" data-wiring-notes>
             {drawn === 'broken' && <div role="alert" data-wiring-failed>{t('electronics.wiring.broken')}</div>}
-            {seen && seen.failed.length > 0 && <div role="alert" data-wiring-failed>{t('electronics.wiring.unread.files', { files: seen.failed.join(', ') })}</div>}
+            {seen && seen.failed.length > 0 && <div role="alert" data-wiring-failed>{withRest(t('electronics.wiring.unread.files', { files: seen.failed.join(', ') }), seen.any)}</div>}
             {notes.map((n) => <div key={n.why} role={n.alert ? 'alert' : 'status'} {...(n.alert ? { 'data-wiring-failed': true } : {})} data-wiring-said={n.why}>{n.text}</div>)}
           </div>
         )}

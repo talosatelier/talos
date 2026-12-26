@@ -51,7 +51,7 @@ const JST: Record<string, Housing> = {
 const XT: Record<string, { wide: number; high: number; deep: number; round: number; pin: number; wall: number; out: number; closed: number; lies: Required<Pads> }> = {
   XT30: { wide: 9.9, high: 5, deep: 9, round: 1, pin: 2, wall: 0.5, out: 4.8, closed: 0, lies: { row: 12.95, pad: [2.55, 2.55], hold: 2.95, beside: 3, tab: [1.5, 1.5] } },
   XT60: { wide: 15.5, high: 8.1, deep: 18.2, round: 0.9, pin: 3.5, wall: 0.8, out: 7, closed: 4.5, lies: { row: 16.35, pad: [4.1, 4.1], hold: 10.35, beside: 3.15, tab: [0.9, 2] } },
-  XT90: { wide: 20.8, high: 10.3, deep: 27.1, round: 0.7, pin: 3.9, wall: 1, out: 8, closed: 6.4, lies: { row: 24.4, pad: [4.9, 4.9], hold: 15, beside: 4, tab: [1.3, 2.6] } },
+  XT90: { wide: 20.8, high: 10.3, deep: 27.1, round: 0.7, pin: 3.9, wall: 1, out: 8, closed: 6.4, lies: { row: 24.6, pad: [4.9, 4.9], hold: 15.2, beside: 4, tab: [1.3, 2.6] } },
 }
 
 const family = (k: Connector): string => k.family.replace(/-\d+x\d+$/, '')
@@ -71,24 +71,26 @@ export function groundOf(part: Pick<Part, 'pins'>, k: Connector): number | null 
   return ways.length === 1 ? ways[0]! : null
 }
 
-/** If it is an XT that cannot be drawn with its polarity: which of its two ways is the ground is not said. */
-export const unkeyed = (part: Pick<Part, 'pins'>, k: Connector): boolean => kind(k) === 'xt' && (k.ways !== 2 || groundOf(part, k) === null)
+/** Why an XT is drawn without its polarity, or null: its ways are not two in a row, or which of the two is the ground is not said. */
+export const unkeyed = (part: Pick<Part, 'pins'>, k: Connector): 'unkeyed' | 'unpaired' | null =>
+  kind(k) !== 'xt' ? null : k.ways !== 2 || k.rows === 2 ? 'unpaired' : groundOf(part, k) === null ? 'unkeyed' : null
 
 /** If the shape it is drawn with follows no drawing of its maker. */
 export const approximate = (k: Connector): boolean => kind(k) === 'screw' || (kind(k) === 'usb' && family(k) !== 'usb-c') || family(k) === 'XT60'
 
-/** If nobody draws its body: not the page, that only does it on a board and of the families it knows, nor its part, with a shape within `FAR_MM` of it. */
+/** If nobody draws its body: not the page, that only does it on a board and of the families it knows, nor its part, with a shape where it has to be, behind its mouth. */
 export function unshaped(k: Connector, { board, shapes }: Pick<Part, 'board' | 'shapes'>): boolean {
-  const what = kind(k)
+  const [what, stands] = [kind(k), Math.abs(k.out[2]) >= 0.5]
   if (/^leads/.test(k.family) || what === 'pads') return false
-  if (board !== null && what !== 'none' && !(what === 'usb' && family(k) !== 'usb-c') && !(what === 'screw' && Math.abs(k.out[2]) >= 0.5)) return false
+  if (board !== null && what !== 'none' && !(what === 'usb' && (family(k) !== 'usb-c' || stands)) && !(what === 'screw' && stands)) return false
+  const behind = [1, 2, 3].map((mm) => k.at.map((v, i) => v - k.out[i]! * mm))
   return !shapes.some((s) => {
     const half = s.kind === 'box' ? s.size_mm.map((v) => Math.abs(v) / 2) : s.axis.map((a) => (Math.abs(a) * s.length_mm + Math.sqrt(Math.max(0, 1 - a * a)) * s.d_mm) / 2)
-    return Math.hypot(...[0, 1, 2].map((i) => Math.max(0, Math.abs(k.at[i]! - s.at[i]!) - half[i]!))) <= FAR_MM
+    return behind.some((p) => Math.hypot(...[0, 1, 2].map((i) => Math.max(0, Math.abs(p[i]! - s.at[i]!) - half[i]!))) <= NEAR_MM)
   })
 }
-/** The same as in the rule `contact_in_the_air` (workers/…/electronics/rules.py). */
-const FAR_MM = 5
+/** How far from a shape something may be and still be of it. */
+const NEAR_MM = 0.25
 
 /**
  * What goes into an XT, and the hole it goes into: with the two corners cut on the side of its ground, `minus`. That is the negative pole in

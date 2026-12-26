@@ -72,13 +72,45 @@ test('an XT has its corners cut on the way that its part says is ground, whichev
 test('an XT whose ground is not known is drawn without a polarity, and that is said', () => {
   const k = xt()
   for (const part of [poles('power', 'power'), poles('ground', 'ground'), poles()]) {
-    assert.ok(unkeyed(part, k))
+    assert.equal(unkeyed(part, k), 'unkeyed')
     const plug = new Solid()
     drawPlug(plug, k, ends(k), 0, null, groundOf(part, k))
     assert.equal(cut(flat(plug)), 0)
   }
-  assert.ok(!unkeyed(poles('ground', 'power'), k))
-  assert.ok(!unkeyed(poles(), { ...k, family: 'JST-PH' }))
+  assert.equal(unkeyed(poles('ground', 'power'), k), null)
+  assert.equal(unkeyed(poles(), { ...k, family: 'JST-PH' }), null)
+  // With its ground said, but not two ways in a row: its part is not to blame. It is drawn without corners all the same, and that is said too.
+  for (const [part, o] of [[poles('ground', 'power', 'power', 'power'), { ways: 4 }], [poles('ground', 'power'), { rows: 2 }], [poles('ground'), { ways: 1 }]] as [Pick<Part, 'pins'>, Partial<Connector>][]) {
+    const other = xt(o)
+    assert.equal(unkeyed(part, other), 'unpaired', JSON.stringify(o))
+    const plug = new Solid()
+    drawPlug(plug, other, ends(other), 0, null, groundOf(part, other))
+    assert.equal(cut(flat(plug)), 0)
+  }
+})
+
+test('the board and the cables draw an XT with the pole that its part says, and not with that of its number', () => {
+  const board = { ...libraryPart('moteus-c1').board!, placed: [] }
+  for (const [functions, ground] of [[['power', 'ground'], 2], [['ground', 'power'], 1]] as const) {
+    for (const out of [[1, 0, 0], [0, 0, 1]] as Vec3[]) {
+      const say = `the ground is way ${ground}, out ${out}`
+      const k = xt({ family: 'XT30', pitch_mm: 5, at: [0, 0, out[2] ? 9 : 2.5], out })
+      const part = { ...libraryPart('moteus-c1'), id: 'one', connectors: [k], shapes: [], board, ...poles(...functions) } as Part
+      // What is in the solid of the board is the socket as it is drawn alone with that pole: all its points, in their place.
+      const [there, alone] = [drawBoard(part, board).solid, new Solid()]
+      alone.placed(mouthOf(k), () => drawSocket(alone, k, k.at[2], out[2] === 0, false, ground))
+      const has = new Set(Array.from({ length: there.vertices }, (_, v) => at(there, v).map((x) => Math.round(x * 1e3)).join()))
+      const lost = Array.from({ length: alone.vertices }, (_, v) => at(alone, v)).filter((p) => !has.has(p.map((x) => Math.round(x * 1e3)).join()))
+      assert.equal(lost.length, 0, `${say}: ${lost.length} points of its socket are not as they should`)
+      const d = bundle(2, { on: 'J' })
+      d.components.forEach((c) => { c.part = 'one' })
+      d.wires.forEach((w, i) => { w.from = `a:J1.${i + 1}`; w.to = `b:J1.${i + 1}` })
+      const c = drawCables(d, { one: part })
+      assert.equal(c.plugs.length, 2)
+      const plug = c.solid.index.slice(c.plugs[0]!.from * 3, c.plugs[0]!.until * 3).map((v) => new THREE.Vector3(...at(c.solid, v)).applyMatrix4(mouthOf(k).invert())).map((p): Vec2 => [p.x, p.y])
+      assert.equal(cut(plug), Math.sign(wayAt(k, ground)[0]), `${say}: the corners of its plug`)
+    }
+  }
 })
 
 test('the plug of a JST is the right way up in its housing, on either side of the board', () => {
@@ -277,6 +309,34 @@ test('a cable too long or too thin to be drawn wound is drawn as its path says, 
   assert.equal(pointsToWind([[[0, 0, 0], [0, 0, 100]], [[0, 0, 0], [0, 0, 100]]], 10), 2 * 260)
 })
 
+test('a twisted pair is drawn twisted whichever end each of its wires is written from, and if it cannot be, it is said', () => {
+  const asIs = cables(bundle(2, { twisted: true }))
+  const swap = (d: Design, i: number): Design => { const w = d.wires[i]!; [w.from, w.to] = [w.to, w.from]; w.path_mm.reverse(); return d }
+  for (const i of [0, 1]) {
+    const c = cables(swap(bundle(2, { twisted: true }), i))
+    assert.deepEqual(c.said, [])
+    // Wound around each other as many times as when both are written the same way, and each one still goes from its own end to its own end.
+    c.wires.forEach((w, j) => near(w.length, asIs.wires[j]!.length, 0.5, `wire ${j + 1}, with ${i + 1} written the other way`))
+    assert.ok(c.wires.every((w) => w.length > 100.5))
+    assert.deepEqual([c.wires[i]!.from, c.wires[i]!.to], [`b:P.${i + 1}`, `a:P.${i + 1}`])
+    assert.equal(c.plugs.length, 2)
+    const ringAt = (z: number): Vec3[] => Array.from({ length: c.solid.vertices }, (_, v) => at(c.solid, v)).filter((p) => Math.abs(p[2] - z) < 1e-6)
+    assert.ok(ringAt(0).length > 0 && ringAt(100).length > 0)
+  }
+  // From a component to itself there is no first end by its name: it is that which is nearer.
+  const loop = bundle(2, { twisted: true })
+  loop.wires.forEach((w, i) => { w.to = `a:P.${i + 3}`; w.path_mm = [[i * 2, 0, 0], [i * 2, 0, 60], [40 + i * 2, 0, 60], [40 + i * 2, 0, 0]] })
+  swap(loop, 1)
+  assert.deepEqual(cables(loop).said, [])
+  assert.ok(cables(loop).wires.every((w) => w.length > 158 && w.length < 175), `${cables(loop).wires.map((w) => w.length)}`)
+  // One that goes to another place cannot be wound with the rest from end to end.
+  const astray = bundle(2, { twisted: true })
+  astray.components.push({ ...astray.components[1]!, id: 'z', position_mm: [50, 0, 100] })
+  astray.wires[1]!.to = 'z:P.2'
+  astray.wires[1]!.path_mm = [[1, 0, 0], [50, 0, 100]]
+  assert.deepEqual(cables(astray).said, [{ why: 'untwisted', kind: 'cable', id: 'c' }])
+})
+
 test('the points of a design have a limit: the long wires are drawn with fewer, and that is said', () => {
   assert.equal(shareOf([10, 20, 30], 100), Infinity)
   assert.equal(shareOf([10, 1000, 1000], 210), 100)
@@ -286,6 +346,12 @@ test('the points of a design have a limit: the long wires are drawn with fewer, 
   assert.deepEqual(c.said, [{ why: 'thinned', kind: 'wire', id: 'w3' }])
   assert.ok(c.solid.vertices < (MOST.lines + 1000) * 11, `${c.solid.vertices}`)
   near(c.wires[0]!.length, 100, 1e-6)
+  // Its bends are made round after that, with more points in each one: they are counted again.
+  const coils = bundle(2)
+  coils.wires.forEach((w, j) => { w.path_mm = Array.from({ length: 10_000 }, (_, i): Vec3 => [j * 40 + 8 * Math.cos(i * 0.52), 8 * Math.sin(i * 0.52), i * 0.3]) })
+  const round = cables(coils)
+  assert.deepEqual(round.said, [{ why: 'thinned', kind: 'wire', id: 'w1' }, { why: 'thinned', kind: 'wire', id: 'w2' }])
+  assert.ok(round.solid.vertices < (MOST.lines + 1000) * 11, `${round.solid.vertices}`)
 })
 
 test('the turns of two long wires are counted without comparing all with all', () => {
@@ -339,8 +405,14 @@ test('something that fails half way leaves nothing of itself, and the rest goes 
 test('a connector without a body in the drawing nor in its part is said, and also which shapes follow no drawing', () => {
   const box: Part['shapes'][number] = { kind: 'box', at: [0, 0, 0], size_mm: [4, 4, 4], radius_mm: 0, colour: '#000000', metal: false }
   const board = libraryPart('moteus-c1').board
-  const k = xt({ family: 'Molex-PicoBlade', at: [6, 0, 0] })
-  assert.ok(unshaped(k, { board, shapes: [] }) && !unshaped(k, { board, shapes: [box] }) && unshaped({ ...k, at: [8, 0, 0] }, { board, shapes: [box] }))
+  const k = xt({ family: 'Molex-PicoBlade', at: [2, 0, 0] })
+  assert.ok(unshaped(k, { board, shapes: [] }) && !unshaped(k, { board, shapes: [box] }))
+  // What is beside it, or before it, is not its body: that goes back from its mouth.
+  for (const at of [[6, 0, 0], [2, 4, 0], [2, 0, 3], [-2, 0, 0]] as Vec3[]) assert.ok(unshaped({ ...k, at }, { board, shapes: [box] }), `${at}`)
+  // A USB-C that stands up has only its mouth drawn; the one that lies on the board, all of it.
+  const usb = xt({ family: 'usb-c', at: [0, 0, 6] })
+  assert.ok(!unshaped(usb, { board, shapes: [] }) && unshaped({ ...usb, out: [0, 0, 1] }, { board, shapes: [] }))
+  assert.ok(!unshaped({ ...usb, out: [0, 0, 1] }, { board, shapes: [{ ...box, at: [0, 0, 3], size_mm: [9, 3.2, 6] }] }))
   assert.ok(!unshaped(xt(), { board, shapes: [] }) && unshaped(xt(), { board: null, shapes: [] }))
   assert.ok(!unshaped({ ...k, family: 'pads' }, { board, shapes: [] }) && !unshaped({ ...k, family: 'leads' }, { board: null, shapes: [] }))
   for (const id of ['moteus-c1', 'mjpower-ss', 'mjcanfd-usb-1x', 'openrb-150', 'raspberry-pi-5', 'raspberry-pi-zero-2-w', 'pololu-4091-d36v50f5', 'can-terminator-ph3', 'xl330-m288-t', 'tattu-funfly-6s-1300', 'nkk-s821', 'schneider-xb5as8442']) {

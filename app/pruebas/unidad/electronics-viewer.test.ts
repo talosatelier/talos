@@ -10,7 +10,8 @@ import { WiringViewer, type Body, type Layers } from '../../src/electronics/thre
 import { colourOf } from '../../src/electronics/three/colours.ts'
 import { readOpened } from '../../src/electronics/read.ts'
 import { index } from '../../src/electronics/related.ts'
-import { undrawnNotes } from '../../src/electronics/undrawn.ts'
+import type { Remark } from '../../src/electronics/three/remarks.ts'
+import { drawAll, undrawnNotes, withRest } from '../../src/electronics/undrawn.ts'
 import type { Component, Connector, Net, Opened, Part, Vec3, Wire } from '../../src/electronics/types.ts'
 
 const library = (id: string): Part => JSON.parse(readFileSync(new URL(`../../../workers/talos_trabajadores/electronics/library/${id}.json`, import.meta.url), 'utf8')) as Part
@@ -103,9 +104,57 @@ test('the page says it by its name, a line for each reason, and counts what does
     ['failed', true, 'No se han podido dibujar: Placa a, torso. El resto sí se ve.'],
     ['untraced', false, '5 hilos están sin trazar y no se ven: w1, w2, w3, y 2 más.'],
     ['unshaped', false, 'Sin forma en los datos, y por eso no se ve: The two · J1.'],
-    ['untwisted', false, 'Dibujado sin trenzar, por largo o por fino: Par CAN.'],
+    ['untwisted', false, 'Dibujado sin trenzar, porque pide demasiados puntos o porque sus hilos no van todos de una misma pieza a otra: Par CAN.'],
   ])
   assert.deepEqual(undrawnNotes(x, []), [])
+})
+
+test('things with the same name are counted one by one, and the rest is seen only if something is', () => {
+  const named = (names: string[]): ReturnType<typeof index> => index(opened([part('one')], names.map((n, i) => ({ ...component(`c${i}`, 'one', i * 20), label: { en: n, es: n } }))))
+  const failed = (n: number): Remark[] => Array.from({ length: n }, (_, i) => ({ why: 'failed', kind: 'component', id: `c${i}` }))
+  const say = (names: string[], n: number, any?: boolean): string[] => undrawnNotes(named(names), failed(n), any).map((x) => x.text)
+  const servos = Array.from({ length: 50 }, () => 'Servo')
+  assert.deepEqual(say(servos, 50, false), ['No se han podido dibujar: 50 × Servo.'])
+  assert.deepEqual(say(servos, 49), ['No se han podido dibujar: 49 × Servo. El resto sí se ve.'])
+  assert.deepEqual(say(servos, 1), ['No se ha podido dibujar: Servo. El resto sí se ve.'])
+  assert.deepEqual(say(['A', 'A', 'B', 'C', 'D', 'D', 'D'], 7), ['No se han podido dibujar: 2 × A, B, C, y 3 más. El resto sí se ve.'])
+  assert.equal(withRest('No se ha podido leer: x.stl.', false), 'No se ha podido leer: x.stl.')
+  assert.equal(withRest('No se ha podido leer: x.stl.', true), 'No se ha podido leer: x.stl. El resto sí se ve.')
+})
+
+test('every reason why something is not drawn as it is has its line on the page', () => {
+  const each: Record<Remark['why'], RegExp> = {
+    failed: /^No se ha podido dibujar: /, unkeyed: /^Polaridad sin marcar en .*no dice cuál/, unpaired: /^Polaridad sin marcar en .*no son dos vías en fila/, untraced: /sin trazar/,
+    unshaped: /^Sin forma en los datos/, untwisted: /^Dibujado sin trenzar/, thinned: /^Dibujado con menos puntos/,
+  }
+  const x = index(opened([part('one')], two, [wire('w')]))
+  for (const [why, how] of Object.entries(each) as [Remark['why'], RegExp][]) {
+    const [note, ...more] = undrawnNotes(x, [{ why, kind: 'connector', id: 'a:J1' }])
+    assert.ok(note && more.length === 0, why)
+    assert.match(note.text, how)
+    assert.ok(note.text.includes('The one · J1') && !note.text.includes('electronics.wiring'), note.text)
+  }
+})
+
+test('what the page is told is what came of the drawing and of the mechanics together, or nothing if nobody waits for it any more', async () => {
+  const o = opened([part('one')], two, [wire('w', { path_mm: [[0, 0, 0], [0, 0, 0]] }), wire('v')])
+  o.mechanics = [{ id: 'theirs', name: text, file: 'theirs.stl' }] as Opened['mechanics']
+  const bodies = [{ id: 'broken', mesh: null as unknown as Body['mesh'] }]
+  const v = new WiringViewer(host())
+  try {
+    assert.deepEqual(await drawAll(v, o, bodies, none, () => true), {
+      failed: [], said: [{ why: 'untraced', kind: 'wire', id: 'w' }, { why: 'failed', kind: 'body', id: 'broken' }], approximate: true, any: true,
+    }, 'with the assembly that is open, that of the preview is not looked for')
+    assert.deepEqual(await drawAll(v, o, null, none, () => true), { failed: ['theirs.stl'], said: [{ why: 'untraced', kind: 'wire', id: 'w' }], approximate: true, any: true })
+    let asked = 0
+    assert.equal(await drawAll(v, o, bodies, none, () => asked++ > 0), null, 'after the drawing')
+    asked = 0
+    assert.equal(await drawAll(v, o, bodies, none, () => asked++ === 0), null, 'after the mechanics')
+    // Nothing at all could be drawn: there is no rest to be seen.
+    const bad = opened([part('two')], [component('t', 'two')])
+    Object.defineProperty(bad.parts.two, 'shapes', { get: () => { throw new Error('no') } })
+    assert.deepEqual(await drawAll(v, bad, null, none, () => true), { failed: [], said: [{ why: 'failed', kind: 'component', id: 't' }], approximate: false, any: false })
+  } finally { v.destroy() }
 })
 
 test('a connector nobody has drawn, or without its poles, is said once for all the components of its part', async () => {
@@ -188,6 +237,32 @@ test('what is under the pointer is told, and that it is not there any more, also
     assert.deepEqual(said, ['a', null])
     canvas.fire('pointermove', { buttons: 0, clientX: 100, clientY: 100 }); canvas.fire('pointerleave'); nextFrame()
     assert.deepEqual(said, ['a', null], 'a pointer that has left is over nothing')
+  })
+})
+
+test('what is read under the pointer is what is drawn now: after opening again, while its mechanics arrive, and when the card comes back', async () => {
+  const o = opened([part('one')], two)
+  await show(o, async (v) => {
+    const { renderer, numbers } = inside(v)
+    let counted = 0
+    const render = renderer.render.bind(renderer)
+    renderer.render = (scene, camera) => { if (scene === numbers) counted++; render(scene, camera) }
+    const reads = (): number => { const had = counted; v.at(100, 100); v.at(101, 100); return counted - had }
+    reads()
+    assert.equal(reads(), 0, 'nothing has changed')
+    ;(inside(v).controls as unknown as THREE.EventDispatcher<{ start: object }>).dispatchEvent({ type: 'start' }) // the camera is of whoever moves it: it stays where it is
+    const again = opened([part('one')], two)
+    again.mechanics = [{ id: 'm', name: text, file: 'm.stl' }] as Opened['mechanics']
+    let arrive = (): void => {}
+    const late = v.open(again, () => new Promise((_, no) => { arrive = () => no(new Error('late')) }))
+    await new Promise((done) => setTimeout(done, 5))
+    assert.equal(reads(), 1, 'opened again, with its mechanics on their way')
+    arrive()
+    await late
+    reads()
+    assert.equal(reads(), 0)
+    ;(v.canvas as unknown as { fire(name: string): void }).fire('webglcontextrestored')
+    assert.equal(reads(), 1, 'the card has come back with nothing in it')
   })
 })
 

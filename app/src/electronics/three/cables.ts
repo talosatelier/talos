@@ -277,17 +277,18 @@ export function drawCables(design: Design, parts: Record<string, Part>): CablesD
   let room = MOST.wound
   for (const cable of design.cables.filter((c) => c.twisted)) {
     const mine = design.wires.filter((w) => w.cable === cable.id && lines.get(w.id)!.length >= 2)
-    if (mine.length < 2 || !sameWay(mine)) continue
-    const its = mine.map((w) => lines.get(w.id)!)
-    const pitch = 14 * Math.max(...mine.map((w) => w.d_mm))
+    if (mine.length < 2) continue
+    const [{ together, back }, pitch] = [ways(mine, lines), 14 * Math.max(...mine.map((w) => w.d_mm))]
+    const turned = (line: Vec3[], i: number): Vec3[] => (back[i] ? [...line].reverse() : line)
+    const its = mine.map((w, i) => turned(lines.get(w.id)!, i))
     const need = pointsToWind(its, pitch)
     if (need <= MOST.wound && turnsOf(its[0]!, its[1]!) >= 0.7) continue // they are wound already
-    if (need > room) {
+    if (!together || need > room) {
       said.push({ why: 'untwisted', kind: 'cable', id: cable.id })
       continue
     }
     try {
-      twisted(its, pitch / 14, pitch).forEach((p, i) => { lines.set(mine[i]!.id, p); wound.add(mine[i]!.id) })
+      twisted(its, pitch / 14, pitch).forEach((p, i) => { lines.set(mine[i]!.id, turned(p, i)); wound.add(mine[i]!.id) })
       room -= need
     } catch {
       said.push({ why: 'untwisted', kind: 'cable', id: cable.id })
@@ -344,10 +345,19 @@ export function drawCables(design: Design, parts: Record<string, Part>): CablesD
   return { solid, said, wires, plugs: [...plugs.values()].map(({ ends: _, k: __, part: ___, ...p }) => p) }
 }
 
-/** The wires of a cable go from the same place to the same place, and start on the same side. */
-function sameWay(wires: readonly Wire[]): boolean {
-  const [from, to] = [splitPin(wires[0]!.from)[0], splitPin(wires[0]!.to)[0]]
-  return wires.every((w) => splitPin(w.from)[0] === from && splitPin(w.to)[0] === to)
+/**
+ * How the wires of a cable go, against the first one. `back`: those that are written the other way round, from its last end to its first; by the
+ * components they are on or, if they go from one to itself, by which ends are the nearer ones. `together`: all of them go from the same component to the same one.
+ */
+function ways(wires: readonly Wire[], lines: ReadonlyMap<string, Vec3[]>): { together: boolean; back: boolean[] } {
+  const [ends, line] = [wires.map((w) => [splitPin(w.from)[0], splitPin(w.to)[0]] as const), wires.map((w) => lines.get(w.id)!)]
+  const [from, to] = ends[0]!
+  const apart = (a: Vec3[], b: Vec3[]): number => long(sub(a[0]!, b[0]!)) + long(sub(a.at(-1)!, b.at(-1)!))
+  const nearer = (l: Vec3[]): boolean => apart(line[0]!, [...l].reverse()) < apart(line[0]!, l)
+  return {
+    together: ends.every(([a, b]) => (a === from && b === to) || (a === to && b === from)),
+    back: ends.map(([a, b], i) => (from !== to && a === from && b === to ? false : from !== to && a === to && b === from ? true : nearer(line[i]!))),
+  }
 }
 
 /** Where a pin of a connector is, in the frame of its part; null if it is not of one. */
