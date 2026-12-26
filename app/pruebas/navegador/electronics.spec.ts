@@ -72,15 +72,15 @@ test('the first time: what it is for, the example said to be one, how to have on
 
 /** What has been found, from the band: beside it, what nobody looks at. */
 async function toFindings(page: Page): Promise<void> {
-  // The list of what may burn is under the edge of the column in a small window: the first line of the band leads to it.
+  // In a low window, what nobody looks at does not leave what has been pressed out of sight.
+  const whole = page.viewportSize()!
+  await page.setViewportSize({ width: 1280, height: 420 })
+  // The list of what may burn is under the edge of the column there: the first line of the band leads to it.
   await expect(page.locator('[data-dangers] li').first()).not.toBeInViewport()
   await hace(page, 'electronics-to-dangers').click()
   await expect(page.locator('#electronics-dangers')).toBeInViewport({ ratio: 1 })
   await expect(page.locator('[data-dangers] li').first()).toBeInViewport({ ratio: 1 })
   await expect(page.locator('#electronics-dangers')).toBeFocused()
-  // In a low window, what nobody looks at does not leave what has been pressed out of sight.
-  const whole = page.viewportSize()!
-  await page.setViewportSize({ width: 1280, height: 420 })
   await hace(page, 'electronics-to-findings').click()
   await expect(page.locator('[data-finding] .insignia').first()).toBeInViewport({ ratio: 1 })
   await page.setViewportSize(whole)

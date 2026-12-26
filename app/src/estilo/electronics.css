@@ -171,6 +171,8 @@
 .electronics-slider .deslizador { width: 100%; margin: 0; }
 .electronics-slider output { text-align: right; color: var(--tinta-3); }
 #electronics-findings { outline: none; }
+/* What a button of the band leads to is not left against the edge of the column. */
+#electronics-dangers, #electronics-found { scroll-margin-top: var(--esp-2); }
 .electronics-testing { margin: 0 0 var(--esp-2); padding: var(--esp-15) var(--esp-2); border-radius: var(--radio-control); background: var(--fondo-mirar); color: var(--tinta-2); font-size: var(--letra-peq); line-height: var(--interlineado-peq); }
 .electronics-dangers { margin: 0 0 var(--esp-3); color: var(--tinta); }
 .electronics-findings { margin: 0 0 var(--esp-2); padding: 0; list-style: none; }
