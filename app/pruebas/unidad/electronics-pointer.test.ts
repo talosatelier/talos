@@ -394,6 +394,8 @@ function lookFrom(v: WiringViewer, at: THREE.Vector3, from: Vec3, far: number): 
   camera.position.copy(at).addScaledVector(new THREE.Vector3(...from).normalize(), far)
   camera.up.set(0, 0, 1)
   camera.lookAt(at)
+  camera.near = Math.max(0.3, far / 60) // what each frame puts (`render`)
+  camera.updateProjectionMatrix()
   camera.updateMatrixWorld()
 }
 
@@ -510,8 +512,8 @@ test('with all taken apart, each dupont is where its board has gone, with its co
   // The far end, with another strip, that at rest is just before the first one for who looks from there.
   const strip: Connector = { ...k, id: 'P', at: [0, 0, 0], out: [0, 0, -1] }
   o.parts[FAR]!.connectors[0] = strip
-  o.design.components[1]!.position_mm = [0, -14, 22]
-  o.design.wires.forEach((w, i) => { w.to = `b:P.${i + 1}`; w.path_mm = [w.path_mm[0]!, [w.path_mm[0]![0], 0, 15], [w.path_mm[0]![0], -14, 10], [w.path_mm[0]![0], -14, 22]] })
+  o.design.components[1]!.position_mm = [0, -14, 17]
+  o.design.wires.forEach((w, i) => { w.to = `b:P.${i + 1}`; w.path_mm = [w.path_mm[0]!, [w.path_mm[0]![0], 0, 15], [w.path_mm[0]![0], -14, 5], [w.path_mm[0]![0], -14, 17]] })
   // One of them is written from the other end.
   const w = o.design.wires[1]!
   ;[w.from, w.to] = [w.to, w.from]
@@ -524,12 +526,12 @@ test('with all taken apart, each dupont is where its board has gone, with its co
   v.explode(1)
   nextFrame()
   const { cables, drawn } = inside(v)
-  for (const [component, connector, from] of [['a', k, [0, -1, 0.3]], ['b', { ...strip, at: [0, -14, 22] }, [0, -1, -0.3]]] as [string, Connector, Vec3][]) {
+  for (const [component, connector, from] of [['a', k, [0, -1, 0.3]], ['b', { ...strip, at: [0, -14, 17] }, [0, -1, -0.3]]] as [string, Connector, Vec3][]) {
     const gone = (drawn.get(component) as { group: THREE.Group }).group.position
     assert.ok(gone.length() > 20)
     const t = tally()
     const rings = new Set<number>()
-    for (const [a, b, c] of [from, [0.7, from[1], from[2]], [-0.7, from[1], from[2]]] as Vec3[]) {
+    for (const [a, b, c] of [from, ...[0.7, -0.7, 0.25, -0.25].map((x) => [x, from[1], from[2]])] as Vec3[]) {
       lookFrom(v, new THREE.Vector3(...connector.at).add(gone), [a, b, c], 60)
       const seenAt = sight(v)
       for (let x = 100; x < 1100; x += 17) {
@@ -539,9 +541,9 @@ test('with all taken apart, each dupont is where its board has gone, with its co
           const at = seen.at.sub(gone)
           const real = [1, 2, 3, 4].find((way) => { const d = at.clone().sub(contact(connector, way)); return Math.max(Math.abs(d.x), Math.abs(d.y)) < 1.271 })
           const wire = cables.wires[seen.number - 1 - drawn.size]
-          // The coloured end of its housing, that is of its wire, and is thicker than it.
+          // The coloured end of its housing, that is of its wire, and is thicker than it. Another wire may go before it.
           const off = real === undefined ? null : at.clone().sub(contact(connector, real))
-          if (wire && off && Math.max(Math.abs(off.x), Math.abs(off.y)) > 1) { assert.equal(wire.id, `w${real}`); rings.add(real!) }
+          if (wire?.id === `w${real}` && off && Math.max(Math.abs(off.x), Math.abs(off.y)) > 1) rings.add(real!)
           if (cables.plugs[seen.number - 1 - drawn.size - cables.wires.length]?.component !== component) continue
           only(seen.number)
           assert.ok(real !== undefined, `${at.toArray()}`)
@@ -581,6 +583,17 @@ test('with the camera among the duponts, it says the connector, and not the way 
       }
     }
     assert.ok(within >= 5, `${within}`)
+    // Outside of one of them, but so near its side that the camera cuts it: what is seen is what is behind that side.
+    const side = contact(k, 14).sub(contact(k, 13)).normalize()
+    const [wall, clear] = [1.24, 3]
+    for (const [gap, said] of [[0.15, false], [1.5, true]] as [number, boolean][]) {
+      const foot = contact(k, 14).addScaledVector(new THREE.Vector3(...k.out), 2)
+      lookFrom(v, foot.clone().addScaledVector(side, wall + gap - clear), side.toArray() as Vec3, clear)
+      assert.ok(Math.abs(camera.position.clone().sub(foot).dot(side) - wall - gap) < 0.02 && (gap < camera.near) === !said, `${gap}, ${camera.near}`)
+      only(2 + used.length + 1)
+      const on = v.at(600, 400)
+      assert.deepEqual([on?.kind, on?.id], said ? ['pin', 'a:J8.14'] : ['component', 'a'], `at ${gap}`)
+    }
   })
 })
 
