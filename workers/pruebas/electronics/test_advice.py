@@ -1092,7 +1092,7 @@ def a_connector_away_from_its_part():
     yield kit
 
 
-@case("bend_too_tight", "it should not go under", None)
+@case("bend_too_tight", "The wire «w0» bends to 2.1 mm", None)
 def a_bend_too_tight():
     kit = fed(board("a")).wired()
     (a, b), wire = kit.design["wires"][0]["path_mm"], kit.design["wires"][0]
