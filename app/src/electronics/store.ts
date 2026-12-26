@@ -272,7 +272,7 @@ export class Electronics {
     this.put({ reading: true })
     let found: Indexed
     try {
-      found = index(readOpened(JSON.parse(new TextDecoder().decode(await this.file('design.json'))) as unknown), this.state.rules)
+      found = index(readOpened(JSON.parse(new TextDecoder().decode(await this.file('design.json'))) as unknown, this.state.rules), this.state.rules)
       this.files.delete('design.json')
     } catch (e) {
       if (opening === this.opening) this.put({ reading: false, failure: { do: 'open', design: ref, text: e instanceof SyntaxError ? t('electronics.program.notUnderstood') : this.unread(e), code: null } })

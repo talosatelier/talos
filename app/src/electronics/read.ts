@@ -190,7 +190,8 @@ export function splitPin(x: string): { component: string; pin: string } {
 }
 
 /** All the bridge gives is of another process: each of these throws `Unreadable` with where it stopped understanding. */
-export const readOpened = (x: unknown): Opened => joined(opened(x, ''))
+/** `rules`: whether what they say is going to be shown. If not, it is not looked at either: what is wrong in it does not keep the design from being seen. */
+export const readOpened = (x: unknown, rules = true): Opened => joined(opened(rules || !isObject(x) || !isObject(x.check) ? x : { ...x, check: { ...x.check, findings: [], not_checked: [] } }, ''))
 export const readDesignRef = (x: unknown): DesignRef => obj<DesignRef>({ source: oneOf(['example', 'project']), id: fileId })(x, 'design')
 export const readWhatCan = (x: unknown): WhatCan => obj<WhatCan>({
   version: str(100), rules: int(1), examples: list(obj<Example>({ id: fileId, name: text, description: text }), 100),

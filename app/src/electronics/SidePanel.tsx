@@ -72,8 +72,8 @@ function Findings({ check, store, state }: { check: Check; store: Electronics; s
       {check.findings.length === 0 ? <p className="parrafo">{t(check.checked.length === 0 ? 'electronics.findings.failed' : 'electronics.findings.none')}</p> : (
         <>
           {/* Its own title: without it, the first one read as one more of those above. */}
-          <h3 className="rotulo-gris" id={`${id}f`}>{t('electronics.findings.found')}</h3>
-          <ul className="electronics-findings" aria-labelledby={`${id}f`}>{check.findings.map((f, i) => ({ f, i })).sort((a, b) => LEVELS.indexOf(a.f.level) - LEVELS.indexOf(b.f.level)).map(({ f, i }) => <FindingRow key={i} f={f} i={i} store={store} state={state} />)}</ul>
+          <h3 className="rotulo-gris" id="electronics-found">{t(check.checked.length === 0 ? 'electronics.findings.failed' : 'electronics.findings.found')}</h3>
+          <ul className="electronics-findings" aria-labelledby="electronics-found">{check.findings.map((f, i) => ({ f, i })).sort((a, b) => LEVELS.indexOf(a.f.level) - LEVELS.indexOf(b.f.level)).map(({ f, i }) => <FindingRow key={i} f={f} i={i} store={store} state={state} />)}</ul>
         </>
       )}
       {/* Always in sight: «nothing found» is not «it works». */}

@@ -72,6 +72,12 @@ test('the first time: what it is for, the example said to be one, how to have on
 
 /** What has been found, from the band: beside it, what nobody looks at. */
 async function toFindings(page: Page): Promise<void> {
+  // In a low window, what nobody looks at does not leave what has been pressed out of sight.
+  const whole = page.viewportSize()!
+  await page.setViewportSize({ width: 1280, height: 420 })
+  await hace(page, 'electronics-to-findings').click()
+  await expect(page.locator('[data-finding] .insignia').first()).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize(whole)
   await hace(page, 'electronics-to-findings').click()
   await expect(page.locator('#electronics-findings')).toBeFocused()
   await expect(page.locator('[data-not-checked] li')).toHaveText(['Cuánto se calientan los hilos.', 'Si los hilos atraviesan las piezas.'])
@@ -543,7 +549,7 @@ test('while it opens: its phase in words and «Stop»; if the program cannot be 
     await expect(page.locator('.electronics-bar')).toContainText('Abriendo «Una pierna»: Leyendo el diseño')
     await expect(hace(page, 'electronics-open-example')).toBeDisabled()
     await onElectronics(page, (s) => s.put({ estado: { do: 'open', design: { source: 'example', id: 'leg' }, fase: 'checking' } }))
-    await expect(page.locator('.electronics-bar')).toContainText('Repasando las conexiones')
+    await expect(page.locator('.electronics-bar')).toContainText(RULES ? 'Repasando las conexiones' : 'Preparando el dibujo')
     await hace(page, 'electronics-stop').click()
     await expect(page.locator('.electronics-bar')).toHaveCount(0)
     expect(await onElectronics(page, (s) => s.stopped)).toBe(1)

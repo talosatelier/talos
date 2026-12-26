@@ -48,6 +48,18 @@ test('of what nobody looks at, the harm it may do is read, cut as the rest, and 
   for (const danger of [true, 'burns', null, { en: 'burns' }, { en: 1, es: 'quema' }]) assert.match(broken((x) => { x.check.not_checked[1].danger = danger }), /not_checked\[1\]\.danger/, JSON.stringify(danger))
 })
 
+test('without the rules, what is odd in what they say does not keep the design from being seen; what is odd in the design does', () => {
+  const o: any = structuredClone(openedOf())
+  o.check.findings[0].at = [{ kind: 'wire', id: 'nobody' }]
+  o.check.not_checked[0].danger = null
+  assert.throws(() => readOpened(o), /findings\[0\]\.at|danger/)
+  const { check, design } = readOpened(o, false)
+  assert.deepEqual([check.findings, check.not_checked, design.id], [[], [], 'leg'])
+  assert.ok(check.wires['bat_plus'])
+  o.design.wires[0].net = 'nothing'
+  assert.throws(() => readOpened(o, false), /wires\[0\]/)
+})
+
 test('what is not understood is said with its place', () => {
   assert.match(broken((o) => { o.design.wires[3].awg = 'thick' }), /wires\[3\]\.awg/)
   assert.match(broken((o) => { o.design.components[0].position_mm = [0, 0] }), /components\[0\]\.position_mm/)

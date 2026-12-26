@@ -144,7 +144,7 @@ function OfComponent({ x, store, id }: Shared & { id: string }): ReactElement {
       {p.conditions && <Conditions part={p} all={p.conditions} />}
       <Rows>
         <Of name={t('electronics.card.part')} under={<span className="electronics-note">{t(`electronics.part.${p.kind}`)} · {p.maker}</span>}>{p.name}</Of>
-        {settingsOf(p, c).map((s) => <Of key={s.key} name={s.name} under={s.unused && <span className="electronics-note estado--mirar" data-unused={s.key}>{t('electronics.card.setting.unused')}</span>}>{s.value}</Of>)}
+        {settingsOf(p, c).map((s) => <Of key={s.key} name={s.name} under={s.unused && x.opened.check !== null && <span className="electronics-note estado--mirar" data-unused={s.key}>{t('electronics.card.setting.unused')}</span>}>{s.value}</Of>)}
         {(e.can_termination !== null || from || on !== false) && (
           <Of name={t('electronics.card.termination')} under={from ? underOf(p, from) : e.can_termination !== null && <span className="electronics-note estado--mirar" data-cited="none">{t('electronics.cite.none')}</span>}>
             {e.can_termination === null ? !from && t('electronics.card.termination.noPart') : t(e.can_termination === 'none' ? 'electronics.card.termination.none' : e.can_termination === 'fixed' ? 'electronics.card.termination.fixed' : on === null ? 'electronics.card.termination.unsaid' : on ? 'electronics.card.termination.on' : 'electronics.card.termination.off')}

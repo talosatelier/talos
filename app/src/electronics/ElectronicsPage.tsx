@@ -82,7 +82,7 @@ export function ElectronicsPage({ store, state, assembly, loading }: {
       </header>
       <Bars store={store} state={state} note={view === 'wiring' ? note : null} />
       {design && !showsStart && <OnPaper state={state} design={design} />}
-      <div ref={body} className="electronics__body" tabIndex={-1} role="group" aria-label={showsStart ? t(state.rules ? 'electronics.start.title' : 'electronics.start.title.noRules') : t(`electronics.view.${view}`)}>
+      <div ref={body} className="electronics__body" tabIndex={-1} role="group" aria-describedby={opened?.check === null && !showsStart ? 'electronics-nobody' : undefined} aria-label={showsStart ? t(state.rules ? 'electronics.start.title' : 'electronics.start.title.noRules') : t(`electronics.view.${view}`)}>
         {showsStart || design === null ? <Start store={store} state={state} /> : (
           <>
             <div className="electronics__stage">
@@ -133,7 +133,7 @@ function OnPaper({ state, design }: { state: ElectronicsState; design: OpenDesig
   const id = useId()
   return (
     <div className="electronics-paper" data-built={built} data-view={state.view}>
-      {opened.check === null && <p className="electronics-paper__nobody" data-nobody><b className="insignia insignia--falla"><IconoAviso />{t('electronics.nobody')}</b> {t('electronics.nobody.text')}</p>}
+      {opened.check === null && <p className="electronics-paper__nobody" id="electronics-nobody" data-nobody><b className="insignia insignia--falla"><IconoAviso />{t('electronics.nobody')}</b> {t('electronics.nobody.text')}</p>}
       <p>
         {built ? t('electronics.built') : <><b className="insignia insignia--mirar">{t('electronics.unbuilt')}</b> {t('electronics.unbuilt.text')}</>}
         {assumed.length > 0 && <> <span id={`${id}n`}>{t('electronics.assumed.count', { n: assumed.length })}</span> <button type="button" className="boton boton--texto boton--peq" aria-expanded={which} aria-controls={id} aria-describedby={`${id}n`} onClick={() => setWhich(!which)} data-hace="electronics-assumed">{which ? t('electronics.assumed.hide') : t('electronics.assumed.which', { n: assumed.length })}</button></>}
@@ -155,9 +155,9 @@ function Found({ check: { findings, not_checked: never, checked } }: { check: Ch
     unchecked > 0 && t('electronics.notChecked.count', { n: unchecked }), never.length > 0 && t(unchecked > 0 ? 'electronics.notChecked.never' : 'electronics.notChecked.never.alone', { n: never.length }),
   ].filter(Boolean).join(' · ')
   const go = () => {
-    const el = document.getElementById('electronics-findings')
-    el?.scrollIntoView({ block: 'start' })
-    el?.focus({ preventScroll: true })
+    // To what it counts: in a low window, what nobody looks at, which goes before, left it out of sight.
+    ;(document.getElementById('electronics-found') ?? document.getElementById('electronics-findings'))?.scrollIntoView({ block: 'start' })
+    document.getElementById('electronics-findings')?.focus({ preventScroll: true })
   }
   return (
     <span className="electronics-paper__checks">

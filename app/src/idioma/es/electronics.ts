@@ -45,10 +45,10 @@ export const ELECTRONICS = {
   'electronics.gone': 'Este diseño ya no está en el proyecto. Lo que ves es lo que había al abrirlo.',
   'electronics.unsure': 'No se puede saber si este diseño ha cambiado desde que lo abriste.',
   'electronics.unsure.why': 'No se puede saber si este diseño ha cambiado desde que lo abriste. {why}',
-  'electronics.notices.more': { one: '{n} aviso más', other: '{n} avisos más' },
-  'electronics.notices.less': 'Menos avisos',
+  'electronics.notices.more': { one: '{n} nota más', other: '{n} notas más' },
+  'electronics.notices.less': 'Menos notas',
   'electronics.reopen': 'Abrirlo otra vez',
-  'electronics.dismiss': 'Quitar este aviso',
+  'electronics.dismiss': 'Quitar esta nota',
   'electronics.notHere.absent': 'Este diseño no tiene «{id}».',
   'electronics.notHere.elsewhere': '«{id}» es del conjunto «{assembly}», y este diseño no es de ese conjunto.',
 

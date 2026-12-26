@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { changed, Electronics, GHOST, unsure } from '../../src/electronics/store.ts'
+import { index } from '../../src/electronics/related.ts'
+import { RULES } from '../../src/electronics/rules.ts'
 import { designOf, openedOf } from '../electronics-design.mjs'
 import type { AgentsAtWork } from '../../src/electronics/turns.ts'
 import { electronicsServer, makeElectronicsBridge, type BridgeOptions } from '../puente-electronics-pega.ts'
@@ -91,6 +93,11 @@ test('a finding of many places lights them all, and nothing else; again, or on c
   s.light(n + 1)
   s.light(99)
   assert.equal(s.state.selection!.id, wires[0]!.id, 'what is about nothing in particular lights nothing up')
+})
+
+test('the app goes by the switch: what it opens has what the rules say only if it says so', () => {
+  assert.equal(new Electronics({} as never).state.rules, RULES)
+  assert.equal(index(openedOf()).opened.check === null, !RULES)
 })
 
 test('without the rules, what they say does not get to the page: there is nothing of it to count, to light or to show', async () => {
