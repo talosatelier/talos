@@ -11,6 +11,7 @@ from collections import Counter, defaultdict
 from . import RULES
 from .circuit import CATEGORIES, COMPUTERS, CONTACTS, EFFICIENCY, MOST_NAMED, PASSES, PLAIN, ROLES, SERIAL, Circuit, Joined, by_name, in_rings, listed, over, poles, positions, tidy, tidy_part
 from .drawn import away
+from .flow import Flow
 from .harness import OVER, TIGHTEST, contact, ends_at, length, misplaced
 from .reading import Text
 from .volts import widest
@@ -2822,38 +2823,141 @@ def _too_much_current(c: Circuit):
 
 
 def _fuse_too_big(c: Circuit, told: set):
-    """A fuse that lets through more than what a wire after it stands, with no smaller one on the way: what goes by there in a short circuit, or in a part that breaks, may burn the wire and not the fuse. `told`: the wires that
-    already carry too much as they are."""
-    by, wire, place = defaultdict(list), {w["id"]: w for w in c.design["wires"]}, {w["id"]: i for i, w in enumerate(c.design["wires"])}
-    for ident, (rated, x) in _let_through(c).items():
-        most = takes(AMPACITY, wire[ident]["awg"])
-        if most and over(rated, most[0]) and not over(rated, SLACK * most[0]) and ident not in told:
-            c.lack("fuse", x)
-        elif most and over(rated, most[0]) and ident not in told:
-            by[x].append((most[0], place[ident], wire[ident], most[1], rated))
-    for x, wires in by.items():
-        (most, _, w, used, rated), more = min(wires, key=lambda a: a[:2]), len(wires) - 1
-        (en, es), sure = both([c.name(x)]), doubt_of(c, x, "max_a")
-        rest, rest_es = (f" So it is with {more} more wire{'s' if more > 1 else ''} after it.", f" Lo mismo con {more} hilo{'s' if more > 1 else ''} más detrás de él.") if more else ("", "")
-        yield found(f"{en} lets {ampere(rated, True)} through{sure[0]}, and the wire «{w['id']}» after it, with {gauge_en(w['awg'], used)}, is taken to stand {ampere(most, True)} in the open (PowerStream, assumed): in a short circuit there, or if what it feeds breaks, the wire may burn before "
-                    f"the fuse blows.{rest} Put one of {ampere(most, True)} or less where that wire begins, or use a wire that takes {ampere(rated, True)}.",
-                    f"{es} deja pasar {ampere(rated, True)}{sure[1]}, y al hilo «{w['id']}» que tiene detrás, con {gauge_es(w['awg'], used)}, se le suponen {ampere(most, True)} al aire (PowerStream, supuesto): en un cortocircuito ahí, o si se rompe lo que alimenta, el hilo puede arder antes de "
-                    f"que salte el fusible.{rest_es} Pon uno de {ampere(most, True)} o menos donde empieza ese hilo, o usa un hilo que aguante {ampere(rated, True)}.",
-                    ("component", x), *(("wire", w["id"]) for _, _, w, *_ in sorted(wires, key=lambda a: a[:2])), level="warning")
-
-
-def _let_through(c: Circuit) -> dict:
-    """wire of a supply → (what the smallest fuse before it lets through, that fuse), of those that get their voltage only by way of it: with another way round it, nobody knows how much of a short circuit goes by each one. What
-    comes out of a regulator is not behind the fuse of its way in: it is the regulator that gives it."""
-    out, wires = {}, [w for w in c.design["wires"] if c.whole[w["net"]]["function"] == "power"]
-    for x, part in c.part.items() if wires else ():
-        rated = min((a for a in (c.figure(x, "max_a"), *(c.pin[p]["max_a"] for p in c.pin_of[x])) if a is not None), default=None) if part["kind"] == "fuse" else None
-        if rated is None:
+    """What the fuses let through to a wire, against what it stands: what goes by there in a short circuit, or in a part that breaks, may burn the wire before anything cuts. `told`:
+    the wires that already carry too much as they are."""
+    lots, place = defaultdict(list), {w["id"]: i for i, w in enumerate(c.design["wires"])}
+    for wires, amps, who, unknown, before in _let_through(c):
+        known = [takes(AMPACITY, w["awg"]) for w in wires]
+        if None in known or told & {w["id"] for w in wires}:
             continue
-        there = _got_to(c, x)
-        for w in wires:
-            if not {c.rail[w["from"]], c.rail[w["to"]]} & there.keys() and (w["id"] not in out or rated < out[w["id"]][0]):
-                out[w["id"]] = rated, x
+        most, (thin, (_, used)) = sum(a for a, _ in known), max(zip(wires, known), key=lambda a: a[0]["awg"])
+        named = any(x != OTHER for x in who)                        # what a regulator gives alone, nobody says that it burns
+        if named and over(amps, SLACK * most):
+            lots[tuple(who)].append((before, most, place[thin["id"]], thin, used, amps, wires))
+        elif unknown:
+            c.lack("lets", *unknown)
+        elif named and over(amps, most):
+            c.lack("fuse", *(x for x in who if x != OTHER))
+    for who, there in lots.items():
+        there.sort(key=lambda a: a[:3])                             # one of those after it is said, if there is any: the same fuse puts right the wire up to it
+        before, most, _, w, used, amps, beside = there[0]
+        behind, up_to = (sum(len(a[-1]) for a in there[1:] if a[0] == where) for where in (False, True))
+        fuses = [x for x in who if x != OTHER]
+        (en, es), one = both([c.name(x) for x in fuses]), len(who) == 1
+        if OTHER in who:
+            en, es = f"{en} and the other supply of that line", f"{es} y la otra alimentación de esa línea"
+        lets, lets_es = ("lets", "deja") if one else ("let", "dejan")
+        it, it_es, its_es = ("it", "él", "tiene") if one else ("them", "ellos", "tienen")
+        sure = doubt_of(c, who[0], "max_a") if one else (" between them", " entre todos")
+        side, side_es = ("", "") if len(beside) == 1 else (f" and with the {'one' if len(beside) == 2 else len(beside) - 1} beside it,", f" y con {'el que va' if len(beside) == 2 else f'los {len(beside) - 1} que van'} a su lado,")
+        where, where_es = ("before", "delante") if before else ("after", "detrás")
+        more = [(f"{n} more wire{'s' if n > 1 else ''} {en_} {it}", f"{n} hilo{'s' if n > 1 else ''} más {es_} de {it_es}") for n, en_, es_ in ((behind, "after", "detrás"), (up_to, "before", "delante")) if n]
+        rest, rest_es = (f" So it is with {' and '.join(a for a, _ in more)}.", f" Lo mismo con {' y '.join(b for _, b in more)}.") if more else ("", "")
+        there_, there_es = ("in a short circuit after it", "en un cortocircuito detrás de él") if before else ("in a short circuit there", "en un cortocircuito ahí")
+        cuts, cuts_es = ("the fuse blows", "salte el fusible") if one else ("anything cuts", "corte nada")
+        put, put_es = (f"Put one of {ampere(most, True)} or less, or use a wire that takes {ampere(amps, True)}.", f"Pon uno de {ampere(most, True)} o menos, o usa un hilo que aguante {ampere(amps, True)}.") if before else \
+            (f"Put one of {ampere(most, True)} or less where that wire begins, or use a wire that takes {ampere(amps, True)}.",
+             f"Pon uno de {ampere(most, True)} o menos donde empieza ese hilo, o usa un hilo que aguante {ampere(amps, True)}.")
+        yield found(f"{en} {lets} {ampere(amps, True)} through{sure[0]}, and the wire «{w['id']}» {where} {it}, with {gauge_en(w['awg'], used)},{side} is taken to stand {ampere(most, True)} in the open (PowerStream, assumed): {there_}, or if what it feeds breaks, the wire may burn before "
+                    f"{cuts}.{rest} {put}",
+                    f"{es} {lets_es} pasar {ampere(amps, True)}{sure[1]}, y al hilo «{w['id']}» que {its_es} {where_es}, con {gauge_es(w['awg'], used)},{side_es} se le suponen {ampere(most, True)} al aire (PowerStream, supuesto): {there_es}, o si se rompe lo que alimenta, el hilo puede arder antes "
+                    f"de que {cuts_es}.{rest_es} {put_es}",
+                    *(("component", x) for x in fuses), *(("wire", v["id"]) for lot in there for v in lot[-1]), level="warning")
+
+
+OTHER = "the other supply"                                          # in the place of the name of a fuse, what a regulator gives
+NOT_SAID = 1e9                                                      # amperes: what a fuse that does not say it lets through, to know where it is the one that would cut
+
+
+def _let_through(c: Circuit) -> list:
+    """[(the wires of a supply that go side by side, the most amperes that may go by them all in a short circuit before anything cuts, who limits them, who does not say how much it lets through, whether they are before the fuse and not
+    after it)]. What gets to a place by several fuses is what they let through between them all, and by one after another, what the smallest does; by a diode, only one way. A battery lets it all through: `_no_fuse` says it. Up to a fuse,
+    a wire carries what that one lets through. What a regulator gives has no name here: it is the regulator that gives it. Of wires that close a ring nobody knows how much goes by each one."""
+    lines = {n["id"]: n for n in c.whole.values() if n["function"] == "power"}
+    on = {p for n in lines.values() for p in n["pins"]}
+    wires = [w for w in c.design["wires"] if w["net"] in lines and w["from"] in on and w["to"] in on]
+    if not wires or not any(part["kind"] == "fuse" for part in c.part.values()):
+        return []
+
+    def at(p: str) -> str:
+        return p if c.kind(p) == "fuse" else c.rail[p]
+    between, together, one = defaultdict(list), Joined(), Joined()  # wires side by side; what is joined by something; and what closes a ring of wires, that is one place
+    for w in wires:
+        if (a := at(w["from"])) != (b := at(w["to"])):
+            between[frozenset((a, b))].append(w)
+            together.join((a, b))
+    for pair in in_rings([tuple(sorted(pair)) for pair in between]):
+        one.join(pair)
+    fuses, diodes, ways, gives, regulated = [], [], [], [], []
+    for x, part in c.part.items():
+        its = [p for p in c.pin_of[x] if p in on]
+        for k in part["links"] if part["kind"] == "fuse" else ():
+            ends = [p for q in k["pins"] if (p := f"{x}:{q}") in on]
+            rated = min((a for a in (c.figure(x, "max_a"), *(c.pin[p]["max_a"] for p in ends)) if a is not None), default=None)
+            fuses += [(a, b, rated, x) for i, a in enumerate(ends) for b in ends[i + 1:]]
+        for p in its if part["kind"] == "battery" else ():
+            under = _under_the_ground(c, x)
+            if c.pin[p]["function"] == ("ground" if under else "power"):
+                minus = None if under else next((q for q in its if c.pin[q]["function"] == "ground"), None)
+                if minus:                                           # it is on top of another one
+                    diodes.append((minus, p))
+                else:
+                    gives.append((p, math.inf, []))
+    for a, ahead in c.leads.items():
+        diodes += [(p, q) for p in c.with_rail[a] if p in on for b in ahead for q in c.with_rail[b] if q in on][:1]
+    regulated = [(p, c.figure(owner(p), "max_a") or 0.0, [OTHER]) for p in c.supplies if p in on and c.kind(p) != "battery"]
+    for a, b, *_ in (*fuses, *diodes):
+        together.join((at(a), at(b)))
+    for n in lines.values():                                        # what has no wire yet is as if it had it: `net_not_wired` says it
+        apart = list({together.of(at(p)): p for p in n["pins"]}.values())
+        ways += [(a, b, math.inf, []) for pair in zip(apart, apart[1:]) for a, b in (pair, pair[::-1])]
+        together.join([at(p) for p in n["pins"]])
+    ways += [(a, b, math.inf, []) for pair in between for a, b in (tuple(pair), tuple(pair)[::-1])]
+    ways += [(a, b, math.inf, []) for a, b in diodes]
+
+    def place(x: str) -> str:
+        return one.of(at(x) if x in c.pin else x)
+
+    def flow(unknown: bool, limited: bool) -> Flow:
+        """`unknown`: with the fuses that do not say it letting through more than any other thing; `limited`: with what each regulator says that it gives."""
+        let = [(a, b, NOT_SAID if rated is None else rated, [x]) for a, b, rated, x in fuses if rated is not None or unknown]
+        return Flow([(place(a), place(b), most, who) for a, b, most, who in (*ways, *let, *((b, a, most, who) for a, b, most, who in let))],
+                    [(place(p), most if limited else math.inf, who) for p, most, who in (*gives, *regulated)])
+    not_said = {x for _, _, rated, x in fuses if rated is None}
+    free, given, all_ = flow(False, False), flow(False, True), flow(True, True) if not_said else None
+    eats = {place(p) for p in on if p not in c.goes_through and c.kind(p) != "battery" and p not in c.supplies}
+    onward, after, out = defaultdict(list), defaultdict(list), []
+    for a, b, most, _ in ways:
+        onward[place(a)].append(place(b))
+    for a, b, rated, x in fuses:
+        after[place(a)].append((rated, x))
+        after[place(b)].append((rated, x))
+
+    def there(x: str, but: str) -> tuple[bool, list]:
+        """(whether what comes to this place from the other one feeds somebody without going through another fuse, the fuses it gets to)."""
+        left, seen = [x], {x, but}
+        for y in left:                                              # it grows as it is gone through
+            if y in eats:
+                return True, []
+            left += (ahead := [z for z in dict.fromkeys(onward[y]) if z not in seen])
+            seen.update(ahead)
+        return False, [one for y in left for one in after[y]]
+    for pair, side in between.items():
+        a, b = map(place, sorted(pair))
+        said = []
+        for x, y in ((a, b), (b, a)) if a != b else ():             # what gets to the first end goes by the wire to the other one
+            amps, who = free.into(x, y)
+            if amps == math.inf:                                    # a supply with no fuse: what it is said to give, with what the others let through
+                amps, who = given.into(x, y)
+            unknown = [z for z in all_.into(x, y)[1] if z in not_said] if all_ and amps < math.inf else []
+            feeds, ahead = there(y, x)
+            most = max((rated or 0.0 for rated, _ in ahead), default=0.0)
+            if not feeds and amps > most:                           # there is a fuse at its other end, and it is the one that says how much goes by
+                said.append((most, [z for z in dict.fromkeys(z for _, z in ahead) if most and (most, z) in ahead], [z for rated, z in ahead if rated is None], True))
+            elif amps < math.inf:
+                said.append((amps, who, unknown, False))
+        if said and any((worst := max(said, key=lambda one: (one[0], len(one[2]))))[1:3]):
+            out.append((side, *worst))
     return out
 
 
@@ -3811,6 +3915,8 @@ LACKS = {
               "Lo que corta {who} al abrirse lo decide la placa de potencia a la que va, y su pieza no dice qué es: no se ha comprobado si lo que se mueve se queda sin alimentación. Ábrela con las ruedas al aire, y mira."),
     "fuse": ("{who} lets through up to twice what some wire after it stands in the open: whether it blows before that wire gets too hot has not been checked. Compare its curve, in its sheet, with that wire, or put a smaller one where that wire begins.",
              "{who} deja pasar hasta el doble de lo que aguanta al aire algún hilo que tiene detrás: no se ha comprobado si salta antes de que ese hilo se caliente demasiado. Compara su curva, la de su hoja, con ese hilo, o pon uno menor donde empieza ese hilo."),
+    "lets": ("How much current {who} lets through before cutting is not known: whether the wires that hang from there stand it in a short circuit has not been checked. Look at it in its sheet, and say it in its part.",
+             "No se sabe cuánta corriente deja pasar {who} antes de cortar: no se ha podido comprobar si la aguantan en un cortocircuito los hilos que cuelgan de ahí. Míralo en su hoja, y dilo en su pieza."),
     "by_pin": ("What {who} takes by a pin that is not that of its figure, such as that of an encoder or of the logic of a driver, is not known: it has been counted as nothing. Say it in that pin of its part.",
                "No se sabe lo que toma {who} por una patilla que no es la de su cifra, como la de un encoder o la de la lógica de un driver: se ha contado como nada. Dilo en esa patilla de su pieza."),
     "phase": ("The most current by each phase of {who} is not known: neither the wires of the motor nor the motor have been looked at. Say it in its settings: the most current by each phase.",
@@ -4022,8 +4128,8 @@ NOT_CHECKED = [
          "ni si algo apaga el diseño antes de que la batería se vacíe, que la estropea y puede hacer que arda al volver a cargarla.",
          danger=("The battery: whether something turns the robot off before it is empty, and whether its charger evens out the cells and stops by itself.",
                  "La batería: si algo apaga el robot antes de que se vacíe, y si su cargador iguala las celdas y para solo.")),
-    Text("Whether each fuse blows in time: of each one, only what it lets through is compared with what the wires of the plus after it stand in the open. Not how long it takes, nor the wires of the minus, nor how much current there is in a short circuit.",
-         "Si cada fusible salta a tiempo: de cada uno solo se compara lo que deja pasar con lo que aguantan al aire los hilos del positivo que tiene detrás. No cuánto tarda, ni los hilos del negativo, ni cuánta corriente hay en un cortocircuito.",
+    Text("Whether each fuse blows in time: only what they let through is compared with what the wires of the plus stand in the open, those after each one and that up to it. Not how long it takes, nor the wires of the minus, nor how much current there is in a short circuit.",
+         "Si cada fusible salta a tiempo: solo se compara lo que dejan pasar con lo que aguantan al aire los hilos del positivo, los de detrás de cada uno y el que llega hasta él. No cuánto tarda, ni los hilos del negativo, ni cuánta corriente hay en un cortocircuito.",
          danger=("The fuses: how long each one takes to blow, and whether the wires of the minus stand it.",
                  "Los fusibles: cuánto tarda en saltar cada uno, y si los hilos del negativo lo aguantan.")),
     Text(f"How hot the wires, the connectors and the boards get, nor what heat the insulation of each wire takes: the design does not say it. A cautious table is used. {OF_THE_TABLE[0]}",
