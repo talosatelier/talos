@@ -122,9 +122,11 @@ class Answers(unittest.TestCase):
     def test_what_nobody_looks_at_and_may_do_harm_comes_first_and_says_it_in_one_line(self):
         harm = ["danger" in t for t in rules.NOT_CHECKED]
         self.assertEqual(harm, sorted(harm, reverse=True))
+        for t in rules.NOT_CHECKED:                                 # and none that says a harm is without one
+            self.assertFalse("danger" not in t and re.search(r"\b(burn|break|damage|ruin)", t["en"]), t["en"])
         said = [t["danger"] for t in rules.NOT_CHECKED if "danger" in t]
         self.assertTrue(all(0 < len(t[tongue]) <= 150 and "\n" not in t[tongue] for t in said for tongue in ("en", "es")), said)
-        for word in ("emergency stop", "battery", "fuses", "heat", "ground wires", "connectors", "signal pins", "motors", "Braking", "joints"):
+        for word in ("emergency stop", "battery", "fuses", "heat", "ground wires", "connectors", "signal pins", "coils", "motors", "Braking", "joints"):
             self.assertEqual(sum(word in t["en"].split(":")[0] for t in said), 1, word)
         self.write(small())
         self.assertEqual(self.ask()[0], 0)

@@ -1240,3 +1240,26 @@ test('bare pads whose wire leaves along the lower face are of that face, as thos
     })
   }
 })
+
+test('on the solid of a maker, the face of the board that is seen at the cut corners of an XT is of none of its ways', async () => {
+  const part = partOf('mjpower-ss')
+  const k = part.connectors.find((x) => x.id === 'P5')!
+  await showSolid(part, (v) => {
+    only(1)
+    const [board, body] = [{ n: 0, said: [] as string[] }, tally()]
+    lookFrom(v, new THREE.Vector3(...k.at), [0.2, -0.6, 1], 45)
+    const seenAt = sight(v)
+    for (let x = 452; x < 750; x += 6) {
+      for (let y = 202; y < 700; y += 6) {
+        const at = seenAt(x, y)?.at
+        if (!at) continue
+        const p = at.clone().sub(contact(k, nearestTo(k, at)))
+        if (Math.max(Math.abs(p.x), Math.abs(p.y)) > 2.45) continue
+        if (Math.abs(at.z) < 1e-3) { board.n++; const now = v.at(x, y); if (now?.kind === 'pin') board.said.push(`${now.id} at ${at.toArray().map((a) => a.toFixed(2))}`) } else if (at.z > 0.5) ask(v, body, x, y, k, nearestTo(k, at), false, 'its body')
+      }
+    }
+    assert.ok(board.n > 8 && board.said.length === 0, `${board.said.length} of ${board.n}: ${board.said.slice(0, 4)}`)
+    assert.deepEqual(body.wrong, [])
+    assert.ok(body.given.size === 2 && body.right > 60, `${body.right} said`)
+  })
+})

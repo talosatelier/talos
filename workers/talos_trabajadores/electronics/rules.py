@@ -392,10 +392,13 @@ def put_right(design: dict, swaps: dict) -> dict:
 
 def _is_a(c: Circuit, line: dict, but: str) -> str | None:
     """What a line is for the others than this part: by the pins on it or, if they are only those of plugs, by those past them. If there are none, by what is written. All
-    the serial ones are one."""
+    the serial ones are one. A signal on a line of a supply says nothing of it: what measures the battery is there on purpose, and an enable too."""
     left, seen = [line], {line["id"]}
     for n in left:                                                  # it grows as it is gone through
-        votes = c.votes(n["id"], but)
+        votes, written = c.votes(n["id"], but), c.written[n["id"]]
+        if written in CATEGORIES and (poles := {f: k for f, k in votes.items() if f in CATEGORIES}) != votes:
+            if poles or any(q in c.supplies if written == "power" else c.pin[q]["function"] == "ground" for q in c.on_node(n["id"]) if owner(q) != but):
+                votes = poles or {written: 1}
         if votes:
             sure = [f for f, k in votes.items() if k == max(votes.values())]
             return sure[0] if len(sure) == 1 else c.written[n["id"]] if c.written[n["id"]] in sure else None
@@ -4150,6 +4153,10 @@ NOT_CHECKED = [
          "Cuánta corriente dan o aguantan las patillas de señal: un relé, una lámpara o varias entradas en una de ellas pueden pedir más de lo que da.",
          danger=("The signal pins: how much current is asked of each one: a relay or a lamp may break it.",
                  "Las patillas de señal: cuánta corriente se le pide a cada una: un relé o una lámpara la pueden romper.")),
+    Text("What the coil of a relay, or any other one, gives back when it is switched off: with no diode across it, it may damage what drives it.",
+         "Lo que devuelve la bobina de un relé, o cualquier otra, al apagarla: sin un diodo entre sus dos extremos, puede estropear lo que la mueve.",
+         danger=("The coils: what that of a relay gives back when it is switched off: with no diode across it, it may break what drives it.",
+                 "Las bobinas: lo que devuelve la de un relé al apagarla: sin un diodo entre sus extremos, puede romper lo que la mueve.")),
     Text("The motors: whether the voltage of their driver suits them, whether each phase is in its place, how much current they take for how long, and what a driver gives beyond what it has been told.",
          "Los motores: si les va bien el voltaje de su driver, si cada fase está en su sitio, cuánta corriente aguantan y cuánto rato, y lo que dé un driver por encima de lo que se le ha dicho.",
          danger=("The motors: how much current they stand, and for how long.",
@@ -4174,8 +4181,6 @@ NOT_CHECKED = [
     Text("Electrical noise, and whether the signals get there clean at their speed.", "El ruido eléctrico, y si las señales llegan limpias a su velocidad."),
     Text("Whether a driver or a sensor with its enable (EN) on the ground is on: with some 0 V turns it on, and with others it turns it off. Its sheet says it.",
          "Si un driver o un sensor con su patilla de encendido (EN) en la masa está encendido: en unos, 0 V lo enciende, y en otros lo apaga. Lo dice su hoja."),
-    Text("What the coil of a relay, or any other one, gives back when it is switched off: with no diode across it, it may damage what drives it.",
-         "Lo que devuelve la bobina de un relé, o cualquier otra, al apagarla: sin un diodo entre sus dos extremos, puede estropear lo que la mueve."),
     Text("Whether a signal is high enough for what listens to it, and what a diode does to it.",
          "Si una señal es bastante alta para lo que la escucha, y lo que le hace un diodo."),
     Text("The terminations of an RS485 bus.", "Las terminaciones de un bus RS485."),
