@@ -909,6 +909,20 @@ class TheSameWhateverTheOrder(unittest.TestCase):
                     w["from"], w["to"], w["path_mm"] = w["to"], w["from"], w["path_mm"][::-1]
             self.assertEqual(rules.check(design, parts)["findings"], before["findings"])
 
+    def test_inside_a_part(self):
+        """That of its pins, of its links and of what these join says nothing, but for the first pin of a diode. A bus on a board of two grounds, of
+        which only one is joined, came with a warning or without it."""
+        two = [pin("J0.1", "servo", "bidir"), pin("J1.1", "ground", "power_out"), pin("J2.1", "ground", "power_out"), pin("J3.1", "power", "power_in"), pin("K.1", "power", "power_out", 5)]
+        said = set()
+        for seed in range(12):
+            r = random.Random(seed)
+            board_ = part("two", "can_transceiver", [*two], ("servo", "J2.1", "J0.1"), ("power", "J3.1", "K.1", "one_way"), own_switches=[{"id": x, "pins": ["J0.1", "J2.1"]} for x in "BA"])
+            for things in (board_["pins"], board_["links"], board_["own_switches"], *(k["pins"] for k in (*board_["links"], *board_["own_switches"]) if not k.get("one_way"))):
+                r.shuffle(things)
+            kit = Kit(c1=board_, c5="two", c7="two").net("n0", "servo", "c1:J0.1", "c7:J0.1", "c7:J1.1").net("n2", "ground", "c5:J2.1", "c7:J1.1").net("v", "power", "c1:K.1", "c5:J3.1")
+            said.add(repr(sorted((f["code"], f["level"], f["text"]["en"], str(f["at"])) for f in kit.findings)))
+        self.assertEqual(len(said), 1)
+
     def test_two_that_could_feed_the_same_line(self):
         """Two boards whose 5 V go both ways, and nothing else that gives: which of the two does is not a matter of the order of the file."""
         both = board("both", pin("K.1", "power", "bidir", 5, 5.5), volts=(4, 6))

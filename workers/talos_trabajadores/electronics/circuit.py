@@ -101,12 +101,24 @@ def in_order(after: dict) -> list:
     return out
 
 
+def by_name(ident: str) -> list:
+    """The order of a name: that of its letters, and that of its numbers."""
+    return [(0, int(x), "") if x.isdecimal() else (1, 0, x) for x in re.split(r"(\d+)", ident) if x]
+
+
 def tidy(design: dict) -> dict:
     """The design with its things in the order of their names: what is said of it does not change with that of the file."""
-    def name(ident: str) -> list:
-        return [(0, int(x), "") if x.isdecimal() else (1, 0, x) for x in re.split(r"(\d+)", ident) if x]
-    nets = [{**n, "pins": sorted(n["pins"], key=name)} for n in design["nets"]]
-    return {**design, **{k: sorted(xs, key=lambda x: name(x["id"])) for k, xs in (("components", design["components"]), ("nets", nets), ("wires", design["wires"]))}}
+    nets = [{**n, "pins": sorted(n["pins"], key=by_name)} for n in design["nets"]]
+    return {**design, **{k: sorted(xs, key=lambda x: by_name(x["id"])) for k, xs in (("components", design["components"]), ("nets", nets), ("wires", design["wires"]))}}
+
+
+def tidy_part(part: dict) -> dict:
+    """The same for a part. The order of its pins and of its links says nothing, but for the first pin of a diode."""
+    def link(k: dict) -> dict:
+        first = 1 if k.get("one_way") else 0
+        return {**k, "pins": k["pins"][:first] + sorted(k["pins"][first:], key=by_name)}
+    more = {k: sorted(({**x, "pins": sorted(x["pins"], key=by_name)} for x in part[k]), key=lambda x: by_name(x["id"])) for k in ("own_switches", "shared_limits") if k in part}
+    return {**part, "pins": sorted(part["pins"], key=lambda p: by_name(p["id"])), "links": sorted(map(link, part["links"]), key=lambda k: [by_name(p) for p in k["pins"]]), **more}
 
 
 def in_rings(pairs) -> set:

@@ -8,7 +8,7 @@ import re
 from collections import Counter, defaultdict
 
 from . import RULES
-from .circuit import EFFICIENCY, PASSES, Circuit, Joined, in_rings, listed, over, tidy
+from .circuit import EFFICIENCY, PASSES, Circuit, Joined, in_rings, listed, over, tidy, tidy_part
 from .drawn import away
 from .harness import OVER, TIGHTEST, contact
 from .reading import Text
@@ -1393,7 +1393,7 @@ NOT_CHECKED = [
 
 
 def check(design: dict, parts: dict) -> dict:
-    c, findings = Circuit(tidy(design), parts), []
+    c, findings = Circuit(tidy(design), {ident: tidy_part(p) for ident, p in parts.items()}), []
     for code, level, look in ALL:
         said = defaultdict(dict)
         for f in look(c):                                           # the same thing of two stretches of a line is said once
