@@ -1073,7 +1073,7 @@ class Circuit:
                     out = set(), set()                              # it is what goes through it, and not what it takes
                 else:                                               # one under the ground takes as much as the one over it
                     under = {r: pins for r, pins in rails.items() if any((v := self.gets(p)) and over(0, v[0]) and not over(v[1], 0) or (self.pin[p]["level_v"] or 0) < 0 for p in pins)}
-                    halves = [self._choose(some) for some in ({r: pins for r, pins in (by_itself or rails).items() if r not in under}, under) if some]
+                    halves = [self._choose(some, (part["electrical"].get("supply_min_v") or {}).get("value")) for some in ({r: pins for r, pins in (by_itself or rails).items() if r not in under}, under) if some]
                     out = set().union(*(a for a, _ in halves)), set().union(*(b for _, b in halves))
             self._by_which[component] = out
         return self._by_which[component]
@@ -1082,10 +1082,11 @@ class Circuit:
         """Whether what gets in by this pin goes on by another one of its part, as by the resistance of a current sensor."""
         return pin in self.goes_through or self.pin[pin]["type"] == "passive"
 
-    def _choose(self, rails: dict) -> tuple[set, set]:
-        """Of several ways in, the one of the most voltage: that says none of its own, or the greatest, or that takes the most."""
+    def _choose(self, rails: dict, least: float | None = None) -> tuple[set, set]:
+        """Of several ways in, the one of the most voltage: that says none of its own, or the greatest, or that takes the most. `least`: what the part needs, by the one that is known: one that does not take that is another one."""
         level = {r: self._level.get(r) for r in rails}
-        first = [r for r in rails if level[r] is None] or [r for r in rails if level[r] == max(level.values())]
+        small = {r for r in rails if least is not None and any(self.pin[p]["max_v"] is not None and self.pin[p]["max_v"] < least for p in rails[r])}
+        first = [r for r in rails if level[r] is None and r not in small] or [r for r in rails if level[r] is None] or [r for r in rails if level[r] == max(level.values())]
         if len(first) > 1:
             most = {r: max((self.pin[p]["max_v"] for p in rails[r] if self.pin[p]["max_v"] is not None), default=None) for r in first}
             if None not in most.values():

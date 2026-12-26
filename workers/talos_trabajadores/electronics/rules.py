@@ -1915,6 +1915,14 @@ def _board_of_a_relay(c: Circuit, x: str) -> tuple[list, list, list]:
     return (feeds, minus, told) if feeds and minus and told else ([], [], [])
 
 
+def _coil_or_lamp(c: Circuit, x: str) -> list:
+    """The two pins of a contact that are called as those of a lamp, `+` and `-` or `X1` and `X2`, if it has no other ones: many relays call those of their coil so. [] if it is not like that."""
+    part = c.made[x]
+    left = [p for p in part["pins"] if p["id"] not in {q for k in part["links"] for q in k["pins"]} and p["type"] != "not_connected"]
+    two = [p["name"].upper().strip() for p in left] if part["kind"] == "switch" and part["links"] and len(left) == 2 else []
+    return [f"{x}:{p['id']}" for p in left] if sorted(two) in (["+", "-"], ["X1", "X2"]) else []
+
+
 def _bare_coils(c: Circuit):
     """The relays whose coil has no diode across it, by the names of their pins: what it gives back when it is switched off has nowhere to go."""
     across = {frozenset((c.node.of(a), c.node.of(b))) for a, ahead in c.leads.items() for b in ahead}
@@ -3257,7 +3265,7 @@ class _Off:
 
     def moved(self, x: str) -> bool:
         """Whether this relay is where its coil takes it. A board with a relay is, if it has its supply and something tells it: with its wire of command in the air it is as if it had none."""
-        its = _coil(self.c, x)
+        its = _coil(self.c, x) or _coil_or_lamp(self.c, x)
         feeds, minus, told = _board_of_a_relay(self.c, x)
         if not told:
             return self.between(its)
@@ -3280,25 +3288,39 @@ class _Off:
         return any(self.between([p, g]) for r in rails for p in c.with_rail[r] if p in c.on and (g := c.ground_of(p) or c.minus_of(p)))
 
 
+def _loses_one(c: Circuit, run: _Off, hit: _Off, x: str) -> bool:
+    """Whether the stop takes from this part one of the supplies by which its motor may be fed, and not the others, and its part does not say which one it is."""
+    may = [p for r in c.by_which(x)[1] for p in c.with_rail[r] if p in c.on]
+    return any(run.c.node.of(p) in run.lit and hit.c.node.of(p) not in hit.lit for p in may)
+
+
 def _stops(c: Circuit):
     """What the emergency stop does: with its contact open, the relays whose coil it cuts let go, and what hangs from them is off. What it turns on, and what goes on with its supply when others do not."""
     stops, relays = [x for x, part in c.made.items() if part["kind"] == "estop" and any(p in c.on for p in c.pin_of[x])], {}
     movers = [x for x, part in c.part.items() if part["kind"] in MOVES and any(p in c.on for p in c.pin_of[x])]
     if not stops or not movers:
         return
-    unknown = []
+    unknown, named = [], []                                         # those that do not say which side is closed at rest; and those whose coil may be a lamp
     for x in c.part:
-        if any(p in c.on for p in _coil(c, x)):
+        if any(p in c.on for p in _coil_or_lamp(c, x)):
+            named.append(x)
+        if any(p in c.on for p in _coil(c, x) or _coil_or_lamp(c, x)):
             if ways := _when_moved(c.made[x]):
                 relays[x] = ways
             else:
                 unknown.append(x)
-    run, gone = _Off(c, None, relays, set(relays)), {x for x, *_ in _still_joined(c)}     # and those that something goes round, that `_cuts_nothing` says
+    run = _Off(c, None, relays, set(relays))
+    if by_hand := [x for x in named if x in relays and x not in run.on]:      # with nothing that feeds them with all in its place, it is a lamp, and the contact is moved by hand
+        relays = {x: ways for x, ways in relays.items() if x not in by_hand}
+        run = _Off(c, None, relays, set(relays))
+    gone = {x for x, *_ in _still_joined(c)}     # and those that something goes round, that `_cuts_nothing` says
     before = {x for x in movers if run.fed(x)}
     for stop in stops:
         hit, (en, es) = _Off(c, stop, relays, set(run.on)), both([c.name(stop)])
         after = {x for x in movers if hit.fed(x)}
         let_go = [x for x in relays if x in run.on and x not in hit.on]
+        if lamps := [x for x in let_go if x in named]:
+            c.lack("lamp", *lamps)
         if doubt := [x for x in unknown if run.moved(x) and not hit.moved(x)]:
             c.lack("rest", *doubt)
         if several := [x for x in relays if x in hit.on and hit.half_told(x) and not run.half_told(x)]:
@@ -3315,9 +3337,12 @@ def _stops(c: Circuit):
                 why, why_es = f": it hangs from {p}, that {one} joins when its coil has no voltage", f": cuelga de {p}, que {one_es} une cuando su bobina no tiene voltaje"
                 why, why_es, more = f"{why}. Take it to {to}, the side that opens" if to else why, f"{why_es}. Llévalo a {to}, el lado que se abre" if to else why_es, (("component", y), ("pin", p))
             yield found(f"Opening {en} turns {what} on{why}.", f"Abrir {es} enciende {what_es}{why_es}.", ("component", stop), ("component", x), *more, level="error" if not by or relays[by[0]][2] else "warning")
+        if both_ways := [x for x in before & after if _loses_one(c, run, hit, x)]:
+            c.lack("which_way", *sorted(both_ways, key=movers.index))
+            after -= {*both_ways}                                   # it may be off: what goes on besides is said
         cut = [x for x in movers if x in before and x not in after]
-        by_hand = {c.part[x]["kind"] for x in cut}
-        left = [x for x in movers if x in before & after and (c.part[x]["kind"] != "motor" or not cut or any(kind == "motor" for kind in by_hand))]
+        kinds = {c.part[x]["kind"] for x in cut}
+        left = [x for x in movers if x in before & after and (c.part[x]["kind"] != "motor" or not cut or "motor" in kinds)]
         told = dict.fromkeys(owner(q) for p in c.pin_of[stop] if p in c.on for q in c.on_node(p) if c.pin[q]["function"] not in ("power", "ground", "phase") and c.kind(q) not in HANDS_ON)      # who is told to stop
         by_itself = any(c.part[x]["kind"] in ("distribution", "regulator", "battery") and x not in hit.off for x in told)      # a power board that opens what goes through it, and what it opens its part does not say
         if doubt:
@@ -4017,6 +4042,12 @@ LACKS = {
              "Por qué hilos de masa vuelve lo que consume {who} no se sabe: no se ha podido comprobar si lo aguantan. Dibuja los hilos de su negativo hasta el negativo de lo que la alimenta, y di en su pieza cuáles de sus masas están unidas."),
     "rest": ("Which side of {who} is closed with no voltage on its coil its part does not say: whether the emergency stop turns on what hangs from there has not been checked. Look at it in its sheet, and say it in its part.",
              "La pieza de {who} no dice qué lado está cerrado sin voltaje en su bobina: no se ha podido comprobar si la parada de emergencia enciende lo que cuelga de ahí. Míralo en su hoja, y dilo en su pieza."),
+    "which_way": ("The emergency stop takes from {who} one of its supplies, and not the others, and its part does not say which one is that of the motor: whether it stops has not been checked. Say in its part what each pin takes.",
+                  "La parada de emergencia le quita a {who} una de sus alimentaciones, y no las demás, y su pieza no dice cuál es la del motor: no se ha podido comprobar si para. Di en su pieza cuánto toma cada patilla."),
+    "lamp": ("The two pins of {who} that are not of its contact, by what they are called, may be those of its coil or those of a lamp: they have been taken for its coil. If they are of a lamp, the emergency stop does not open that contact, "
+             "and what hangs from there goes on. Look at it in its sheet, and call them A1 and A2 in its part if they are of its coil.",
+             "Las dos patillas de {who} que no son de su contacto, por cómo se llaman, pueden ser las de su bobina o las de una lámpara: se han tomado por su bobina. Si son de una lámpara, la parada de emergencia no abre ese contacto, "
+             "y lo que cuelga de ahí sigue. Míralo en su hoja, y llámalas A1 y A2 en su pieza si son de su bobina."),
     "channels": ("Which contact of {who} each of its pins of command moves its part does not say, and the emergency stop leaves some of them in the air: what it cuts and what it turns on has not been checked. Look at it in its sheet, and write in the design a relay for each one.",
                  "La pieza de {who} no dice qué contacto mueve cada una de sus patillas de mando, y la parada de emergencia deja alguna en el aire: no se ha podido comprobar qué corta ni qué enciende. Míralo en su hoja, y pon en el diseño un relé por cada una."),
     "poles": ("Which pole of {who} is its minus its part does not say: neither its voltage nor whether it is the other way round has been checked. Say it in its part: that pin is a ground.",

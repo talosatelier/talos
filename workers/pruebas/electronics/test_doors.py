@@ -403,6 +403,49 @@ class Stopping(Told):
         said = kit.net("w", "power", "e:B.1", "l:L.1").net("g", "ground", "b:X.2", "r:I.2", "l:J.2").said("own_switch_in_parallel", "warning")
         self.assertIn("«l» goes on with its supply. It only takes from «l» another supply, such as that of its logic, and whether it stops with that is in its sheet.", said)
 
+    def two_supplies(self, stop="motor", says=True):
+        """A driver with a pin for the motor and another for its logic, and the stop in one of the two."""
+        drv = board("driver", pin("L.1", "power", "power_in", None, 5.5 if says else None), kind="foc_driver", volts=(10 if says else None, 50))
+        for p in drv["pins"]:
+            if not says and p["id"] == "J.1":
+                p["max_v"] = None
+        kit = Kit(b=battery(volts=(20, 25)), f=two_ways("fuse", "fuse"), r=regulator(volts=(7, 36)), e=two_ways("e", "estop"), l=drv).net("bat", "power", "b:X.1", "f:A.1").net("g", "ground", "b:X.2", "r:I.2", "r:O.2", "l:J.2")
+        if stop == "motor":
+            return kit.net("v", "power", "f:B.1", "e:A.1", "r:I.1").net("w", "power", "e:B.1", "l:J.1").net("five", "power", "r:O.1", "l:L.1")
+        return kit.net("v", "power", "f:B.1", "r:I.1", "l:J.1").net("five", "power", "r:O.1", "e:A.1").net("w", "power", "e:B.1", "l:L.1")
+
+    def test_a_driver_with_two_supplies(self):
+        """The one of the logic does not take what the part needs: the other one is that of its motor."""
+        self.assertEqual(self.two_supplies().of("own_switch_in_parallel"), [])
+        self.assertIn("«l» goes on with its supply. It only takes from «l» another supply, such as that of its logic", self.two_supplies("logic").said("own_switch_in_parallel", "warning"))
+
+    def test_which_of_its_supplies_is_that_of_the_motor_is_not_known(self):
+        for stop in ("motor", "logic"):
+            with self.subTest(stop):
+                kit = self.two_supplies(stop, says=False)
+                self.assertEqual(kit.of("own_switch_in_parallel"), [])
+                self.assertIn("The emergency stop takes from «l» one of its supplies, and not the others, and its part does not say which one is that of the motor", kit.said("not_checkable"))
+        kit = self.two_supplies(says=False).put("m", mover())
+        next(n for n in kit.design["nets"] if n["id"] == "v")["pins"].append("m:J.1")
+        next(n for n in kit.design["nets"] if n["id"] == "g")["pins"].append("m:J.2")
+        self.assertIn("Opening «e» cuts «l», and «m» goes on with its supply", kit.said("own_switch_in_parallel", "warning"))
+
+    def test_a_coil_that_is_called_as_a_lamp(self):
+        """`+` and `-`, `X1` and `X2`: of a relay they are its coil. It is taken so, and said."""
+        for coil in (("+", "-"), ("X1", "X2")):
+            for side, wrong in (("K.2", False), ("K.3", True)):
+                with self.subTest(coil, side=side):
+                    kit = self.hanging(side, rest=True, coil=coil)
+                    self.assertEqual("turns «l» on" in kit.said("own_switch_in_parallel"), wrong)
+                    self.assertEqual(kit.of("own_switch_in_parallel") == [], not wrong)
+                    self.assertIn("may be those of its coil or those of a lamp: they have been taken for its coil", kit.said("not_checkable"))
+
+    def test_a_lamp_that_nothing_feeds(self):
+        """The button is moved by hand, and the stop, that goes to nothing of what moves, cuts nothing."""
+        kit = Kit(b=battery(), f=two_ways("fuse", "fuse"), e=two_ways("e", "estop", "control"), k=relay(rest=False, coil=("+", "-"), both=False), l=mover(), c=board("logic")).net("bat", "power", "b:X.1", "f:A.1")
+        kit.net("v", "power", "f:B.1", "e:A.1", "k:K.1").net("s", "power", "e:B.1", "c:J.1").net("w", "power", "k:K.2", "l:J.1").net("lamp", "power", "k:C.1").net("g", "ground", "b:X.2", "k:C.2", "l:J.2", "c:J.2")
+        self.assertIn("Opening «e» cuts nothing of what moves: «l» goes on with its supply", kit.said("own_switch_in_parallel", "error"))
+
     def test_one_of_two_motors_with_brushes(self):
         """With no driver, behind a switch: one of the two hangs from before the stop."""
         def brushed(ident):
