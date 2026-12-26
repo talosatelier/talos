@@ -551,6 +551,37 @@ class ThatOfTheMotors(Told):
                     self.assertEqual(self.kit(False, volts, says).codes("error"), set())
 
 
+class ASignalOnALineOfASupply(Told):
+    """What measures the battery, or an enable, is on its line on purpose, and does not say what that line is: that is for the pins that take a supply, and for those that give it."""
+    def kit(self, signal, turned=False, after_the_stop=False):
+        sees = {"measures": pin("G.1", "analog", "in", None, 30), "enable": pin("G.1", "control", "in", None, 40)}
+        kit = Kit(b=battery(volts=(21, 25.2)), f=two_ways("fuse", "fuse", amps=30), s=two_ways("switch", "switch", amps=40), q=two_ways("stop", "estop", amps=40), r=regulator(volts=(7, 36)),
+                  c=board("computer", *([sees[signal]] if signal else []), volts=(4.75, 5.25)), d=board("driver", kind="foc_driver", volts=(10, 44), amps=8))
+        lines = {"bat": ["b:X.1", "f:A.1"], "fused": ["f:B.1", "s:A.1"], "on": ["s:B.1", "r:I.1", "q:A.1"], "motors": ["q:B.1", "d:J.1"], "five": ["r:O.1", "c:J.1"], "g": ["b:X.2", "r:I.2", "r:O.2", "d:J.2", "c:J.2"]}
+        if signal:
+            lines["motors" if after_the_stop else "on"].append("c:G.1")
+        other = {f"{turned}.1": f"{turned}.2", f"{turned}.2": f"{turned}.1"} if turned else {}
+        for n, pins in lines.items():
+            kit.net(n, "ground" if n == "g" else "power", *(other.get(p, p) for p in pins))
+        return kit.wired(12)
+
+    def test_what_is_turned_is_said_of_it(self):
+        for signal in (None, "measures", "enable"):
+            for after in (False, True):
+                for turned, who in (("r:I", "r"), ("d:J", "d"), ("b:X", "b")):
+                    with self.subTest(signal, after_the_stop=after, turned=who):
+                        kit = self.kit(signal, turned, after)
+                        self.assertEqual([(f["code"], f["at"][0]["id"]) for f in kit.findings if f["level"] == "error"], [("short_circuit", who)])
+                        self.assertIn("Swap the two wires", kit.said("short_circuit"))
+                        self.assertEqual(kit.codes("warning") - {"wire_off_its_contact"}, set())
+
+    def test_right(self):
+        for signal in (None, "measures", "enable"):
+            for after in (False, True):
+                with self.subTest(signal, after_the_stop=after):
+                    self.quiet(self.kit(signal, after_the_stop=after))
+
+
 class APlugTheOtherWayRound(Told):
     """One of four ways, of a servo of RS485, whose first wire goes to its last way: none of them is in its place."""
     def kit(self, turned):

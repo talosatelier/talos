@@ -392,10 +392,13 @@ def put_right(design: dict, swaps: dict) -> dict:
 
 def _is_a(c: Circuit, line: dict, but: str) -> str | None:
     """What a line is for the others than this part: by the pins on it or, if they are only those of plugs, by those past them. If there are none, by what is written. All
-    the serial ones are one."""
+    the serial ones are one. A signal on a line of a supply says nothing of it: what measures the battery is there on purpose, and an enable too."""
     left, seen = [line], {line["id"]}
     for n in left:                                                  # it grows as it is gone through
-        votes = c.votes(n["id"], but)
+        votes, written = c.votes(n["id"], but), c.written[n["id"]]
+        if written in CATEGORIES and (poles := {f: k for f, k in votes.items() if f in CATEGORIES}) != votes:
+            if poles or any(q in c.supplies if written == "power" else c.pin[q]["function"] == "ground" for q in c.on_node(n["id"]) if owner(q) != but):
+                votes = poles or {written: 1}
         if votes:
             sure = [f for f, k in votes.items() if k == max(votes.values())]
             return sure[0] if len(sure) == 1 else c.written[n["id"]] if c.written[n["id"]] in sure else None
