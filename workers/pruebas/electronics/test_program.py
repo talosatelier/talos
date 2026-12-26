@@ -119,6 +119,18 @@ class Answers(unittest.TestCase):
         self.assertEqual((check["checked"], check["not_checked"], check["rules"]), ([], rules.NOT_CHECKED, electronics.RULES))
         self.assertEqual(set(check["wires"]), {w["id"] for w in small()["wires"]})      # what is worked out of their path does not need the rules
 
+    def test_what_nobody_looks_at_and_may_do_harm_comes_first_and_says_it_in_one_line(self):
+        harm = ["danger" in t for t in rules.NOT_CHECKED]
+        self.assertEqual(harm, sorted(harm, reverse=True))
+        said = [t["danger"] for t in rules.NOT_CHECKED if "danger" in t]
+        self.assertTrue(all(0 < len(t[tongue]) <= 150 and "\n" not in t[tongue] for t in said for tongue in ("en", "es")), said)
+        for word in ("emergency stop", "battery", "fuses", "heat", "ground wires", "connectors", "signal pins", "motors", "Braking", "joints"):
+            self.assertEqual(sum(word in t["en"].split(":")[0] for t in said), 1, word)
+        self.write(small())
+        self.assertEqual(self.ask()[0], 0)
+        opened = json.loads((self.preview / "design.json").read_text(encoding="utf-8"))
+        self.assertEqual((valid("opened", opened), opened["check"]["not_checked"]), ([], rules.NOT_CHECKED))
+
     def test_and_with_what_measures_the_wires_fallen_too(self):
         self.write(small())
         with mock.patch.object(circuit, "measure", side_effect=ZeroDivisionError("x")), mock.patch.object(harness, "measure", side_effect=ZeroDivisionError("x")):

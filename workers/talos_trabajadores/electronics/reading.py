@@ -30,8 +30,9 @@ MOST_DRAWN = 20_000                                                 # of all the
 
 
 class Text(dict):
-    def __init__(self, en: str, es: str):
-        super().__init__(en=en, es=es)
+    """`danger`: of what nobody looks at, the harm that it may do, in one line, in the two languages."""
+    def __init__(self, en: str, es: str, danger: tuple | None = None):
+        super().__init__(en=en, es=es, **({"danger": Text(*danger)} if danger else {}))
 
 
 def fail(code: str, en: str, es: str, asked: bool = False) -> D.Fallo:
