@@ -16,14 +16,15 @@ import { llamarOpenAI } from './cliente-openai.ts'
 import { estimarMensajes, leerImagen, mandaPensamiento, type Imagen, type Llamada, type Mensaje, type Parte, type ResultadoHerramienta } from './conversacion.ts'
 import { basesHermanas, limpiarCopias } from './copia.ts'
 import { probarConProgramas, type Encierro } from './encierro.ts'
-import { CONTEXTO_LLENO, conPrecio, coste, estimarTokens, peorLlamada, salidaMaxima, sumarTokens, tokensCero, usado } from './gasto.ts'
+import { CONTEXTO_LLENO, conPrecio, coste, countFigures, estimarTokens, outputThatFits, peorLlamada, sumarTokens, tokensCero, usado } from './gasto.ts'
 import { DEFINICIONES, hacer, MAX_RESULTADO, problemaDeEntrada, type Entorno } from './herramientas.ts'
-import { ErrorProveedor, esperaDeIntento, REINTENTOS, type Respuesta } from './http.ts'
+import { ErrorProveedor, esperaDeIntento, limitsSaid, LOADING_LIMIT_MS, REINTENTOS, type Respuesta } from './http.ts'
+import { looseToolCall, showAfterThinking, type KnownThinking } from './loose-output.ts'
 import { ClienteMcp } from './mcp.ts'
 import { decidir, dentroDe, noSeRecuerda, PREFIJO_TALOS, rutaReal, type Raices } from './permisos.ts'
 import { leerEntrada, PROTOCOLO, type ComoAcabo, type CosteDe, type Empezar, type EstadoMotor, type FotoMensaje, type Salida, type Tokens } from './protocolo.ts'
 import { FORMATO_SESION, leerSesion, Sesion, type Linea } from './sesion.ts'
-import { esIdioma, ponerIdioma, t as tr } from '../../src/idioma/idioma.ts'
+import { esIdioma, idioma, miles, ponerIdioma, t as tr } from '../../src/idioma/idioma.ts'
 
 const emitir = (s: Salida) => process.stdout.write(`${JSON.stringify(s)}\n`)
 const registrar = (t: string) => process.stderr.write(`${t}\n`)
@@ -47,6 +48,20 @@ function esperarAlLanzador(senal: AbortSignal): Promise<void> {
       ok()
     }
     process.stdout.on('drain', listo)
+    senal.addEventListener('abort', listo, { once: true })
+  })
+}
+
+/** Waits `ms`, or until it is stopped. */
+function pausa(ms: number, senal: AbortSignal): Promise<void> {
+  if (senal.aborted) return Promise.resolve()
+  return new Promise((ok) => {
+    const listo = () => {
+      clearTimeout(t)
+      senal.removeEventListener('abort', listo)
+      ok()
+    }
+    const t = setTimeout(listo, ms)
     senal.addEventListener('abort', listo, { once: true })
   })
 }
@@ -92,6 +107,19 @@ class Motor {
   private cubreHasta = 0
   /** El razonamiento firmado de los mensajes anteriores a esta posición ya no vuelve al modelo (tras un 400 de firma: D-280). */
   private pensarDesde = 0
+  /** How this server gives the thinking, once it is known: apart, or inside the text (and from then on not shown live). */
+  private thinking: KnownThinking | null = null
+  /** Answers in a row with the thinking inside the text, and whether it has been said. */
+  private looseInARow = 0
+  private looseSaid = false
+  /** This server has refused the thinking blocks TALOS makes, which carry no signature: they are not sent again. */
+  private withoutLoose = false
+  /** The window that is counted on: the one `empezar` brings, or a smaller one if the server says so when it refuses a request. */
+  private window = 0
+  /** The longest answer this server takes, once it has said it. */
+  private answerLimit = Infinity
+  /** What the conversation took when it started: the instructions of TALOS, its tools and the first message. */
+  private start = 0
   private empezando = false
   /** El arranque en curso (`empezar`): «salir» lo espera para no dejar a medias un `talos-mcp` recién lanzado. */
   private arranque: Promise<void> | null = null
@@ -255,6 +283,7 @@ class Motor {
     this.herramientas = [...propias, ...deTalos]
     this.sistema = this.textoDelSistema(c)
     this.cfg = c
+    this.window = c.proveedor.contexto
     const tope = conPrecio(c.proveedor.precio_usd_mtok)
     emitir({ tipo: 'inicio', protocolo: PROTOCOLO, modelo: c.proveedor.modelo, herramientas: this.herramientas.map((h) => h.nombre), mcp, tope_gasto: tope })
     if (!tope) emitir({ tipo: 'error', codigo: 'sin_precio', texto: tr('motor.sinPrecio') })
@@ -331,35 +360,90 @@ class Motor {
 
   /** Tokens que llevará la próxima llamada, por lo alto: lo que dijo el proveedor la última vez y lo nuevo estimado. */
   private entradaEstimada(): number {
-    const fijo = this.cubreHasta === 0 && this.ultimoUsado === 0 ? estimarTokens(Buffer.byteLength(this.sistema) + Buffer.byteLength(JSON.stringify(this.herramientas))) : 0
-    return this.ultimoUsado + fijo + estimarMensajes(this.historial.slice(this.cubreHasta))
+    const { own } = this.cfg!.proveedor
+    const fixed = this.cubreHasta === 0 && this.ultimoUsado === 0 ? this.sistema + JSON.stringify(this.herramientas) : ''
+    return this.ultimoUsado + estimarTokens(Buffer.byteLength(fixed), own ? countFigures(fixed) : 0) + estimarMensajes(this.historial.slice(this.cubreHasta), own)
   }
 
-  private comprobarTopes(): number {
+  private shown = (n: number): string => miles(n, idioma(), '\u202f')
+
+  /** The conversation has not started: there is nothing in it but what the person has written. */
+  private notStarted(): boolean {
+    return this.ultimoUsado === 0 && this.historial.every((m) => m.rol === 'persona')
+  }
+
+  /** The window does not hold the instructions of TALOS and the first message: another agent would do the same. */
+  private smallWindow(): string {
+    const c = this.cfg!
+    const n = this.shown
+    const reply = this.historial.findIndex((m) => m.rol !== 'persona')
+    const message = estimarMensajes(this.historial.slice(0, reply < 0 ? undefined : reply), c.proveedor.own)
+    const sizes = { window: n(this.window), talos: n(Math.max(0, this.start - message)), message: n(message) }
+    if (c.proveedor.window_assumed && this.window === c.proveedor.contexto) return tr('motor.assumedWindow', sizes)
+    return tr('motor.smallWindow', { ...sizes, what: tr(c.proveedor.own ? 'motor.smallWindow.own' : 'motor.smallWindow.other') })
+  }
+
+  /** What the next call will take, and the output to ask for in it. */
+  private comprobarTopes(): { entrada: number; salida: number } {
     const c = this.cfg!
     const entrada = this.entradaEstimada()
-    if (entrada >= CONTEXTO_LLENO * c.proveedor.contexto) throw new TopeAlcanzado('contexto', tr('motor.contexto85'))
-    const peor = peorLlamada(entrada, salidaMaxima(c.proveedor.contexto), c.proveedor.precio_usd_mtok)
+    const salida = Math.min(this.answerLimit, outputThatFits(this.window, entrada))
+    if (this.notStarted()) this.start = entrada
+    if (entrada >= CONTEXTO_LLENO * this.window) throw new TopeAlcanzado('contexto', tr('motor.contexto85'))
+    const peor = peorLlamada(entrada, salida, c.proveedor.precio_usd_mtok)
     if (peor !== null && this.gastado + peor > c.topes.gasto_usd) {
       throw new TopeAlcanzado('tope_gasto', tr('motor.topeGasto', { gastado: this.gastado.toFixed(4), peor: peor.toFixed(4), tope: c.topes.gasto_usd }))
     }
-    return entrada
+    return { entrada, salida }
   }
 
-  private async llamarModelo(senal: AbortSignal, entrada: number, apuntarCobrado: (t: Tokens, c: number | null) => void): Promise<Respuesta> {
+  /**
+   * A server of the person's own has refused the request: the figures it gives are the ones used from now on. Returns the output to ask
+   * for again, or null if it gives none, or asking again would be the same.
+   */
+  private afterRefusal(said: string, asked: number): number | null {
+    const limits = limitsSaid(said)
+    if (limits === null) return null
+    if (limits.input !== null) {
+      if (this.notStarted()) this.start = limits.input
+      this.ultimoUsado = limits.input
+      this.cubreHasta = this.historial.length
+    }
+    if (limits.window !== null && limits.window < this.window) {
+      emitir({ tipo: 'error', codigo: 'aviso', texto: tr('motor.windowSaid', { window: this.shown(limits.window), before: this.shown(this.window), said }) })
+      this.window = limits.window
+    }
+    if (limits.output !== null && limits.output < asked) {
+      this.answerLimit = limits.output
+      emitir({ tipo: 'error', codigo: 'aviso', texto: tr('motor.shorterAnswer', { asked: this.shown(asked), said, n: this.shown(limits.output) }) })
+    }
+    const { salida } = this.comprobarTopes()
+    if (salida < asked && !limits.atLeast) return salida
+    // It does not fit, and how much it takes is not said: a short answer brings the count.
+    return limits.window !== null && asked > 1024 ? 1024 : null
+  }
+
+  private async llamarModelo(senal: AbortSignal, { entrada, salida }: { entrada: number; salida: number }, apuntarCobrado: (t: Tokens, c: number | null) => void): Promise<Respuesta & { limited: boolean }> {
     const c = this.cfg!
     const llamada: LlamadaModelo = {
       proveedor: c.proveedor, clave: c.clave, sistema: this.sistema, historial: this.historial, herramientas: this.herramientas,
-      salidaMax: salidaMaxima(c.proveedor.contexto), senal, pensarDesde: this.pensarDesde,
+      salidaMax: salida, senal, pensarDesde: this.pensarDesde, thinking: this.thinking, withoutLoose: this.withoutLoose,
       paso: { imagenes: c.proveedor.imagenes, leer: (r) => leerImagen(r, this.dentroParaImagen) },
-      alTexto: (d) => emitir({ tipo: 'texto_parcial', texto: llano(d, MAX.parcial) }),
+      alTexto: () => {},
     }
+    const show = (d: string) => emitir({ tipo: 'texto_parcial', texto: llano(d, MAX.parcial) })
     const llamar = c.proveedor.protocolo === 'anthropic' ? llamarAnthropic : llamarOpenAI
     let sinPensarProbado = false
+    let loadingSince: number | null = null
+    let slowBefore = false
     for (let intento = 0; ; intento++) {
+      const held = this.thinking !== null && this.thinking !== 'apart' ? showAfterThinking(show, this.thinking) : null
+      llamada.alTexto = held ? held.add : show
       try {
-        return await llamar(llamada)
+        return { ...(await llamar(llamada)), limited: llamada.salidaMax === this.answerLimit }
       } catch (e) {
+        // Cut or stopped before the closing mark: what was being held is shown, like that of any other server.
+        held?.release()
         if (!(e instanceof ErrorProveedor)) throw e
         // Lo que ya había empezado a contestar se cobra: cuenta en el gasto (parada, cortada o con error a mitad).
         if (e.cobrado) {
@@ -369,10 +453,25 @@ class Motor {
           apuntarCobrado(t, cc)
           if (e.clase !== 'parado') emitir({ tipo: 'error', codigo: 'cobrado_sin_respuesta', texto: tr('motor.cobrado', { cuanto: cc !== null ? tr('motor.cobrado.cuanto', { usd: cc.toFixed(4) }) : '' }) })
         }
+        const shorter = e.refused === null ? null : this.afterRefusal(e.refused, llamada.salidaMax)
+        if (shorter !== null) {
+          llamada.salidaMax = shorter
+          registrar(`400 because it does not fit: repeated with ${shorter} output tokens (${e.message})`)
+          intento--
+          continue
+        }
+        const sent = { origen: origenAnthropic(llamada), pensarDesde: this.pensarDesde, withoutLoose: this.withoutLoose }
+        if (c.proveedor.protocolo === 'anthropic' && e.estado === 400 && mandaPensamiento(this.historial, sent, true)) {
+          this.withoutLoose = true
+          llamada.withoutLoose = true
+          registrar(`400 with thinking blocks that have no signature: repeated once without them (${e.message})`)
+          intento--
+          continue
+        }
         // Red de seguridad (D-280): un 400 por la firma de un razonamiento del historial (atado a otra conversación o hecho por
         // otro). Se repite una vez sin ningún razonamiento de los mensajes que ya había; un 400 no se cobra ni cuenta como
         // reintento. Si vuelve a fallar, el error de siempre.
-        if (c.proveedor.protocolo === 'anthropic' && !sinPensarProbado && esFirmaDePensarInvalida(e) && mandaPensamiento(this.historial, origenAnthropic(llamada), this.pensarDesde)) {
+        if (c.proveedor.protocolo === 'anthropic' && !sinPensarProbado && esFirmaDePensarInvalida(e) && mandaPensamiento(this.historial, sent)) {
           sinPensarProbado = true
           this.pensarDesde = this.historial.length
           llamada.pensarDesde = this.pensarDesde
@@ -382,13 +481,24 @@ class Motor {
           continue
         }
         if (e.clase !== 'reintentable') throw e
+        if (e.loading) {
+          // The server is there and says it is loading the model: neither a failure nor a retry, it is waited for.
+          const limit = { min: Math.ceil(LOADING_LIMIT_MS / 60_000) }
+          if (loadingSince === null) {
+            loadingSince = Date.now()
+            emitir({ tipo: 'error', codigo: 'aviso', texto: tr('motor.loading', limit) })
+          } else if (Date.now() - loadingSince >= LOADING_LIMIT_MS) throw new ErrorProveedor('peticion', tr('motor.stillLoading', limit))
+          await pausa(esperaDeIntento(2, null), senal)
+          if (senal.aborted) throw new ErrorProveedor('parado', 'Stopped.')
+          intento--
+          continue
+        }
+        if (e.slow && slowBefore) throw new ErrorProveedor('peticion', `${e.message} ${tr('motor.http.slowStop')}`)
         if (intento >= REINTENTOS) throw e
         const espera = esperaDeIntento(intento + 1, e.esperaMs)
-        emitir({ tipo: 'error', codigo: 'reintento', texto: tr('motor.reintento', { error: e.message, intento: intento + 1, de: REINTENTOS, s: Math.ceil(espera / 1000) }) })
-        await new Promise<void>((ok) => {
-          const t = setTimeout(ok, espera)
-          senal.addEventListener('abort', () => { clearTimeout(t); ok() }, { once: true })
-        })
+        emitir({ tipo: 'error', codigo: 'reintento', texto: tr('motor.reintento', { error: e.message, ...(e.slow ? { intento: 1, de: 1 } : { intento: intento + 1, de: REINTENTOS }), s: Math.ceil(espera / 1000) }) })
+        slowBefore ||= e.slow
+        await pausa(espera, senal)
         if (senal.aborted) throw new ErrorProveedor('parado', 'Stopped.')
         // Lo cobrado a medias cuenta: antes de repetir se vuelve a mirar el tope.
         this.comprobarTopes()
@@ -416,7 +526,8 @@ class Motor {
     let todasDelProveedor = true
     let llamadas = 0
     const negados: string[] = []
-    const contar = (t: Tokens, cc: number | null, deProveedor: boolean, sinUso: boolean) => {
+    let cutSaid = false
+    const contar = (t: Tokens, cc: number | null, deProveedor: boolean, sinUso: boolean, loose?: string) => {
       tokens = sumarTokens(tokens, t)
       if (cc === null) desconocido = true
       else {
@@ -425,7 +536,7 @@ class Motor {
       }
       if (!deProveedor) todasDelProveedor = false
       llamadas++
-      this.guardar({ t: Date.now(), tipo: 'llamada', tokens: t, coste_usd: cc, sin_uso: sinUso })
+      this.guardar({ t: Date.now(), tipo: 'llamada', tokens: t, coste_usd: cc, sin_uso: sinUso, ...(loose ? { loose_thinking: loose } : {}) })
     }
     try {
       for (;;) {
@@ -440,18 +551,33 @@ class Motor {
           como = 'parado'
           break
         }
-        const entrada = this.comprobarTopes()
+        const first = this.notStarted()
+        const toAsk = this.comprobarTopes()
         this.vueltas++
-        const r = await this.llamarModelo(ac.signal, entrada, (t, cc) => contar(t, cc, false, true))
+        const r = await this.llamarModelo(ac.signal, toAsk, (t, cc) => contar(t, cc, false, true))
         if (r.sinUso) {
-          r.tokens.entrada = entrada
+          r.tokens.entrada = this.entradaEstimada()
           emitir({ tipo: 'error', codigo: 'aviso', texto: tr('motor.sinUso') })
         }
         const cc = r.costeProveedor ?? coste(r.tokens, c.proveedor.precio_usd_mtok)
-        contar(r.tokens, cc, r.costeProveedor !== null, r.sinUso)
+        contar(r.tokens, cc, r.costeProveedor !== null, r.sinUso, r.looseThinking?.thought)
         this.ultimoUsado = usado(r.tokens)
-        emitir({ tipo: 'contexto', usado: this.ultimoUsado, maximo: c.proveedor.contexto })
-        const lleno = this.ultimoUsado >= CONTEXTO_LLENO * c.proveedor.contexto || r.parada === 'contexto'
+        if (first) this.start = this.ultimoUsado - r.tokens.salida
+        emitir({ tipo: 'contexto', usado: this.ultimoUsado, maximo: this.window })
+        const lleno = this.ultimoUsado >= CONTEXTO_LLENO * this.window || r.parada === 'contexto'
+        if (r.parada === 'salida_max' && r.limited && !cutSaid) {
+          cutSaid = true
+          emitir({ tipo: 'error', codigo: 'aviso', texto: tr('motor.cutShort', { n: this.shown(this.answerLimit) }) })
+        }
+        this.looseInARow = r.looseThinking ? this.looseInARow + 1 : 0
+        if (r.looseThinking) {
+          if (!this.looseSaid) emitir({ tipo: 'error', codigo: 'aviso', texto: tr('motor.looseThinking') })
+          this.looseSaid = true
+          // Once could be a mark the answer talks about.
+          if (r.looseThinking.opened || this.looseInARow > 1) this.thinking = r.looseThinking.mark
+          // Clears from the screen the thinking shown live: without an answer no other text would take its place.
+          if (r.texto === '') emitir({ tipo: 'texto', texto: '' })
+        } else if (r.pensado > 0) this.thinking = 'apart'
         if (r.llamadas.length === 0 && r.texto.trim() === '') {
           // Nada que enseñar (Qwen en Ollama: solo piensa). No se guarda un mensaje del modelo vacío: al retomar, con este
           // proveedor u otro, iría como «…» o como un razonamiento suelto. Se dice en llano; lo cobrado ya está contado (D-274).
@@ -462,12 +588,14 @@ class Motor {
           como = lleno ? 'contexto' : r.parada === 'salida_max' ? 'salida_max' : 'fin'
           break
         }
-        const m: Mensaje = { rol: 'modelo', texto: r.texto, llamadas: r.llamadas, protocolo: c.proveedor.protocolo, ...(r.crudo ? { crudo: r.crudo } : {}), ...(r.origen ? { origen: r.origen } : {}) }
+        const m: Mensaje = { rol: 'modelo', texto: r.texto, llamadas: r.llamadas, protocolo: c.proveedor.protocolo, ...(r.crudo ? { crudo: r.crudo } : {}), ...(r.origen ? { origen: r.origen } : {}), ...(r.crudo && r.looseThinking ? { looseThinking: true as const } : {}) }
         this.apuntarMensaje(m)
         this.cubreHasta = this.historial.length
         if (r.texto !== '') emitir({ tipo: 'texto', texto: llano(r.texto, MAX.texto) })
         for (const l of r.llamadas) emitir({ tipo: 'usa_herramienta', id: llano(l.id, MAX.nombre), nombre: llano(l.nombre, MAX.nombre), entrada: llano(l.entrada === null ? (l.malformada ?? '') : JSON.stringify(l.entrada), MAX.entrada) })
         if (r.llamadas.length === 0) {
+          const asked = c.proveedor.own ? looseToolCall(r.texto, this.herramientas.map((h) => h.nombre), r.parada === 'salida_max') : null
+          if (asked !== null) emitir({ tipo: 'error', codigo: 'aviso', texto: tr('motor.looseCall', { tool: asked }) })
           como = lleno ? 'contexto' : r.parada === 'salida_max' ? 'salida_max' : 'fin'
           break
         }
@@ -514,8 +642,9 @@ class Motor {
       }
     }
     if (como === 'contexto') {
-      this.terminado = { codigo: 'contexto', texto: tr('motor.contextoLleno') }
-      emitir({ tipo: 'error', codigo: 'contexto', texto: this.terminado.texto })
+      const small = this.start >= CONTEXTO_LLENO * this.window
+      this.terminado = small ? { codigo: 'small_window', texto: this.smallWindow() } : { codigo: 'contexto', texto: tr('motor.contextoLleno') }
+      emitir({ tipo: 'error', codigo: this.terminado.codigo, texto: this.terminado.texto })
     }
     const conocido = conPrecio(c.proveedor.precio_usd_mtok)
     const costeDe: CosteDe = desconocido || (llamadas === 0 && !conocido) ? 'desconocido' : llamadas > 0 && todasDelProveedor ? 'proveedor' : 'precio_de_la_lista'

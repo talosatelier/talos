@@ -380,7 +380,7 @@ test('compatible: se comprueba pidiendo la lista de modelos de su API; la clave 
 })
 
 test('H8: compatible da al motor la cabecera con la que se comprueba, la de la API que habla', () => {
-  const casos: [string | undefined, 'anthropic' | 'openai', string][] = [[BUENA, 'anthropic', 'x-api-key'], [BUENA, 'openai', 'bearer'], [undefined, 'anthropic', 'ninguna'], [undefined, 'openai', 'ninguna']]
+  const casos: [string | undefined, 'anthropic' | 'openai', string][] = [[BUENA, 'anthropic', 'ambas'], [BUENA, 'openai', 'bearer'], [undefined, 'anthropic', 'ninguna'], [undefined, 'openai', 'ninguna']]
   for (const [clave, protocolo, cabecera] of casos) {
     const d = resolver('compatible', clave, { url: 'https://mi.servidor/v1', protocolo })
     assert.ok(!('error' in d))
@@ -515,9 +515,10 @@ test('Ollama: un modelo sin cargar lleva el contexto con el que lo servirá (`se
   assert.match(gemma!.aviso!, /admite hasta 131 072.*se sabe al cargarlo/)
   assert.deepEqual([cargado!.contexto, cargado!.contexto_cargado, cargado!.aviso], [null, 65536, null])
   assert.equal(nube!.contexto, null)
-  // Solo se pregunta por los del equipo que no están cargados, con POST y el nombre del modelo.
+  // Se pregunta por los del equipo, con POST y el nombre del modelo; the loaded one too, because here `/api/tags` does not give its
+  // `capabilities` (whether it sees images, whether it uses tools). Never by one from the cloud.
   const shows = pedidos.filter((p) => p.ruta === '/api/show')
-  assert.deepEqual(shows.map((p) => [p.metodo, JSON.parse(p.cuerpo).model]).sort(), [['POST', 'gemma4:12b'], ['POST', 'hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M']])
+  assert.deepEqual(shows.map((p) => [p.metodo, JSON.parse(p.cuerpo).model]).sort(), [['POST', 'gemma4:12b'], ['POST', 'hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M'], ['POST', 'qwen3.5:4b']])
 })
 
 test('Ollama sin modelos y LM Studio con su contexto máximo, el cargado, y sin los de incrustaciones', async (t) => {
@@ -539,7 +540,7 @@ test('Ollama sin modelos y LM Studio con su contexto máximo, el cargado, y sin 
   assert.match(o.texto, /no tiene ningún modelo.*ollama pull/)
   const l = await modelosLocales('lmstudio', undefined, undefined, red)
   assert.ok(!('error' in l))
-  assert.deepEqual(l.modelos.map((m) => [m.id, m.contexto, m.contexto_cargado, m.cuantizacion]), [['google/gemma-4-26b-a4b', 262144, 4096, 'Q4_K_M'], ['openai/gpt-oss-20b', 131072, null, null]])
+  assert.deepEqual(l.modelos.map((m) => [m.id, m.contexto, m.contexto_cargado, m.contexto_maximo, m.cuantizacion]), [['google/gemma-4-26b-a4b', null, 4096, 262144, 'Q4_K_M'], ['openai/gpt-oss-20b', null, null, 131072, null]])
   assert.match(l.modelos[0]!.aviso!, /4 096.*25 000/)
   assert.equal(l.modelos[1]!.aviso, null)
   pideClave = true

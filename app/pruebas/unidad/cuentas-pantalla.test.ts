@@ -17,7 +17,7 @@ import { Lanzador } from '../../electron/lanzador/lanzador.ts'
 import { listarParaPagina, RE_ID_MODELO as RE_ID_MODELO_LANZADOR, redDeVerdad } from '../../electron/lanzador/proveedores.ts'
 import LISTA from '../../electron/lanzador/proveedores.json' with { type: 'json' }
 import {
-  contextoCorto, DIRECCION_DE_SERIE, formularioDe, leerComprobacion, leerCuentas, leerGuardada, leerLocales, leerProveedores, lineaDeModelo, modelosParaElegir, paraMandar, pedir,
+  contextoCorto, DIRECCION_DE_SERIE, formularioDe, leerComprobacion, leerCuentas, leerGuardada, leerLocales, leerProveedores, lineaDeModelo, localChoice, modelosParaElegir, paraMandar, pedir,
   RE_CLAVE, RE_ESPACIO, RE_ID_MODELO, seComprueba, sinClave, pideEspacio, irACuentas, alPedirCuentas, tomarDestino, avisarCambioDeCuentas, alCambiarCuentas,
 } from '../../src/cuentas/cuentas.ts'
 import { avisoDeProveedor, datosDeProveedor, nombreDeAcceso, nombreDeProveedor, notaDeAcceso, notaDeModelo } from '../../src/cuentas/textos.ts'
@@ -198,7 +198,7 @@ test('otro servidor: pide dirección y API; al guardar, nombre y modelo con la f
   assert.ok(!sin.ok && sin.mal.url)
   const bien = { ...f, url: 'https://llm.ejemplo.org', protocolo: 'anthropic' as const }
   assert.deepEqual(paraMandar(p, bien, false), { ok: true, nombre: f.nombre, modelo: '', opciones: { url: 'https://llm.ejemplo.org', protocolo: 'anthropic' } })
-  const g = paraMandar(p, { ...bien, nombre: ' ', modelo: 'con espacio' }, true)
+  const g = paraMandar(p, { ...bien, nombre: ' ', modelo: 'con;otra cosa' }, true)
   assert.ok(!g.ok && g.mal.nombre && g.mal.modelo)
   assert.ok(paraMandar(p, { ...bien, nombre: 'Mi servidor', modelo: 'qwen3-coder:30b' }, true).ok)
   assert.ok(!paraMandar(p, { ...bien, nombre: 'x'.repeat(61), modelo: 'm' }, true).ok)
@@ -226,7 +226,26 @@ test('contexto, precio y modelos para elegir', () => {
   const ds = de('deepseek')
   assert.match(lineaDeModelo(ds.modelos[0]!), /^deepseek-flash · 1 M de contexto · .+USD/)
   // Sin modelos en la lista: los que dio «Comprobar», sin los que no tienen forma de modelo.
-  assert.deepEqual(modelosParaElegir(de('compatible'), ['bueno-1', 'con espacio', `con-la-${BUENA}`]).map((m) => m.id), ['bueno-1', `con-la-${BUENA}`])
+  assert.deepEqual(modelosParaElegir(de('compatible'), ['bueno-1', 'con;otra cosa', `con-la-${BUENA}`]).map((m) => m.id), ['bueno-1', `con-la-${BUENA}`])
+})
+
+test('«Add with Ollama» for a model that is not downloaded: it stays asked for and is said to be missing; no other is chosen in its place', () => {
+  const here = [{ id: 'qwen:cloud', en_equipo: false }, { id: 'qwen3:4b', en_equipo: true }]
+  const bolt = 'nemotron-3.5-bolt:e2b'
+  assert.deepEqual(localChoice(bolt, bolt, here), { model: bolt, missing: true })
+  assert.deepEqual(localChoice(bolt, bolt, []), { model: bolt, missing: true })
+  // Downloaded and looked at again.
+  assert.deepEqual(localChoice(bolt, bolt, [...here, { id: bolt, en_equipo: true }]), { model: bolt, missing: false })
+  // The person picks another one.
+  assert.deepEqual(localChoice('qwen3:4b', bolt, here), { model: 'qwen3:4b', missing: false })
+  // With none asked for, as always: the first one on this computer.
+  assert.deepEqual(localChoice('', undefined, here), { model: 'qwen3:4b', missing: false })
+  assert.deepEqual(localChoice('gone', undefined, here.slice(0, 1)), { model: 'qwen:cloud', missing: false })
+  assert.deepEqual(localChoice('gone', undefined, []), { model: '', missing: false })
+})
+
+test('the search of Settings finds the accounts by what people run at home, in both languages', () => {
+  for (const words of [ES_CUENTAS['cuentas.palabras'], EN_CUENTAS['cuentas.palabras']]) for (const w of ['nvidia', 'nemotron', 'vllm', 'llama.cpp']) assert.ok(words.includes(w), `${w}: ${words}`)
 })
 
 test('sinClave quita la clave de un texto aunque salga varias veces', () => {

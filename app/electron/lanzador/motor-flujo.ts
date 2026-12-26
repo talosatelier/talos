@@ -27,8 +27,10 @@ export interface ProveedorDelMotor {
   contexto: number | null
   imagenes: boolean
   precio_usd_mtok: PrecioMtok | null
-  /** Cómo va la clave: `Authorization: Bearer` o `x-api-key`; null sin clave (un modelo del equipo). */
-  cabecera: 'bearer' | 'x-api-key' | null
+  /** Cómo va la clave: `Authorization: Bearer`, `x-api-key` o las dos (`ambas`); null sin clave (un modelo del equipo). */
+  cabecera: 'bearer' | 'x-api-key' | 'ambas' | null
+  /** A model server of the person's own, wherever it is (`OWN_SERVERS`). The engine does not guess it. */
+  own: boolean
 }
 
 /** ¿Se puede poner precio a lo que gasta este modelo? Sin precio de entrada y de salida, no (§2: un precio desconocido es null). */
@@ -42,7 +44,7 @@ export interface Empezar {
   /** La carpeta de su sesión (`sesion.jsonl` dentro): sobrevive a parar, retomar y reiniciar la aplicación. */
   datos: string
   /** El motor exige el contexto (entero, 1024 o más): si la lista no lo trae, lo pone el lanzador (D-260). */
-  proveedor: Omit<ProveedorDelMotor, 'contexto'> & { contexto: number }
+  proveedor: Omit<ProveedorDelMotor, 'contexto'> & { contexto: number; window_assumed?: true }
   clave: string | null
   instrucciones: string
   herramientas_talos: { orden: string; args: string[]; env: Record<string, string> }

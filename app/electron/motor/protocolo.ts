@@ -23,8 +23,12 @@ export interface ProveedorMotor {
   contexto: number
   imagenes: boolean
   precio_usd_mtok: Precio | null
-  /** Cómo va la clave: `x-api-key` (Anthropic) o `bearer`. Sin clave no se manda ninguna. */
-  cabecera: 'x-api-key' | 'bearer' | null
+  /** Cómo va la clave: `x-api-key` (Anthropic), `bearer` o `ambas` (both: vLLM and SGLang only read the second). Sin clave no se manda ninguna. */
+  cabecera: 'x-api-key' | 'bearer' | 'ambas' | null
+  /** A model server of the person's own, not a cloud provider: the launcher knows it by the account. Missing in the message, false. */
+  own: boolean
+  /** Nobody has said the window: `contexto` is what the launcher assumes. It stops at the same point, but does not say it as a fact. Missing in the message, false. */
+  window_assumed?: boolean
 }
 export interface OrdenMotor {
   orden: string
@@ -125,7 +129,8 @@ function leerProveedor(v: unknown): ProveedorMotor {
   exigir(p !== null, 'proveedor')
   exigir(p.protocolo === 'anthropic' || p.protocolo === 'openai', 'proveedor.protocolo')
   exigir(texto(p.url, 2048) && urlValida(p.url) !== null, 'proveedor.url')
-  exigir(texto(p.modelo, 200) && p.modelo !== '', 'proveedor.modelo')
+  // Up to 200 characters; one out of the basic plane counts as two here.
+  exigir(texto(p.modelo, 400) && p.modelo !== '', 'proveedor.modelo')
   exigir(typeof p.contexto === 'number' && Number.isSafeInteger(p.contexto) && p.contexto >= 1024, 'proveedor.contexto')
   exigir(typeof p.imagenes === 'boolean', 'proveedor.imagenes')
   let precio: Precio | null = null
@@ -135,8 +140,10 @@ function leerProveedor(v: unknown): ProveedorMotor {
     precio = { entrada: q.entrada as number | null, salida: q.salida as number | null, cache_leida: (q.cache_leida ?? null) as number | null }
   }
   const cab = p.cabecera ?? null
-  exigir(cab === null || cab === 'x-api-key' || cab === 'bearer', 'proveedor.cabecera')
-  return { protocolo: p.protocolo, url: p.url, modelo: p.modelo, contexto: p.contexto, imagenes: p.imagenes, precio_usd_mtok: precio, cabecera: cab }
+  exigir(cab === null || cab === 'x-api-key' || cab === 'bearer' || cab === 'ambas', 'proveedor.cabecera')
+  exigir(p.own === undefined || typeof p.own === 'boolean', 'proveedor.own')
+  exigir(p.window_assumed === undefined || typeof p.window_assumed === 'boolean', 'proveedor.window_assumed')
+  return { protocolo: p.protocolo, url: p.url, modelo: p.modelo, contexto: p.contexto, imagenes: p.imagenes, precio_usd_mtok: precio, cabecera: cab, own: p.own === true, window_assumed: p.window_assumed === true }
 }
 
 function leerOrden(v: unknown): OrdenMotor | null {

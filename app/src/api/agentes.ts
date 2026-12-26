@@ -81,6 +81,8 @@ export type Peticion =
   | { id: string; tipo: 'cuenta.comprobar'; proveedor: string; clave?: string; opciones?: OpcionesCuenta }
   /** Lo instalado en Ollama o LM Studio, por su API del equipo. `clave`: solo LM Studio con «Require Authentication». */
   | { id: string; tipo: 'modelos.locales'; proveedor: 'ollama' | 'lmstudio'; clave?: string; opciones?: OpcionesCuenta }
+  /** The graphics and main memory of this computer, read once per session. It takes nothing from the page. */
+  | { id: string; tipo: 'equipo.memoria' }
   | { id: string; tipo: 'cuenta.borrar'; cuenta: string }
   | { id: string; tipo: 'catalogo.listar' }
   | { id: string; tipo: 'perfiles.listar' }
@@ -147,12 +149,18 @@ export interface CuentaDeLista {
   nota?: string
 }
 
-/** Un modelo de `modelos.locales`. `en_equipo` falso: corre en otro sitio (los «cloud» de Ollama). */
+/**
+ * Un modelo de `modelos.locales`. `en_equipo` falso: corre en otro sitio (los «cloud» de Ollama). `contexto`: the window it will be
+ * served with, not loaded (only Ollama says it); `contexto_maximo`: the most the model takes, which is not the one it is served with.
+ * `imagenes`: whether it sees images, according to the program; null, it does not say.
+ */
 export interface ModeloLocal {
   id: string
   en_equipo: boolean
   contexto: number | null
   contexto_cargado: number | null
+  contexto_maximo: number | null
+  imagenes: boolean | null
   tamano_bytes: number | null
   parametros: string | null
   cuantizacion: string | null
@@ -160,6 +168,9 @@ export interface ModeloLocal {
 }
 
 export interface ModelosLocales { en_marcha: boolean; texto: string; modelos: ModeloLocal[] }
+
+/** `equipo.memoria`. null: it is not known. `graficas` empty: it was looked at and there is none. */
+export interface MemoriaEquipo { ram_bytes: number | null; graficas: { nombre: string; memoria_bytes: number }[] | null }
 
 export type Respuesta = { id: string | null; ok: true; dato: unknown } | { id: string | null; ok: false; error: { codigo: CodigoError; texto: string } }
 

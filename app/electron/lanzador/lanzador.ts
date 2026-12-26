@@ -19,20 +19,22 @@ import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readd
 import { createServer, type Server, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
-import type { CodigoError, Esfuerzo, EstadoAgente, Evento, Foto, FotoDelHistorial, FotoGuardada, Perfil, Peticion, Respuesta, Topes } from '../../src/api/agentes.ts'
+import type { CodigoError, Esfuerzo, EstadoAgente, Evento, Foto, FotoDelHistorial, FotoGuardada, MemoriaEquipo, Perfil, Peticion, Respuesta, Topes } from '../../src/api/agentes.ts'
 import { Aparte, SinRespuesta } from './aparte.ts'
 import { Historial, NoGuardado, Perfiles, type FichaSesion } from './almacen.ts'
 import { catalogoParaPagina, problemaDeSkill, type CatalogoInterno } from './catalogo.ts'
 import { Cuentas, type Cifrador, type CuentaGuardada } from './cuentas.ts'
 import { cuentasDelMotor, type CuentaParaMotor, type CuentasDelMotor } from './cuenta-motor.ts'
-import { listarParaPagina, modelosLocales, sinClave, type Red } from './proveedores.ts'
+import { askCompatible, cifra, listarParaPagina, loadInOllama, MINIMO, modelosLocales, sinClave, waitForCompatible, type Red } from './proveedores.ts'
 import { CortadorDeLineas, entradaFiel, limpiarTexto, MAX, traducir, type EventoSuelto, type Traduccion } from './flujo.ts'
 import { cuandoEs } from './fotos.ts'
 import { VERSION_MINIMA } from './medido.ts'
 import { LINEA_PARAR, LINEA_SALIR, lineaEmpezar, lineaMensaje, lineaPermiso, tienePrecio, traducirMotor, type TraduccionMotor } from './motor-flujo.ts'
+import { LOADING_LIMIT_MS } from '../motor/http.ts'
 import { leerEntrada } from '../motor/protocolo.ts'
 import { FICHERO_SESION } from '../motor/sesion.ts'
 import { paraElEncierro } from '../programas.ts'
+import { machineMemory } from './machine-memory.ts'
 import { entornoDelAgente, entornoDelMotor, HERRAMIENTA_PERMISOS, instruccionesDelMotor, PARADA, prepararLanzamiento, SERVIDOR_PERMISOS, SERVIDOR_TALOS, textoDeRechazada, type Cuenta, type Orden } from './perfil.ts'
 import { acabarGrupo, descendientes, escribirEntero, esperarMuerto, leerInicioProceso, limpiarHuerfanos, lineaDeOrdenes, matarYa, pararPorPasos, PLAZOS, Registro, type Plazos } from './procesos.ts'
 import { Restos, type Lanzamiento, type Quedan } from './restos.ts'
@@ -95,6 +97,12 @@ export interface Opciones {
   cuentasMotor?: CuentasDelMotor
   /** Lo que se espera a que el motor diga `inicio` (las pruebas lo bajan). */
   plazoInicioMotorMs?: number
+  /** How often a `compatible` server that is loading the model is asked again (the tests lower it). */
+  loadingPollMs?: number
+  /** How long in a row that server can answer badly before it is no longer waited for (the tests lower it). */
+  loadingFailMs?: number
+  /** The folder of the graphics drivers, for `equipo.memoria` (the tests give their own). */
+  drm?: string
 }
 
 const POR_DEFECTO = { modelo: 'opus', esfuerzo: 'medium' as Esfuerzo, vueltas: 40, gasto_usd: 5 }
@@ -131,8 +139,12 @@ interface Pendiente {
 /** Lo comprobado y preparado antes de arrancar un proceso. Con el motor, `claude` va vacío, `cuenta` es null y lo suyo va en `motor`. */
 interface Listo { claude: string; cuenta: Cuenta | null; motor: ListoMotor | null; catalogo: CatalogoInterno; sitio: Lanzamiento; estado: string | null; puesto: string | null; pid: number | null }
 interface ListoMotor { orden: Orden; vigia: Orden; bwrap: string; cuenta: CuentaParaMotor; contexto: ContextoDelModelo }
-/** La ventana del modelo que se le da al motor: la de la lista, la que dice el programa del equipo, o la supuesta (D-260). */
-interface ContextoDelModelo { tokens: number; de: 'lista' | 'equipo' | 'supuesto' }
+/**
+ * La ventana del modelo que se le da al motor: la de la lista, la que dice el programa del equipo, the one a `compatible` server says
+ * (`servidor`), o la supuesta (D-260). `imagenes`: whether the server says it sees images; null, it does not say. `load`: the
+ * window is only known once the model is loaded: Ollama has it on this computer, or the `compatible` server is still loading it.
+ */
+interface ContextoDelModelo { tokens: number; de: 'lista' | 'equipo' | 'servidor' | 'supuesto'; imagenes: boolean | null; load: 'ollama' | 'compatible' | null }
 /** Lo que se espera a que el motor acabe la respuesta al pararlo; si no, se le para el proceso (la escalera de siempre). */
 const PLAZO_PARAR_MOTOR_MS = 5000
 /** Lo que se espera a que el vigía de un motor se conecte; sin él nadie para al motor si la aplicación muere. */
@@ -146,6 +158,7 @@ const textoSinPrecio = (): string => tr('lz.sinPrecio')
 const TEXTOS_TERMINADO: Record<string, ClaveSimple> = {
   clave: 'lz.terminado.clave',
   contexto: 'lz.terminado.contexto',
+  small_window: 'lz.terminado.smallWindow',
 }
 const textoTerminado = (): string => tr('lz.terminado')
 const textoSinEncierro = (): string => tr('lz.sinEncierro')
@@ -189,6 +202,8 @@ interface Agente {
   sitio: Lanzamiento | null
   /** Promesa que se cumple cuando sale el proceso de ahora y se ha limpiado lo que dejó. */
   salida: Promise<void> | null
+  /** Motor: what waits to be written to it while the model is loaded and until it says `inicio`: it has not been sent. null, it is written at once. */
+  queued: string[] | null
   /** Cuenta propia de gasto de la sesión (USD estimados): la que mira el tope (§2.5). De menos, solo lo de `sinSaberse`. */
   coste: number
   /** El `total_cost_usd` que `claude` tiene guardado para la sesión: desde ahí sigue al retomar. */
@@ -288,7 +303,7 @@ function cerrarAbierto(f: FichaSesion): { ficha: FichaSesion; sube: number } {
 /** Lo que un agente tiene de su proceso, antes de arrancar ninguno. */
 const SIN_PROCESO = () => ({
   carpeta: '', ficha: '', proceso: null, inicio: null, vivo: false, saliendo: false, pendientes: new Map<string, Pendiente>(), recordadas: new Set<string>(),
-  motivoParada: null, vigias: new Set<Socket>(), inicioDado: false, parcial: '', relojParcial: null, stderr: '', totalProceso: null, sitio: null, salida: null, baseProceso: null,
+  motivoParada: null, vigias: new Set<Socket>(), inicioDado: false, parcial: '', relojParcial: null, stderr: '', totalProceso: null, sitio: null, salida: null, queued: null, baseProceso: null,
   abierta: false, respondiendo: false, porLeer: new Set<string>(), tareas: 0, subagente: false, haDicho: false, interrumpida: false,
   llamadasProceso: new Set<string>(), avisoDisco: false, vueltasRespuesta: 0, relojParar: null, relojInicio: null, terminadoPor: null, sinClave: (t: string) => t,
 })
@@ -372,6 +387,8 @@ export class Lanzador {
   private mirado: { carpeta: string; estado: string | null; real: { carpeta: string; estado: string | null } } | null = null
   /** El `claude` con el que ya se ha visto que la caja arranca. */
   private cajaVista: string | null = null
+  /** What `equipo.memoria` read, once for the whole session. */
+  private memory: Promise<MemoriaEquipo> | null = null
   private claudeVisto: { ruta: string; ok: boolean; texto: string } | null = null
   private readonly sesionVista = new Map<string, { t: number; dentro: boolean }>()
 
@@ -592,7 +609,7 @@ export class Lanzador {
   }
 
   private async atender(p: Peticion): Promise<unknown> {
-    if (p.tipo !== 'catalogo.listar' && p.tipo !== 'cuentas.listar' && p.tipo !== 'perfiles.listar' && p.tipo !== 'proveedores.listar' && (await this.siguenSiendoDeOtra())) {
+    if (p.tipo !== 'catalogo.listar' && p.tipo !== 'cuentas.listar' && p.tipo !== 'perfiles.listar' && p.tipo !== 'proveedores.listar' && p.tipo !== 'equipo.memoria' && (await this.siguenSiendoDeOtra())) {
       fallo('ocupado', tr('lz.otraVentana'))
     }
     switch (p.tipo) {
@@ -643,6 +660,7 @@ export class Lanzador {
         return r
       }
       case 'proveedores.listar': return listarParaPagina()
+      case 'equipo.memoria': return (this.memory ??= machineMemory({ PATH: this.o.entorno.PATH, ...(this.o.drm === undefined ? {} : { drm: this.o.drm }) }))
       case 'cuenta.comprobar': {
         const r = await this.cuentas.comprobar(p.proveedor, p.clave, p.opciones)
         if ('error' in r) fallo('mensaje_no_valido', r.error)
@@ -886,22 +904,39 @@ export class Lanzador {
 
   /**
    * La ventana del modelo, que el motor exige (D-260): la de la lista; si no la trae, la que dicen Ollama o LM Studio del modelo
-   * (la cargada, o si no la máxima); y si nadie la sabe, `CONTEXTO_SUPUESTO`, que se dice como supuesto.
+   * (la cargada, or the one Ollama will serve it with; never the maximum) or the `compatible` server; y si nadie la sabe,
+   * `CONTEXTO_SUPUESTO`, que se dice como supuesto. It loads nothing: that is only done when launching (`startOnceLoaded`).
    */
   private async contextoDe(c: CuentaParaMotor): Promise<ContextoDelModelo> {
-    if (c.proveedor.contexto !== null) return { tokens: c.proveedor.contexto, de: 'lista' }
+    if (c.proveedor.contexto !== null) return { tokens: c.proveedor.contexto, de: 'lista', imagenes: null, load: null }
     const id = c.proveedor.id
+    let imagenes: boolean | null = null
+    let load: ContextoDelModelo['load'] = null
     if (id === 'ollama' || id === 'lmstudio') {
       try {
         const r = await modelosLocales(id, c.clave ?? undefined, { url: c.proveedor.url }, this.cuentas.red)
         const m = 'error' in r ? undefined : r.modelos.find((x) => x.id === c.proveedor.modelo)
         const n = m ? (m.contexto_cargado ?? m.contexto) : null
-        if (n !== null && Number.isSafeInteger(n) && n >= 1024) return { tokens: n, de: 'equipo' }
+        imagenes = m?.imagenes ?? null
+        if (n !== null && Number.isSafeInteger(n) && n >= 1024) return { tokens: n, de: 'equipo', imagenes, load: null }
+        if (id === 'ollama' && m?.en_equipo && n === null) load = 'ollama'
       } catch (e) {
         console.error('launcher: the program on this computer cannot be asked for the context', e)
       }
     }
-    return { tokens: CONTEXTO_SUPUESTO, de: 'supuesto' }
+    if (id === 'compatible') {
+      try {
+        const r = await askCompatible(c.proveedor.modelo, c.clave ?? undefined, { url: c.proveedor.url, protocolo: c.proveedor.protocolo }, this.cuentas.red)
+        if (!('error' in r)) {
+          imagenes = r.imagenes
+          if (r.contexto !== null) return { tokens: r.contexto, de: 'servidor', imagenes, load: null }
+          if (r.loading) load = 'compatible'
+        }
+      } catch (e) {
+        console.error('launcher: the server of the account cannot be asked for the context', e)
+      }
+    }
+    return { tokens: CONTEXTO_SUPUESTO, de: 'supuesto', imagenes, load }
   }
 
   /** Lo que impediría lanzar el motor aunque la cuenta esté bien (el motor, `bwrap`, TALOS), para decirlo antes de escribir. */
@@ -918,7 +953,7 @@ export class Lanzador {
   }
 
   /**
-   * `cuenta.estado` con el motor, sin gastar ni llamar a nadie (comprobar la clave contra el proveedor es `cuenta.comprobar`, de M2).
+   * `cuenta.estado` con el motor, sin gastar ni llamar a ningún modelo (comprobar la clave contra el proveedor es `cuenta.comprobar`, de M2).
    * `sesion` dice si la cuenta se puede usar; `gasto`, si lo que gasta su modelo se puede contar (sin precio, solo tope de vueltas).
    */
   private async estadoCuentaMotor(id: string): Promise<unknown> {
@@ -931,7 +966,7 @@ export class Lanzador {
     return {
       ...falta, tipo: 'proveedor', proveedor: c.proveedor.id, modelo: c.proveedor.modelo, sesion: true,
       gasto: precio ? { de: 'precio_de_la_lista', texto: null } : { de: 'desconocido', texto: textoSinPrecio() },
-      contexto: { ...contexto, texto: contexto.de === 'supuesto' ? textoContextoSupuesto() : null },
+      contexto: { tokens: contexto.tokens, de: contexto.de, texto: contexto.load === 'ollama' ? tr('lz.contextAtLaunch') : contexto.de === 'supuesto' ? textoContextoSupuesto() : null },
     }
   }
 
@@ -1244,6 +1279,7 @@ export class Lanzador {
     a.vivo = true
     a.saliendo = false
     a.motivoParada = null
+    a.queued = null
     a.inicioDado = false
     a.stderr = ''
     a.totalProceso = null
@@ -1304,14 +1340,16 @@ export class Lanzador {
     // Se retoma si su sesión está en el disco, la haya empezado o no del todo: el motor la escribe antes de decir `inicio` (H3).
     const retomar = existsSync(join(datosSesion, FICHERO_SESION))
     if (a.empezada && !retomar) avisos.push(tr('lz.sinConversacion'))
-    const empezar = lineaEmpezar({
+    const lineFor = (tokens: number | null, imagenes = m.contexto.imagenes): string => lineaEmpezar({
       sesion: a.sesion, retomar, proyecto: a.proyecto, estado: a.estadoCarpeta, datos: datosSesion,
-      proveedor: { ...(({ id: _id, ...p }) => p)(m.cuenta.proveedor), contexto: m.contexto.tokens }, clave: m.cuenta.clave, instrucciones,
+      proveedor: { ...(({ id: _id, ...p }) => p)(m.cuenta.proveedor), contexto: tokens ?? CONTEXTO_SUPUESTO, ...(tokens === null ? { window_assumed: true as const } : {}), imagenes: imagenes ?? m.cuenta.proveedor.imagenes }, clave: m.cuenta.clave, instrucciones,
       herramientas_talos: { orden: talos!.orden, args: [...talos!.args, '--root', a.proyecto], env: talosEnv },
       // Siempre un número (D-260): sin precio, el motor no lo vigila y lo dice; con precio, lo que le queda.
       topes: { vueltas: quedan.vueltas, gasto_usd: Math.max(0, quedan.gasto_usd) }, permisos: a.perfil.permisos,
       encierro: { programa: m.bwrap, ...(progs ? { programas: { montar: progs.montar, path: progs.path } } : {}) },
     })
+    const known = m.contexto.de === 'supuesto' ? null : m.contexto.tokens
+    const empezar = lineFor(known)
     // Lo que el motor de verdad acepta, mirado con su propia comprobación antes de arrancarlo: si no, se quedaría esperando.
     const valido = leerEntrada(empezar)
     if (!valido.ok) fallo('interno', tr('lz.cuentaNoVale', { error: valido.error }))
@@ -1356,12 +1394,54 @@ export class Lanzador {
     }
     this.seguirProceso(a, hijo, pid!, inicio!, sitio, (l) => this.alLineaMotor(a, hijo, l))
     this.arrancarVigia(a, hijo, m.vigia, pid!, inicio!)
-    hijo.stdin!.write(empezar)
-    this.esperarInicioMotor(a, hijo)
+    if (!m.contexto.load) {
+      hijo.stdin!.write(empezar)
+      this.esperarInicioMotor(a, hijo)
+    }
     for (const aviso of avisos) this.emitir(a, { tipo: 'agente.error', codigo: 'aviso', texto: aviso })
     if (a.sinPrecio) this.emitir(a, { tipo: 'agente.error', codigo: 'aviso', texto: textoSinPrecio() })
-    if (m.contexto.de === 'supuesto') this.emitir(a, { tipo: 'agente.error', codigo: 'aviso', texto: textoContextoSupuesto() })
+    if (m.contexto.load) {
+      this.emitir(a, { tipo: 'agente.error', codigo: 'aviso', texto: m.contexto.load === 'ollama' ? tr('lz.ollamaLoading') : tr('lz.serverLoading', { min: Math.ceil(LOADING_LIMIT_MS / 60_000) }) })
+      void this.startOnceLoaded(a, hijo, m, lineFor).catch((e) => console.error('launcher: starting once the model is loaded', e))
+    } else this.warnAboutWindow(a, m, known)
     this.cambiarEstado(a, 'arrancando', null)
+  }
+
+  /** What is said when launching about the window: that it is supposed (null), or that Ollama serves less than an agent needs. */
+  private warnAboutWindow(a: Agente, m: ListoMotor, tokens: number | null): void {
+    if (tokens === null) this.emitir(a, { tipo: 'agente.error', codigo: 'aviso', texto: textoContextoSupuesto() })
+    else if (m.cuenta.proveedor.id === 'ollama' && tokens < MINIMO.ollama) this.emitir(a, { tipo: 'agente.error', codigo: 'aviso', texto: tr('lz.ollamaSmallWindow', { n: cifra(tokens), minimum: cifra(MINIMO.ollama) }) })
+  }
+
+  /**
+   * Ollama only knows the window of the model once it is loaded: it is asked to load it. A `compatible` server that is loading it is
+   * waited for. Then the engine gets `empezar` with the real one and, once it says `inicio`, what was waiting. The engine, meanwhile, waits without calling anyone: stopping the agent kills it (H2)
+   * and cuts the request. If it does not load, it starts with the supposed window, as it is said.
+   */
+  private async startOnceLoaded(a: Agente, hijo: ChildProcess, m: ListoMotor, lineFor: (tokens: number | null, imagenes?: boolean | null) => string): Promise<void> {
+    a.queued = []
+    const cut = new AbortController()
+    hijo.once('exit', () => cut.abort())
+    const { url, modelo, protocolo } = m.cuenta.proveedor
+    let tokens: number | null = null
+    let imagenes = m.contexto.imagenes
+    let refused = false
+    try {
+      if (m.contexto.load === 'ollama') tokens = await loadInOllama(url, modelo, this.cuentas.red, cut.signal)
+      else {
+        const served = await waitForCompatible(modelo, m.cuenta.clave ?? undefined, { url, protocolo }, this.cuentas.red, cut.signal, this.o.loadingPollMs, undefined, this.o.loadingFailMs)
+        tokens = served?.contexto ?? null
+        imagenes = served?.imagenes ?? null
+        refused = served?.refused === true
+      }
+    } catch (e) {
+      console.error('launcher: the server cannot be asked for the model it loads', e)
+    }
+    if (a.proceso !== hijo || !a.vivo || a.saliendo || a.motivoParada) return
+    hijo.stdin!.write(lineFor(tokens, imagenes))
+    this.esperarInicioMotor(a, hijo)
+    if (refused) this.emitir(a, { tipo: 'agente.error', codigo: 'aviso', texto: tr('lz.serverRefused') })
+    this.warnAboutWindow(a, m, tokens)
   }
 
   /**
@@ -1430,7 +1510,9 @@ export class Lanzador {
     if (a.motor) {
       // El motor recibe dónde está cada foto en el proyecto y lo que dice la persona de ella (MOTOR.md §3); la abre él.
       a.respondiendo = true
-      a.proceso!.stdin!.write(lineaMensaje(texto, guardadas.map((g) => ({ ruta: join(a.proyecto, g.ruta), tipo: g.tipo, comentario: g.comentario }))))
+      const line = lineaMensaje(texto, guardadas.map((g) => ({ ruta: join(a.proyecto, g.ruta), tipo: g.tipo, comentario: g.comentario })))
+      if (a.queued) a.queued.push(line)
+      else a.proceso!.stdin!.write(line)
       if (a.estado === 'arrancando' || a.estado === 'espera_mensaje') this.cambiarEstado(a, 'trabajando', null)
       return
     }
@@ -1691,6 +1773,8 @@ export class Lanzador {
         a.inicioDado = true
         if (a.relojInicio) clearTimeout(a.relojInicio)
         a.relojInicio = null
+        for (const line of a.queued ?? []) hijo.stdin!.write(line)
+        a.queued = null
         // Ya existe su sesión en disco: al rearrancar se retoma.
         if (!a.empezada) {
           a.empezada = true
@@ -1993,6 +2077,9 @@ export class Lanzador {
     const antesDeInicio = a.motor && !a.inicioDado
     const sinSaber = !antesDeInicio && (a.subagente || a.respondiendo || (a.abierta && !seSabe && !niEmpezo))
     const sinLeer = a.porLeer.size
+    // Stopped while the model was loading or before `inicio`: what was waiting never got to the engine.
+    const notSent = a.queued?.length ?? 0
+    a.queued = null
     if (a.relojParar) clearTimeout(a.relojParar)
     a.relojParar = null
     if (a.relojInicio) clearTimeout(a.relojInicio)
@@ -2022,6 +2109,7 @@ export class Lanzador {
     }
     rmSync(a.carpeta, { recursive: true, force: true })
     if (sinLeer > 0) this.emitir(a, { tipo: 'agente.error', codigo: 'aviso', texto: tr('lz.sinLeer', { n: sinLeer }) })
+    if (notSent > 0) this.emitir(a, { tipo: 'agente.error', codigo: 'aviso', texto: tr('lz.notSent', { n: notSent }) })
     const motivo = a.motivoParada
     a.motivoParada = null
     const puede = (a.sinPrecio || a.coste < a.topes.gasto_usd) && a.vueltas < a.topes.vueltas

@@ -47,11 +47,11 @@ test('permisos: uno que vale se pasa al lanzador; uno mal formado con identifica
 })
 
 test('lo que se le escribe: una línea JSON; la clave solo en empezar; al permiso, sin recordar si no se pide', () => {
-  const e = lineaEmpezar({ sesion: 's', retomar: false, proyecto: '/p', estado: null, datos: '/d', proveedor: { protocolo: 'openai', url: 'http://x', modelo: 'm', contexto: 32_768, imagenes: false, precio_usd_mtok: null, cabecera: null }, clave: null, instrucciones: 'i', herramientas_talos: { orden: 't', args: [], env: {} }, topes: { vueltas: 1, gasto_usd: 5 }, permisos: 'normal', encierro: { programa: '/b' } })
+  const e = lineaEmpezar({ sesion: 's', retomar: false, proyecto: '/p', estado: null, datos: '/d', proveedor: { protocolo: 'openai', url: 'http://x', modelo: 'm', contexto: 32_768, imagenes: false, precio_usd_mtok: null, cabecera: null, own: false }, clave: null, instrucciones: 'i', herramientas_talos: { orden: 't', args: [], env: {} }, topes: { vueltas: 1, gasto_usd: 5 }, permisos: 'normal', encierro: { programa: '/b' } })
   assert.ok(e.endsWith('\n') && !e.slice(0, -1).includes('\n'))
   assert.equal(JSON.parse(e).protocolo, 'talos-motor/1')
   assert.deepEqual(JSON.parse(lineaPermiso('pm1', true, undefined, false)), { tipo: 'permiso', peticion: 'pm1', decision: 'si', recordar: false })
-  assert.equal(tienePrecio({ protocolo: 'openai', url: '', modelo: '', contexto: null, imagenes: false, precio_usd_mtok: { entrada: 1, salida: null, cache_leida: null }, cabecera: null }), false)
+  assert.equal(tienePrecio({ protocolo: 'openai', url: '', modelo: '', contexto: null, imagenes: false, precio_usd_mtok: { entrada: 1, salida: null, cache_leida: null }, cabecera: null, own: false }), false)
 })
 
 test('cuentas del motor sobre las de M2: la clave_api de antes es Anthropic con su modelo y precio, la cabecera en la forma del motor, la sesión de Claude Code no', () => {
@@ -67,11 +67,14 @@ test('cuentas del motor sobre las de M2: la clave_api de antes es Anthropic con 
       { id: 'api_1', nombre: 'La de hoy', tipo: 'clave_api' },
       { id: 'cta_ds', nombre: 'DeepSeek', tipo: 'proveedor', proveedor: 'deepseek', modelo: 'deepseek-flash', comprobada: true },
       { id: 'cta_ol', nombre: 'Ollama', tipo: 'proveedor', proveedor: 'ollama', modelo: 'qwen', comprobada: true },
+      { id: 'cta_lm', nombre: 'LM Studio', tipo: 'proveedor', proveedor: 'lmstudio', modelo: 'qwen', comprobada: true },
+      { id: 'cta_casa', nombre: 'Nemotron', tipo: 'proveedor', proveedor: 'compatible', modelo: 'nemotron', comprobada: true, opciones: { url: 'https://nemotron.casa.example', protocolo: 'openai' } },
       { id: 'cta_sin', nombre: 'Sin clave', tipo: 'proveedor', proveedor: 'deepseek', modelo: 'deepseek-flash', comprobada: true },
       { id: 'rara', nombre: 'Rara', tipo: 'proveedor', proveedor: 'no-existe', modelo: 'x', comprobada: false },
     ] }))
     writeFileSync(join(dir, 'claves', 'api_1.bin'), 'k-1')
     writeFileSync(join(dir, 'claves', 'cta_ds.bin'), 'k-2')
+    writeFileSync(join(dir, 'claves', 'cta_casa.bin'), 'k-3')
     const cifrador = { disponible: () => true, cifrar: (s: string) => Buffer.from(s), descifrar: (b: Buffer) => b.toString() }
     const guardadas = new Cuentas(dir, cifrador)
     const c = cuentasDelMotor(guardadas)
@@ -87,6 +90,9 @@ test('cuentas del motor sobre las de M2: la clave_api de antes es Anthropic con 
     assert.ok(!('error' in d) && d.proveedor.cabecera === 'bearer' && d.proveedor.modelo === 'deepseek-flash' && d.clave === 'k-2')
     const o = c.paraMotor('cta_ol')
     assert.ok(!('error' in o) && o.clave === null && o.proveedor.cabecera === null && o.proveedor.url.startsWith('http://localhost'), JSON.stringify(o))
+    // A server of the person, by the account and not by its address or its key: this one is in another house, with https and a key.
+    const own = (id: string) => { const x = c.paraMotor(id); return 'error' in x ? x : x.proveedor.own }
+    assert.deepEqual(['api_1', 'cta_ds', 'cta_ol', 'cta_lm', 'cta_casa'].map(own), [false, false, true, true, true])
     const s = c.paraMotor('suscripcion')
     assert.ok('error' in s && s.error === 'sin_sesion' && /Usar TALOS desde tu agente/.test(s.texto))
     // Una cuenta que pide clave y no la tiene se lista con su motivo, no para lanzar, y no se lanza (K7-H4).

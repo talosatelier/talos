@@ -4,6 +4,7 @@
 // `cobrado` para que el motor lo diga y lo apunte antes de repetir.
 
 import type { Llamada } from './conversacion.ts'
+import type { SplitText } from './loose-output.ts'
 import { esLocal, type Tokens } from './protocolo.ts'
 import { t as tr } from '../../src/idioma/idioma.ts'
 
@@ -25,6 +26,8 @@ export interface Respuesta {
   costeProveedor: number | null
   /** Caracteres de lo que pensó aparte del texto (`thinking`, `reasoning`, `reasoning_content`); no se enseña. */
   pensado: number
+  /** The thinking came inside the text (a server with no reasoning parser) and has been taken out of `texto`, which is never left empty without calls. */
+  looseThinking?: SplitText
 }
 
 export type ClaseDeFallo = 'clave' | 'reintentable' | 'peticion' | 'parado'
@@ -38,14 +41,45 @@ export class ErrorProveedor extends Error {
   readonly cobrado: boolean
   /** Lo que se sabía de sus tokens cuando se cortó. */
   readonly parcial: Tokens | null
-  constructor(clase: ClaseDeFallo, texto: string, o: { estado?: number | null; esperaMs?: number | null; cobrado?: boolean; parcial?: Tokens | null } = {}) {
+  /** The server says it is still loading the model: waiting is enough. */
+  readonly loading: boolean
+  /** A server of the person's own did not even send the headers in the 300 s `fetch` waits: asked again only once. */
+  readonly slow: boolean
+  /** What a server of the person's own said when it refused the request itself, before answering anything: a 400, or the same inside a 200 (SGLang). */
+  readonly refused: string | null
+  constructor(clase: ClaseDeFallo, texto: string, o: { estado?: number | null; esperaMs?: number | null; cobrado?: boolean; parcial?: Tokens | null; loading?: boolean; slow?: boolean; refused?: string | null } = {}) {
     super(texto)
     this.clase = clase
     this.estado = o.estado ?? null
     this.esperaMs = o.esperaMs ?? null
     this.cobrado = o.cobrado ?? false
     this.parcial = o.parcial ?? null
+    this.loading = o.loading ?? false
+    this.slow = o.slow ?? false
+    this.refused = o.refused ?? null
   }
+}
+
+/** What a server says of itself when it refuses a request. `atLeast`: it did not count the whole input. */
+export interface LimitsSaid {
+  window: number | null
+  input: number | null
+  atLeast: boolean
+  output: number | null
+}
+/** The figures in the words of vLLM, SGLang and llama.cpp when it does not fit, and those of a limit of the answer. null: there are none, and nothing is guessed. */
+export function limitsSaid(said: string): LimitsSaid | null {
+  const text = said.replace(/[`'"]/g, '')
+  const figure = (re: RegExp): number | null => {
+    const m = re.exec(text)
+    return m ? Number(m.slice(1).find((x) => x !== undefined)) : null
+  }
+  const window = figure(/context length (?:is|of) (\d+)|available context size \((\d+)|cannot be greater than max_\w+=(\d+)/i)
+  // «at most 16384 completion tokens», «max_tokens must be less than or equal to 8192», «max_tokens: 32000 > 8192», «the valid range of max_tokens is [1, 8192]».
+  const output = window !== null ? null : figure(/at most (\d+) (?:completion|output) tokens|max_\w*tokens\b[^.]{0,40}?(?:(?:less than or equal to|at most|<=|≤|\d >) ?|\[\d+, ?)(\d+)/i)
+  if (window === null && output === null) return null
+  const input = figure(/(\d+) tokens from the input messages|(?:has|contains(?: at least)?) (\d+) input tokens|request \((\d+) tokens\)/i)
+  return { window, input, atLeast: input !== null && /contains at least \d+ input tokens/i.test(text), output }
 }
 
 /** Reintentos tras el primer intento (MOTOR.md §4). */
@@ -59,6 +93,8 @@ export const MAX_CUERPO_ERROR = 20_000
 const PLAZO_ERROR_MS = 10_000
 /** Base de la espera entre intentos: 1×, 2×, 4×. */
 const ESPERA_BASE_MS = Number(process.env.TALOS_ENGINE_BASE_WAIT_MS) || 2000
+/** How long a server that says it is loading the model is waited for: tens of GB from a slow disk take many minutes. */
+export const LOADING_LIMIT_MS = Number(process.env.TALOS_ENGINE_LOADING_TIMEOUT_MS) || 30 * 60_000
 
 export const esperaDeIntento = (intento: number, pedida: number | null): number =>
   Math.min(ESPERA_MAX_MS, pedida ?? ESPERA_BASE_MS * 2 ** (intento - 1))
@@ -117,11 +153,16 @@ export function textoDeError(cuerpo: string, clave: string | null, cortado = fal
   return t.length > 300 ? `${t.slice(0, 300)}…` : t
 }
 
+/** llama.cpp while it reads the model from disk: 503 «Loading model» to everything (`middleware_server_state` in its `server-http.cpp`). */
+export const saysLoading = (status: number, message: string): boolean => status === 503 && /^loading model\.?$/i.test(message)
+
 export interface Peticion {
   url: string
   cabeceras: Record<string, string>
   cuerpo: unknown
   clave: string | null
+  /** A server of the person's own (`ProveedorMotor.own`). */
+  own?: boolean
   senal: AbortSignal
   /** Lo que se espera el cuerpo de un error (las pruebas lo acortan). */
   plazoErrorMs?: number
@@ -173,12 +214,16 @@ async function leerCuerpoDeError(r: Response, senal: AbortSignal, plazoMs: numbe
 export async function enviar(p: Peticion): Promise<Response> {
   const u = new URL(p.url)
   if (p.clave !== null && u.protocol === 'http:' && !esLocal(u)) throw new ErrorProveedor('peticion', tr('motor.http.sinCifrar'))
+  const started = Date.now()
   let r: Response
   try {
     r = await fetch(p.url, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'talos-motor/1', ...p.cabeceras }, body: JSON.stringify(p.cuerpo), signal: p.senal, redirect: 'error' })
   } catch (e) {
     if (p.senal.aborted) throw new ErrorProveedor('parado', 'Stopped.')
     const causa = (e as Error).cause instanceof Error ? ((e as Error).cause as Error).message : (e as Error).message
+    if (((e as Error).cause as { code?: unknown } | undefined)?.code === 'UND_ERR_HEADERS_TIMEOUT' && p.own) {
+      throw new ErrorProveedor('reintentable', tr('motor.http.slowStart', { min: Math.max(1, Math.round((Date.now() - started) / 60_000)) }), { slow: true })
+    }
     if (/redirect/i.test(causa)) throw new ErrorProveedor('peticion', tr('motor.http.redirige'))
     throw new ErrorProveedor('reintentable', tr('motor.http.noLlega', { causa }))
   }
@@ -186,10 +231,11 @@ export async function enviar(p: Peticion): Promise<Response> {
   const cuerpo = await leerCuerpoDeError(r, p.senal, p.plazoErrorMs ?? PLAZO_ERROR_MS)
   if (p.senal.aborted) throw new ErrorProveedor('parado', 'Stopped.')
   const texto = textoDeError(cuerpo.texto, p.clave, cuerpo.cortado)
+  if (r.status === 403 && p.clave === null) throw new ErrorProveedor('peticion', tr('motor.http.refused', { texto: texto ? `: ${texto}` : '' }), { estado: 403 })
   if (r.status === 401 || r.status === 403) throw new ErrorProveedor('clave', tr('motor.http.clave', { estado: r.status, texto: texto ? `: ${texto}` : '' }), { estado: r.status })
-  if (REINTENTABLES.has(r.status)) throw new ErrorProveedor('reintentable', tr('motor.http.ahoraNo', { estado: r.status, texto: texto ? `: ${texto}` : '' }), { estado: r.status, esperaMs: leerRetryAfter(r.headers.get('retry-after')) })
+  if (REINTENTABLES.has(r.status)) throw new ErrorProveedor('reintentable', tr('motor.http.ahoraNo', { estado: r.status, texto: texto ? `: ${texto}` : '' }), { estado: r.status, esperaMs: leerRetryAfter(r.headers.get('retry-after')), loading: p.own === true && saysLoading(r.status, texto) })
   if (r.status === 404) throw new ErrorProveedor('peticion', tr('motor.http.404', { texto: texto ? `: ${texto}` : '' }), { estado: 404 })
-  throw new ErrorProveedor('peticion', tr('motor.http.rechaza', { estado: r.status, texto: texto ? `: ${texto}` : '' }), { estado: r.status })
+  throw new ErrorProveedor('peticion', tr('motor.http.rechaza', { estado: r.status, texto: texto ? `: ${texto}` : '' }), { estado: r.status, refused: p.own && r.status === 400 ? texto || '400' : null })
 }
 
 export interface EventoSSE {

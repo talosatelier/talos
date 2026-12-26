@@ -35,8 +35,11 @@ export interface CuentasDelMotor {
  */
 export function cabeceraParaMotor(c: Cabecera, clave: string | null): ProveedorDelMotor['cabecera'] {
   if (clave === null || c === 'ninguna') return null
-  return c === 'bearer' ? 'bearer' : 'x-api-key'
+  return c === 'bearer' || c === 'ambas' ? c : 'x-api-key'
 }
+
+/** The accounts of a model server of the person's own; the rest are cloud providers. */
+const OWN_SERVERS = new Set(['ollama', 'lmstudio', 'compatible'])
 
 /** Las cuentas del motor sobre las de M2. */
 export function cuentasDelMotor(cuentas: Cuentas): CuentasDelMotor {
@@ -58,7 +61,7 @@ export function cuentasDelMotor(cuentas: Cuentas): CuentasDelMotor {
       const p = r.proveedor
       return {
         id: c.id, nombre: c.nombre, clave: r.clave,
-        proveedor: { id: p.id, protocolo: p.protocolo, url: p.url, modelo: p.modelo, contexto: p.contexto, imagenes: p.imagenes ?? false, precio_usd_mtok: p.precio_usd_mtok, cabecera: cabeceraParaMotor(p.cabecera, r.clave) },
+        proveedor: { id: p.id, protocolo: p.protocolo, url: p.url, modelo: p.modelo, contexto: p.contexto, imagenes: p.imagenes ?? false, precio_usd_mtok: p.precio_usd_mtok, cabecera: cabeceraParaMotor(p.cabecera, r.clave), own: OWN_SERVERS.has(p.id) },
       }
     },
   }

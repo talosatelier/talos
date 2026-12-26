@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto'
 import { aAnthropic, type Llamada, type Mensaje, type Paso } from './conversacion.ts'
 import { ErrorProveedor, enviar, idDeLlamada, leerArgumentos, leerSSE, textoDeError, type Parada, type Respuesta } from './http.ts'
 import { estimarTokens } from './gasto.ts'
+import { splitLooseThinking, type KnownThinking } from './loose-output.ts'
 import type { ProveedorMotor, Tokens } from './protocolo.ts'
 import { t as tr } from '../../src/idioma/idioma.ts'
 
@@ -29,6 +30,10 @@ export interface LlamadaModelo {
   alTexto: (delta: string) => void
   /** El razonamiento de los mensajes anteriores a esta posición del historial no vuelve (tras un 400 de firma: D-280). */
   pensarDesde?: number
+  /** How this server gives the thinking, if it has already shown it in this session (only looked at with `proveedor.own`). */
+  thinking?: KnownThinking | null
+  /** The thinking blocks TALOS made from the text, which carry no signature, do not go back (after a 400 with them in). */
+  withoutLoose?: boolean
 }
 
 const definiciones = (hs: DefHerramienta[]) => hs.map((h) => ({ name: h.nombre, description: h.descripcion, input_schema: h.esquema }))
@@ -65,7 +70,7 @@ export function urlMensajes(base: string): string {
 
 /** El cuerpo de la petición. Con Anthropic, marcas de caché en el sistema y en el último bloque (las herramientas van delante). */
 export function cuerpoAnthropic(l: LlamadaModelo): Record<string, unknown> {
-  const mensajes = aAnthropic(l.historial, l.paso, { origen: origenAnthropic(l), pensarDesde: l.pensarDesde ?? 0 })
+  const mensajes = aAnthropic(l.historial, l.paso, { origen: origenAnthropic(l), pensarDesde: l.pensarDesde ?? 0, withoutLoose: l.withoutLoose })
   const cache = conCache(l.proveedor.url)
   if (cache) {
     const ultimo = mensajes.at(-1)?.content.at(-1)
@@ -85,8 +90,9 @@ export function cuerpoAnthropic(l: LlamadaModelo): Record<string, unknown> {
 function cabeceras(p: ProveedorMotor, clave: string | null): Record<string, string> {
   const h: Record<string, string> = { 'anthropic-version': versionAnthropic(p.url), accept: 'text/event-stream' }
   if (clave !== null) {
-    if ((p.cabecera ?? 'x-api-key') === 'bearer') h.authorization = `Bearer ${clave}`
-    else h['x-api-key'] = clave
+    const como = p.cabecera ?? 'x-api-key'
+    if (como !== 'x-api-key') h.authorization = `Bearer ${clave}`
+    if (como !== 'bearer') h['x-api-key'] = clave
   }
   return h
 }
@@ -122,16 +128,27 @@ interface Bloque {
 }
 
 /** Lo que se ha leído hasta ahora: los bloques y si ya había empezado (y por tanto cobrado). */
-function terminar(bloques: Map<number, Bloque>, tokens: Tokens, stop: unknown, sinUso: boolean): Respuesta {
+function terminar(bloques: Map<number, Bloque>, tokens: Tokens, stop: unknown, sinUso: boolean, known: KnownThinking | null): Respuesta {
   const orden = [...bloques.entries()].sort((a, b) => a[0] - b[0]).map((x) => x[1])
   const crudo: unknown[] = []
   const llamadas: Llamada[] = []
   let texto = ''
   let n = 0
   let pensado = 0
+  let looseThinking: Respuesta['looseThinking']
+  const how = orden.some((b) => b.tipo === 'thinking' && b.texto !== '') ? 'apart' : known
   for (const b of orden) {
     if (b.tipo === 'text') {
       if (b.texto === '') continue
+      const split = texto === '' && !looseThinking ? splitLooseThinking(b.texto, parada(stop) === 'salida_max', how) : null
+      if (split && (split.answer !== '' || orden.some((x) => x.tipo === 'tool_use' || (x !== b && x.tipo === 'text' && x.texto !== '')))) {
+        // As a `thinking` block it goes back with its calls, where the chat template expects it.
+        looseThinking = split
+        pensado += split.thought.length
+        if (split.thought !== '') crudo.push({ type: 'thinking', thinking: split.thought, signature: '' })
+        if (split.answer === '') continue
+        b.texto = split.answer
+      }
       texto += (texto === '' ? '' : '\n\n') + b.texto
       crudo.push({ type: 'text', text: b.texto })
     } else if (b.tipo === 'tool_use') {
@@ -148,11 +165,11 @@ function terminar(bloques: Map<number, Bloque>, tokens: Tokens, stop: unknown, s
     }
   }
   const p = llamadas.length > 0 && parada(stop) !== 'salida_max' ? 'herramientas' : parada(stop)
-  return { texto, llamadas, crudo, tokens, sinUso, parada: p, costeProveedor: null, pensado }
+  return { texto, llamadas, crudo, tokens, sinUso, parada: p, costeProveedor: null, pensado, ...(looseThinking ? { looseThinking } : {}) }
 }
 
 /** Una respuesta sin streaming (algún servidor compatible no lo hace): mismo resultado. */
-function deMensajeEntero(o: Record<string, unknown>): Respuesta {
+function deMensajeEntero(o: Record<string, unknown>, known: KnownThinking | null): Respuesta {
   const tokens: Tokens = { entrada: 0, salida: 0, cache_leida: 0, cache_creada: 0 }
   leerUso(o.usage, tokens)
   const bloques = new Map<number, Bloque>()
@@ -166,11 +183,12 @@ function deMensajeEntero(o: Record<string, unknown>): Respuesta {
       firma: typeof b.signature === 'string' ? b.signature : undefined, datos: typeof b.data === 'string' ? b.data : undefined,
     })
   })
-  return terminar(bloques, tokens, o.stop_reason, o.usage === undefined)
+  return terminar(bloques, tokens, o.stop_reason, o.usage === undefined, known)
 }
 
 export async function llamarAnthropic(l: LlamadaModelo): Promise<Respuesta> {
-  const r = await enviar({ url: urlMensajes(l.proveedor.url), cabeceras: cabeceras(l.proveedor, l.clave), cuerpo: cuerpoAnthropic(l), clave: l.clave, senal: l.senal })
+  const known = l.proveedor.own ? (l.thinking ?? null) : 'apart'
+  const r = await enviar({ url: urlMensajes(l.proveedor.url), cabeceras: cabeceras(l.proveedor, l.clave), cuerpo: cuerpoAnthropic(l), clave: l.clave, own: l.proveedor.own, senal: l.senal })
   const tipo = r.headers.get('content-type') ?? ''
   if (!tipo.includes('text/event-stream')) {
     let o: unknown
@@ -180,7 +198,7 @@ export async function llamarAnthropic(l: LlamadaModelo): Promise<Respuesta> {
       throw new ErrorProveedor('reintentable', tr('motor.cli.noSeEntiende'), { cobrado: true })
     }
     if (o === null || typeof o !== 'object') throw new ErrorProveedor('reintentable', tr('motor.cli.noSeEntiende'), { cobrado: true })
-    const x = deMensajeEntero(o as Record<string, unknown>)
+    const x = deMensajeEntero(o as Record<string, unknown>, known)
     if (x.texto !== '') l.alTexto(x.texto)
     return { ...x, origen: origenAnthropic(l) }
   }
@@ -201,8 +219,8 @@ export async function llamarAnthropic(l: LlamadaModelo): Promise<Respuesta> {
     throw e
   }
   if (!acabado) throw cortado(tr('motor.cli.cortada'))
-  const x = terminar(bloques, tokens, stop, !conUso)
-  if (!conUso) x.tokens.salida = estimarTokens(Buffer.byteLength(x.texto) + x.llamadas.reduce((s, c) => s + JSON.stringify(c.entrada ?? {}).length, 0))
+  const x = terminar(bloques, tokens, stop, !conUso, known)
+  if (!conUso) x.tokens.salida = estimarTokens(Buffer.byteLength(x.texto) + (x.looseThinking ? x.pensado : 0) + x.llamadas.reduce((s, c) => s + JSON.stringify(c.entrada ?? {}).length, 0))
   return { ...x, origen: origenAnthropic(l) }
 
   async function leer(): Promise<void> {
@@ -261,7 +279,7 @@ export async function llamarAnthropic(l: LlamadaModelo): Promise<Respuesta> {
           // Lo que dice el proveedor, sin la clave ni trozos de ella (H12).
           const t = typeof e.message === 'string' ? textoDeError(e.message, l.clave) : 'error'
           const clase = e.type === 'overloaded_error' || e.type === 'api_error' || e.type === 'rate_limit_error' ? 'reintentable' : 'peticion'
-          throw new ErrorProveedor(clase, tr('motor.cli.haCortado', { error: t }), { cobrado: empezado, parcial: empezado ? { ...tokens } : null })
+          throw new ErrorProveedor(clase, tr('motor.cli.haCortado', { error: t }), { cobrado: empezado, parcial: empezado ? { ...tokens } : null, refused: l.proveedor.own && bloques.size === 0 && e.type === 'invalid_request_error' ? t : null })
         }
         default:
           break

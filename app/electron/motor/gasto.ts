@@ -37,8 +37,17 @@ export const usado = (t: Tokens): number => t.entrada + t.cache_leida + t.cache_
 /**
  * Tokens de un texto, por lo alto: un token por cada 2 bytes de UTF-8 (el texto en español va por 4, el código y el JSON por 3;
  * el chino, por 1 carácter = 3 bytes). Sirve para mirar el tope antes de llamar, no para cobrar.
+ * `figures`: how many of those bytes are figures; many models take a token for each one (a STEP file, G-code).
  */
-export const estimarTokens = (bytes: number): number => Math.ceil(bytes / 2)
+export const estimarTokens = (bytes: number, figures = 0): number => Math.ceil((bytes + figures) / 2)
+export function countFigures(text: string): number {
+  let n = 0
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i)
+    if (c >= 48 && c <= 57) n++
+  }
+  return n
+}
 
 /** Lo peor que puede costar la próxima llamada: toda la entrada estimada al precio de entrada (sin caché) y la salida máxima. */
 export function peorLlamada(entradaEstimada: number, salidaMax: number, p: Precio | null): number | null {
@@ -49,3 +58,7 @@ export function peorLlamada(entradaEstimada: number, salidaMax: number, p: Preci
 
 /** La salida máxima por respuesta para una ventana: 32 000, o un cuarto de la ventana si es pequeña (un modelo del equipo). */
 export const salidaMaxima = (contexto: number): number => Math.max(1024, Math.min(SALIDA_MAX_TOKENS, Math.floor(contexto / 4)))
+/** What the estimate falls short of in a short message: the marks the chat template puts around each one. */
+const TEMPLATE_MARKS = 256
+/** The output to ask for: the largest one, or what is left of the window if it would not fit (SGLang and others answer 400 if input plus output goes over it). */
+export const outputThatFits = (window: number, input: number): number => Math.max(1024, Math.min(salidaMaxima(window), window - input - TEMPLATE_MARKS))

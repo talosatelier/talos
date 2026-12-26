@@ -177,6 +177,18 @@ test('H1: sin contexto en la lista ni en el equipo se supone 32 768, la caja lo 
   await m.hasta(estadoDe(agente, 'espera_mensaje'))
 })
 
+test('a window in which the instructions of TALOS do not fit: the agent ends without calling the model, with its reason and how to raise it, and is not told to start one that would read PROJECT.md', { skip: sinBwrap }, async (t) => {
+  // The instructions and tools of this fixture take less than the real ones (about 7 000 tokens).
+  const m = await montar(t, { cargado: 2048 })
+  const { agente } = dato<{ agente: string }>(await m.pedir('agente.lanzar', { cuenta: 'cta_ollama', perfil: PERFIL, encargo: 'Hola' }))
+  const end = await m.hasta(estadoDe(agente, 'terminado'))
+  assert.ok(end.tipo === 'agente.estado')
+  assert.match(end.motivo ?? '', /las instrucciones de TALOS y tu mensaje no caben/)
+  assert.ok(m.eventos.some((e) => e.tipo === 'agente.error' && e.codigo === 'small_window' && /OLLAMA_CONTEXT_LENGTH=64000/.test(e.texto)))
+  assert.doesNotMatch(JSON.stringify(m.eventos), /PROJECT\.md/)
+  assert.equal(m.pv.mensajes().length, 0)
+})
+
 test('Ollama sin el modelo cargado: el contexto es con el que Ollama dice que lo servirá (/api/show), no el supuesto de 32 768', { skip: sinBwrap }, async (t) => {
   const m = await montar(t, { servira: 40_960 })
   const caja = dato<{ contexto?: { tokens: number; de: string; texto: string | null } }>(await m.pedir('cuenta.estado', { cuenta: 'cta_ollama' }))
@@ -280,17 +292,18 @@ test('H4: con la clave mala el motor acaba («terminado»): el agente acaba en l
   assert.ok(!m.eventos.some((e) => e.tipo === 'agente.error' && e.codigo === 'gasto'), 'lo gastado lo dijo el motor: no se apunta el resto del tope')
 })
 
-test('H8: un servidor «compatible» de la API de Anthropic se lanza con la misma cabecera con la que se comprobó (x-api-key)', { skip: sinBwrap }, async (t) => {
+test('H8: un servidor «compatible» de la API de Anthropic se lanza con las mismas cabeceras con las que se comprobó (x-api-key y Bearer: vLLM y SGLang solo leen la segunda)', { skip: sinBwrap }, async (t) => {
   const m = await montar(t)
   const c = dato<{ vale: boolean | null }>(await m.pedir('cuenta.comprobar', { proveedor: 'compatible', clave: CLAVE, opciones: { url: m.pv.url, protocolo: 'anthropic' } }))
   const comprobado = m.pv.pedidos.find((p) => p.metodo === 'GET' && p.ruta === '/v1/models')
   assert.ok(comprobado, JSON.stringify(c))
   assert.equal(comprobado.cabeceras['x-api-key'], CLAVE)
+  assert.equal(comprobado.cabeceras.authorization, `Bearer ${CLAVE}`)
   const { agente } = dato<{ agente: string }>(await m.pedir('agente.lanzar', { cuenta: 'cta_compat_clave', perfil: PERFIL, encargo: 'Hola' }))
   await m.hasta((e) => e.agente === agente && e.tipo === 'agente.texto' && e.texto === 'Hecho.')
   const llamada = m.pv.mensajes()[0]!
   assert.equal(llamada.cabeceras['x-api-key'], CLAVE, 'la misma que al comprobar')
-  assert.equal(llamada.cabeceras.authorization, undefined)
+  assert.equal(llamada.cabeceras.authorization, `Bearer ${CLAVE}`)
 })
 
 test('H7: con la habilidad de TALOS el motor puede leer sus etapas: se pone en el proyecto y las instrucciones dicen dónde', { skip: sinBwrap }, async (t) => {
