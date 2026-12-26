@@ -58,7 +58,8 @@
         "fuse",
         "switch",
         "estop",
-        "can_transceiver"
+        "can_transceiver",
+        "charger"
       ]
     },
     "summary": {
@@ -473,6 +474,12 @@
           "one_way": {
             "description": "A diode: the current only goes from the first of its `pins` to the others.",
             "type": "boolean"
+          },
+          "position": {
+            "description": "Of a `switch` or an `estop`: the position in which this link is closed, as it is called on the part. The links that share it close together, and those of another position of the same part are open then. `rest`, the one it has with nobody touching it and no voltage on its coil.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
           }
         }
       },
@@ -656,6 +663,18 @@
             null
           ]
         },
+        "max_charge_a": {
+          "description": "Of a battery: the most current that may be put into it to charge it.",
+          "$ref": "#/$defs/amps"
+        },
+        "cuts_itself": {
+          "description": "Whether what gives this voltage cuts by itself when there is a short circuit in its wires, as a battery with a protection board does. Missing: it is not known.",
+          "type": "boolean"
+        },
+        "cuts_itself_from": {
+          "description": "Where its `cuts_itself` comes from, as in a figure. The rules take one that is not of the maker as assumed.",
+          "$ref": "#/$defs/said"
+        },
         "can_termination_from": {
           "description": "Where its `can_termination` comes from, as in a figure. The rules take one that is not of the maker as assumed.",
           "$ref": "#/$defs/said"
@@ -742,7 +761,46 @@
             }
           }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "cuts_itself"
+            ]
+          },
+          "then": {
+            "properties": {
+              "cuts_itself_from": {
+                "properties": {
+                  "origin": {
+                    "not": {
+                      "enum": [
+                        "not_published",
+                        "not_read"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "cuts_itself_from": {
+                "properties": {
+                  "origin": {
+                    "enum": [
+                      "not_published",
+                      "not_read"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "sources": {
       "description": "`source` of a figure or of a pin is the `id` of one of these.",

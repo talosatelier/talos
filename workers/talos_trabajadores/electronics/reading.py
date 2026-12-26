@@ -19,7 +19,7 @@ SOURCES = ("maker", "other")                                        # whose docu
 PIN_TYPES = ("in", "out", "bidir", "open_drain", "passive", "power_in", "power_out", "not_connected")
 ROLES = ("tx", "rx", "sda", "scl", "sck", "mosi", "miso", "cs", "canh", "canl", "dp", "dm", "data")
 KINDS = ("foc_driver", "mcu_board", "sbc", "imu", "encoder", "servo_bus", "motor", "regulator", "battery", "connector", "distribution", "fuse",
-         "switch", "estop", "can_transceiver")
+         "switch", "estop", "can_transceiver", "charger")
 MOST_BYTES = 16 * 1024 * 1024                                       # of a design, and of all its parts together
 MOST_PART_BYTES = 1024 * 1024                                       # the biggest one of the library has 56 KB
 MOST_PINS = 5000                                                    # of all the components of a design; and its lines name twice that, at most
@@ -210,6 +210,11 @@ def _electrical(x, at):
             raise wrong(f"{at}.can_termination_from.origin", *(("«can_termination» is null: it has to be not_published or not_read", "«can_termination» es null: tiene que ser not_published o not_read")
                         if e["can_termination"] is None else (f"with the origin «{said['origin']}» «can_termination» has to be null", f"con el origen «{said['origin']}» «can_termination» tiene que ser null")))
         _why(said, f"{at}.can_termination_from")
+    if said := e.get("cuts_itself_from"):
+        if (said["origin"] in UNKNOWN) == ("cuts_itself" in e):
+            raise wrong(f"{at}.cuts_itself_from.origin", *((f"with the origin «{said['origin']}» «cuts_itself» has to be left out", f"con el origen «{said['origin']}» «cuts_itself» no tiene que estar")
+                        if "cuts_itself" in e else ("«cuts_itself» is not there: it has to be not_published or not_read", "«cuts_itself» no está: tiene que ser not_published o not_read")))
+        _why(said, f"{at}.cuts_itself_from")
     return e
 
 
@@ -273,6 +278,7 @@ _PIN = shaped({"source": words(100), "at": PLACE, "abs_max_v": VOLTS, "peak_a": 
 PINS = many(lambda x, at: _placed(_PIN(x, at), at), 0, 2000, key=lambda p: p["id"])
 _ELECTRICAL = shaped(
     {"linear": yes_no, "efficiency": figure(0, 1, above=True), "can_termination_from": shaped(FROM, origin=one_of(*ORIGINS)),
+     "max_charge_a": figure(0, 1e4), "cuts_itself": yes_no, "cuts_itself_from": shaped(FROM, origin=one_of(*ORIGINS)),
      "max_a_at": many(lambda x, at: _placed(shaped({"source": words(100), "at": PLACE}, temp_c=number(-273, 1000), value=number(0, 1e4))(x, at), at), 1, 50, key=lambda f: f"{f['temp_c']:g} °C")},
     **{k: figure(-1000, 1000) for k in ("supply_min_v", "supply_max_v", "supply_abs_max_v")}, typical_a=figure(0, 1e4), max_a=figure(0, 1e4),
     can_termination=maybe(one_of("fixed", "selectable", "none")),
@@ -295,7 +301,7 @@ PART = shaped(
     pins=PINS,
     banks=many(shaped(name=TEXT, left=many(PIN_ID, 0, 2000), right=many(PIN_ID, 0, 2000), verified=yes_no), 0, 100),
     devices=many(shaped(id=words(40, ID), name=words(100), kind=words(100), pins=PINS), 0, 100, key=lambda d: d["id"]),
-    links=many(shaped({"one_way": yes_no}, id=words(100), function=one_of(*FUNCTIONS), level_v=VOLTS, pins=many(PIN_ID, 2, 2000, key=str)), 0, 1000, key=lambda k: k["id"]),
+    links=many(shaped({"one_way": yes_no, "position": words(40)}, id=words(100), function=one_of(*FUNCTIONS), level_v=VOLTS, pins=many(PIN_ID, 2, 2000, key=str)), 0, 1000, key=lambda k: k["id"]),
     electrical=_electrical,
     sources=many(shaped({"revision": words(200), "kind": one_of(*SOURCES)}, id=words(100), title=words(500), url=words(1000, re.compile(r"https?://\S+")), read=words(10, re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}"))),
                  0, 200, key=lambda s: s["id"]))
@@ -354,6 +360,9 @@ def part(x: object, ident: str) -> dict:
         for j, q in enumerate(k["pins"]):
             if q not in every:
                 raise wrong(f"{file}links[{i}].pins[{j}]", f"there is no pin «{q}»", f"no hay ninguna patilla «{q}»")
+        if "position" in k and (p["kind"] not in ("switch", "estop") or k.get("one_way")):
+            raise wrong(f"{file}links[{i}].position", *(("only what opens and closes has positions: a switch or an emergency stop", "solo tiene posiciones lo que se abre y se cierra: un interruptor o una parada de emergencia")
+                        if p["kind"] not in ("switch", "estop") else ("a diode is always there, whatever the position", "un diodo está siempre, sea cual sea la posición")))
 
     for name in ("own_switches", "shared_limits"):
         for i, s in enumerate(p.get(name, ())):
@@ -383,6 +392,8 @@ def part(x: object, ident: str) -> dict:
     for k in ("linear", "efficiency"):
         if k in figures and p["kind"] != "regulator":
             raise wrong(f"{file}electrical.{k}", "only a regulator has it", "solo lo tiene un regulador")
+    if "max_charge_a" in figures and p["kind"] != "battery":
+        raise wrong(f"{file}electrical.max_charge_a", "only a battery has it: what a charger gives is its «max_a»", "solo lo tiene una batería: lo que da un cargador es su «max_a»")
     if figures.get("linear") and "efficiency" in figures:
         raise wrong(f"{file}electrical.efficiency", "a linear regulator has none of its own: it is what it gives over what it gets",
                     "un regulador lineal no tiene uno suyo: es lo que da entre lo que le llega")

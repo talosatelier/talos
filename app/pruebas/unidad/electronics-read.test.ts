@@ -65,6 +65,20 @@ test('what breaks a pin and what goes by with the heat are read as strictly as t
   }
 })
 
+test('whether it cuts by itself, in which position a contact is closed and a charger are read, and a part of before goes on being good', () => {
+  const change = (what: (p: any) => void) => broken((o) => what(o.parts['moteus-c1']))
+  for (const more of [{ cuts_itself: true, cuts_itself_from: { origin: 'source', source: 'sheet' } }, { cuts_itself: false }, { cuts_itself_from: { origin: 'not_read', note: 'x' } }, {}]) assert.equal(change((p) => Object.assign(p.electrical, more)), 'it was read')
+  for (const x of ['yes', null, 1]) assert.match(change((p) => { p.electrical.cuts_itself = x }), /electrical\.cuts_itself/)
+  assert.match(change((p) => { p.electrical.cuts_itself_from = 'sheet' }), /electrical\.cuts_itself_from/)
+  assert.equal(change((p) => { p.links[0].position = 'rest' }), 'it was read')
+  for (const x of [1, null, 'a'.repeat(41)]) assert.match(change((p) => { p.links[0].position = x }), /links\[0\]\.position/)
+  assert.equal(change((p) => { p.kind = 'charger' }), 'it was read')
+  const o = structuredClone(openedOf()) as any
+  Object.assign(o.parts['moteus-c1'].electrical, { cuts_itself: true, cuts_itself_from: { origin: 'measured' } })
+  o.parts['moteus-c1'].links[0].position = '1'
+  assert.deepEqual(readOpened(structuredClone(o)), o)
+})
+
 test('no broken byte gets through as anything but «not understood»', () => {
   const text = JSON.stringify(openedOf())
   let read = 0

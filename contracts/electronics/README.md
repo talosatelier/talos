@@ -68,9 +68,11 @@ library is looked at here. Besides what the schema says, it stops:
 - a pin that is not a way of a connector (`J2.1`), a way that has no pin, and a pin of a chip that does not begin with its name (`U1.PA15`);
 - a pin of `links` or of `banks` that is not there. Each pin is in one bank, and only in one: without it, it would not be drawn;
 - a `source` that is not in `sources`, an `at` without its `source`, and a `url` that is not `http://` or `https://`;
+- a `position` in a link of what is neither a switch nor an emergency stop, or in a diode; `cuts_itself_from` that says that nobody publishes it, or that nobody has read it, beside a `cuts_itself`, or another origin without it;
 - `efficiency` or `linear` in what is not a regulator, or both of them in one; a `raised` limit under the one it raises; a pin of `own_switches` or of `shared_limits`
   that is not there. In a design, the setting that says how one of those switches is, or that raises one of those limits, is `true` or `false`, and nothing else;
 - `out`, `along` or `axis` that are not of length 1, or `along` that is not square to `out`; two `rows` with an odd number of `ways`; more than one way, and no pitch;
+- a `max_charge_a` in what is not a battery;
 - a size of 0 or less, and an `outline` that goes round nothing;
 - a least supply over the greatest one, or that one over what it takes without harm, also in a pin; two of `max_a_at` that do not go from the coldest to the hottest; a negative current; a `default_address` that is not one of its `addresses`;
 - what is out of measure: places and sizes over 1000 mm, or 200 mm in a board; over 1000 V or 10 000 A; 100 connectors, 200 ways in each one, 2000 pins, 100 chips, 1000 links,
@@ -104,6 +106,9 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 - **Pins** are `component:pin`; the pin, `connector.way` (`J2.1`) or `chip.name` (`U1.PA15`).
 - **`links`**: what is one line inside the part. Of a fuse, a switch, an emergency stop, a distribution board or a connector, what is joined **when it is closed**.
   With `one_way`, it is a diode: the current only goes from the first of its `pins` to the others, and it does not let another supply in. On a signal, what it does is not looked at.
+- **`position`** of a link, of a switch or of an emergency stop, optional: the one in which that link is closed, by the name it has on the part (`1`, `NO`). Those that share it close together, such as the two poles of a switch or
+  the two contacts that turn a motor the other way round, and those of another position of the same part are open then. **`rest`** is the one it has with nobody touching it and no voltage on its coil: the closed contact of a relay.
+  Without it, a contact is closed by itself, and one that joins its middle to one side or to the other is closed to one of them at a time.
 - **Grounds of one part**: all those that its `links` do not leave apart are one. A part with several grounds and no `link` between any of them is taken as one, and
   `no_common_ground` says so if something hangs on it (`warning`): it may be isolated.
 - **Supplies in series**: a battery, or the way out of an isolated converter, whose minus is on the plus of another one and on no other ground, stands on it: their
@@ -136,6 +141,10 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
   its part if it is less, and also if it is more and the part has another way in, for then that of the part is of the other one. A pin of 0 V says no most voltage.
 - **A battery that cuts by itself** says so in words, in English, in its `summary` or in its `conditions`: «protected against a short circuit», «cuts by itself», «BMS». A
   sentence with «no», «not» or «without» does not count.
+- **`electrical.cuts_itself`**, optional, with `cuts_itself_from` for where that comes from, as `can_termination_from`: whether what gives a voltage (a battery, a charger, a supply) cuts by itself when there is a short circuit in its
+  wires: `true` or `false`. Without it, it is not known.
+- **`kind`: `charger`**, what charges a battery: it gives a voltage as a supply does, and what is on its line while it charges is the battery. The `level_v` of the pin by which it gives is the voltage it ends the charge at, and its
+  `electrical.max_a`, the most it gives. What the battery takes: its `supply_max_v`, full, and **`electrical.max_charge_a`**, optional and only of a battery, the most current that may be put into it.
 - **`max_a` of a pin**: what it gives, or what gets in by it, **without stopping**. What its document gives for a moment is its `peak_a`, and no rule takes it for a current that goes
   on: of a driver with only that, the wires of its motor are not looked at, and `not_checkable` says so, until `max_phase_a`, in its `settings`, says what it has been told to give. That goes
   first, and it is an error over the peak. The peak is only looked at against what the motor takes (`warning`).
@@ -252,8 +261,8 @@ In a part of a project the three may be missing; in those of the library, not.
 («kept for the memory of a HAT»), and in the `conditions` of the part, when it is of neither. The page shows it always, beside the figure. No rule reads it. `note` is another thing: how the
 figure was arrived at, only in English.
 
-**What is not a figure** says it too, in two fields that may be missing: `can_termination_from`, beside `can_termination`, with `origin`, `source`, `at` and `note` as in a
-figure (`not_published` and `not_read` go with a null), and which the rules look at in the same way; and `summary_from`, the list of the `source` and `at` of what the
+**What is not a figure** says it too, in three fields that may be missing: `can_termination_from`, beside `can_termination`, with `origin`, `source`, `at` and `note` as in a
+figure (`not_published` and `not_read` go with a null), and which the rules look at in the same way; `cuts_itself_from`, the same (`not_published` and `not_read` go without `cuts_itself`); and `summary_from`, the list of the `source` and `at` of what the
 `summary` says, which no rule reads.
 
 **Limits.** Each text, number and list of a part has the most it can be, the same in the schema and in the reader. Only the reader says that a direction is of length 1,

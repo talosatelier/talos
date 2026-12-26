@@ -89,8 +89,11 @@ export interface Connector {
 
 /** A chip with its own pinout: what the schematic shows inside the board. */
 export interface Device { id: string; name: string; kind: string; pins: Pin[] }
-/** A line inside the board, between its chips and its connectors. `one_way`: a diode, from the first pin to the others. */
-export interface Link { id: string; function: Function; level_v: number | null; pins: string[]; one_way?: boolean }
+/**
+ * A line inside the board, between its chips and its connectors. `one_way`: a diode, from the first pin to the others. `position`, of a switch or
+ * an emergency stop: the one in which it is closed. Those that share it close together; `rest`, the one it has with nobody touching it and no voltage on its coil.
+ */
+export interface Link { id: string; function: Function; level_v: number | null; pins: string[]; one_way?: boolean; position?: string }
 
 export type Shape =
   | { kind: 'box'; at: Vec3; size_mm: Vec3; radius_mm: number; colour: string; metal: boolean }
@@ -101,7 +104,7 @@ export interface Part {
   id: string
   name: string
   maker: string
-  kind: 'foc_driver' | 'mcu_board' | 'sbc' | 'imu' | 'encoder' | 'servo_bus' | 'motor' | 'regulator' | 'battery' | 'connector' | 'distribution' | 'fuse' | 'switch' | 'estop' | 'can_transceiver'
+  kind: 'foc_driver' | 'mcu_board' | 'sbc' | 'imu' | 'encoder' | 'servo_bus' | 'motor' | 'regulator' | 'battery' | 'connector' | 'distribution' | 'fuse' | 'switch' | 'estop' | 'can_transceiver' | 'charger'
   summary: Text
   /** Where what it says comes from. */
   summary_from?: { source: string; at?: string }[]
@@ -138,6 +141,11 @@ export interface Part {
     can_termination: 'fixed' | 'selectable' | 'none' | null
     /** Where that comes from, in the words of a figure. */
     can_termination_from?: Omit<Figure, 'value'>
+    /** Of a battery: the most that may be put into it to charge it. */
+    max_charge_a?: Figure
+    /** Whether what gives this voltage cuts by itself when there is a short circuit in its wires. Without it, nobody knows. */
+    cuts_itself?: boolean
+    cuts_itself_from?: Omit<Figure, 'value'>
     i2c: { default_address: number; addresses: number[]; pullup_ohm: number | null } | null
   }
   sources: Source[]

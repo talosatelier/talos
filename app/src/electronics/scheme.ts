@@ -98,7 +98,7 @@ function draw(drafts: Draft[], edges: (EdgeIn & { strands: Strand[] })[], widest
 
 /** The energy to the left, the computers in the middle and the boards of the motors to the right. */
 const COLUMN: Record<Part['kind'], number> = {
-  battery: 0, fuse: 0, switch: 0, estop: 0, distribution: 1, regulator: 1, sbc: 2, mcu_board: 2, imu: 2, can_transceiver: 2, encoder: 2, foc_driver: 3, servo_bus: 3, motor: 4, connector: 2,
+  battery: 0, charger: 0, fuse: 0, switch: 0, estop: 0, distribution: 1, regulator: 1, sbc: 2, mcu_board: 2, imu: 2, can_transceiver: 2, encoder: 2, foc_driver: 3, servo_bus: 3, motor: 4, connector: 2,
 }
 
 /** A wire, or what stands for it in a line that has not been wired yet: each pin to the next one of its line. */

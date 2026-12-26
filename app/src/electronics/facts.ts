@@ -38,7 +38,7 @@ function inUnit({ value }: Figure, unit: 'v' | 'a'): string | null {
   // What a board takes for itself may be a fraction of a milliampere: it is not «0 A».
   return unit === 'a' && value !== 0 && Math.abs(value) < 0.01 ? t('electronics.unit.ma', { n: numero(value * 1000, 3) }) : t(`electronics.unit.${unit}`, { n: numero(value, 3) })
 }
-/** All those of a part: the five every one has, what it lets through when it is hot, that of a regulator, and those that several pins share. */
+/** All those of a part: the five every one has, what it lets through when it is hot, what charges it, that of a regulator, and those that several pins share. */
 export function figuresOf(part: Part): Stated[] {
   const e = part.electrical
   const all: Stated[] = FIGURES.map((k) => ({ key: k, name: t(ROWS[k]), short: t(`electronics.figure.${k}`), value: inUnit(e[k], k.endsWith('_v') ? 'v' : 'a'), figure: e[k] }))
@@ -46,6 +46,7 @@ export function figuresOf(part: Part): Stated[] {
     const [figure, temp] = [{ value, origin: from.source === undefined ? 'assumed' : 'source', ...from } satisfies Figure, numero(temp_c, 1)]
     all.push({ key: `max_a:${temp_c}`, name: t('electronics.card.maxAt', { temp }), short: t('electronics.figure.maxAt', { temp }), value: inUnit(figure, 'a'), figure })
   }
+  if (e.max_charge_a) all.push({ key: 'max_charge_a', name: t('electronics.card.maxCharge'), short: t('electronics.figure.maxCharge'), value: inUnit(e.max_charge_a, 'a'), figure: e.max_charge_a })
   if (e.efficiency) all.push({ key: 'efficiency', name: t('electronics.card.efficiency'), short: t('electronics.figure.efficiency'), value: e.efficiency.value === null ? null : t('electronics.look.percent', { n: numero(e.efficiency.value * 100, 1) }), figure: e.efficiency })
   for (const l of part.shared_limits ?? []) {
     const shared = { name: say(l.name) }
@@ -92,6 +93,18 @@ function terminationOf({ electrical: { can_termination: has, can_termination_fro
   const name = t('electronics.card.termination')
   return [{ key: 'can_termination', name, short: t('electronics.figure.termination'), value: has === null ? null : t(`electronics.card.termination.${has}`), figure: { value: null, ...from } }]
 }
+/** Whether it cuts by itself, the same. */
+function cutsOf({ electrical: { cuts_itself: cuts, cuts_itself_from: from } }: Part): Stated[] {
+  if (!from) return []
+  const name = t('electronics.card.cutsItself')
+  return [{ key: 'cuts_itself', name, short: t('electronics.figure.cutsItself'), value: cuts === undefined ? null : t(cuts ? 'electronics.card.yes' : 'electronics.card.no'), figure: { value: null, ...from } }]
+}
+/** With which pins a contact joins this one, in each of its positions. Empty if its part says none. */
+export const positionsOf = (part: Part, pin: string): string =>
+  part.links.filter((l) => l.position !== undefined && l.pins.includes(pin)).map((l) => {
+    const pins = l.pins.filter((p) => p !== pin).join(', ')
+    return l.position === 'rest' ? t('electronics.card.position.rest', { pins }) : t('electronics.card.position.at', { position: l.position!, pins })
+  }).join('; ')
 /** The text of a part gives figures and does not say where they come from. A number in a name, as in «I2C», is not one. */
 export const uncited = (part: Part): boolean => part.summary_from === undefined && /(^|[^\p{L}\p{N}])\p{N}/u.test(say(part.summary))
 
@@ -111,7 +124,7 @@ const notOfMaker = (part: Part, f: Pick<Figure, 'origin' | 'source'>): boolean =
 /** The parts of the design with something its author supposes, nobody has read or its maker does not say: it is said always in sight. */
 export function assumedIn(components: readonly Component[], parts: Readonly<Record<string, Part>>): Assumed[] {
   return [...new Set(components.map((c) => c.part))].map((id) => parts[id]!).map((part) => ({ part, all: [...part.pins, ...part.devices.flatMap((d) => d.pins)] })).map(({ part, all }) => ({
-    part, figures: [...figuresOf(part), ...terminationOf(part)].filter(({ figure: f }) => f.origin === 'assumed' || f.origin === 'not_read' || notOfMaker(part, f)),
+    part, figures: [...figuresOf(part), ...terminationOf(part), ...cutsOf(part)].filter(({ figure: f }) => f.origin === 'assumed' || f.origin === 'not_read' || notOfMaker(part, f)),
     pins: all.some((p) => p.origin === 'assumed'), notRead: all.filter((p) => p.origin === 'not_read').length, notOfMaker: all.filter((p) => notOfMaker(part, p)).length,
     pinFigures: all.flatMap((p) => Object.values(p.figures_from ?? {})).filter((f) => f.origin === 'assumed' || notOfMaker(part, f)).length,
   })).filter((a) => a.figures.length > 0 || a.pinFigures > 0 || a.pins || a.notRead > 0 || a.notOfMaker > 0)

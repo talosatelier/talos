@@ -92,7 +92,7 @@ const shape: Read<PartShape> = (x, at) => {
 }
 const part: Read<Part> = obj<Part>({
   format: oneOf(['talos-electronic-part/1']), id: fileId, name, maker: name,
-  kind: oneOf(['foc_driver', 'mcu_board', 'sbc', 'imu', 'encoder', 'servo_bus', 'motor', 'regulator', 'battery', 'connector', 'distribution', 'fuse', 'switch', 'estop', 'can_transceiver']),
+  kind: oneOf(['foc_driver', 'mcu_board', 'sbc', 'imu', 'encoder', 'servo_bus', 'motor', 'regulator', 'battery', 'connector', 'distribution', 'fuse', 'switch', 'estop', 'can_transceiver', 'charger']),
   summary: text, summary_from: missing(list(obj<{ source: string; at?: string }>({ source: name, at: missing(name) } as Fields<{ source: string; at?: string }>))),
   conditions: missing(list(obj<NonNullable<Part['conditions']>[number]>({ text, source: missing(name), at: missing(name) } as Fields<NonNullable<Part['conditions']>[number]>))), drawn: obj<Part['drawn']>({ by: name, from: maybe(str()), licence: maybe(name), note: maybe(text) }), model: maybe(name),
   board: maybe(obj<NonNullable<Part['board']>>({
@@ -102,12 +102,12 @@ const part: Read<Part> = obj<Part>({
   shapes: list(shape),
   connectors: list(obj<Connector>({ id: name, family: name, ways: int(1, 1000), rows: oneOf([1, 2]), at: vec3, out: vec3, along: vec3, pitch_mm: num(0) })),
   pins: list(pin), banks: list(obj<Part['banks'][number]>({ name: text, left: list(name), right: list(name), verified: bool })),
-  devices: list(obj<Device>({ id: name, name, kind: name, pins: list(pin) })), links: list(obj<Link>({ id: name, function: fn, level_v: maybe(num()), pins: list(name), one_way: missing(bool) } as Fields<Link>)),
+  devices: list(obj<Device>({ id: name, name, kind: name, pins: list(pin) })), links: list(obj<Link>({ id: name, function: fn, level_v: maybe(num()), pins: list(name), one_way: missing(bool), position: missing(str(40)) } as Fields<Link>)),
   own_switches: missing(list(obj<{ id: string; pins: string[] }>({ id: name, pins: list(name) }))),
   shared_limits: missing(list(obj<NonNullable<Part['shared_limits']>[number]>({ id: name, name: text, pins: list(name), max_a: figure, raised: missing(obj<{ setting: string; max_a: Figure }>({ setting: name, max_a: figure })) } as Fields<NonNullable<Part['shared_limits']>[number]>))),
   electrical: obj<Part['electrical']>({
     supply_min_v: figure, supply_max_v: figure, supply_abs_max_v: figure, typical_a: figure, max_a: figure, max_a_at: missing(heat), efficiency: missing(figure), linear: missing(bool), can_termination: maybe(oneOf(['fixed', 'selectable', 'none'])),
-    can_termination_from: ofPin,
+    can_termination_from: ofPin, max_charge_a: missing(figure), cuts_itself: missing(bool), cuts_itself_from: ofPin,
     i2c: maybe(obj<NonNullable<Part['electrical']['i2c']>>({ default_address: int(0, 127), addresses: list(int(0, 127)), pullup_ohm: maybe(above0) })),
   } as Fields<Part['electrical']>),
   sources: list(obj<Source>({ id: name, title: str(), url: str(), read: name, revision: missing(name), kind: missing(oneOf(['maker', 'other'])) } as Fields<Source>)),

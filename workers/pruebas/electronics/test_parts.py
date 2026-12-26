@@ -55,7 +55,7 @@ def board(ident="my-board"):
         "electrical": {"supply_min_v": {**VOLTS, "condition": TEXT}, "supply_max_v": {"value": 6, "origin": "measured"}, "supply_abs_max_v": UNKNOWN, "typical_a": UNKNOWN,
                        "max_a": {"value": 0.3, "origin": "assumed", "note": "By eye"}, "can_termination": "fixed",
                        "max_a_at": [{"temp_c": 20, "value": 0.27, "source": "sheet", "at": "p. 3"}, {"temp_c": 65, "value": 0.23}],
-                       "can_termination_from": {"origin": "source", "source": "sheet", "at": "p. 6"},
+                       "can_termination_from": {"origin": "source", "source": "sheet", "at": "p. 6"}, "cuts_itself": False, "cuts_itself_from": {"origin": "source", "source": "sheet", "at": "p. 7"},
                        "i2c": {"default_address": 74, "addresses": [74, 75], "pullup_ohm": 4700}},
         "sources": [{"id": "sheet", "title": "Datasheet", "url": "https://example.com/a.pdf", "read": "2026-12-25", "revision": "Rev. 7", "kind": "maker"}]}))
 
@@ -106,7 +106,11 @@ SHAPE = [
     (["electrical", "max_a_at"], [], "electrical.max_a_at"), (["electrical", "max_a_at"], {"20": 27}, "electrical.max_a_at"), (["electrical", "max_a_at", 0, "temp_c"], KeyError, "electrical.max_a_at[0].temp_c"),
     (["electrical", "max_a_at", 0, "temp_c"], "20", "electrical.max_a_at[0].temp_c"), (["electrical", "max_a_at", 0, "temp_c"], -300, "electrical.max_a_at[0].temp_c"),
     (["electrical", "max_a_at", 0, "value"], None, "electrical.max_a_at[0].value"), (["electrical", "max_a_at", 0, "value"], -1, "electrical.max_a_at[0].value"),
-    (["electrical", "max_a_at", 0, "origin"], "source", "electrical.max_a_at[0].origin"), (["electrical", "max_a_at", 1, "at"], "p. 3", "electrical.max_a_at[1].at")]
+    (["electrical", "max_a_at", 0, "origin"], "source", "electrical.max_a_at[0].origin"), (["electrical", "max_a_at", 1, "at"], "p. 3", "electrical.max_a_at[1].at"),
+    (["links", 0, "position"], "", "links[0].position"), (["links", 0, "position"], 1, "links[0].position"), (["links", 0, "position"], None, "links[0].position"), (["links", 0, "position"], "a" * 41, "links[0].position"),
+    (["electrical", "cuts_itself"], "yes", "electrical.cuts_itself"), (["electrical", "cuts_itself"], None, "electrical.cuts_itself"), (["electrical", "cuts_itself_from"], "sheet", "electrical.cuts_itself_from"),
+    (["electrical", "cuts_itself_from", "source"], KeyError, "electrical.cuts_itself_from.source"), (["electrical", "cuts_itself_from", "origin"], "assumed", "electrical.cuts_itself_from.note"),
+    (["electrical", "cuts_itself_from", "origin"], "not_published", "electrical.cuts_itself_from.origin"), (["electrical", "cuts_itself"], KeyError, "electrical.cuts_itself_from.origin")]
 # What only the reader sees
 MEANING = [
     (["id"], "another", "id"), (["model"], "models/adafruit-4754-bno085.glb", "model"), (["\ud800"], 1, "\ufffd"), (["name"], "a" * 101, "name"), (["name"], "a\nb", "name"),
@@ -137,7 +141,8 @@ MEANING = [
     (["electrical", "linear"], True, "electrical.linear"), (["electrical", "efficiency"], {"value": 0.9, "origin": "measured"}, "electrical.efficiency"),
     (["pins", 0, "abs_max_v"], 5.9, "pins[0].abs_max_v"), (["pins", 0, "abs_max_v"], None, "pins[0].figures_from.abs_max_v.origin"),
     (["pins", 0, "figures_from", "abs_max_v", "source"], "none", "pins[0].figures_from.abs_max_v.source"), (["electrical", "max_a_at", 0, "source"], "none", "electrical.max_a_at[0].source"),
-    (["electrical", "max_a_at", 1, "temp_c"], 10, "electrical.max_a_at[1].temp_c"), (["electrical", "max_a_at", 1, "temp_c"], 20, "electrical.max_a_at[1]")]
+    (["electrical", "max_a_at", 1, "temp_c"], 10, "electrical.max_a_at[1].temp_c"), (["electrical", "max_a_at", 1, "temp_c"], 20, "electrical.max_a_at[1]"),
+    (["electrical", "cuts_itself_from", "source"], "none", "electrical.cuts_itself_from.source"), (["links", 0, "position"], "on", "links[0].position")]
 
 
 class Parts(unittest.TestCase):
@@ -160,7 +165,7 @@ class Parts(unittest.TestCase):
         for field in ("own_switches", "shared_limits", "summary_from", "conditions"):
             del x[field]
         del x["pins"][0]["peak_a"], x["pins"][0]["abs_max_v"], x["electrical"]["max_a_at"], x["pins"][0]["condition"], x["pins"][0]["figures_from"], x["devices"][0]["pins"][0]["figures_from"], x["electrical"]["supply_min_v"]["condition"]
-        del x["electrical"]["can_termination_from"]
+        del x["electrical"]["can_termination_from"], x["electrical"]["cuts_itself"], x["electrical"]["cuts_itself_from"]
         del x["sources"][0]["revision"], x["sources"][0]["kind"], x["electrical"]["supply_min_v"]["at"], x["pins"][0]["at"], x["links"][2]["one_way"]
         self.assertEqual([e.message for e in self.schema.iter_errors(x)], [])
         self.assertEqual(reading.part(copy.deepcopy(x), "my-board"), x)
@@ -199,9 +204,46 @@ class Parts(unittest.TestCase):
         self.assertEqual([e.message for e in self.schema.iter_errors(x)], [])
         self.assertEqual(reading.part(copy.deepcopy(x), "my-board"), x)
 
+    def test_whether_it_cuts_by_itself_is_said_with_its_document_or_not_known(self):
+        for more in ({"cuts_itself": True}, {"cuts_itself": False}, {"cuts_itself": True, "cuts_itself_from": {"origin": "source", "source": "sheet", "at": "p. 7"}},
+                     {"cuts_itself": True, "cuts_itself_from": {"origin": "assumed", "note": "It has a board"}}, {"cuts_itself_from": {"origin": "not_published", "source": "sheet", "note": "Its page does not say it"}}, {}):
+            for kind in ("battery", "charger", "regulator"):
+                x = {**board(), "kind": kind}
+                for field in ("cuts_itself", "cuts_itself_from"):
+                    del x["electrical"][field]
+                x["electrical"].update(more)
+                with self.subTest(more, kind=kind):
+                    self.assertEqual([e.message for e in self.schema.iter_errors(x)], [])
+                    self.assertEqual(reading.part(copy.deepcopy(x), "my-board"), x)
+
+    def test_a_battery_says_with_how_much_it_may_be_charged(self):
+        for f in ({"value": 2.6, "origin": "source", "source": "sheet", "at": "p. 1"}, {"value": 1.3, "origin": "assumed", "note": "1C, as a rule"}, UNKNOWN):
+            x = {**board(), "kind": "battery"}
+            x["electrical"]["max_charge_a"] = f
+            self.assertEqual([e.message for e in self.schema.iter_errors(x)], [])
+            self.assertEqual(reading.part(copy.deepcopy(x), "my-board"), x)
+            for kind in ("charger", "regulator"):
+                self.assertIn("«parts/my-board.json: electrical.max_charge_a»", self.wrong({**x, "kind": kind})["en"])
+        for bad in (2.6, {"value": -1, "origin": "measured"}, {"value": 10_001, "origin": "measured"}):
+            y = put(x, ["electrical", "max_charge_a"], bad)
+            self.assertFalse(self.schema.is_valid(y))
+            self.assertIn("electrical.max_charge_a", self.wrong(y)["en"])
+
+    def test_a_contact_says_in_which_position_each_of_its_links_is_closed(self):
+        """Those that share it close together. Only of what opens, and never of a diode, that is always there."""
+        x = put({**board(), "kind": "switch"}, ["links", 0, "position"], "rest")
+        x["links"][1]["position"] = "x" * 40
+        for kind in ("switch", "estop"):
+            y = {**x, "kind": kind}
+            self.assertEqual([e.message for e in self.schema.iter_errors(y)], [])
+            self.assertEqual(reading.part(copy.deepcopy(y), "my-board"), y)
+        for kind in ("connector", "fuse", "distribution", "regulator"):
+            self.assertIn("«parts/my-board.json: links[0].position»", self.wrong({**x, "kind": kind})["en"])
+        self.assertIn("«parts/my-board.json: links[2].position»", self.wrong(put(x, ["links", 2, "position"], "1"))["en"])
+
     def test_the_schema_has_the_same_limits(self):
         """In each place of a part, at the limit of some place and just over it, the two take the same and stop the same."""
-        x = put(put(board(), ["drawn", "from"], "a"), ["drawn", "licence"], "MIT")
+        x = put(put(put(board(), ["drawn", "from"], "a"), ["drawn", "licence"], "MIT"), ["links", 0, "position"], "1")
         longs = [n + more for n in (40, 60, 64, 100, 200, 500, 1000, 2000) for more in (0, 1)]
         numbers = [n * sign for n in (0, 1, 1.01, 2, 50, 51, 119, 120, 200, 201, 300, 301, 360, 361, 1000, 1001, 1e4, 10_001, 1e9, 1.1e9) for sign in (1, -1)]
         seen, stopped = set(), 0

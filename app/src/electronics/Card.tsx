@@ -2,7 +2,7 @@ import { useId, useState, type ReactElement, type ReactNode } from 'react'
 import { IconoCerrar, IconoCubo, IconoRotulo, IconSchematic } from '../componentes/iconos.tsx'
 import { lista, numero, t } from '../idioma/idioma.ts'
 import { terminated, voltsLabel, batteryNets } from './lines.ts'
-import { citationOf, figuresOf, figuresOfPin, pinDoes, settingsOf, uncited, type Stated } from './facts.ts'
+import { citationOf, figuresOf, figuresOfPin, pinDoes, positionsOf, settingsOf, uncited, type Stated } from './facts.ts'
 import { alternatesOf, componentName, functionName, pinName, say, voltageName, written } from './names.ts'
 import { splitPin } from './read.ts'
 import { linkAt, partOf, pinAt, type Indexed } from './related.ts'
@@ -123,6 +123,9 @@ function VoltsRow({ x, net }: { x: Indexed; net: Net }): ReactElement {
   return <Of name={t('electronics.card.volts')}>{net.voltage_v === null ? t('electronics.card.notKnown') : <>{voltageName(net.voltage_v, batteryNets(x).has(net.id))}<span className="electronics-note">{t('electronics.card.volts.design')}</span></>}</Of>
 }
 
+/** What a short circuit takes its current from: of these, that nobody says whether they cut by themselves is worth saying. */
+const GIVES: ReadonlySet<Part['kind']> = new Set(['battery', 'charger'])
+
 function OfComponent({ x, store, id }: Shared & { id: string }): ReactElement {
   const c = x.components.get(id)!
   const p = partOf(x, id)
@@ -146,6 +149,12 @@ function OfComponent({ x, store, id }: Shared & { id: string }): ReactElement {
           <Of name={t('electronics.card.termination')} under={from ? underOf(p, from) : e.can_termination !== null && <span className="electronics-note estado--mirar" data-cited="none">{t('electronics.cite.none')}</span>}>
             {e.can_termination === null ? !from && t('electronics.card.termination.noPart') : t(e.can_termination === 'none' ? 'electronics.card.termination.none' : e.can_termination === 'fixed' ? 'electronics.card.termination.fixed' : on === null ? 'electronics.card.termination.unsaid' : on ? 'electronics.card.termination.on' : 'electronics.card.termination.off')}
             {from && <> <OriginMark origin={from.origin} /></>}
+          </Of>
+        )}
+        {(e.cuts_itself !== undefined || e.cuts_itself_from || GIVES.has(p.kind)) && (
+          <Of name={t('electronics.card.cutsItself')} under={e.cuts_itself_from ? underOf(p, e.cuts_itself_from) : e.cuts_itself !== undefined && <span className="electronics-note estado--mirar" data-cited="none">{t('electronics.cite.none')}</span>}>
+            {e.cuts_itself === undefined ? !e.cuts_itself_from && t('electronics.card.termination.noPart') : t(e.cuts_itself ? 'electronics.card.yes' : 'electronics.card.no')}
+            {e.cuts_itself_from && <> <OriginMark origin={e.cuts_itself_from.origin} /></>}
           </Of>
         )}
         {figuresOf(p).map((f) => <FigureRow key={f.key} part={p} stated={f} />)}
@@ -183,6 +192,7 @@ function OfPin({ x, store, id }: Shared & { id: string }): ReactElement {
         ))}
         {p.condition && <Of name={t('electronics.card.condition')} under={<Condition text={p.condition} />} />}
         {link && link.pins.length > 1 && <Of name={t('electronics.card.inside')}><span className="mono">{link.id}</span></Of>}
+        {positionsOf(part, pin) !== '' && <Of name={t('electronics.card.positions')}>{positionsOf(part, pin)}</Of>}
         <Of name={t('electronics.card.origin')} under={underOf(part, { origin: p.origin, source: p.source, at: p.at })}><OriginMark origin={p.origin} /></Of>
         {also.length > 0 && <Of name={t('electronics.card.alternates')} under={<><span className="electronics-alternates">{also.map((a) => <span key={a.text} className="mono"><Swatch fn={a.fn} /> {a.text}</span>)}</span>{others && <><OriginMark origin={others.origin} /> {underOf(part, others)}</>}</>} />}
         {nets.length === 0 && <Of name={t('electronics.card.onLine.design')}>{t('electronics.card.onNothing')}</Of>}

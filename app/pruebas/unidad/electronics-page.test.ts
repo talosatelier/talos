@@ -107,6 +107,34 @@ test('the termination a part has is a figure of it, with its citation; what the 
   assert.doesNotMatch(text(of('fixed', { origin: 'source', source: 'sheet' })), /terminación CAN,/)
 })
 
+test('whether a battery cuts by itself is on its card with its document, and that nobody says it too', () => {
+  type E = Part['electrical']
+  const of = (more: Pick<E, 'cuts_itself' | 'cuts_itself_from'>, kind: Part['kind'] = 'battery') => {
+    const p = partOf('tattu-funfly-6s-1300')
+    const { cuts_itself: _, cuts_itself_from: __, ...electrical } = p.electrical
+    return page(stateOf(openedOf({}, {}, { [p.id]: { ...p, kind, sources: [...p.sources, ...SOURCES], electrical: { ...electrical, ...more } } }), { selection: { kind: 'component', id: 'battery' } }))
+  }
+  const said = (...x: Parameters<typeof of>) => row(of(...x), 'Corta por su cuenta en un cortocircuito')
+  assert.equal(said({ cuts_itself: true, cuts_itself_from: { origin: 'source', source: 'sheet', at: 'p. 2' } }), 'sí | con fuente | Datasheet · Rev. 2 · p. 2 | ')
+  assert.equal(said({ cuts_itself: false }), 'no | no se dice de qué documento sale | ')
+  assert.equal(said({ cuts_itself_from: { origin: 'not_published', note: 'Nobody says it' } }), ' | no publicado | Nobody says it | ')
+  assert.deepEqual([said({}), said({}, 'charger')], ['la pieza no lo dice', 'la pieza no lo dice'])
+  assert.doesNotMatch(of({}, 'regulator'), /Corta por su cuenta en un cortocircuito/)
+  assert.match(text(of({ cuts_itself: true, cuts_itself_from: { origin: 'assumed', note: 'By eye' } })), /batería «[^»]+» \((?:[^)]*; )?corta por su cuenta en un cortocircuito, sí[;)]/)
+})
+
+test('a pin of a contact that chooses says with which one it is joined in each position', () => {
+  const o = openedOf()
+  const [id, p] = Object.entries(o.parts).find(([, q]) => q.pins.length > 2)!
+  const [a, b, c] = p.pins.map((q) => q.id) as [string, string, string]
+  const links: Part['links'] = [{ id: 'l1', function: 'power', level_v: null, pins: [a, b], position: 'rest' }, { id: 'l2', function: 'power', level_v: null, pins: [a, c], position: '2' }]
+  const at = o.design.components.find((x) => x.part === id)!.id
+  const of = (pin: string, its = links) => page(stateOf(openedOf({}, {}, { [id]: { ...p, kind: 'switch', links: its } }), { selection: { kind: 'pin', id: `${at}:${pin}` } }))
+  assert.equal(row(of(a), 'Unida según la posición'), `en reposo, con ${b}; en «2», con ${c}`)
+  assert.equal(row(of(c), 'Unida según la posición'), `en «2», con ${a}`)
+  assert.doesNotMatch(of(a, links.map(({ position: _, ...l }) => l)), /Unida según la posición/)
+})
+
 test('the figures of the text of a part say where they come from, or that nobody says it', () => {
   const of = (summary: string, from?: Part['summary_from'], look = (s: string) => s) => {
     const { summary_from: _, conditions: __, ...plain } = battery()

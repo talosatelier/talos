@@ -40,6 +40,7 @@ test('the figures of a part: the five of all of them, that of a regulator and th
   const p = board({ shared_limits: [{ id: 'usb', name: { en: 'the four USB', es: 'los cuatro USB' }, pins: ['J1.1', 'J1.2'], max_a: max(0.6), raised: { setting: 'usb_max', max_a: max(1.6) } }] }, { efficiency: { value: 0.9, origin: 'assumed' } })
   assert.equal(figuresOf(board()).length, 5)
   assert.deepEqual(figuresOf(p).slice(5).map(line), [['Rendimiento', '90 %'], ['Corriente máxima entre los cuatro USB', '0,6 A'], ['Corriente máxima entre los cuatro USB, con «usb_max»', '1,6 A']])
+  assert.deepEqual(figuresOf(board({}, { max_charge_a: { value: 2.6, origin: 'measured' } })).filter((f) => f.key === 'max_charge_a').map((f) => [f.name, f.value]), [['Corriente máxima de carga', '2,6 A']])
   assert.deepEqual(figuresOf(board({}, { typical_a: { value: 0.0002, origin: 'assumed' }, max_a: { value: 0, origin: 'assumed' } })).slice(3, 5).map(line), [['Corriente normal', '0,2 mA'], ['Corriente máxima', '0 A']], 'a very small one is not nothing')
   assert.equal(figuresOf(board({}, { max_a: { value: null, origin: 'not_published' } })).find((s) => s.key === 'max_a')!.value, null)
 })
