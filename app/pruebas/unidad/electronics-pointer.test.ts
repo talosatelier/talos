@@ -1094,3 +1094,54 @@ test('with the camera in a connector, or so near that it cuts it, the name is th
     })
   }
 })
+
+test('a dupont says its way up to its coloured end, that is of the same one', async () => {
+  const k: Connector = { ...GAP, family: 'header-2.54', at: [0, 0, 8.5] }
+  await show(wired(boardWith(k), k, [1, 2, 3, 4]), (v) => {
+    const { drawn } = inside(v)
+    const [plug, given] = [drawn.size + 4 + 1, new Map<number, number>()]
+    for (const from of [[0, -1, 0.02], [0, 1, 0.3]] as Vec3[]) {
+      lookFrom(v, new THREE.Vector3(0, 0, 16), from, 45)
+      const seenAt = sight(v)
+      for (let x = 300; x < 900; x += 9) {
+        let above = 0
+        for (let y = 100; y < 700; y++) {
+          // The last point of its housing before that end, that is of its wire: the tip of the pointer (1.5 px) is on the two.
+          const [seen, before] = [seenAt(x, y), above]
+          above = seen?.number ?? 0
+          if (seen?.number !== plug || before <= drawn.size || before >= plug) continue
+          const way = nearestTo(k, seen.at)
+          if (Math.abs(seen.at.x - contact(k, way).x) > 0.9) continue
+          only(plug)
+          const said = v.at(x, y)
+          assert.deepEqual([said?.kind, said?.id], ['pin', `a:A.${way}`], `from ${from}, ${x},${y}`)
+          one(given, way)
+        }
+      }
+    }
+    assert.ok(given.size === 4 && [...given.values()].every((n) => n >= 4), `${[...given]}`)
+  })
+})
+
+test('a housing that two rows share says only which connector it is, empty or with its plug: it is not known of which row each side is', async () => {
+  const k: Connector = { ...GAP, family: 'JST-XH', ways: 6, rows: 2, at: [0, 0, 7], pitch_mm: 2.5 }
+  for (const used of [[], [1, 2, 3, 4, 5, 6]]) {
+    await show(wired(boardWith(k), k, used), (v) => {
+      let n = 0
+      for (const from of [[0, 0.05, 1], [0.3, 1, 0.5], [-0.3, -1, 0.5]] as Vec3[]) {
+        lookFrom(v, new THREE.Vector3(...k.at), from, 40)
+        const seenAt = sight(v)
+        for (let x = 300; x < 900; x += 13) {
+          for (let y = 100; y < 700; y += 13) {
+            const seen = seenAt(x, y)
+            if (seen?.number !== (used.length ? 2 + 6 + 1 : 1) || seen.at.z < 0.1) continue
+            only(seen.number)
+            assert.deepEqual(v.at(x, y), { kind: 'component', id: 'a', connector: 'A' }, `${used.length} from ${from}, ${x},${y}`)
+            n++
+          }
+        }
+      }
+      assert.ok(n > 100, `${n}`)
+    })
+  }
+})
