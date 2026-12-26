@@ -1,7 +1,7 @@
 {
   "format": "talos-command/1",
   "name": "prints",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Slices a part with the slicer project it is given and looks at the G-code in fine detail (walls, gaps, detail, excess, widths). It answers whether the part prints as it is, with the receipt of what it measured.",
   "flags": {
     "read_only": true,
@@ -405,7 +405,7 @@
         }
       },
       "skins": {
-        "description": "Top and bottom layers and infill checked in the G-code against the mesh (not in the settings): `faces_without_skin` (faces up or down wider than the walls with less than `thresholds.min_skin_coverage` of their interior under plastic of the part in their layer; the first 20, worst first, and how many there are in `n_faces_without_skin`), `faces_checked`, `empty_layers` (layers with the interior below `thresholds.min_infill_coverage`; the first 20 and `n_empty_layers`), `layers_with_interior`, `walls_width_mm` (with the walls counted in the G-code if they could be counted; if not, with wall_loops), `no_solid_layers` (sides where the applied setting leaves 0 solid layers and the mesh has at least 2 mm² of faces toward that side, at the bottom not counting those resting on the bed: `side`, `setting`, `mesh_area_mm2` and `lines` = runs of Top surface or Bottom surface of the part in the G-code; with 0 lines missing_skin applies, with any, check_not_done), `perimeters` (`setting`: the wall_loops applied to the part; `in_gcode`: walls crossed by a ray going inward from the longest side of the cut, median of `layers_counted` layers in the middle of the part, or null) and `thresholds`. With `checked` false, `reason` (and `partial` if it was because of `layers`). Not there if the G-code was not looked at.",
+        "description": "Top and bottom layers and infill checked in the G-code against the mesh (not in the settings): `faces_without_skin` (faces up or down wider than the walls with less than `thresholds.min_skin_coverage` of their interior under plastic of the part in their layer, each bead with its width; the first 20, worst first, and how many there are in `n_faces_without_skin`), `faces_checked`, `empty_layers` (layers with the interior below `thresholds.min_infill_coverage`, counting only the beads whose centerline enters it; the first 20 and `n_empty_layers`), `layers_with_interior`, `walls_width_mm` (with the walls counted in the G-code if they could be counted; if not, with wall_loops), `no_solid_layers` (sides where the applied setting leaves 0 solid layers and the mesh has at least 2 mm² of faces toward that side, at the bottom not counting those resting on the bed: `side`, `setting`, `mesh_area_mm2` and `lines` = runs of Top surface or Bottom surface of the part in the G-code; with 0 lines missing_skin applies, with any, check_not_done), `perimeters` (`setting`: the wall_loops applied to the part; `in_gcode`: walls crossed by a ray going inward from the longest side of the cut, median of `layers_counted` layers in the middle of the part, or null) and `thresholds`. With `checked` false, `reason` (and `partial` if it was because of `layers`). Not there if the G-code was not looked at.",
         "type": "object",
         "required": [
           "checked"

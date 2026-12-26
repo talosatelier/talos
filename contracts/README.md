@@ -1,10 +1,10 @@
-# Contracts — v0.22 (draft, 24-12-2026)
+# Contracts — v0.23 (draft, 26-12-2026)
 
 | File | What it fixes |
 |---|---|
 | `receipt.schema.json` | The common envelope of every receipt |
 | `command.schema.json` | How a command is declared: input, `data`, codes, marks |
-| `commands/prints.json` | The «does it print?» command (0.7.0): arguments, `data` and 27 codes, one retired |
+| `commands/prints.json` | The «does it print?» command (0.7.1): arguments, `data` and 27 codes, one retired |
 | `cases/prints.json` | Its 45 cases |
 | `assembly.schema.json` | The **assembly** (`talos-assembly/1`): printed parts, bought components, connections, joints (v0.10: `actuator_body_on`), clearances, assembly steps and loads |
 | `examples/assembly_knee.json` | An example assembly: the knee of slice 2, with the real fixings from the servo's datasheet (thigh and tibia, not designed) |
@@ -684,6 +684,14 @@ The caller (terminal or MCP) gives the arguments that `input` describes. With th
   numbers as before,** to the last decimal. If two cylinders cross, the last decimals can change (2e-5 %).
 - A receipt of these three from before can carry the wrong number, so `talos stages` asks for it to be run again. `holds` and
   `prints` do not change: they compute nothing with it.
+
+## What v0.23 fixes (the skin of a narrow face; `prints` 0.7.1)
+
+- **A bead covers a face with its whole width, also when its centerline runs outside the face** (D-476). Those were not counted, so a
+  narrow face with its skin complete came out with less than it has, and below 80 % the receipt said `missing_skin`: with beads of
+  0.42 mm, a face of 0.6 mm fully covered gave 70 %. Wide faces hardly change (thousandths).
+- What is counted as infill does not change, nor do the thresholds, the fields or the codes. A `prints` receipt from before can say
+  that a skin is missing when it is there, so `talos stages` asks for it to be run again.
 
 ## Rules
 

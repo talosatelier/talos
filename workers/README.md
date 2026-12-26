@@ -234,12 +234,14 @@ checks the G-code with the gate. It joins `slicing` and `gate`; the rules stay i
 - Parts in mid-air (C7-A): a body that rests neither on the bed nor on another body is printed entirely on support (with
   support, Bambu Studio does not warn): `body_only_on_support`, to review, with the part.
 - Top/bottom skins and infill (0.6.0, B13): `gcode_fino.tapas` checks in the G-code that each top and bottom face wider
-  than the walls carries a layer with plastic over ≥ 80 % of its interior (`missing_skin`, fails) and that the interior of
-  each layer is not empty (< 2 %: `empty_infill`, to review), counting the sparse infill of another layer less than a
-  nozzle diameter away (combined infill); thresholds measured with Bambu Studio (skin ≈ 1, no skin 0; 15 % infill
-  ≥ 0.12, 0 % gives 0). The walls are counted in the G-code (`perimeters`) and take precedence over wall_loops. With 0
-  solid layers on top or bottom and mesh faces towards that side: without any surface line, `missing_skin`; with some, not
-  checked (`no_solid_layers`). It goes in `data.skins`. With `layers` it is not checked.
+  than the walls carries a layer with plastic over ≥ 80 % of its interior (`missing_skin`, fails), counting each bead
+  with its whole width even if its centerline is outside (0.7.1, D-476), and that the interior of each layer is not
+  empty (< 2 %: `empty_infill`, to review; here only the beads whose centerline enters it, because the walls overlap its
+  edge), counting the sparse infill of another layer less than a nozzle diameter away (combined infill); thresholds
+  measured with Bambu Studio (skin ≈ 1, no skin 0; 15 % infill ≥ 0.12, 0 % gives 0). The walls are counted in the G-code
+  (`perimeters`) and take precedence over wall_loops. With 0 solid layers on top or bottom and mesh faces towards that
+  side: without any surface line, `missing_skin`; with some, not checked (`no_solid_layers`). It goes in `data.skins`.
+  With `layers` it is not checked.
 - `data.print_settings` (0.6.0): the settings that govern mass and strength, as they were applied to the part (G-code header
   with what the object and the plate override; `se_imprime/impresion.py`): material, layer heights, widths, perimeters,
   infill, solid layers (those the slicer puts: thickness governs; how, in `derived`), supports, brim, raft,
