@@ -450,7 +450,7 @@ test('with no plug, a connector is never told as another one of its board: neith
     await show(wired(part, part.connectors[0]!, []), (v) => {
       const said = new Map(part.connectors.map((k) => [k.id, 0]))
       const wrong: string[] = []
-      let bodies = 0
+      let [bodies, seen, mute] = [0, 0, 0]
       only(1)
       for (const target of part.connectors) {
         for (const from of views) {
@@ -469,7 +469,8 @@ test('with no plug, a connector is never told as another one of its board: neith
               })
               const now = v.at(x, y)
               const [, its] = now?.kind === 'pin' ? now.id.split(':') as [string, string] : [null, now?.kind === 'component' && now.connector !== undefined ? `${now.connector}.` : null]
-              if (its === null) continue
+              if (real?.family.startsWith('JST')) seen++
+              if (its === null) { if (real?.family.startsWith('JST')) mute++; continue }
               const which = its.slice(0, its.lastIndexOf('.'))
               if (!real || real.id !== which) { if (real || now?.kind === 'pin') wrong.push(`${part.id} from ${from}, ${x},${y}: on ${real?.id}, and it says ${its}`); continue }
               if (now?.kind === 'pin') said.set(which, said.get(which)! + 1)
@@ -481,7 +482,7 @@ test('with no plug, a connector is never told as another one of its board: neith
       assert.deepEqual(wrong.slice(0, 9), [], `${wrong.length}`)
       for (const [id, n] of said) if (part.connectors.find((k) => k.id === id)!.at[2] >= 0) assert.ok(n > 8, `${part.id} ${id}: ${n}`)
       // On its walls, that are of none of its ways, it says which connector it is.
-      if (part.connectors.some((k) => k.family.startsWith('JST'))) assert.ok(bodies > 8, `${bodies}`)
+      if (part.connectors.some((k) => k.family.startsWith('JST'))) assert.ok(bodies > 8 && mute < seen * 0.02, `${bodies}, and of ${seen} it says nothing of ${mute}`)
     })
   }
 })
@@ -638,7 +639,7 @@ test('the two ports of the servo are seen from behind, with nothing in them and 
   }
 })
 
-test('the solder of a strip is of its pins also from the other side of its board, and where two connectors have a contact in one place neither is said', async () => {
+test('the solder of a strip is of its pins also from the other side of its board, and of two connectors with their pads one on the other it is the nearest, or neither', async () => {
   const strip: Connector = { ...GAP, family: 'header-2.54', at: [0, 0, 8.5] }
   for (const [ks, says] of [[[strip], true], [[strip, { ...GAP, id: 'B' }], false], [[{ ...GAP, id: 'B' }, strip], false]] as [Connector[], boolean][]) {
     await show(wired(boardWith(...ks), strip, []), (v) => {
@@ -663,6 +664,28 @@ test('the solder of a strip is of its pins also from the other side of its board
       }
       assert.ok(n > 60, `${n}`)
       assert.equal(given.size, says ? 4 : 0, [...given].join())
+    })
+  }
+  // Two connectors with their pads one half on the other: of what is of both, the one whose contact is nearer, whichever is written first.
+  const [pads, beside]: Connector[] = [GAP, { ...GAP, id: 'B', at: [0.9, 0, 0] }]
+  for (const ks of [[pads!, beside!], [beside!, pads!]]) {
+    await show(wired(boardWith(...ks), pads!, []), (v) => {
+      only(1)
+      const given = { A: 0, B: 0 }
+      lookFrom(v, new THREE.Vector3(0, 0, 0), [0, -0.02, 1], 30)
+      const seenAt = sight(v)
+      for (let x = 300; x < 900; x += 7) {
+        for (let y = 340; y < 460; y += 7) {
+          const at = seenAt(x, y)?.at
+          if (!at || Math.abs(at.z) > 0.1) continue
+          const [a, b] = ks.map((k) => ({ id: `a:${k.id}.${nearestTo(k, at)}`, name: k.id as 'A' | 'B', off: contact(k, nearestTo(k, at)).setZ(at.z).distanceTo(at) })).sort((p, q) => p.off - q.off)
+          const said = v.at(x, y)
+          if (said?.kind !== 'pin' || b!.off - a!.off < 0.02) continue
+          assert.equal(said.id, a!.id, `${x},${y}: ${a!.off} and ${b!.off}`)
+          if (b!.off < 0.94) given[a!.name]++
+        }
+      }
+      assert.ok(given.A > 8 && given.B > 8, JSON.stringify(given))
     })
   }
 })
