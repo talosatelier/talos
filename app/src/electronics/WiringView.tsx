@@ -75,7 +75,7 @@ export function WiringView({ store, state, design, bodies, shown }: {
   }, [opened, hidden, mechanics, byFunction])
   useEffect(() => { viewer.current?.layers(layers) }, [layers])
   /** What the 3D is told that is chosen: with a finding, the first thing it is about; the rest goes in what is lit. */
-  const what = selection ?? (finding === null ? null : opened.check.findings[finding]?.at[0] ?? null)
+  const what = selection ?? (finding === null ? null : opened.check?.findings[finding]?.at[0] ?? null)
   // A wire at a time: the viewer lights up all those of a line that it is given, and here only some of them may be lit.
   useEffect(() => { viewer.current?.select(what, related && { ...related, nets: new Set() }) }, [opened, what, related])
   useEffect(() => { viewer.current?.ghost(ghost) }, [ghost])
@@ -92,7 +92,7 @@ export function WiringView({ store, state, design, bodies, shown }: {
     if (!shown || drawing || lastPointed.current === pointed) return
     lastPointed.current = pointed
     if (selection) viewer.current?.fit(selection)
-    else viewer.current?.fit(finding !== null && opened.check.findings[finding]!.at.length === 1 ? what! : undefined)
+    else viewer.current?.fit(finding !== null && opened.check?.findings[finding]?.at.length === 1 ? what! : undefined)
   }, [pointed, shown, drawing, selection, finding, opened, what])
 
   const named = under ?? selection

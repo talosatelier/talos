@@ -6,7 +6,7 @@ import { splitPin } from './read.ts'
 import type { Indexed } from './related.ts'
 import type { Remark } from './three/remarks.ts'
 import type { Body, Drawing, WiringViewer } from './three/viewer.ts'
-import type { Opened } from './types.ts'
+import type { Shown } from './types.ts'
 
 /** Those that are named; the rest, counted. */
 const NAMED = 3
@@ -50,7 +50,7 @@ export interface Drawn extends Drawing { any: boolean }
  * Draws a design with its mechanics, or with those of the assembly that is open: `bodies`. Null if by then nobody waits for it any more (`wanted`).
  * The parts of the project are already in the app: those the program leaves are only of the examples.
  */
-export async function drawAll(v: Pick<WiringViewer, 'open' | 'mechanics' | 'state'>, opened: Opened, bodies: Body[] | null, load: (file: string) => Promise<ArrayBuffer>, wanted: () => boolean): Promise<Drawn | null> {
+export async function drawAll(v: Pick<WiringViewer, 'open' | 'mechanics' | 'state'>, opened: Shown, bodies: Body[] | null, load: (file: string) => Promise<ArrayBuffer>, wanted: () => boolean): Promise<Drawn | null> {
   const r = await v.open(bodies ? { ...opened, mechanics: [] } : opened, load)
   if (!wanted()) return null
   const more = bodies ? await v.mechanics(bodies) : []

@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { matrizColocacion, type Colocacion } from '../../dominio/colocacion.ts'
 import { leerStlBinario, type MallaLeida } from '../../dominio/stl.ts'
-import type { Component, Function, Opened, Part, Selection, Vec3 } from '../types.ts'
+import type { Component, Function, Part, Selection, Shown, Vec3 } from '../types.ts'
 import { drawBoard, faceGeometry, paintFace, printOf, type BoardDrawn, type Face } from './board.ts'
 import { drawCables, pinPlace, type CablesDrawn, type Plug } from './cables.ts'
 import { colourOf, own } from './colours.ts'
@@ -117,7 +117,7 @@ export class WiringViewer {
   private readonly sizes: ResizeObserver
   private readonly theme: MutationObserver
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)')
-  private opened: Opened | null = null
+  private opened: Shown | null = null
   private drawn = new Map<string, Drawn>()
   private partsDrawn = new Map<string, PartDrawn>()
   private cables: CablesDrawn | null = null
@@ -206,7 +206,7 @@ export class WiringViewer {
    * Draws a design. `load` gives the bytes of a file of the preview folder (`opened.models`, and `opened.mechanics` if it has any). It is
    * done when all is on screen; a file that cannot be read, or something that cannot be drawn, does not stop the others, and is in what it answers.
    */
-  async open(opened: Opened, load: (file: string) => Promise<ArrayBuffer>): Promise<Drawing> {
+  async open(opened: Shown, load: (file: string) => Promise<ArrayBuffer>): Promise<Drawing> {
     const first = this.opened === null || this.opened.design.id !== opened.design.id
     const turn = ++this.turn
     const failed: string[] = []
@@ -666,7 +666,7 @@ export class WiringViewer {
     this.drawn.set(c.id, { c, part, group, twin: same, lit, hot, number, apart: new THREE.Vector3(), sphere: p.sphere.clone().applyMatrix4(inside.matrix) })
   }
 
-  private addCables(opened: Opened): void {
+  private addCables(opened: Shown): void {
     this.cables = drawCables(opened.design, opened.parts)
     const count = this.cables.wires.length + this.cables.plugs.length
     if (count === 0) return

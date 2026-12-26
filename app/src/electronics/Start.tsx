@@ -7,15 +7,15 @@ import type { Electronics, ElectronicsState } from './store.ts'
 
 /** The first time, and to change design: those of the project, the examples, said to be examples, and how to have one's own. */
 export function Start({ store, state }: { store: Electronics; state: ElectronicsState }): ReactElement {
-  const { list, listTrouble, can, cannot, running, reading, design } = state
+  const { list, listTrouble, can, cannot, running, reading, design, rules } = state
   const busy = running !== null || reading
   const again = <button type="button" className="boton boton--contorno boton--peq" onClick={() => void store.lookAgain()} data-hace="electronics-look-again">{t('electronics.askAgain')}</button>
   return (
     <div className="electronics-start" data-electronics-start>
       <div className="electronics-start__width">
         <span className="electronics-start__icon" aria-hidden="true"><IconElectronics /></span>
-        <h1>{t('electronics.start.title')}</h1>
-        <p className="parrafo">{t('electronics.start.text')}</p>
+        <h1>{t(rules ? 'electronics.start.title' : 'electronics.start.title.noRules')}</h1>
+        <p className="parrafo">{t(rules ? 'electronics.start.text' : 'electronics.start.text.noRules')}</p>
         {design && <button type="button" className="boton boton--contorno" onClick={() => store.choose(false)} data-hace="electronics-back-to-design">{t('electronics.start.back', { name: say(design.index.opened.design.name) })}</button>}
 
         <section aria-label={t('electronics.start.project')}>

@@ -6,6 +6,7 @@ import { t, idioma } from '../idioma/idioma.ts'
 import type { About, DesignList, DesignRef, Done, ElectronicsBridge, Failure, Running, WhatCan } from './bridge.ts'
 import { readList, readOpened, readState, readWhatCan, splitPin, Unreadable } from './read.ts'
 import { exists, index, related, spokenOf, type Indexed } from './related.ts'
+import { RULES } from './rules.ts'
 import type { Related, View as From } from './three/viewer.ts'
 import { whenTurnEnds, type AgentsAtWork } from './turns.ts'
 import type { Function, Selection, Text } from './types.ts'
@@ -35,6 +36,8 @@ export interface Wanted { assembly: string; id: string }
 export interface NotHere extends Wanted { why: 'absent' | 'elsewhere' }
 export interface ElectronicsState {
   open: boolean
+  /** What the rules say is shown. If not, the page has none of it, and says that nobody has checked the design. */
+  rules: boolean
   view: ReadyView
   /** What the program can do; null until it answers. */
   can: WhatCan | null
@@ -82,8 +85,8 @@ export const say = (x: Text): string => x[idioma()]
 export const sameDesign = (a: DesignRef, b: DesignRef): boolean => a.source === b.source && a.id === b.id
 
 const NONE = { functions: new Set<Function>(), voltages: new Set<number | null>() } as const
-const quiet = (): ElectronicsState => ({
-  open: false, view: 'wiring', can: null, cannot: null, running: null, failure: null, list: null, listTrouble: null, compared: false, design: null, reading: false, choosing: false, selection: null, notHere: null, related: null, finding: null, focus: null,
+const quiet = (rules: boolean): ElectronicsState => ({
+  open: false, rules, view: 'wiring', can: null, cannot: null, running: null, failure: null, list: null, listTrouble: null, compared: false, design: null, reading: false, choosing: false, selection: null, notHere: null, related: null, finding: null, focus: null,
   hidden: NONE, mechanics: true, ghost: GHOST.start, explode: 0, flow: false, byFunction: false, from: { view: 'iso', n: 0 }, pointed: 0, zoom: 1,
 })
 
@@ -102,7 +105,7 @@ export function changed(s: ElectronicsState): boolean | null {
 export const unsure = (s: ElectronicsState): boolean => s.design !== null && s.compared && changed(s) === null
 
 export class Electronics {
-  state: ElectronicsState = quiet()
+  state: ElectronicsState
   private readonly listeners = new Set<() => void>()
   private readonly bridge: ElectronicsBridge
   /** Goes up with each order: the late answer to an earlier one does not touch the one of now. */
@@ -125,7 +128,8 @@ export class Electronics {
   private unwatch: (() => void) | null = null
 
   /** `agents`: those of the window, that may leave a design or change the one that is open. */
-  constructor(bridge: ElectronicsBridge, agents: AgentsAtWork | null = null) {
+  constructor(bridge: ElectronicsBridge, agents: AgentsAtWork | null = null, rules = RULES) {
+    this.state = quiet(rules)
     this.bridge = bridge
     this.agents = agents
   }
@@ -268,7 +272,7 @@ export class Electronics {
     this.put({ reading: true })
     let found: Indexed
     try {
-      found = index(readOpened(JSON.parse(new TextDecoder().decode(await this.file('design.json'))) as unknown))
+      found = index(readOpened(JSON.parse(new TextDecoder().decode(await this.file('design.json'))) as unknown), this.state.rules)
       this.files.delete('design.json')
     } catch (e) {
       if (opening === this.opening) this.put({ reading: false, failure: { do: 'open', design: ref, text: e instanceof SyntaxError ? t('electronics.program.notUnderstood') : this.unread(e), code: null } })
@@ -333,7 +337,7 @@ export class Electronics {
   /** All that a finding is about, lit at once: one of a hundred wires is one thing that is wrong. Again, and it is put out. */
   light(finding: number): void {
     const { design, finding: now, pointed } = this.state
-    const f = design?.index.opened.check.findings[finding]
+    const f = design?.index.opened.check?.findings[finding]
     if (!design || !f || f.at.length === 0) return
     if (now === finding) this.put({ finding: null, related: null })
     else this.put({ finding, selection: null, related: spokenOf(design.index, f.at), focus: null, pointed: pointed + 1 })

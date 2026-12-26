@@ -2,11 +2,14 @@
 
 import { splitPin, pinsOf } from './read.ts'
 import type { Related } from './three/viewer.ts'
-import type { Component, Device, Link, Net, Opened, Part, Pin, Selection, Wire } from './types.ts'
+import { RULES } from './rules.ts'
+import type { Check, Component, Device, Link, Net, Opened, Part, Pin, Selection, Shown, Wire } from './types.ts'
 
 /** A design with its things by their name. Made once for each one opened. */
 export interface Indexed {
-  opened: Opened
+  opened: Shown
+  /** The length, the bend and the resistance of each wire: figures of its drawing, and nothing that a rule says. */
+  worked: Check['wires']
   components: ReadonlyMap<string, Component>
   nets: ReadonlyMap<string, Net>
   wires: ReadonlyMap<string, Wire>
@@ -19,14 +22,15 @@ export interface Indexed {
   pins: ReadonlyMap<string, ReadonlyMap<string, Pin>>
 }
 
-export function index(opened: Opened): Indexed {
+/** `rules`: whether what they say is shown. If not, it stays out here, and nothing of the page gets to have it. */
+export function index(opened: Opened, rules = RULES): Indexed {
   const { design: d, parts } = opened
   const netsOfPin = new Map<string, Net[]>()
   const wiresOf = new Map<string, Wire[]>(d.components.map((c) => [c.id, []]))
   for (const n of d.nets) for (const p of n.pins) netsOfPin.set(p, [...(netsOfPin.get(p) ?? []), n])
   for (const w of d.wires) for (const c of new Set([splitPin(w.from).component, splitPin(w.to).component])) wiresOf.get(c)!.push(w)
   return {
-    opened, netsOfPin, wiresOf,
+    opened: rules ? opened : { ...opened, check: null }, worked: opened.check.wires, netsOfPin, wiresOf,
     components: new Map(d.components.map((c) => [c.id, c])), nets: new Map(d.nets.map((n) => [n.id, n])), wires: new Map(d.wires.map((w) => [w.id, w])), cables: new Map(d.cables.map((c) => [c.id, c])),
     pins: new Map(Object.values(parts).map((p) => [p.id, new Map(pinsOf(p).map((x) => [x.id, x]))])),
   }

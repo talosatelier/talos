@@ -226,6 +226,11 @@ export type Selection =
   | { kind: 'net'; id: string }
   | { kind: 'wire'; id: string }
 
+/** Something no rule looks at, the same of every design. `danger`: of what may burn, break or not stop, which harm, in one line. */
+export interface Unseen extends Text {
+  danger?: Text
+}
+
 /** What is worked out of a design. Nothing here is measured. */
 export interface Check {
   format: 'talos-electronics-check/1'
@@ -234,7 +239,7 @@ export interface Check {
   findings: Finding[]
   /** The rules that ran, and what nobody has looked at. */
   checked: string[]
-  not_checked: Text[]
+  not_checked: Unseen[]
   wires: Record<string, { length_mm: number; min_radius_mm: number | null; resistance_ohm: number | null }>
 }
 
@@ -249,3 +254,6 @@ export interface Opened {
   /** The models of its parts that have one, as they are named in the preview folder: part id → file. */
   models: Record<string, string>
 }
+
+/** What the page keeps of it. `check`: null if what the rules say is not shown (rules.ts), so that nobody shows any of it by mistake. */
+export type Shown = Omit<Opened, 'check'> & { check: Check | null }

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { IconInfo, IconoAviso } from '../componentes/iconos.tsx'
 import { t } from '../idioma/idioma.ts'
 import { Card, Swatch } from './Card.tsx'
@@ -9,7 +9,7 @@ import { partOf } from './related.ts'
 import { Said } from './Said.tsx'
 import { GHOST, type Electronics, type ElectronicsState } from './store.ts'
 import { FUNCTIONS } from './three/colours.ts'
-import type { Finding, Level, Selection } from './types.ts'
+import type { Check, Finding, Level, Selection } from './types.ts'
 
 const LEVELS: Level[] = ['error', 'warning', 'info']
 const TONE: Record<Level, string> = { error: 'falla', warning: 'mirar', info: 'contorno' }
@@ -25,23 +25,12 @@ export function SidePanel({ store, state }: { store: Electronics; state: Electro
     if (selection && !document.activeElement?.closest('#electronics-findings')) body.current?.scrollTo(0, 0)
   }, [selection])
   return (
-    <aside className="panel panel--derecha electronics-panel" aria-label={t('electronics.panel')}>
+    <aside className="panel panel--derecha electronics-panel" aria-label={t(check === null ? 'electronics.panel.noRules' : 'electronics.panel')}>
       <div ref={body} className="panel__cuerpo seleccionable">
         <Card store={store} state={state} />
         <Layers store={store} state={state} />
         {state.view === 'wiring' && <Look store={store} state={state} />}
-        <section className="seccion" id="electronics-findings" tabIndex={-1} aria-label={t('electronics.findings')}>
-          <div className="seccion__cabecera"><h2 className="rotulo-gris">{t('electronics.findings')} <span className="rotulo-gris__cuenta">{check.findings.length}</span></h2></div>
-          {/* Whatever they find: nobody has tried these rules on a robot. */}
-          <p className="electronics-testing" data-testing-text>{t('electronics.testing.text')}</p>
-          {check.findings.length === 0 ? <p className="parrafo">{t(check.checked.length === 0 ? 'electronics.findings.failed' : 'electronics.findings.none')}</p> : (
-            <ul className="electronics-findings">{check.findings.map((f, i) => ({ f, i })).sort((a, b) => LEVELS.indexOf(a.f.level) - LEVELS.indexOf(b.f.level)).map(({ f, i }) => <FindingRow key={i} f={f} i={i} store={store} state={state} />)}</ul>
-          )}
-          {/* Always in sight: «nothing found» is not «it works». */}
-          <h3 className="rotulo-gris">{t('electronics.notChecked')} <span className="rotulo-gris__cuenta">{check.not_checked.length}</span></h3>
-          <ul className="lista-puntos" data-not-checked>{check.not_checked.map((n, i) => <li key={i}><Long text={written(n)} /></li>)}</ul>
-          <p className="parrafo texto-mini">{check.checked.length === 0 ? t('electronics.notChecked.nothing') : t('electronics.notChecked.checked', { n: check.checked.length })}</p>
-        </section>
+        {check !== null && <Findings check={check} store={store} state={state} />}
         <section className="seccion" aria-label={t('electronics.boards')}>
           <div className="seccion__cabecera"><h2 className="rotulo-gris">{t('electronics.boards')} <span className="rotulo-gris__cuenta">{design.components.length}</span></h2></div>
           <div className="lista electronics-list">
@@ -61,6 +50,33 @@ export function SidePanel({ store, state }: { store: Electronics; state: Electro
         </section>
       </div>
     </aside>
+  )
+}
+
+/** What has been found and what nobody has looked at, one beside the other. */
+function Findings({ check, store, state }: { check: Check; store: Electronics; state: ElectronicsState }): ReactElement {
+  const harm = check.not_checked.flatMap((n) => n.danger ?? [])
+  const id = useId()
+  return (
+    <section className="seccion" id="electronics-findings" tabIndex={-1} aria-label={t('electronics.findings')}>
+      <div className="seccion__cabecera"><h2 className="rotulo-gris">{t('electronics.findings')} <span className="rotulo-gris__cuenta">{check.findings.length}</span></h2></div>
+      {/* Whatever they find: nobody has tried these rules on a robot. */}
+      <p className="electronics-testing" data-testing-text>{t('electronics.testing.text')}</p>
+      {/* Beside what is found, with nothing to unfold: it is where somebody may get hurt, and it is not in the findings. */}
+      {harm.length > 0 && (
+        <>
+          <h3 className="rotulo-gris" id={id}>{t('electronics.notChecked.danger')}</h3>
+          <ul className="lista-puntos electronics-dangers" aria-labelledby={id} data-dangers>{harm.map((text, i) => <li key={i}><Long text={written(text)} /></li>)}</ul>
+        </>
+      )}
+      {check.findings.length === 0 ? <p className="parrafo">{t(check.checked.length === 0 ? 'electronics.findings.failed' : 'electronics.findings.none')}</p> : (
+        <ul className="electronics-findings">{check.findings.map((f, i) => ({ f, i })).sort((a, b) => LEVELS.indexOf(a.f.level) - LEVELS.indexOf(b.f.level)).map(({ f, i }) => <FindingRow key={i} f={f} i={i} store={store} state={state} />)}</ul>
+      )}
+      {/* Always in sight: «nothing found» is not «it works». */}
+      <h3 className="rotulo-gris">{t('electronics.notChecked')} <span className="rotulo-gris__cuenta">{check.not_checked.length}</span></h3>
+      <ul className="lista-puntos" data-not-checked>{check.not_checked.map((n, i) => <li key={i}><Long text={written(n)} /></li>)}</ul>
+      <p className="parrafo texto-mini">{check.checked.length === 0 ? t('electronics.notChecked.nothing') : t('electronics.notChecked.checked', { n: check.checked.length })}</p>
+    </section>
   )
 }
 

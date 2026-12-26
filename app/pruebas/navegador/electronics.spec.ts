@@ -1,7 +1,8 @@
 // «Electronics» in the browser: getting in and out, one selection for its views, the schematic and the pinout, and what it says that nobody
 // has checked, with a stand-in for its bridge (pruebas/puente-electronics-pega.ts). What the app does underneath is in
-// pruebas/unidad/electronics-*.test.ts and pruebas/electron/electronics.spec.ts; the 3D, in the tests of src/electronics/three.
+// pruebas/unidad/electronics-*.test.ts (there, with what the rules say and without it; here, as the app is built: RULES) and pruebas/electron/electronics.spec.ts; the 3D, in the tests of src/electronics/three.
 import type { Page } from '@playwright/test'
+import { RULES } from '../../src/electronics/rules.ts'
 import { openedOf } from '../electronics-design.mjs'
 import { expect, test, trasPrimeraImagen } from './ayuda.ts'
 import { enumerar } from './inventario.ts'
@@ -27,6 +28,13 @@ const card = (page: Page) => page.locator('[data-card]')
 const tab = (page: Page, v: string) => page.locator(`.electronics__head [data-view="${v}"]`)
 const block = (page: Page, id: string) => page.locator(`.schematic .electronics-block:first-child [data-block="${id}"]`)
 const lit = (page: Page) => page.evaluate(() => (window as any).__wiringViewer.state().lit as { components: number; wires: number; pins: number })
+
+/** The wire «bat_plus», chosen from the panel: from what is found about it or, without the rules, by its battery and its line. */
+async function toWire(page: Page): Promise<void> {
+  if (RULES) return page.locator('[data-finding="too_much_current"] [data-hace="electronics-point"]').click()
+  await page.locator('[data-component="battery"]').click()
+  for (const to of ['net:bat', 'wire:bat_plus']) await card(page).locator(`[data-to="${to}"]`).first().click()
+}
 
 async function enter(page: Page): Promise<void> {
   await trasPrimeraImagen(page)
@@ -62,6 +70,19 @@ test('the first time: what it is for, the example said to be one, how to have on
   }
 })
 
+/** What has been found, from the band: beside it, what nobody looks at. */
+async function toFindings(page: Page): Promise<void> {
+  await hace(page, 'electronics-to-findings').click()
+  await expect(page.locator('#electronics-findings')).toBeFocused()
+  await expect(page.locator('[data-not-checked] li')).toHaveText(['Cuánto se calientan los hilos.', 'Si los hilos atraviesan las piezas.'])
+  await expect(page.locator('[data-not-checked]')).toBeInViewport()
+  await expect(page.locator('#electronics-findings h3')).toHaveText(['No lo mira nadie, y puede quemar, romper o no parar', 'Lo que la app no mira en ningún diseño 2'])
+  await expect(page.locator('[data-dangers] li')).toHaveText(['El calor: un hilo puede quemar.'])
+  // A rule of a later TALOS: with its text, and first, because it is an error.
+  await expect(page.locator('[data-finding]').first()).toContainText('Algo que solo sabe mirar un TALOS posterior.')
+  await expect(page.locator('[data-finding="a_rule_of_tomorrow"] .insignia')).toHaveText('Error')
+}
+
 test('with a design open it is said in sight that nobody has built it, what is assumed and what nobody has checked', async ({ page, vigilancia }) => {
   void vigilancia
   await putElectronicsBridge(page)
@@ -72,7 +93,11 @@ test('with a design open it is said in sight that nobody has built it, what is a
     for (const view of ['wiring', 'schematic']) {
       await tab(page, view).click()
       await expect(paper).toContainText('Nadie lo ha construido')
-      await expect(paper.locator('p')).toContainText('6 modelos de pieza llevan datos supuestos o sin confirmar')
+      if (!RULES) {
+        await expect(paper.locator('p').first()).toContainText('Este diseño no lo ha comprobado nadie')
+        await expect(paper.locator('p').first()).toBeInViewport({ ratio: 1 })
+      }
+      await expect(paper.locator('p').last()).toContainText('6 modelos de pieza llevan datos supuestos o sin confirmar')
       // Which ones, one button away.
       await expect(paper.locator('[data-assumed]')).toBeHidden()
       await expect(hace(page, 'electronics-assumed')).toHaveAttribute('aria-expanded', 'false')
@@ -81,19 +106,13 @@ test('with a design open it is said in sight that nobody has built it, what is a
       await expect(paper.locator('[data-assumed] li').last()).toBeInViewport()
       await expect(paper.locator('[data-assumed]')).toContainText('motor «Brushless motor, 60 mm» (3 cifras de sus pines; el orden de sus pines)')
       await expect(paper.locator('[data-assumed]')).toContainText('ordenador de placa única «Raspberry Pi 5» (voltaje mínimo, 4,75 V; voltaje máximo, 5,25 V; el orden de sus pines)')
-      await expect(hace(page, 'electronics-to-findings')).toHaveText('1 error · 1 aviso · 1 cosa sin comprobar · 2 que la app no mira')
+      if (RULES) await expect(hace(page, 'electronics-to-findings')).toHaveText('1 error · 1 aviso · 1 cosa sin comprobar · 2 que la app no mira')
       await hace(page, 'electronics-assumed').click()
       await expect(paper.locator('[data-assumed]')).toBeHidden()
     }
     await expect(page.locator('.electronics__head .insignia--ejemplo')).toHaveText('ejemplo')
-    await hace(page, 'electronics-to-findings').click()
-    await expect(page.locator('#electronics-findings')).toBeFocused()
-    await expect(page.locator('[data-not-checked] li')).toHaveText(['Cuánto se calientan los hilos.', 'Si los hilos atraviesan las piezas.'])
-    await expect(page.locator('[data-not-checked]')).toBeInViewport()
-    await expect(page.locator('#electronics-findings h3')).toHaveText('Lo que la app no mira en ningún diseño 2')
-    // A rule of a later TALOS: with its text, and first, because it is an error.
-    await expect(page.locator('[data-finding]').first()).toContainText('Algo que solo sabe mirar un TALOS posterior.')
-    await expect(page.locator('[data-finding="a_rule_of_tomorrow"] .insignia')).toHaveText('Error')
+    if (RULES) await toFindings(page)
+    else await expect(page.locator('#electronics-findings, [data-finding], [data-hace="electronics-to-findings"]')).toHaveCount(0)
     // What is assumed carries its mark in the card.
     await page.locator('[data-component="battery"]').click()
     await expect(card(page).locator('dd', { hasText: '130 A' }).locator('[data-origin="assumed"]')).toHaveText('supuesto')
@@ -157,7 +176,7 @@ test('in 3D: what is clicked is chosen, and its card says from where to where a 
     await expect(card(page)).toHaveCount(0)
     await page.locator('[data-wiring] canvas').click({ position: at })
     await expect(card(page)).toHaveAttribute('data-card', /^(component:computer|pin:computer:)/)
-    await page.locator('[data-finding="too_much_current"] [data-hace="electronics-point"]').click()
+    await toWire(page)
     await expect(card(page)).toHaveAttribute('data-card', 'wire:bat_plus')
     for (const x of ['Batería · XT60.1 +', 'Fusible principal · IN.1 IN', 'VBAT · 22,2 V', 'AWG 12', 'Cable de la batería', 'calculado, no medido']) await expect(card(page)).toContainText(x)
     // The end of the wire, from its card.
@@ -181,7 +200,7 @@ test('in 3D: a wire without a path is said by its name, the rest is seen, and a 
     await expect(page.locator('[data-wiring-approximate]')).toBeVisible()
     expect(await page.evaluate(() => (window as any).__wiringViewer.state().triangles.cables)).toBeGreaterThan(1000)
     // Framed, its ring is in the middle of the canvas, over whatever is before it.
-    await page.locator('[data-finding="too_much_current"] [data-hace="electronics-point"]').click()
+    await toWire(page)
     await card(page).locator('[data-to="pin:fuse:IN.1"]').click()
     await hace(page, 'electronics-frame').click()
     const ring = () => page.evaluate(() => (window as any).__wiringViewer.whereIs('fuse:IN.1') as { x: number; y: number })
@@ -261,6 +280,7 @@ test('inside a motor board: its microcontroller and its driver with their SPI at
 })
 
 test('one finding of many wires: pressed, all of them are lit in every view; a very long one is cut in sight, and is all there when asked', async ({ page, vigilancia }) => {
+  test.skip(!RULES, 'this build shows nothing of the rules')
   void vigilancia
   const wires = openedOf().design.wires.filter((w) => /^(hip|knee)_[abc]$/.test(w.net) || w.net === 'can_h').map((w) => ({ kind: 'wire' as const, id: w.id }))
   expect(wires.length).toBeGreaterThan(6)

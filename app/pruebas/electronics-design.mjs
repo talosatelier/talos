@@ -81,7 +81,7 @@ export function openedOf(changes = {}, check = {}, own = {}) {
     format: 'talos-electronics-opened/1', design, parts,
     check: {
       format: 'talos-electronics-check/1', rules: 2, findings: FINDINGS, checked: ['no_common_ground', 'too_much_current', 'not_checkable', 'a_rule_of_tomorrow'],
-      not_checked: [both('How hot the wires get.', 'Cuánto se calientan los hilos.'), both('Whether the wires go through the parts.', 'Si los hilos atraviesan las piezas.')],
+      not_checked: [{ ...both('How hot the wires get.', 'Cuánto se calientan los hilos.'), danger: both('The heat: a wire may burn.', 'El calor: un hilo puede quemar.') }, both('Whether the wires go through the parts.', 'Si los hilos atraviesan las piezas.')],
       wires: Object.fromEntries(design.wires.map((w) => [w.id, { length_mm: Math.round(lengthOf(w.path_mm) * 10) / 10, min_radius_mm: 21.4, resistance_ohm: w.awg === null ? null : 0.0021 }])), ...check,
     },
     mechanics: [{ id: 'shell', name: both('Shell', 'Carcasa'), file: 'shell.stl' }], models: Object.fromEntries(Object.values(parts).filter((p) => p.model !== null).map((p) => [p.id, `${p.id}.glb`])),

@@ -15,11 +15,11 @@ const until = async (f: () => boolean, what: string) => {
 }
 const EXAMPLE = { source: 'example', id: 'leg' } as const
 const MINE = { source: 'project', id: 'mine' } as const
-function bench(o: BridgeOptions = {}, agents: AgentsAtWork | null = null) {
+function bench(o: BridgeOptions = {}, agents: AgentsAtWork | null = null, rules = true) {
   const server = electronicsServer()
   server.designs.set('mine', { opened: openedOf({ id: 'mine', assembly: 'robot' }), sha256: 'a'.repeat(64) })
   const b = makeElectronicsBridge(server, o)
-  const s = new Electronics(b.bridge, agents)
+  const s = new Electronics(b.bridge, agents, rules)
   s.start()
   const open = async (d: typeof EXAMPLE | typeof MINE = EXAMPLE) => { const before = s.state.design; await s.openDesign(d); await until(() => s.state.design !== null && s.state.design !== before, 'the design') }
   return { server, b, s, open }
@@ -75,8 +75,9 @@ test('a finding of many places lights them all, and nothing else; again, or on c
   await open()
   const { wires } = s.state.design!.index.opened.design
   const at = wires.slice(0, 9).map((w) => ({ kind: 'wire' as const, id: w.id }))
-  s.state.design!.index.opened.check.findings.push({ code: 'bend_too_tight', level: 'warning', text: { en: 'x', es: 'x' }, at }, { code: 'not_checkable', level: 'info', text: { en: 'y', es: 'y' }, at: [] })
-  const n = s.state.design!.index.opened.check.findings.length - 2
+  const { findings } = s.state.design!.index.opened.check!
+  findings.push({ code: 'bend_too_tight', level: 'warning', text: { en: 'x', es: 'x' }, at }, { code: 'not_checkable', level: 'info', text: { en: 'y', es: 'y' }, at: [] })
+  const n = findings.length - 2
   s.select({ kind: 'component', id: 'knee' })
   const { pointed } = s.state
   s.light(n)
@@ -90,6 +91,20 @@ test('a finding of many places lights them all, and nothing else; again, or on c
   s.light(n + 1)
   s.light(99)
   assert.equal(s.state.selection!.id, wires[0]!.id, 'what is about nothing in particular lights nothing up')
+})
+
+test('without the rules, what they say does not get to the page: there is nothing of it to count, to light or to show', async () => {
+  const { s, open } = bench({}, null, false)
+  await open()
+  const { index: x } = s.state.design!
+  assert.deepEqual([s.state.rules, x.opened.check], [false, null])
+  assert.doesNotMatch(JSON.stringify(x.opened), /not_checked|too_much_current|cautious table/)
+  // What is measured on the drawing of each wire is not of any rule.
+  assert.equal(x.worked['bat_plus']!.resistance_ohm, 0.0021)
+  s.select({ kind: 'component', id: 'knee' })
+  const before = s.state
+  s.light(0)
+  assert.equal(s.state, before)
 })
 
 test('the limits: the parts are always seen through, and the sliders do not go over', async () => {

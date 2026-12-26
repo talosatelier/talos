@@ -33,11 +33,12 @@ after(async () => {
 })
 
 const LIST = { designs: [], misnamed: [], more: 0, project: true, trouble: null }
-const stateOf = (o: Opened, x: Partial<ElectronicsState> = {}): ElectronicsState => ({
-  ...new Electronics({} as never).state, open: true, list: LIST, compared: true, design: { ref: { source: 'example', id: 'leg' }, turn: 1, sha256: null, index: index(o) }, ...x,
+/** `rules`: said in each test, and not that of the app, which may be either. */
+const stateOf = (o: Opened, x: Partial<ElectronicsState> = {}, rules = true): ElectronicsState => ({
+  ...new Electronics({} as never, null, rules).state, open: true, list: LIST, compared: true, design: { ref: { source: 'example', id: 'leg' }, turn: 1, sha256: null, index: index(o, rules) }, ...x,
 })
 function page(state: ElectronicsState): string {
-  const store = new Electronics({} as never)
+  const store = new Electronics({} as never, null, state.rules)
   store.state = state
   return renderToStaticMarkup(createElement(Page, { store, state, assembly: null, loading: false }))
 }
@@ -313,6 +314,67 @@ test('the rules say they are in testing, in the band that is always in sight and
   } finally {
     ponerIdioma('es')
   }
+})
+
+test('what may burn, break or not stop and nobody looks at is in sight with nothing to unfold, under that of the testing and before what is found', () => {
+  const both = (en: string, es: string) => ({ en, es })
+  const harm = Array.from({ length: 10 }, (_, i) => ({ ...both(`Long ${i}`, `Largo ${i}`), danger: both(`Harm ${i}`, `Daño ${i}`) }))
+  const not_checked = [...harm, both('The noise', 'El ruido')]
+  const list = (s: string) => /<h3[^>]*>([^<]*)<\/h3><ul[^>]*data-dangers[^>]*>(.*?)<\/ul>/s.exec(s)
+  // Whatever they have found, and also with the rules fallen.
+  for (const check of [{ not_checked }, { not_checked, findings: [] }, { not_checked, findings: [], checked: [], wires: {} }]) {
+    const s = seen(page(stateOf(openedOf({}, check))))
+    const [, title, its] = list(s)!
+    assert.equal(title, 'No lo mira nadie, y puede quemar, romper o no parar')
+    assert.deepEqual(text(its!).split('|').map((x) => x.trim()).filter(Boolean), harm.map((x) => x.danger.es))
+    const at = [/data-testing-text/, /data-dangers/, /data-finding=|class="parrafo">|data-not-checked/].map((re) => s.slice(s.indexOf('id="electronics-findings"')).search(re))
+    assert.deepEqual([...at].sort((a, b) => a - b), at)
+    // The long list is the same as ever, with these too.
+    assert.match(text(/data-not-checked[^>]*>(.*?)<\/ul>/s.exec(s)![1]!), /Largo 0.*Largo 9.*El ruido/s)
+  }
+  const none = page(stateOf(openedOf({}, { not_checked: [both('The noise', 'El ruido')] })))
+  assert.doesNotMatch(none, /data-dangers|puede quemar/)
+})
+
+test('without the rules, it is always said that nobody has checked the design, and nothing that they say is anywhere, nor anything that looks like a «right»', async () => {
+  const { ponerIdioma } = (await vite.ssrLoadModule('/src/idioma/idioma.ts')) as { ponerIdioma: (i: string) => void }
+  const all = openedOf()
+  const right = openedOf({ built: true }, { findings: [] })
+  const fallen = openedOf({}, { findings: [], checked: [], wires: {} })
+  // What only the rules say, in any of their states; and the words of their part of the page.
+  const theirs = /data-finding|electronics-findings|electronics-to-findings|data-not-checked|data-dangers|data-testing|estado--(bien|ok|falla)|insignia--(bien|ok|pasa)/
+  const words = {
+    es: /Avisos|\d+ (errores|error|avisos?)\b|[Rr]eglas?\b|sin comprobar\b(?!<)|no encuentran|que la app no mira|repasa|la comprobación/,
+    en: /Findings|\d+ (errors?|warnings?|problems?)\b|\brules?\b|not checked\b|find nothing|the app doesn't look|goes over|the check/i,
+  }
+  try {
+    for (const [tongue, said] of [['es', 'Este diseño no lo ha comprobado nadie'], ['en', 'This design has not been checked by anyone']] as const) {
+      ponerIdioma(tongue)
+      for (const o of [all, right, fallen]) {
+        for (const x of [{}, { view: 'schematic' as const }, { view: 'schematic' as const, focus: 'knee' }, { selection: { kind: 'wire' as const, id: 'bat_plus' } }, { selection: { kind: 'component' as const, id: 'knee' } }, { selection: { kind: 'pin' as const, id: 'knee:CAN1.1' } }, { selection: { kind: 'net' as const, id: 'can_h' } }]) {
+          const s = page(stateOf(o, x, false))
+          const at = JSON.stringify([tongue, o.check.findings.length, x])
+          // The first thing under the head, and not hidden.
+          const band = /<div class="electronics-paper"[^>]*><p class="electronics-paper__nobody"[^>]*>(.*?)<\/p>/s.exec(seen(s))
+          assert.ok(band && text(band[1]!).includes(said), at)
+          assert.doesNotMatch(s, theirs, at)
+          for (const f of [...o.check.findings, ...o.check.not_checked]) for (const one of [f, 'text' in f ? f.text : f, 'danger' in f ? f.danger! : f] as { en?: string; es?: string }[]) if (one[tongue]) assert.ok(!s.includes(one[tongue]!), `${at}: ${one[tongue]}`)
+          // Neither to who sees it nor to who hears it. Without that phrase itself, nor what each datum says of its origin.
+          const heard = [...s.matchAll(/(?:aria-label|title|placeholder)="([^"]*)"/g)].map((m) => m[1]!).join(' | ')
+          assert.doesNotMatch(`${text(s)} | ${heard}`.replaceAll(said, '').replace(/Supuesto, sin comprobar|Assumed, not checked/g, ''), words[tongue], at)
+        }
+      }
+      // Before opening one, and while it opens.
+      const start = page(stateOf(all, { design: null, running: { do: 'open', design: { source: 'example', id: 'leg' }, phase: 'checking' } }, false))
+      assert.doesNotMatch(text(start), words[tongue])
+      assert.match(text(start), tongue === 'es' ? /Preparando el dibujo.*no comprueba si están bien/s : /Preparing the drawing.*doesn(&#x27;|')t check whether they are right/s)
+    }
+  } finally {
+    ponerIdioma('es')
+  }
+  // With them, that phrase is not there: somebody has looked at something.
+  assert.doesNotMatch(page(stateOf(all)), /data-nobody|no lo ha comprobado nadie/)
+  assert.match(text(page(stateOf(all, { design: null, running: { do: 'open', design: { source: 'example', id: 'leg' }, phase: 'checking' } }))), /Repasando las conexiones.*TALOS repasa las conexiones/s)
 })
 
 test('the band says in one line that nobody has built it and how many parts have something assumed; which, one button away', () => {

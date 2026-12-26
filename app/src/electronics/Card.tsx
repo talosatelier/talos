@@ -226,7 +226,7 @@ function OfWire({ x, store, id }: Shared & { id: string }): ReactElement {
   const w = x.wires.get(id)!
   const n = x.nets.get(w.net)!
   const cable = w.cable === null ? null : x.cables.get(w.cable) ?? null
-  const worked = x.opened.check.wires[id]
+  const worked = x.worked[id]
   const d = numero(w.d_mm)
   return (
     <>

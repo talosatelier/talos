@@ -3,7 +3,7 @@
 // Without DOM or Node: the page and the main process read with the same rules.
 
 import type { About, DesignEntry, DesignList, DesignRef, Done, ElectronicsBridge, Example, Failure, LibraryEntry, Running, WhatCan } from './bridge.ts'
-import type { AtTemperature, Check, Component, Connector, Design, Device, Figure, Finding, Function, Link, Net, Opened, Part, Pin, Placed, Selection, Shape as PartShape, Source, Text, Vec2, Vec3, Wire } from './types.ts'
+import type { AtTemperature, Check, Component, Connector, Design, Device, Figure, Finding, Function, Link, Net, Opened, Part, Pin, Placed, Selection, Shape as PartShape, Source, Text, Unseen, Vec2, Vec3, Wire } from './types.ts'
 
 /** `message`: where in the data («design.nets[3].pins[1]»); what is said to the person is put by whoever catches it. */
 export class Unreadable extends Error {}
@@ -126,12 +126,13 @@ const design: Read<Design> = obj<Design>({
 const SAID = 4000
 const cutAt = (s: string): string => (s.length > SAID ? `${s.slice(0, SAID - 1)}…` : s)
 const said: Read<Text> = (x, at) => { const { en, es } = obj<Text>({ en: str(Infinity), es: str(Infinity) })(x, at); return { en: cutAt(en), es: cutAt(es) } }
+const unseen: Read<Unseen> = (x, at) => ({ ...said(x, at), ...obj<Pick<Unseen, 'danger'>>({ danger: missing(said) })(x, at) })
 const finding: Read<Finding> = obj<Finding>({
   // Any code: one that this page does not know goes by its level and its text.
   code: matching(/^[a-z][a-z0-9_]{0,63}$/), level: oneOf(['error', 'warning', 'info']), text: said, at: list(obj<{ kind: Selection['kind']; id: string }>({ kind: oneOf(['component', 'pin', 'net', 'wire']), id: name }) as Read<Selection>),
 })
 const check: Read<Check> = obj<Check>({
-  format: oneOf(['talos-electronics-check/1']), rules: int(1), findings: list(finding), checked: list(name), not_checked: list(said),
+  format: oneOf(['talos-electronics-check/1']), rules: int(1), findings: list(finding), checked: list(name), not_checked: list(unseen),
   wires: map(obj<Check['wires'][string]>({ length_mm: num(0), min_radius_mm: maybe(num(0)), resistance_ohm: maybe(num(0)) })),
 })
 const opened: Read<Opened> = obj<Opened>({

@@ -83,8 +83,13 @@ for (const { lang, theme, width, height } of CASES) {
         await page.locator('[data-view="wiring"]').first().click()
         await dormir(400)
         await photo('09_wiring_pin')
-        await hace('electronics-to-findings').click()
+        // A build without the rules (src/electronics/rules.ts) has nothing of theirs to go to.
+        if (await hace('electronics-to-findings').count() > 0) await hace('electronics-to-findings').click()
         await photo('10_findings')
+        // The whole column, in a window as tall as it takes.
+        await page.setViewportSize({ width, height: 4200 })
+        await photo('10b_column')
+        await page.setViewportSize({ width, height })
         // The finding that speaks of most things, with all of them lit.
         const light = hace('electronics-light')
         const many = await light.evaluateAll((all) => all.map((x) => Number(/\d+/.exec(x.textContent ?? '')?.[0] ?? 0)))

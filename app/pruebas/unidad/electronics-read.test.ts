@@ -38,6 +38,16 @@ test('what takes too long to say does not hide the design: it is cut, and said t
   assert.deepEqual([findings.at(-1)!.text.en.length, findings.at(-1)!.text.en.at(-1), findings.at(-1)!.text.es, not_checked.at(-1)!.es.length], [4000, '…', 'corto', 4000])
 })
 
+test('of what nobody looks at, the harm it may do is read, cut as the rest, and need not be there', () => {
+  const o = structuredClone(openedOf())
+  const long = 'heat '.repeat(20_000)
+  o.check.not_checked = [{ en: 'a', es: 'b', danger: { en: 'burns', es: 'quema' } }, { en: 'c', es: 'd' }, { en: 'e', es: 'f', danger: { en: long, es: 'corto' } }]
+  const [first, second, third] = readOpened(o).check.not_checked
+  assert.deepEqual([first, second], [{ en: 'a', es: 'b', danger: { en: 'burns', es: 'quema' } }, { en: 'c', es: 'd' }])
+  assert.deepEqual([third!.danger!.en.length, third!.danger!.en.at(-1), third!.danger!.es], [4000, '…', 'corto'])
+  for (const danger of [true, 'burns', null, { en: 'burns' }, { en: 1, es: 'quema' }]) assert.match(broken((x) => { x.check.not_checked[1].danger = danger }), /not_checked\[1\]\.danger/, JSON.stringify(danger))
+})
+
 test('what is not understood is said with its place', () => {
   assert.match(broken((o) => { o.design.wires[3].awg = 'thick' }), /wires\[3\]\.awg/)
   assert.match(broken((o) => { o.design.components[0].position_mm = [0, 0] }), /components\[0\]\.position_mm/)

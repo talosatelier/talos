@@ -21,6 +21,9 @@ export const IN_SIGHT = 2
 
 const PHASES = ['reading', 'mechanics', 'checking', 'saving'] as const
 
+/** The program goes over the connections all the same; if the page is not going to say anything of it, it does not say that it is done either. */
+const phaseOf = (phase: string, rules: boolean) => phase === 'checking' && !rules ? 'electronics.phase.drawing' as const : `electronics.phase.${PHASES.find((p) => p === phase) ?? 'start'}` as const
+
 /** `note`: what is missing of the parts seen through (mechanics.ts), if they are in sight. */
 export function noticesOf(s: ElectronicsState, note: string | null): Notice[] {
   const { running, failure, notHere, cannot, design, list, listTrouble, can } = s
@@ -29,7 +32,7 @@ export function noticesOf(s: ElectronicsState, note: string | null): Notice[] {
     return known ? say(known) : d.id
   }
   const all: Notice[] = []
-  if (running) all.push({ mark: 'running', text: t('electronics.opening', { name: nameOf(running.design), phase: t(`electronics.phase.${PHASES.find((p) => p === running.phase) ?? 'start'}`) }), act: 'stop' })
+  if (running) all.push({ mark: 'running', text: t('electronics.opening', { name: nameOf(running.design), phase: t(phaseOf(running.phase, s.rules)) }), act: 'stop' })
   else if (failure) all.push({ mark: 'failure', text: t('electronics.failed', { name: nameOf(failure.design), why: failure.text }), alert: true, close: 'failure' })
   const seen = design !== null && !s.choosing
   if (seen && notHere) all.push({ mark: 'not-here', text: t(notHere.why === 'absent' ? 'electronics.notHere.absent' : 'electronics.notHere.elsewhere', { id: notHere.id, assembly: notHere.assembly }), close: 'notHere' })
