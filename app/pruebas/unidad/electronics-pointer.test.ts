@@ -359,6 +359,30 @@ test('the circle of a ring that goes over the contact beside it does not take it
   })
 })
 
+test('a ring that is seen over another contact of its own board does not give its name to it: the connector, and neither of the two', async () => {
+  // From under the board, the ring of the 3V3 of a Raspberry Pi falls on the solder of the 5V beside it.
+  for (const [id, ring, on, solder] of [['raspberry-pi-5', 'J8.1', 'J8.2', -1.4], ['raspberry-pi-5', 'J8.4', 'J8.6', -1.4], ['openrb-150', 'J6.1', 'J6.2', -1.6]] as const) {
+    const part = partOf(id)
+    const at = (pin: string) => { const [k, way] = pin.split('.'); return contact(part.connectors.find((x) => x.id === k)!, Number(way)) }
+    await show(wired(part, part.connectors.find((x) => x.id === ring.split('.')[0])!, []), (v) => {
+      const choose = (pin: string | null) => { v.select(pin === null ? null : { kind: 'pin', id: `a:${pin}` }, { components: new Set(['a']), pins: new Set(pin === null ? [] : [`a:${pin}`]), nets: new Set(), wires: new Set() }) }
+      const over = at(on).setZ(solder)
+      choose(ring)
+      lookFrom(v, over, over.clone().sub(at(ring)).toArray(), 50)
+      only(1)
+      const p = v.whereIs(`a:${ring}`)!
+      assert.deepEqual(v.at(p.x, p.y), { kind: 'component', id: 'a', connector: ring.split('.')[0] }, `${id}: ${ring} over ${on}`)
+      choose(null)
+      assert.deepEqual(v.at(p.x, p.y), { kind: 'pin', id: `a:${on}` }, `${id}: ${on}, with no ring`)
+      // Over its own contact, and where nothing certain is touched, the ring is still what is meant.
+      choose(ring)
+      lookFrom(v, at(ring), [0.05, -0.1, 1], 50)
+      const own = v.whereIs(`a:${ring}`)!
+      assert.deepEqual(v.at(own.x, own.y), { kind: 'pin', id: `a:${ring}` }, `${id}: ${ring}, from above`)
+    })
+  }
+})
+
 test('with all taken apart, the plug is looked for where it has gone', async () => {
   const part = partOf('mjcanfd-usb-1x')
   const k = part.connectors.find((x) => x.id === 'J1')!

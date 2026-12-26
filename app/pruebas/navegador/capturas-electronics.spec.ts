@@ -91,7 +91,8 @@ for (const { lang, theme, width, height } of CASES) {
         if (await hace('electronics-to-findings').count() > 0) await hace('electronics-to-findings').click()
         await photo('10_findings')
         // The whole column, in a window as tall as it takes.
-        await page.setViewportSize({ width, height: 4200 })
+        await page.setViewportSize({ width, height: 5400 })
+        await page.locator('.electronics-panel .panel__cuerpo').evaluate((el) => el.scrollTo(0, 0))
         await photo('10b_column')
         await page.setViewportSize({ width, height })
         // The finding that speaks of most things, with all of them lit.
