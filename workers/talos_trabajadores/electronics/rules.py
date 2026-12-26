@@ -8,7 +8,7 @@ import re
 from collections import Counter, defaultdict
 
 from . import RULES
-from .circuit import CATEGORIES, CONTACTS, EFFICIENCY, PASSES, PLAIN, SERIAL, Circuit, Joined, in_rings, listed, over, tidy, tidy_part
+from .circuit import CATEGORIES, COMPUTERS, CONTACTS, EFFICIENCY, PASSES, PLAIN, SERIAL, Circuit, Joined, in_rings, listed, over, tidy, tidy_part
 from .drawn import away
 from .harness import OVER, TIGHTEST, contact, ends_at, length, misplaced
 from .reading import Text
@@ -43,7 +43,6 @@ ANSWER = ("foc_driver", "servo_bus", "imu", "encoder", "motor", "regulator", "di
 MOTORS = ("motor",)
 LOOSE = ("pads", "leads")                                           # and every `header-…`: each of their pins has a wire of its own, and any ground of the board will do
 BUS_NAMES = {"can": "CAN", "i2c": "I2C", "usb": "USB", "spi": "SPI", "uart": "UART", "servo": "SERVO", "rs485": "RS485"}
-COMPUTERS = ("mcu_board", "sbc")                                    # on an SPI bus, those that choose and are not chosen
 OTHER_BUS = ("power", "ground", "spi", "uart")                      # lines where a pin that could be of I2C is not
 WHY = {"assumed": (" (assumed)", " (supuesto)"), "other": (" (not of its maker)", " (no es de su fabricante)")}    # beside a figure
 LONGEST, LONGEST_NAME = 2000, 60                                    # characters of what is said (that of the contract), and of a name in it
@@ -1289,12 +1288,20 @@ def _range(c: Circuit, pin: str) -> tuple:
     low, high, breaks = (c.figure(z, k) for k in ("supply_min_v", "supply_max_v", "supply_abs_max_v"))
     beside, sure = (doubt_of(c, z, k) for k in ("supply_min_v", "supply_max_v"))
     level, through = x["level_v"], pin in c.goes_through
-    if c.kind(pin) in PASSES and not through:                       # the coil of a relay: the figures of its part are those of what goes through it
+    each = [c.pin[p]["max_v"] for p in c.with_rail[c.rail[pin]] if c.pin[p]["max_v"] is not None]
+    most, of_its_own = min(each) if x["max_v"] is None and each else x["max_v"], c.kind(pin) in MOTORS and any(p["function"] == "phase" for p in c.part[z]["pins"])
+    another = most is not None and high is not None and over(most, high) and any(p["function"] == "power" and p["type"] in ("power_in", "bidir", "passive") and c.rail[f"{z}:{p['id']}"] != c.rail[pin]
+                                                                                  for p in c.part[z]["pins"])
+    if of_its_own or another:                                       # the encoder of a motor, or a pin that takes more than what its part says: those figures are of another of its pins
         low, high, breaks, beside, sure = None, None, None, ("", ""), ("", "")
-    elif level is not None and not through and (level < 0 or not c.main(pin)):
-        low, high, breaks, beside, sure = low and min(low, level * (1 - CLOSE)) if level > 0 else None, None, None, ("", ""), ("", "")
-    if x["max_v"] is not None and (high is None or x["max_v"] < high):
-        high, sure = x["max_v"], doubt_pin(c, pin, "max_v")
+    elif c.kind(pin) in PASSES and not through:                     # the coil of a relay: the figures of its part are those of what goes through it
+        low, high, breaks, beside, sure = None, None, None, ("", ""), ("", "")
+    elif not through and ((level or 0) < 0 or (level is not None or x["type"] == "power_in") and not c.main(pin)):
+        low, high, breaks, beside, sure = low and min(low, level * (1 - CLOSE)) if (level or 0) > 0 else None, None, None, ("", ""), ("", "")
+    elif low is not None and not through and (here := c.gets(pin)) and over(low, here[0]) and any(c.rail[p] != c.rail[pin] and (v := c.gets(p)) and not over(low, v[0]) for p in c.ways_in(z)):
+        low, beside = None, ("", "")                                # another way in gets what it needs, and it is not known which one this figure is of
+    if most is not None and (high is None or most < high):
+        high, sure = most, doubt_pin(c, pin, "max_v")
     return low, high, widest_of((breaks, x.get("abs_max_v"))), beside, sure
 
 
@@ -1313,7 +1320,7 @@ def supply_out_of_range(c: Circuit):
             if volts is None or p in c.turned or (at == c.ground_at(p) and not opens):
                 continue                                            # its line says no voltage, or `short_circuit` has said where it is
             low, high, breaks, beside, sure = _range(c, p)
-            level = x["level_v"] if high is None or (x["level_v"] or 0) < 0 else None
+            level = (x["level_v"] or None) if high is None or (x["level_v"] or 0) < 0 else None      # 0 V says that it is a minus, and not what it takes
             turned = over(0, volts[0]) and (x["level_v"] is None or x["level_v"] >= 0)
             c.holds("volts", p, volts[1], high if level is None else abs(level))
             works = kind not in PASSES or (kind == "distribution" and x["type"] == "power_in")     # a strip or a fuse works with any voltage, and a board that turns its outputs on does not
@@ -1428,7 +1435,13 @@ def no_supply(c: Circuit):
     for x, part in c.part.items():
         ways = [p for p in part["pins"] if p["function"] == "power" and p["type"] in ("power_in", "bidir")] if part["kind"] not in (*PASSES, "battery") else []
         if ways and x not in off and not any(p["needed"] for p in ways) and not c.ways_in(x) and any(p in c.on for p in c.pin_of[x]):
-            alone.append(x)
+            if part["kind"] not in MOTORS or not any(p["function"] == "phase" for p in part["pins"]):
+                alone.append(x)
+            elif out := [p for p in c.pin_of[x] if p in c.on and c.pin[p]["function"] not in CATEGORIES]:      # its encoder, that somebody reads
+                (en, es), names = both([c.name(x)]), few([p["name"] for p in ways], 2)
+                yield found(f"{en} gives its position by {few(out, 3)}, and nothing feeds what measures it: «{names}» is not joined to anything. Join it to the voltage that its sheet says.",
+                            f"{es} da su posición por {few(out, 3)}, y nada alimenta a lo que la mide: «{names}» no va a ningún sitio. Únelo al voltaje que diga su hoja.",
+                            ("component", x), *(("pin", p) for p in out), level="warning")
     if alone:
         en, es = both([c.name(x) for x in alone])
         yield found(f"Nothing in the design feeds {en}: no pin by which it could take its supply is joined to anything. If it is fed from outside, draw what feeds it.",
@@ -1763,8 +1776,31 @@ def _phases(c: Circuit) -> tuple[list, dict]:
     return out, carried
 
 
+def _by_either(c: Circuit, look):
+    """What this rule says; and, of what takes its supply by several ways and does not say by which one, what it would say if it all went by each of them: a doubt."""
+    said, lit = [], set()
+    for f in look(c):
+        said.append(f)
+        lit.update((a["kind"], a["id"]) for a in f["at"])
+    yield from said
+    if not c.doubtful:
+        return
+    ways = {x: [c.pin[p]["name"] for p in c.pin_of[x] if p in c.on and c.rail[p] in c.by_which(x)[1]] for x in c.doubtful}
+    en, es = some([(f"{a} by {listed(dict.fromkeys(ways[x]), 'or')}", f"{b} por {listed(dict.fromkeys(ways[x]), 'o')}") for x in ways for a, b in [both([c.name(x)])]], 3)
+    for f in look(Circuit(c.design, c.parts, whole=True)):
+        new = [a for a in f["at"] if (a["kind"], a["id"]) not in lit]
+        if new and f["level"] != "info":
+            yield found(f"It is not known by which of its ways in the current goes: {en}. If it were all by this one: {f['text']['en']} If it is not, say what goes in by each pin (`max_a`).",
+                        f"No se sabe por cuál de sus entradas va la corriente: {es}. Si fuera toda por esta: {f['text']['es']} Si no lo es, di cuánta entra por cada patilla (`max_a`).",
+                        *((a["kind"], a["id"]) for a in f["at"]), level="warning")
+
+
 @rule("error")
 def too_much_current(c: Circuit):
+    yield from _by_either(c, _too_much_current)
+
+
+def _too_much_current(c: Circuit):
     of = set()
     yield from _gives_too_much(c, of)
     yield from _takes_too_much(c, of)
@@ -1835,6 +1871,10 @@ def _back_through(c: Circuit, rail: str) -> tuple[float, list] | None:
 
 @rule("error")
 def breaks_too_much(c: Circuit):
+    yield from _by_either(c, _breaks_too_much)
+
+
+def _breaks_too_much(c: Circuit):
     for x, part in c.part.items():
         if part["kind"] not in CONTACTS or not any(f"{x}:{p['id']}" in c.on for p in part["pins"]):
             continue
@@ -2117,7 +2157,11 @@ def _half_a_bus(c: Circuit):
 
 def _free(c: Circuit) -> list:
     """The pins that their parts need, and that are joined to nothing. Of a way in, a pin of the same line that gives does not count."""
-    joined, taking = joined_to_something(c), {c.rail[p] for p, nets in c.on.items() if nets and c.type[p] == "power_in"}
+    joined, taking = joined_to_something(c), {c.rail[p]: None for p, nets in c.on.items() if nets and c.type[p] == "power_in"}
+    left = list(taking)
+    for r in left:                                                  # and what is fed inside the part, by a diode
+        left += [x for x in c.leads.get(r, ()) if x not in taking]
+        taking.update(dict.fromkeys(c.leads.get(r, ())))
     return [p for p, x in c.pin.items() if x["needed"] and c.rail[p] not in (taking if x["function"] == "power" and x["type"] == "power_in" else joined)]
 
 
@@ -2210,7 +2254,7 @@ def _in_another_hole(c: Circuit, traced: list) -> list:
             line.join((rail, p))
     for n in c.whole.values() if near else ():
         line.join(n["pins"])
-    return misplaced(traced, {**near, **{p: c.place(p) for p in own}}, {p: line.of(p) for p in {*near, *own}}) if near else []
+    return misplaced(traced, {p: c.place(p) for p in sorted({*near, *own})}, {p: line.of(p) for p in {*near, *own}}) if near else []      # of two that are as near, the first by its name
 
 
 @rule("warning")
@@ -2220,7 +2264,8 @@ def wire_off_its_contact(c: Circuit):
     ends = {}
     for w in c.design["wires"]:
         if None not in c.ends[w["id"]]:
-            ends[w["id"]] = list(zip(ends_at(w["path_mm"], *c.ends[w["id"]]), (w["from"], w["to"]), c.ends[w["id"]]))
+            pins, places = zip(*sorted(zip((w["from"], w["to"]), c.ends[w["id"]]), key=lambda x: x[0]))      # the same whichever end it is written from
+            ends[w["id"]] = list(zip(ends_at(w["path_mm"], *places), pins, places))
     traced = [(w["id"], at, p) for w in c.design["wires"] if length(w["path_mm"]) for at, p, _ in ends.get(w["id"], ())]
     # Farther than that from every contact it gets to none, and nobody would join it to the least far of them: it is what is said below
     wrong = [x for x in _in_another_hole(c, traced) if x[-1] <= NEAR_MM]
@@ -2315,6 +2360,8 @@ LACKS = {
                 "No se dice qué patillas de {who} une su contacto (`links`, en su pieza): no se ha comprobado si corta algo, ni lo que pasa por él."),
     "takes": ("The most current of {who} is not known: whether the supply is enough has not been checked. Say it in the settings (`max_power_w` or `max_a`).",
               "No se sabe la corriente máxima de {who}: no se ha comprobado si la alimentación da para tanto. Dilo en los ajustes (`max_power_w` o `max_a`)."),
+    "by_pin": ("What {who} takes by a pin that is not that of its figure, such as that of an encoder or of the logic of a driver, is not known: it has been counted as nothing. Say it in the pin (`max_a`).",
+               "No se sabe lo que toma {who} por una patilla que no es la de su cifra, como la de un encoder o la de la lógica de un driver: se ha contado como nada. Dilo en la patilla (`max_a`)."),
     "phase": ("The most current by each phase of {who} is not known: neither the wires of the motor nor the motor have been looked at. Say it in the settings (`max_phase_a`).",
               "No se sabe la corriente máxima por fase de {who}: no se han mirado ni los hilos del motor ni el motor. Dilo en los ajustes (`max_phase_a`)."),
     "phase_peak": ("What {who} gives by each phase is known only for a moment, and the tables of the wires are of a current that does not stop: the wires of the motor have "

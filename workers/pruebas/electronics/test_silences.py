@@ -279,6 +279,105 @@ class TheOtherWayRound(Quiet):
         self.assertNotIn("voltage_differs", kit.codes())
 
 
+class WhoseIsAFigure(Quiet):
+    """What a part says that it takes is of one of its pins, and not of every pin of it by which a supply gets in."""
+    ENCODER = (pin("E.1", "power", "power_in", None, 20), pin("E.2", "ground", "passive", 0), pin("E.3", "gpio", "out", None, 20))
+
+    def geared(self, *encoder, amps=5, most=12):
+        """A motor of 5 A when it is stopped, with an encoder on its back that has wires of its own."""
+        m = part("m", "motor", [pin("M.1", "phase", "passive", max_a=5, needed=True), pin("M.2", "phase", "passive", max_a=5, needed=True), *(encoder or self.ENCODER)], volts=(None, most), amps=amps)
+        d = board("d", pin("M.1", "phase", "out", None, None, 5), pin("M.2", "phase", "out", None, None, 5), kind="foc_driver", volts=(6, 30), amps=5)
+        kit = Kit(b=battery(volts=(24, 24)), r=regulator(amps=1, volts=(6, 36), efficiency=figure(0.9)), d=d, m=m, c=board("c", pin("K.1", "gpio", "in", 5, 5.5), volts=(4, 6), amps=0.1))
+        kit.net("v", "power", "b:X.1", "r:I.1", "d:J.1").net("five", "power", "r:O.1", "c:J.1", "m:E.1", volts=5).net("g", "ground", "b:X.2", "r:I.2", "r:O.2", "d:J.2", "c:J.2", "m:E.2")
+        return kit.net("p", "phase", "d:M.1", "m:M.1").net("q", "phase", "d:M.2", "m:M.2").net("e", "gpio", "m:E.3", "c:K.1")
+
+    def test_what_a_motor_takes_does_not_get_in_by_its_encoder(self):
+        """5 A when it is stopped, by its phases: a regulator of 1 A feeds its encoder."""
+        self.assertEqual([f for f in self.geared().wired(14).findings if f["level"] != "info"], [])
+        self.assertIn("What «m» takes by a pin that is not that of its figure", self.geared().wired(14).said("not_checkable"))
+
+    def test_nor_are_its_volts_those_of_its_encoder(self):
+        """A motor of 3 V, with its encoder at 5: this one takes up to 20."""
+        self.assertFalse(self.geared(most=3).of("supply_out_of_range"))
+        self.assertIn("5", self.geared(pin("E.1", "power", "power_in", None, 3.6), *self.ENCODER[1:]).said("supply_out_of_range", "error"))
+
+    def test_what_the_pin_of_the_encoder_says_that_it_takes_is_counted(self):
+        for amps, told in ((0.01, set()), (2, {"too_much_current"})):
+            kit = self.geared({**self.ENCODER[0], "max_a": amps}, *self.ENCODER[1:]).wired(14)
+            self.assertEqual(kit.codes("error"), told)
+            self.assertNotIn("not that of its figure", kit.said("not_checkable"))
+
+    def test_an_encoder_that_nobody_uses_and_one_that_nobody_feeds(self):
+        for used in (False, True):
+            kit = self.geared().wired(14)
+            for n in kit.design["nets"]:
+                n["pins"] = [p for p in n["pins"] if p != "m:E.1" and (used or not p.startswith("m:E"))]
+            kit.design["nets"], kit.design["wires"] = [n for n in kit.design["nets"] if len(n["pins"]) > 1], []
+            self.assertEqual("nothing feeds what measures it" in kit.said("no_supply", "warning"), used)
+
+    def stepper(self, vm=(None, 35), vdd=(None, 5.5), amps=2, links=()):
+        """A driver with a supply for its motor, of 2 A, and another for its logic."""
+        d = part("d", "foc_driver", [pin("J.1", "power", "power_in", *vm, needed=True), pin("J.2", "ground", "power_in", 0, needed=True), pin("L.1", "power", "power_in", *vdd)], *links, volts=(4, 35), amps=amps)
+        c = board("c", pin("K.1", "power", "power_out", 3.3, None, 0.3), volts=(7, 30), amps=0.5)
+        return Kit(b=battery(volts=(12, 12)), d=d, c=c).net("v", "power", "b:X.1", "d:J.1", "c:J.1").net("l", "power", "c:K.1", "d:L.1").net("g", "ground", "b:X.2", "d:J.2", "c:J.2").wired(16)
+
+    def test_what_a_driver_takes_gets_in_by_the_supply_of_its_motor(self):
+        """That of the logic says its voltage, or takes less."""
+        for vdd in ((3.3, 5.5), (3.3, None), (None, 5.5)):
+            with self.subTest(vdd):
+                self.assertEqual([f for f in self.stepper(vdd=vdd).findings if f["level"] != "info"], [])
+        kit = self.stepper()
+        kit.parts["cell"]["electrical"]["max_a"] = figure(1)
+        self.assertEqual(kit.codes("error"), {"too_much_current"})
+
+    def test_if_it_is_not_known_by_which_one_it_is_a_doubt(self):
+        kit = self.stepper(vm=(None, None), vdd=(None, None))
+        self.assertEqual(kit.codes("error"), set())
+        said = kit.said("too_much_current", "warning")
+        self.assertIn("It is not known by which of its ways in the current goes: «d» by «J.1» or «L.1»", said)
+        self.assertIn("«c» gives 0.3 A", said)
+        self.assertEqual(self.stepper(vm=(None, None), vdd=(None, None), amps=0.2).codes("warning"), set())
+
+    def test_two_ways_in_that_are_one_past_their_diodes(self):
+        """The one of the most voltage feeds it all, and it may be either: a supply of 0.3 A on one of them is a doubt."""
+        c = part("c", "mcu_board", [pin("U.1", "power", "power_in", 5, 5.5), pin("J.1", "power", "power_in", None, 5.5), pin("J.2", "ground", "power_in", 0, needed=True)], ("power", "U.1", "J.1", "one_way"), volts=(1.8, 5.5), amps=1)
+        for small, big in (("U.1", "J.1"), ("J.1", "U.1")):
+            kit = Kit(b=battery("one", (5, 5), 0.3), z=battery("two", (5, 5), 3), c=c).net("u", "power", "b:X.1", f"c:{small}").net("v", "power", "z:X.1", f"c:{big}").net("g", "ground", "b:X.2", "z:X.2", "c:J.2").wired(18)
+            self.assertNotIn("too_much_current", kit.codes("error"))
+            self.assertIn("«b» gives 0.3 A", kit.said("too_much_current", "warning"))
+
+    def test_a_pin_that_takes_more_than_its_part_says(self):
+        """Of a board of servos and of a current sensor, `supply_max_v` is that of their chip; and what goes through them takes more."""
+        def through(most, kind="distribution"):
+            return part("h", kind, [pin("V.1", "power", "power_in", None, 5.5), pin("V.2", "ground", "power_in", 0, needed=True), pin("T.1", "power", "passive", None, most, 5), pin("O.1", "power", "passive", None, None, 5)],
+                        ("power", "T.1", "O.1"), volts=(3, 5.5), amps=5)
+        for kind in ("distribution", "encoder", "imu"):
+            for most, volts, told in ((26, (18, 25.2), False), (12, (6, 6), False), (12, (18, 25.2), True), (None, (18, 25.2), True)):
+                with self.subTest(kind, most=most, volts=volts):
+                    kit = Kit(b=battery(volts=volts), z=battery("logic", (3.3, 3.3), 0.3), h=through(most, kind), l=board("l", volts=(5, 30), amps=1))
+                    kit.net("v", "power", "b:X.1", "h:T.1").net("o", "power", "h:O.1", "l:J.1").net("s", "power", "z:X.1", "h:V.1").net("g", "ground", "b:X.2", "z:X.2", "h:V.2", "l:J.2").wired(14)
+                    self.assertEqual(kit.codes("error"), {"supply_out_of_range"} if told else set())
+
+    def test_a_board_fed_by_its_usb_does_not_need_its_other_pin(self):
+        """Its USB gets to that pin by a diode that it has inside."""
+        c = part("c", "mcu_board", [pin("U.1", "power", "power_in", 5, 5.5), pin("U.2", "ground", "passive", 0), pin("J.1", "power", "power_in", None, 5.5, needed=True), pin("J.2", "ground", "power_in", 0)],
+                 ("power", "U.1", "J.1", "one_way"), ("ground", "U.2", "J.2"), volts=(1.8, 5.5), amps=0.1)
+        self.quiet(Kit(b=battery(volts=(5, 5)), c=c).net("v", "power", "b:X.1", "c:U.1").net("g", "ground", "b:X.2", "c:U.2").wired())
+        bare = {**c, "links": c["links"][1:]}
+        self.assertEqual(Kit(b=battery(volts=(5, 5)), c=bare).net("v", "power", "b:X.1", "c:U.1").net("g", "ground", "b:X.2", "c:U.2").wired().codes("error"), {"needed_pin_free"})
+
+    def test_the_way_of_the_minus_of_a_lead_says_0_v_and_takes_what_the_others_do(self):
+        """Two batteries in series by a plug of two ways: the one marked «−» of the upper one is in the middle, and 2 times 0 V is no limit."""
+        for level in (0, None):
+            for function in ("power", "ground"):
+                with self.subTest(level=level, function=function):
+                    lead = part("s", "connector", [pin(p, "power" if p[-1] == "1" else function, "passive", None if p[-1] == "1" else level, 60, 30) for p in ("A.1", "A.2", "B.1", "B.2")], ("power", "A.2", "B.1"), volts=(None, 60), amps=30)
+                    lead["pins"][1]["max_v"] = None
+                    kit = Kit(b=battery("one", (9, 12.6), 30, 11.1), z="one", s=lead, l=board("l", volts=(16, 30), amps=5))
+                    kit.net("v", "power", "b:X.1", "s:A.1", "l:J.1").net("m", "power", "b:X.2", "s:A.2").net("n", "power", "s:B.1", "z:X.1").net("g", "ground", "z:X.2", "l:J.2").wired(12)
+                    self.assertEqual(kit.codes("error"), set())
+
+
 class PastAContact(Quiet):
     """Two supplies on the two sides of a contact are on one line as soon as somebody closes it."""
     def two(self, contact, one=(18, 25.2), other=(12, 16.8), takes=(9, 30)):

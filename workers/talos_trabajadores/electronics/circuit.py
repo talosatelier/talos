@@ -12,7 +12,8 @@ from .volts import Volts, in_order, plus, widest
 SIGNALS = ("gpio", "pwm", "i2c", "spi", "uart", "servo", "control")   # lines whose voltage is that of a 1
 CONTACTS = ("switch", "estop")                                      # those that open: what they join is not always joined
 SERIAL = ("uart", "servo", "rs485")                                  # a servo of a bus talks by a serial port
-PROGRAMMED = ("mcu_board", "sbc", "foc_driver")                      # whoever uses them writes what their pins do
+COMPUTERS = ("mcu_board", "sbc")
+PROGRAMMED = (*COMPUTERS, "foc_driver")                             # whoever uses them writes what their pins do
 PLAIN = ("gpio", "control", "pwm")                                  # any of them is one more pin that says 0 or 1
 # What the other uses of a pin are called in the sheets (`alternates`), for a line that is written as one of them
 CALLED_LIKE = {"i2c": ("I2C", "SDA", "SCL"), "spi": ("SPI", "MOSI", "MISO", "SCK", "SCLK"), "uart": ("UART", "TX", "RX"), "analog": ("ADC", "DAC", "AIN"), "usb": ("USB",),
@@ -119,8 +120,10 @@ class Circuit:
     """What has to be asked of each thing of the design is told from its pins, its wires and its parts, before any rule looks (`ask`). A rule only
     answers by comparing two figures (`holds`), by saying which one is missing (`lack`) or because what it says of it makes them needless (`seen`):
     what nobody answers is said by `not_checkable`. So a rule that does not choose something cannot be silent about it."""
-    def __init__(self, design: dict, parts: dict):
-        self.design, self.nets = design, {n["id"]: n for n in design["nets"]}
+    def __init__(self, design: dict, parts: dict, whole: bool = False):
+        """`whole`: what takes its supply by several ways, and does not say by which one, is counted whole in each of them."""
+        self.design, self.parts, self.whole_in_each, self.doubtful, self._by_which = design, parts, whole, {}, {}
+        self.nets = {n["id"]: n for n in design["nets"]}
         self.components = {c["id"]: c for c in design["components"]}
         self.part = {c["id"]: parts[c["part"]] for c in design["components"]}
         self.pin = {f"{c}:{p['id']}": p for c, part in self.part.items() for p in part["pins"]}
@@ -413,7 +416,7 @@ class Circuit:
                 self.type[by] = "power_in"
             for r in self.leads[rail]:
                 for q in self.with_rail[r]:
-                    if not lines[q] or (self.type[q] == "bidir" and given & lines[q]):
+                    if not lines[q] or ((self.type[q] == "bidir" or self.pin[q]["type"] == "power_in") and given & lines[q]):
                         continue                                    # something else feeds that line: the diode does not let it in
                     self.type[q] = "power_out"
                     self.handed.add(q)
@@ -691,7 +694,9 @@ class Circuit:
             ways = {self.rail[p]: None for p in self.pin_of[c] if self.pin[p]["function"] == "power" and p in self.outer and self.pin[p]["type"] == "power_in" and self.rail[p] not in self.makes}
             level = {r: self._level.get(r) for r in ways}
             most = None if None in level.values() else max(level.values(), default=None)
-            self._main[c] = {r for r, v in level.items() if v == most}
+            first = {r for r, v in level.items() if v == most}
+            takes = {r: max((self.pin[p]["max_v"] for p in self.with_rail[r] if self.pin[p]["max_v"] is not None), default=None) for r in first}
+            self._main[c] = first if None in takes.values() else {r for r in first if takes[r] == max(takes.values())}      # that of the motor takes more than that of the logic
         return not self._main[c] or self.rail[pin] in self._main[c]
 
     def own_volts(self, pin: str) -> tuple | None:
@@ -859,12 +864,70 @@ class Circuit:
         settings, volts = self.components[component]["settings"], self.volts_in(component, net)
         if self.part[component]["kind"] in PASSES:
             return 0.0, True
+        (sure, doubts), rails = self.by_which(component), {self.rail[p] for p in self._pins_in[component, net]}
+        if not rails & sure:
+            each = [self.pin[p]["max_a"] for p in self._pins_in[component, net] if not self.only_goes_on(p)]
+            if None not in each:
+                return sum(each), True
+            if not rails & doubts:
+                if self.part[component]["kind"] not in COMPUTERS:   # the USB of a computer is another way for the same
+                    self.lack("by_pin", component)
+                return sum(a or 0.0 for a in each), True
+            self.doubtful[component] = None
+            if not self.whole_in_each:
+                return 0.0, True                                    # `too_much_current` looks at it again with all of it by each one
         if "max_a" in settings:
             return settings["max_a"], True
         if "max_power_w" in settings and volts and volts[0] > 0:
             return settings["max_power_w"] / volts[0], True
         most = self.figure(component, "max_a")
         return (self.figure(component, "typical_a") or 0.0, False) if most is None else (most, True)
+
+    def by_which(self, component: str) -> tuple[set, set]:
+        """The rails of a part by which what it says that it takes gets in: (the one that is known, those that may be). What a motor says is of its phases, and not of its
+        encoder; of a driver with a supply for the motor and another for its logic, it is of the first one; and of two that are one line past their diodes, of either."""
+        if component not in self._by_which:
+            part, rails = self.part[component], {}
+            for p in self.pin_of[component]:
+                if self.pin[p]["function"] == "power" and p in self.on and self.type[p] in ("power_in", "bidir") and p not in self.supplies:
+                    rails.setdefault(self.rail[p], []).append(p)
+            if part["kind"] == "motor" and any(p["function"] == "phase" for p in part["pins"]):
+                out = set(), set()
+            elif len(rails) < 2:
+                out = set(rails), set()
+            else:
+                by_itself = {r: pins for r, pins in rails.items() if not any(self.only_goes_on(p) for p in pins)}
+                passing = [self.pin[p]["max_a"] for r in rails.keys() - by_itself.keys() for p in self.with_rail[r] if self.pin[p]["max_a"] is not None]
+                whole = (part["electrical"].get("max_a") or {}).get("value")
+                if by_itself and passing and whole in passing:
+                    out = set(), set()                              # it is what goes through it, and not what it takes
+                else:                                               # one under the ground takes as much as the one over it
+                    under = {r: pins for r, pins in rails.items() if any((v := self.gets(p)) and over(0, v[0]) and not over(v[1], 0) or (self.pin[p]["level_v"] or 0) < 0 for p in pins)}
+                    halves = [self._choose(some) for some in ({r: pins for r, pins in (by_itself or rails).items() if r not in under}, under) if some]
+                    out = set().union(*(a for a, _ in halves)), set().union(*(b for _, b in halves))
+            self._by_which[component] = out
+        return self._by_which[component]
+
+    def only_goes_on(self, pin: str) -> bool:
+        """Whether what gets in by this pin goes on by another one of its part, as by the resistance of a current sensor."""
+        return pin in self.goes_through or self.pin[pin]["type"] == "passive"
+
+    def _choose(self, rails: dict) -> tuple[set, set]:
+        """Of several ways in, the one of the most voltage: that says none of its own, or the greatest, or that takes the most."""
+        level = {r: self._level.get(r) for r in rails}
+        first = [r for r in rails if level[r] is None] or [r for r in rails if level[r] == max(level.values())]
+        if len(first) > 1:
+            most = {r: max((self.pin[p]["max_v"] for p in rails[r] if self.pin[p]["max_v"] is not None), default=None) for r in first}
+            if None not in most.values():
+                first = [r for r in first if most[r] == max(most.values())]
+        beyond = {r: {r} for r in rails}                            # where each one gets to by its diodes
+        for r, there in beyond.items():
+            left = [r]
+            for x in left:
+                left += [y for y in self.leads.get(x, ()) if y not in left]
+            there.update(left)
+        either = {r for r in rails if any(r != f and beyond[r] & beyond[f] for f in first)}
+        return (set(first), set()) if len(first) == 1 and not either else (set(), {*first, *either})
 
     def takes(self, component: str, net: str) -> float:
         """Amperes a component takes from this line for itself, or for what it feeds."""

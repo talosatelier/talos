@@ -993,6 +993,15 @@ def two_ports(amps):
     return Kit(b=battery(), p=ports, l=board("l", volts=(3, 6), amps=amps), k="l").net("v", "power", "b:X.1", "p:J.1").net("x", "power", "p:P.1", "l:J.1").net("y", "power", "p:Q.1", "k:J.1").net("g", "ground", "b:X.2", "p:J.2", "l:J.2", "k:J.2")
 
 
+@case("too_much_current", "say what goes in by each pin (`max_a`)", 14)
+def a_driver_that_does_not_say_by_which_pin():
+    d = part("d", "foc_driver", [pin("J.1", "power", "power_in", needed=True), pin("J.2", "ground", "power_in", 0, needed=True), pin("L.1", "power", "power_in")], volts=(3, 35), amps=2)
+    kit = Kit(b=battery(volts=(12, 12)), d=d, c=board("c", pin("K.1", "power", "power_out", 3.3, None, 0.3), volts=(7, 30), amps=0.5)).net("v", "power", "b:X.1", "d:J.1", "c:J.1")
+    yield kit.net("l", "power", "c:K.1", "d:L.1").net("g", "ground", "b:X.2", "d:J.2", "c:J.2")
+    kit.parts["d"]["pins"][0]["max_a"], kit.parts["d"]["pins"][2]["max_a"] = 2, 0.01
+    yield kit
+
+
 @case("too_much_current", "write what they give together in its `shared_limits`", 10)
 def what_two_ports_give_together():
     kit = two_ports(4)
@@ -1140,6 +1149,16 @@ def a_driver_whose_minus_comes_back_by_its_signals():
     kit = Kit(b=battery(volts=(24, 24)), d=drv, c=board("c", pin("K.1", "control", "out", 3.3), volts=(5, 30))).net("v", "power", "b:X.1", "d:J.1", "c:J.1").net("g", "ground", "b:X.2", "c:J.2", "d:K.1").net("s", "control", "c:K.1", "d:K.2")
     yield kit
     on(kit, "g", "d:J.2")
+    yield kit
+
+
+@case("no_supply", "Join it to the voltage that its sheet says")
+def an_encoder_that_nobody_feeds():
+    m = part("m", "motor", [pin("M.1", "phase", "passive", max_a=5), pin("M.2", "phase", "passive", max_a=5), pin("E.1", "power", "power_in", None, 20), pin("E.2", "ground", "passive", 0), pin("E.3", "gpio", "out", None, 20)], amps=5)
+    d = board("d", pin("M.1", "phase", "out", None, None, 5), pin("M.2", "phase", "out", None, None, 5), kind="foc_driver", volts=(3, 30), amps=5)
+    kit = Kit(b=battery(volts=(5, 5)), d=d, m=m, c=board("c", pin("K.1", "gpio", "in", 5, 5.5), volts=(4, 6), amps=0.1)).net("v", "power", "b:X.1", "d:J.1", "c:J.1").net("g", "ground", "b:X.2", "d:J.2", "c:J.2", "m:E.2")
+    yield kit.net("p", "phase", "d:M.1", "m:M.1").net("q", "phase", "d:M.2", "m:M.2").net("e", "gpio", "m:E.3", "c:K.1")
+    on(kit, "v", "m:E.1")
     yield kit
 
 
