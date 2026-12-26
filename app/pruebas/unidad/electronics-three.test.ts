@@ -446,6 +446,11 @@ test('a JST that stands up has its latch on the side that its sheet says, agains
       // Those that are soldered on the face of the board have their contacts bent away from the latch.
       if (feet.length > ways) for (const f of feet.slice(0, ways)) assert.equal(Math.sign(f.z), -side, `${say}: its pads`)
       if (['JST-EH', 'JST-XH', 'JST-PH'].includes(family)) assert.equal(openSide(socket, ways % 2 === 0 ? 0 : 0.45 * k.pitch_mm), side, `${say}: its open side`)
+      // Of the XH, how far its housing goes to each side: 2.35 mm to that of its slots and 3.4 to the other (JST, eXH, B3B-XH-A; the same in its footprint in KiCad).
+      if (family === 'JST-XH') for (const s of [socket, plug, loose]) {
+        const ys = Array.from({ length: s.vertices }, (_, i) => point(s, i).y)
+        if (s === socket) { near(Math.max(...ys), 2.35, 0.01, say); near(Math.min(...ys), -3.4, 0.01, say) } else assert.ok(Math.max(...ys) <= 2.36 && Math.min(...ys) >= -3.41, say)
+      }
       if (family === 'JST-ZH') continue // nothing sticks out of its plug
       for (const [name, s] of [['on its board', plug], ['of a part without a board', loose]] as const) {
         assert.equal(latchSide(Array.from({ length: s.vertices }, (_, i) => point(s, i)), Y, X), side, `${say}: its plug, ${name}`)
@@ -484,6 +489,15 @@ test('the ports of the OpenRB and of the XL330 are as their maker has them', () 
   // The solid of the X330 (ROBOTIS, XL,XC-330.stp, 2020-07-27): its two B3B-EH take from 6.1 to 9.9 mm of its axis, with their contacts at 7.7 and
   // their open side outwards. With it down and looking into the mouth, way 1 is on the left (e-Manual, Connector Information, PCB Header).
   const servo = PARTS.find((p) => p.id === 'xl330-m288-t')!
+  // And in its case, an opening around each one, from 6 mm of its axis to its side and 9.3 mm deep from behind: nothing is in it but the connector.
+  const within = (p: Vec3): boolean => servo.shapes.some((s) => s.kind === 'box' && s.at.every((v, i) => Math.abs(p[i]! - v) < s.size_mm[i]! / 2))
+  for (const side of [1, -1]) {
+    for (const [x, y] of [[6.05, -9], [9.95, -9], [8, -3.8], [8, -14.2]] as Vec2[]) assert.ok(!within([side * x, y, -10.3]) && within([side * x, y, -10.1]), `${side} ${x} ${y}`)
+    for (const [x, y] of [[5.95, -9], [8, -3.7], [8, -14.3]] as Vec2[]) assert.ok(within([side * x, y, -19.4]), `${side} ${x} ${y}`)
+    // The walls of its connector, with its open side outwards, and its three contacts from 0.5 mm of its mouth in.
+    for (const [x, y, wall] of [[6.3, -9, true], [9.8, -9, false], [7, -13.8, true], [7, -4.2, true], [9.8, -13.5, true], [9.8, -4.5, true], [7, -8, false]] as const) assert.equal(within([side * x, y, -15]), wall, `${side} ${x} ${y}`)
+    for (const y of [-6.5, -9, -11.5]) assert.ok(within([side * 7.7, y, -15.8]) && !within([side * 7.7, y, -16]) && !within([side * 7.7, y + 0.4, -15.8]), `${side} ${y}`)
+  }
   for (const [id, side] of [['TTL-A', 1], ['TTL-B', -1]] as const) {
     const k = servo.connectors.find((c) => c.id === id)!
     const ways = [1, 2, 3].map((way) => new THREE.Vector3(...wayAt(k, way)).applyMatrix4(mouthOf(k)))

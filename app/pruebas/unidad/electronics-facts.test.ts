@@ -106,6 +106,10 @@ test('what a pin takes in use is not what breaks it: with both, each one has its
   ])
   // Without it, or if nobody says it, it is not known which of the two its `max_v` is: it keeps the name it had.
   assert.deepEqual(figuresOfPin({ ...pin, abs_max_v: null }).map((f) => f.name), ['Aguanta hasta'])
+  // Nobody publishes what breaks it, and that is written: then the other one is known to be of its use. Not so if nobody has read it.
+  const why = 'The sheet of the chip gives two figures'
+  assert.deepEqual(figuresOfPin({ ...pin, abs_max_v: null, figures_from: { abs_max_v: { origin: 'not_published', note: why } } }).map((f) => [f.name, f.value]), [['En uso, hasta', '50,4 V'], ['Se estropea por encima de', null]])
+  assert.equal(figuresOfPin({ ...pin, abs_max_v: null, figures_from: { abs_max_v: { origin: 'not_read', note: why } } })[0]!.name, 'Aguanta hasta')
 })
 
 test('what a fuse lets through when it is hot goes under its rating; without a document, it is assumed', () => {

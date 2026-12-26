@@ -44,7 +44,7 @@ const JST: Record<string, Housing> = {
   'JST-ZH': { margin: 4.5, deep: 6, thick: 3.7, front: 1.3, out: 2, high: 2.9, pin: 0.5, cheek: 1.25, roof: 'windows', lies: { row: 5.6, pad: [0.7, 2.5], hold: 1.95, beside: 1.95, tab: [1.1, 1.9] }, stands: { row: 2.4, pad: [0.7, 3.4], hold: 0.45, beside: 2.05, tab: [1.6, 2.4] } },
   'JST-PH': { margin: 5.9, deep: 7.6, thick: 5, front: 1.9, out: 2.6, high: 4.1, pin: 0.5, cheek: 1.65, roof: 'windows', lies: { row: 7.25, pad: [1, 3.5], hold: 1.5, beside: 2.35, tab: [1.5, 3.4] }, stands: { row: 2.85, pad: [1, 5.5], hold: 0.6, beside: 2.4, tab: [1.6, 3] } },
   'JST-EH': { margin: 5, deep: 8.2, thick: 3.8, front: 2.2, out: 2.8, high: 3.4, pin: 0.6, cheek: 0.7, roof: 'open', turned: true, lies: { row: 6.7, pad: [1.7, 1.95] }, stands: { row: 0, pad: [1.7, 1.95] } },
-  'JST-XH': { margin: 4.9, deep: 11.5, thick: 5.75, front: 2.87, out: 3, high: 4.8, pin: 0.64, cheek: 0.8, roof: 'open', lies: { row: 9.2, pad: [1.7, 1.95] }, stands: { row: 0, pad: [1.7, 1.95] } },
+  'JST-XH': { margin: 4.9, deep: 11.5, thick: 5.75, front: 2.35, out: 3, high: 4.8, pin: 0.64, cheek: 0.8, roof: 'open', lies: { row: 9.2, pad: [1.7, 1.95] }, stands: { row: 0, pad: [1.7, 1.95] } },
 }
 /** Of an XT: how wide its housing is, how thick and how deep, how round its two upper edges are, and how thick its contacts are. `closed`: how much
  * of it, behind, is the hood its contacts turn down in; without one they are seen, and two ears hold it. */

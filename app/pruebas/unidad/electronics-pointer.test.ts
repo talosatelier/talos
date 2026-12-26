@@ -191,7 +191,7 @@ test('a click on a plug gives the way that is touched, or none: every plug of th
       await show(wired(part, k, Array.from({ length: k.ways }, (_, i) => i + 1)), (v) => {
         const t = goOver(v, k, k.ways)
         assert.deepEqual(t.wrong, [], say)
-        if (part.id === 'xl330-m288-t') return // its box hides its plugs: there is nothing of them to point at
+        if (t.seen.size === 0) { assert.equal(part.id, 'xl330-m288-t', say); return } // its ports are behind, where none of these views looks: they have their own test
         plugs++
         if (USB.test(k.family)) assert.ok(t.right === 0 && t.unsaid > 0, `${say}: where each contact of a USB is, nobody says`)
         else assert.ok(t.right > 2 * t.unsaid && missed(t).length === 0, `${say}: ${t.right} said, ${t.unsaid} not; never ${missed(t)}`)
@@ -582,4 +582,45 @@ test('with the camera among the duponts, it says the connector, and not the way 
     }
     assert.ok(within >= 5, `${within}`)
   })
+})
+
+test('the two ports of the servo are seen from behind, with nothing in them and with their plug, and each of their ways is itself', async () => {
+  const servo = partOf('xl330-m288-t')
+  // As its maker draws them, seen from behind and with its axis up: the one on the left, from the axis down, GND, VDD and Data; the one on the right, the other way round.
+  const drawn: Record<string, string[]> = { 'TTL-A': ['GND', 'VDD', 'DATA'], 'TTL-B': ['DATA', 'VDD', 'GND'] }
+  for (const k of servo.connectors) {
+    for (const used of [[], [1, 2, 3]]) {
+      await show(wired(servo, k, used), (v) => {
+        const t = tally()
+        const side = Math.sign(k.at[0])
+        for (const from of [[0, 0.01, -1], [0.5 * side, 0.2, -1], [1.2 * side, -0.4, -1]] as Vec3[]) {
+          lookFrom(v, new THREE.Vector3(...k.at), from, 60)
+          const seenAt = sight(v)
+          for (let x = 480; x <= 720; x += 6) {
+            for (let y = 240; y <= 560; y += 6) {
+              const seen = seenAt(x, y)
+              // Its contacts, 0.64 mm wide, or its plug.
+              if (!seen || seen.number !== (used.length ? 2 + 3 + 1 : 1)) continue
+              const way = nearestTo(k, seen.at)
+              const off = seen.at.clone().sub(contact(k, way))
+              if (used.length === 0 && (Math.hypot(off.x, off.y) > 0.46 || seen.at.z > -11.8)) continue
+              only(seen.number)
+              ask(v, t, x, y, k, way, used.length > 0, `${from}`)
+            }
+          }
+        }
+        assert.deepEqual(t.wrong, [], k.id)
+        assert.deepEqual([...t.given.keys()].sort(), [1, 2, 3], `${k.id}: ${t.unsaid} not said`)
+        assert.ok(t.right > 4 * t.unsaid, `${k.id}: ${t.right} said, ${t.unsaid} not`)
+        // Straight from behind, from the axis down.
+        lookFrom(v, new THREE.Vector3(0, -9, -19.5), [0, 0, -1], 90)
+        inside(v).camera.up.set(0, 1, 0)
+        inside(v).camera.lookAt(0, -9, -19.5)
+        inside(v).camera.updateMatrixWorld()
+        const its = [1, 2, 3].map((way) => ({ name: servo.pins.find((p) => p.id === `${k.id}.${way}`)!.name, ...v.whereIs(`a:${k.id}.${way}`)! })).sort((a, b) => a.y - b.y)
+        assert.deepEqual(its.map((p) => p.name), drawn[k.id])
+        assert.ok(its.every((p) => (k.id === 'TTL-A' ? p.x < 600 : p.x > 600)))
+      })
+    }
+  }
 })

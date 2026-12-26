@@ -64,8 +64,8 @@ export interface StatedOfPin { key: PinFigure; name: string; value: string | nul
 export function figuresOfPin(pin: Pin): StatedOfPin[] {
   return (Object.keys(OF_A_PIN) as (keyof typeof OF_A_PIN)[]).flatMap((key) => {
     const [value, from, [name, unit]] = [pin[key] ?? null, pin.figures_from?.[key] ?? null, OF_A_PIN[key]]
-    // Only when it is said what breaks it is it known that the other one is what it takes in use.
-    const called = key === 'max_v' && typeof pin.abs_max_v === 'number' ? 'electronics.card.inUse' : name
+    // Only when it is said what breaks it, or that nobody publishes it, is it known that the other one is what it takes in use.
+    const called = key === 'max_v' && (typeof pin.abs_max_v === 'number' || pin.figures_from?.abs_max_v?.origin === 'not_published') ? 'electronics.card.inUse' : name
     return value === null && from === null ? [] : [{ key, name: t(called), value: value === null ? null : t(`electronics.unit.${unit}`, { n: numero(value, 3) }), from }]
   })
 }
