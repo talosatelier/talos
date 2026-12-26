@@ -204,6 +204,8 @@ interface Agente {
   salida: Promise<void> | null
   /** Motor: what waits to be written to it while the model is loaded and until it says `inicio`: it has not been sent. null, it is written at once. */
   queued: string[] | null
+  /** Motor: how many messages have been written for it before it says `inicio`. If it ends before that, it has done none of them. */
+  beforeStart: number
   /** Cuenta propia de gasto de la sesión (USD estimados): la que mira el tope (§2.5). De menos, solo lo de `sinSaberse`. */
   coste: number
   /** El `total_cost_usd` que `claude` tiene guardado para la sesión: desde ahí sigue al retomar. */
@@ -303,7 +305,7 @@ function cerrarAbierto(f: FichaSesion): { ficha: FichaSesion; sube: number } {
 /** Lo que un agente tiene de su proceso, antes de arrancar ninguno. */
 const SIN_PROCESO = () => ({
   carpeta: '', ficha: '', proceso: null, inicio: null, vivo: false, saliendo: false, pendientes: new Map<string, Pendiente>(), recordadas: new Set<string>(),
-  motivoParada: null, vigias: new Set<Socket>(), inicioDado: false, parcial: '', relojParcial: null, stderr: '', totalProceso: null, sitio: null, salida: null, queued: null, baseProceso: null,
+  motivoParada: null, vigias: new Set<Socket>(), inicioDado: false, parcial: '', relojParcial: null, stderr: '', totalProceso: null, sitio: null, salida: null, queued: null, beforeStart: 0, baseProceso: null,
   abierta: false, respondiendo: false, porLeer: new Set<string>(), tareas: 0, subagente: false, haDicho: false, interrumpida: false,
   llamadasProceso: new Set<string>(), avisoDisco: false, vueltasRespuesta: 0, relojParar: null, relojInicio: null, terminadoPor: null, sinClave: (t: string) => t,
 })
@@ -1280,6 +1282,7 @@ export class Lanzador {
     a.saliendo = false
     a.motivoParada = null
     a.queued = null
+    a.beforeStart = 0
     a.inicioDado = false
     a.stderr = ''
     a.totalProceso = null
@@ -1511,6 +1514,7 @@ export class Lanzador {
       // El motor recibe dónde está cada foto en el proyecto y lo que dice la persona de ella (MOTOR.md §3); la abre él.
       a.respondiendo = true
       const line = lineaMensaje(texto, guardadas.map((g) => ({ ruta: join(a.proyecto, g.ruta), tipo: g.tipo, comentario: g.comentario })))
+      if (!a.inicioDado) a.beforeStart++
       if (a.queued) a.queued.push(line)
       else a.proceso!.stdin!.write(line)
       if (a.estado === 'arrancando' || a.estado === 'espera_mensaje') this.cambiarEstado(a, 'trabajando', null)
@@ -1766,6 +1770,7 @@ export class Lanzador {
       return
     }
     const t: TraduccionMotor = traducirMotor(l)
+    a.beforeStart = Math.max(0, a.beforeStart - t.unread)
     if (t.llamada) this.contarVueltaMotor(a)
     for (const ev of t.eventos) {
       if (ev.tipo === 'agente.inicio') {
@@ -2077,8 +2082,8 @@ export class Lanzador {
     const antesDeInicio = a.motor && !a.inicioDado
     const sinSaber = !antesDeInicio && (a.subagente || a.respondiendo || (a.abierta && !seSabe && !niEmpezo))
     const sinLeer = a.porLeer.size
-    // Stopped while the model was loading or before `inicio`: what was waiting never got to the engine.
-    const notSent = a.queued?.length ?? 0
+    // Ended before `inicio`: the engine has done nothing of what was written, whether it was held here (`queued`) or in its own queue.
+    const notSent = antesDeInicio ? a.beforeStart : 0
     a.queued = null
     if (a.relojParar) clearTimeout(a.relojParar)
     a.relojParar = null

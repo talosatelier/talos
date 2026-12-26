@@ -116,6 +116,8 @@ export interface TraduccionMotor {
   llamada: boolean
   /** Está haciendo algo (texto, herramienta, resultado): no espera un mensaje. */
   actividad: boolean
+  /** How many messages the engine itself says it has not read, on ending before `inicio`. */
+  unread: number
 }
 
 const ESTADOS_DEL_MOTOR = new Set(['trabajando', 'espera_mensaje', 'espera_permiso'])
@@ -128,7 +130,7 @@ const codigoDe = (v: unknown): string => (typeof v === 'string' && /^[a-z0-9_]{1
 
 /** Traduce una línea del motor. Una línea que no es JSON se dice (`linea_rota`) y no rompe nada. */
 export function traducirMotor(l: string): TraduccionMotor {
-  const r: TraduccionMotor = { eventos: [], fin: null, estado: null, permiso: null, permisoMalo: null, retirado: null, terminado: null, llamada: false, actividad: false }
+  const r: TraduccionMotor = { eventos: [], fin: null, estado: null, permiso: null, permisoMalo: null, retirado: null, terminado: null, llamada: false, actividad: false, unread: 0 }
   let v: unknown
   try {
     v = JSON.parse(l)
@@ -220,6 +222,7 @@ export function traducirMotor(l: string): TraduccionMotor {
       return r
     case 'error':
       r.eventos.push({ tipo: 'agente.error', codigo: codigoDe(m.codigo), texto: llano(m.texto, MAX.error) || tr('motor.flujo.sinDecir') })
+      if (typeof m.unread === 'number' && Number.isSafeInteger(m.unread) && m.unread > 0) r.unread = m.unread
       return r
     default:
       return r

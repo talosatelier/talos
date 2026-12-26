@@ -335,3 +335,25 @@ test('stopped once the model is loaded and before the engine starts (R2-5): the 
   assert.match(said[0]!, /^Tus 2 mensajes no se han mandado/)
   assert.doesNotMatch(said[0]!, /cargando/, 'it had finished loading')
 })
+
+test('stopped before the engine starts, with the window already known (R3-5): nothing was waiting for a model, and what was written is said just the same', async (t) => {
+  const m = await setUp(t, { loaded: 65536 }, { engine: { arranqueMs: 60_000 } })
+  const { agente } = await m.launch('ollama')
+  await m.ask('agente.mensaje', { agente, texto: 'Y otra cosa' })
+  await m.ask('agente.parar', { agente })
+  await m.until(() => m.warnings().some((x) => /no se ha/.test(x)), 'it says so')
+  assert.deepEqual(m.warnings().filter((x) => /no se ha/.test(x)).map((x) => /^Tus 2 mensajes no se han mandado/.test(x)), [true])
+  assert.equal(m.loads().length, 0)
+  assert.equal(m.seen().length, 0, 'the engine read nothing')
+})
+
+test('stopped once the engine has started: the message was sent, and nothing says it was not', async (t) => {
+  const m = await setUp(t, { loaded: 65536 })
+  const { agente } = await m.launch('ollama')
+  await m.replied()
+  await m.ask('agente.mensaje', { agente, texto: '[pega:tarda 5000]' })
+  await m.ask('agente.parar', { agente })
+  await m.ask('agente.cerrar', { agente })
+  await m.until(() => m.lz.pids().length === 0, 'it is stopped')
+  assert.ok(!m.warnings().some((x) => /no se ha/.test(x)), m.warnings().join('\n'))
+})

@@ -250,6 +250,14 @@ test('H2: un bwrap que no arranca no apunta gasto, y se dice en llano qué falta
   assert.equal(s.coste_estimado_usd, 0, 'la sesión no queda en su tope')
 })
 
+test('an engine that ends by itself before `inicio` says what it did not read, and the launcher does not say it again', { skip: sinBwrap }, async (t) => {
+  const m = await montar(t, { cargado: 40_960, bwrap: '/bin/false' })
+  dato(await m.pedir('agente.lanzar', { cuenta: 'cta_ollama', perfil: PERFIL, encargo: 'Hola' }))
+  await m.hasta((e) => e.tipo === 'agente.estado' && e.estado === 'muerto')
+  const said = m.eventos.filter((e) => e.tipo === 'agente.error' && e.codigo === 'aviso' && /No se ha leído|no se ha/.test(e.texto))
+  assert.equal(said.length, 1, JSON.stringify(said))
+})
+
 test('H3: un motor parado después de guardar su sesión y antes de «inicio» se retoma con ella', { skip: sinBwrap }, async (t) => {
   let talos = TALOS_MUDO
   const m = await montar(t, { talos: () => talos, mas: { plazoInicioMotorMs: 2500 } as Partial<Opciones> })

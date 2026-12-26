@@ -86,7 +86,8 @@ export type Salida =
   | { tipo: 'fin_respuesta'; como: ComoAcabo; coste_usd: number | null; coste_de: CosteDe; tokens: Tokens; negados: string[]; vueltas: number }
   | { tipo: 'contexto'; usado: number; maximo: number }
   | { tipo: 'estado'; estado: EstadoMotor; motivo: string | null }
-  | { tipo: 'error'; codigo: string; texto: string }
+  /** `unread`: how many messages it says it has not read, when it ends before `inicio` (D-272). The launcher does not say those again. */
+  | { tipo: 'error'; codigo: string; texto: string; unread?: number }
 
 export const LIMITES = {
   /** 200 KiB de texto por mensaje, contando los comentarios (AGENTES §2.5). */

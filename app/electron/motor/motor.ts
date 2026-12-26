@@ -748,7 +748,7 @@ class Motor {
     if (!this.cfg && this.cola.length > 0) {
       const n = this.cola.length
       this.cola = []
-      emitir({ tipo: 'error', codigo: 'aviso', texto: tr('motor.noLeido', { n }) })
+      emitir({ tipo: 'error', codigo: 'aviso', texto: tr('motor.noLeido', { n }), unread: n })
     }
     if (this.trabajo) await Promise.race([this.trabajo, new Promise((ok) => setTimeout(ok, 5000))])
     await this.mcp?.cerrar()
