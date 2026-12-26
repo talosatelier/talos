@@ -615,6 +615,63 @@ class AFuseAndItsWires(Told):
         self.assertNotIn("stands in the open", self.kit(26, fuse=2).said("not_checkable"))
         self.quiet(self.kit(26, second=2))                          # it has a smaller one of its own
 
+    def test_with_the_diode_that_takes_what_a_motor_or_a_coil_gives_back(self):
+        """It goes from the ground to the plus, and nothing gets to the wires by there."""
+        for awg in (10, 26):
+            with self.subTest(awg):
+                kit = self.kit(awg).put("d", diode())
+                for n, p in (("v", "d:K.1"), ("g", "d:A.1")):
+                    next(x for x in kit.design["nets"] if x["id"] == n)["pins"].append(p)
+                    kit.wire(n, "l:J.1" if n == "v" else "l:J.2", p, 10)
+                if awg == 10:
+                    self.quiet(kit)
+                else:
+                    self.assertIn("«f» lets 30 A through, and the wire «w2» after it, with 26 AWG", kit.said("too_much_current", "warning"))
+
+    def by_diodes(self, fuses=(30, 5), first=26, bus=10, other="battery"):
+        """Two supplies, each one with its fuse and its diode, on one line: `first` is the gauge after the first fuse, `bus`, that from the two diodes to what they feed."""
+        small = two_ways("h", "fuse", amps=fuses[1]) if fuses[1] else None
+        kit = Kit(b=battery(), p=supply(level=24, amps=5) if other == "supply" else battery("other"), f=two_ways("f", "fuse", amps=fuses[0]), d=diode(), e="diode", l=board(amps=1), **({"h": small} if small else {}))
+        plus, minus = ("p:O.1", "p:O.2") if other == "supply" else ("p:X.1", "p:X.2")
+        kit.net("a", "power", "b:X.1", "f:A.1").net("v", "power", "f:B.1", "d:A.1").net("bus", "power", "d:K.1", "e:K.1", "l:J.1").net("g", "ground", "b:X.2", minus, "l:J.2")
+        kit.wire("a", "b:X.1", "f:A.1", 10).wire("v", "f:B.1", "d:A.1", first).wire("bus", "d:K.1", "e:K.1", 10).wire("bus", "e:K.1", "l:J.1", bus).wire("g", "b:X.2", "l:J.2", 10).wire("g", minus, "l:J.2", 10)
+        if small:
+            return kit.net("m", "power", plus, "h:A.1").net("n", "power", "h:B.1", "e:A.1").wire("m", plus, "h:A.1", 10).wire("n", "h:B.1", "e:A.1", 10)
+        return kit.net("m", "power", plus, "e:A.1").wire("m", plus, "e:A.1", 10)
+
+    def test_two_supplies_by_diodes(self):
+        """Nothing of the other one goes back by the diode of the first one: its wire is after its fuse alone."""
+        said = self.by_diodes().said("too_much_current", "warning")
+        self.assertIn("«f» lets 30 A through, and the wire «w1» after it, with 26 AWG", said)
+        self.quiet(self.by_diodes(first=10))
+
+    def test_what_two_of_them_let_through_goes_by_the_line_they_feed(self):
+        said = self.by_diodes((30, 20), first=10, bus=18).said("too_much_current", "warning")
+        self.assertIn("«f» and «h» let 50 A through between them, and the wire «w3» after them, with 18 AWG, is taken to stand 16 A", said)
+        said = self.by_diodes((30, None), first=10, bus=18, other="supply").said("too_much_current", "warning")
+        self.assertIn("«f» and the other supply of that line let 35 A through between them, and the wire «w3» after them", said)
+
+    def test_the_wire_up_to_the_fuse_carries_the_same(self):
+        kit = self.kit(10)
+        next(w for w in kit.design["wires"] if w["net"] == "a")["awg"] = 26
+        self.assertIn("«f» lets 30 A through, and the wire «w0» before it, with 26 AWG, is taken to stand 2.2 A in the open (PowerStream, assumed): in a short circuit after it", kit.said("too_much_current", "warning"))
+        kit = self.kit(26)
+        next(w for w in kit.design["wires"] if w["net"] == "a")["awg"] = 26
+        self.assertEqual(len(kit.of("too_much_current")), 1)        # of one fuse, once
+        self.assertIn("So it is with 1 more wire before it. Put one of 2.2 A or less where that wire begins", kit.said("too_much_current"))
+
+    def test_two_wires_side_by_side(self):
+        """What goes by there is shared by the two."""
+        self.assertIn("«w2» after it, with 18 AWG", self.kit(18, fuse=40).said("too_much_current", "warning"))
+        kit = self.kit(18, fuse=40).wire("v", "f:B.1", "l:J.1", 18)
+        self.quiet(kit.wire("g", "b:X.2", "l:J.2", 18))
+        self.assertIn("up to twice what some wire after it stands", kit.said("not_checkable", "info"))
+
+    def test_one_that_does_not_say_how_much_it_lets_through(self):
+        kit = self.kit(26, fuse=None)
+        self.quiet(kit)
+        self.assertIn("How much current «f» lets through before cutting is not known", kit.said("not_checkable", "info"))
+
 
 class CalledAnotherThing(Told):
     """A part of the library that says that it is of another kind, joined by each of its lines: something is said of it or not, and the rules go on to the end."""

@@ -905,7 +905,6 @@ XGND ground 0 | pb2:C.4 pi_extra:PWR.4
 ! error no_common_ground imu
 ! error bus_lines_crossed imu pi
 ! error no_supply imu
-! warning too_much_current f5 wire
 bat=lipo-3s f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w imu=adafruit-4754-bno085
 BAT power | bat:L.1>f5:IN.1/20
 BAT_f5 power | f5:OUT.1>reg:J1.4/20
