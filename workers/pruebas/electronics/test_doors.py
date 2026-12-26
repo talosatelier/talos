@@ -701,6 +701,33 @@ class APlugTheOtherWayRound(Told):
         self.assertEqual([(f["level"], f["code"]) for f in kit.findings if f["level"] != "info"], [("error", "short_circuit")])
 
 
+class OfTheVoltageOfABattery(Told):
+    """A coil of 12 V on a battery that goes from 11 to 12 V, and its part does not say the least it needs: a figure is missing, and no fault has been seen."""
+    def kit(self, gets=(11, 12), least=None):
+        coil = relay(rest=True)
+        next(p for p in coil["pins"] if p["id"] == "C.1")["level_v"] = 12
+        load = board("load", volts=(least, 30))
+        load["pins"][0]["level_v"] = 12
+        kit = Kit(b=battery(volts=gets), f=two_ways("fuse", "fuse"), k=coil, l=load).net("bat", "power", "b:X.1", "f:A.1").net("v", "power", "f:B.1", "k:K.1", "k:C.1").net("w", "power", "k:K.2", "l:J.1")
+        return kit.net("g", "ground", "b:X.2", "k:C.2", "l:J.2")
+
+    def test_the_least_is_not_known(self):
+        kit = self.kit()
+        self.assertEqual(kit.codes("error", "warning"), set())
+        self.assertIn("The least voltage that «k» and «l» need", kit.said("not_checkable").replace("needs", "need"))
+        self.assertNotIn("The least voltage that", self.kit((11.5, 12)).said("not_checkable"))
+
+    def test_its_part_says_it(self):
+        """The coil goes on not saying it."""
+        self.assertIn("«l» gets 11 to 12 V and needs at least 11.5 V", self.kit(least=11.5).said("supply_out_of_range", "error"))
+        right = self.kit(least=9)
+        self.assertEqual(right.codes("error", "warning"), set())
+        self.assertNotIn("«l»", right.said("not_checkable").partition("The least voltage that ")[2].partition("its part")[0])
+
+    def test_it_never_gets_its_voltage(self):
+        self.assertIn("«k» gets 9 to 10 V by «A1», which is of 12 V, and it does not say the least it needs: it may not start", self.kit((9, 10)).said("supply_out_of_range", "warning"))
+
+
 class APhaseOnASupply(Told):
     """A phase of a motor past the stop or a switch, on what the battery feeds, or on its minus: it is a short circuit by the driver, whatever is written on that line."""
     def kit(self, written="power", way="estop", pole="plus"):

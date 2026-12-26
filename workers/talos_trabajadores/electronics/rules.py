@@ -1748,6 +1748,8 @@ def supply_out_of_range(c: Circuit):
             elif low is not None and over(low, volts[0]):
                 wrong = found(f"{en} gets {gets}{as_said} and needs at least {low:g} V{beside[0]}: it would go off or not start. Give it more, or use one that works with what it gets.",
                               f"A {es} le llegan {gets_es}{as_said_es} y necesita al menos {low:g} V{beside[1]}: se apagaría o no arrancaría. Dale más, o usa uno que funcione con lo que le llega.", *light)
+            elif low is None and (x["level_v"] or 0) > 0 and not opens and over(x["level_v"] * (1 - CLOSE), volts[0]) and not over(x["level_v"] * (1 - CLOSE), volts[1]):
+                c.lack("least", z)                                  # with the battery full it gets what it is made for, and with it empty, somewhat less
             elif low is None and (x["level_v"] or 0) > 0 and not opens and over(x["level_v"] * (1 - CLOSE), volts[0]):
                 wrong = found(f"{en} gets {gets}{as_said} by «{x['name']}», which is of {x['level_v']:g} V, and it does not say the least it needs: it may not start. Look for it in its sheet, or give it its voltage.",
                               f"A {es} le llegan {gets_es}{as_said_es} por «{x['name']}», que es de {x['level_v']:g} V, y no dice cuánto necesita como mínimo: puede no arrancar. Búscalo en su hoja, o dale su voltaje.",
@@ -4050,6 +4052,8 @@ LACKS = {
              "La pieza de {who} no dice qué lado está cerrado sin voltaje en su bobina: no se ha podido comprobar si la parada de emergencia enciende lo que cuelga de ahí. Míralo en su hoja, y dilo en su pieza."),
     "which_way": ("The emergency stop takes from {who} one of its supplies, and not the others, and its part does not say which one is that of the motor: whether it stops has not been checked. Say in its part what each pin takes.",
                   "La parada de emergencia le quita a {who} una de sus alimentaciones, y no las demás, y su pieza no dice cuál es la del motor: no se ha podido comprobar si para. Di en su pieza cuánto toma cada patilla."),
+    "least": ("The least voltage that {who} needs its part does not say, and with the battery low it gets less than the one it is made for: whether it still works then has not been checked. Look for it in its sheet, and say it in its part.",
+              "La pieza de {who} no dice el mínimo voltaje que necesita, y con la batería baja le llega menos que el suyo: no se ha podido comprobar si entonces sigue funcionando. Búscalo en su hoja, y dilo en su pieza."),
     "lamp": ("The two pins of {who} that are not of its contact, by what they are called, may be those of its coil or those of a lamp: they have been taken for its coil. If they are of a lamp, the emergency stop does not open that contact, "
              "and what hangs from there goes on. Look at it in its sheet, and call them A1 and A2 in its part if they are of its coil.",
              "Las dos patillas de {who} que no son de su contacto, por cómo se llaman, pueden ser las de su bobina o las de una lámpara: se han tomado por su bobina. Si son de una lámpara, la parada de emergencia no abre ese contacto, "
