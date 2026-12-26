@@ -39,6 +39,8 @@ export const NEMOTRON: Traduccion<typeof ES> = {
   'nemotron.larger.knownMain': "Larger than this computer's main memory",
   'nemotron.larger.onlyGraphics': { one: 'Larger than your graphics card', other: 'Larger than your graphics cards together' },
 
+  'nemotron.alsoSmaller': 'also {format}, {size}',
+
   'nemotron.col.model': 'Model',
   'nemotron.col.download': 'Download',
   'nemotron.col.memory': 'Memory, says NVIDIA',
@@ -70,6 +72,7 @@ export const NEMOTRON: Traduccion<typeof ES> = {
   'nemotron.vllm.parserFile': 'vLLM does not bring the {parser} reasoning parser: it is the file {file}, in that same repository. Download it first: the command works with the file at that path. It is a program that vLLM runs with your permissions: read it before.',
   'nemotron.vllm.parserNowhere': "vLLM does not bring the {parser} reasoning parser, and the model's page does not say where to get it: that is why there is no command to copy here.",
   'nemotron.vllm.severalCards': "It needs several graphics cards at once. NVIDIA says how to share it out among them on the model's page:",
+  'nemotron.vllm.smaller': 'NVIDIA also publishes a smaller one, {format}, of {size}. The command it gives on that page serves the {served} one, so there is none here for the small one:',
   'nemotron.server.text': 'llama.cpp, vLLM, SGLang, TensorRT-LLM and NIM are all added as a compatible server.',
   'nemotron.server.name': 'A server of your own',
   'nemotron.server.api': 'When you add it, choose “{messages}” under API: with the other one, TALOS does not give the model back what it thought.',
@@ -85,6 +88,7 @@ export const NEMOTRON: Traduccion<typeof ES> = {
   'nemotron.about.languagesUnknown': 'Languages: unknown.',
   'nemotron.about.memoryName': 'Memory, according to NVIDIA:',
   'nemotron.about.memory': 'It is said here:',
+  'nemotron.about.memoryBelowFiles': 'It says {needs}, and the {format} files take {size}. It may be counting in GiB; it does not say.',
   'nemotron.about.measured': 'NVIDIA measured it: it is not a minimum.',
   'nemotron.about.memoryUnknown': 'Memory: NVIDIA does not say how much it needs.',
   'nemotron.about.guide': 'The guide to serving a model yourself is {file}, at {repo}.',

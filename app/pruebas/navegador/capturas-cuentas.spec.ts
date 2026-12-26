@@ -157,8 +157,9 @@ for (const idioma of ['en', 'es'] as const) {
         await cuentas(page).locator('[data-nemotron-model]').last().scrollIntoViewIfNeeded()
         await cuentas(page).locator('[data-nemotron-trademark]').scrollIntoViewIfNeeded()
         await foto(page, n('models-end'))
-        // A small one; a large one, with the file that vLLM does not bring and the memory NVIDIA says; and the largest, which needs several cards.
-        for (const [id, name] of [['nemotron-3.5-bolt-e2b', 'detail'], ['nemotron-3-super', 'detail-large'], ['nemotron-3-ultra', 'detail-largest']] as const) {
+        // A small one; one with a smaller version that has no command; a large one, with the file that vLLM does not bring and the memory NVIDIA
+        // says; one whose memory is said to be less than its files take; and the largest, which needs several cards.
+        for (const [id, name] of [['nemotron-3.5-bolt-e2b', 'detail'], ['nemotron-labs-3-elastic', 'detail-smaller'], ['nemotron-3-super', 'detail-large'], ['nemotron-3.5-super-vl', 'detail-memory'], ['nemotron-3-ultra', 'detail-largest']] as const) {
           const row = cuentas(page).locator(`[data-nemotron-model="${id}"]`)
           await row.locator('[data-hace="nemotron-how"]').click()
           await row.evaluate((e) => e.scrollIntoView({ block: 'start' }))

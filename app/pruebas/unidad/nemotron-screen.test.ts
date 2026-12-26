@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import type { MemoriaEquipo, ModeloLocal } from '../../src/api/agentes.ts'
 import {
-  comparedWith, dateText, entryText, imagesText, inOllama, languageNames, languagesText, largerText, largerThan, licenseText, llamaCommand, memoryLines, memorySentence, needsSeveralCards, parserText, readMemory, sizeText, triedText, vllmCommand,
+  comparedWith, dateText, entryText, imagesText, inOllama, languageNames, languagesText, largerText, largerThan, largerWay, licenseText, llamaCommand, memoryBelowFiles, memoryLines, memorySentence, needsSeveralCards, parserText, readMemory, sizeText, triedText, vllmCommand,
   type NemotronModel,
 } from '../../src/cuentas/nemotron.ts'
 import CATALOGUE from '../../src/cuentas/nemotron.json' with { type: 'json' }
@@ -15,7 +15,7 @@ const SMALL: NemotronModel = {
   id: 'small', name: 'Small 2B', tried: false, download: { gb: 4.09, format: 'Q4_K_M', source: SOURCE }, memory: null, context: { tokens: 65536, source: SOURCE }, images: { value: null, source: SOURCE },
   languages: { codes: ['en', 'es', 'ja'], source: SOURCE }, license: { id: 'openmdw-1.1', name: 'OpenMDW-1.1', url: SOURCE, source: SOURCE },
   ollama: { tag: 'small:e2b', gb: 4.1, source: SOURCE }, lmstudio: null, llama_cpp: { model: 'nvidia/Small-GGUF:Q4_K_M', gb: 4.09, format: 'Q4_K_M', source: SOURCE },
-  vllm: { repo: 'nvidia/Small-BF16', gb: 10.2, format: 'BF16', tool_call_parser: 'gemma4', reasoning_parser: 'gemma4', built_in: true, plugin: null, source: SOURCE },
+  vllm: { repo: 'nvidia/Small-BF16', gb: 10.2, format: 'BF16', tool_call_parser: 'gemma4', reasoning_parser: 'gemma4', built_in: true, plugin: null, smaller: null, source: SOURCE },
 }
 const LARGE: NemotronModel = {
   ...SMALL, id: 'large', name: 'Large 550B', download: { gb: 352, format: 'NVFP4', source: SOURCE }, images: { value: true, source: SOURCE }, languages: { codes: ['en'], source: SOURCE }, ollama: null,
@@ -54,6 +54,25 @@ test('the rest runs from main memory only when the download compared is one that
   assert.equal(of('nemotron-3-nano-30b'), 'onlyGraphics')
   assert.equal(of('nemotron-3.5-lightning'), 'graphics', 'llama.cpp’s')
   assert.equal(of('nemotron-cascade-2'), 'graphics', 'Ollama’s')
+})
+
+test('each way of getting it, by its own size: vLLM’s can be larger than the card when the smallest one is not', () => {
+  const m = machine(33, [card(8.59)])
+  assert.equal(largerThan(SMALL, m), null)
+  assert.deepEqual((['ollama', 'llama_cpp', 'vllm'] as const).map((way) => largerWay(SMALL, way, m)), [null, null, 'onlyGraphics'])
+  const big = { ...SMALL, ollama: { ...SMALL.ollama!, gb: 9 }, llama_cpp: { ...SMALL.llama_cpp!, gb: 42 } }
+  assert.deepEqual((['ollama', 'llama_cpp'] as const).map((way) => largerWay(big, way, m)), ['graphics', 'all'])
+  assert.equal(largerWay({ ...SMALL, vllm: null }, 'vllm', m), null)
+  assert.equal(largerWay(SMALL, 'vllm', null), null, 'the memory is not known')
+})
+
+test('NVIDIA states less memory than the files take: it is said, only then and only for the same format', (t) => {
+  inEnglish(t)
+  const need = (needs: string[], format = 'BF16', kind: 'minimum' | 'measured' = 'minimum'): NemotronModel => ({ ...SMALL, memory: { kind, without_context: true, source: SOURCE, options: [{ format, needs, with_context: null }] } })
+  assert.equal(memoryBelowFiles(need(['2× 6 GB', '1× 10 GB'])), 'It says 1× 10 GB, and the BF16 files take 10.2 GB. It may be counting in GiB; it does not say.')
+  for (const m of [need(['1× 11 GB', '2× 5.1 GB', '1× B200']), need(['1× 10 GB'], 'NVFP4'), need(['3 GB'], 'BF16', 'measured'), SMALL]) assert.equal(memoryBelowFiles(m), null)
+  const models = CATALOGUE.models as unknown as NemotronModel[]
+  assert.deepEqual(models.filter((m) => memoryBelowFiles(m) !== null).map((m) => m.id), ['nemotron-3.5-super-vl'])
 })
 
 test('the commands: only for this computer, with the window an agent needs, and never more than the model takes', () => {

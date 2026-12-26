@@ -85,6 +85,7 @@ const MODEL = fields({
     built_in: flag,
     // Its path inside `repo`.
     plugin: orNull(text('not a Python file of the repository', /^([a-z0-9_]+\/)*[a-z0-9_]+\.py$/)),
+    smaller: orNull(fields({ repo: text('not a repository of NVIDIA', /^nvidia\/[A-Za-z0-9._-]+$/), gb, format, source: link })),
     source: link,
   })),
 })
@@ -111,6 +112,10 @@ function disagreements(m: typeof CATALOGUE.models[number], at: string): string[]
   }
   if (m.vllm !== null) {
     same('vllm.source', m.vllm.source, `https://huggingface.co/${m.vllm.repo}`)
+    if (m.vllm.smaller !== null) {
+      same('vllm.smaller.source', m.vllm.smaller.source, files(m.vllm.smaller.repo))
+      if (m.vllm.smaller.gb >= m.download.gb) wrong.push(`${at}.vllm.smaller: it is not smaller`)
+    }
     if (m.vllm.built_in && m.vllm.plugin !== null) wrong.push(`${at}.vllm.plugin: vLLM already brings that parser`)
   }
   // The download is one of the ways of getting it, and none is smaller.
@@ -164,6 +169,7 @@ test('each kind of mistake is seen, and said where it is', () => {
   const withOllama = (c: typeof CATALOGUE) => find(c, (m) => m.ollama !== null)
   const withLmStudio = (c: typeof CATALOGUE) => find(c, (m) => m.lmstudio !== null)
   const withPlugin = (c: typeof CATALOGUE) => find(c, (m) => m.vllm?.plugin != null)
+  const withSmaller = (c: typeof CATALOGUE) => find(c, (m) => m.vllm?.smaller != null)
   const withLlamaCpp = (c: typeof CATALOGUE) => find(c, (m) => m.llama_cpp !== null)
   const byOllama = (c: typeof CATALOGUE) => find(c, (m) => m.download.source === m.ollama?.source)
   const first = (c: typeof CATALOGUE) => find(c, () => true)
@@ -207,6 +213,8 @@ test('each kind of mistake is seen, and said where it is', () => {
     ['the page of another GGUF', (c) => { inside(withLlamaCpp(c), 'llama_cpp').source = 'https://huggingface.co/nvidia/Other/tree/main' }, /llama_cpp\.source/],
     ['the repository of somebody else', (c) => { inside(first(c), 'vllm').repo = 'someone/Nemotron' }, /vllm\.repo: not a repository of NVIDIA/],
     ['the recipe of another repository', (c) => { inside(first(c), 'vllm').source = 'https://huggingface.co/nvidia/Other' }, /vllm\.source/],
+    ['a smaller one that is not', (c) => { inside(withSmaller(c), 'vllm', 'smaller').gb = 40 }, /vllm\.smaller: it is not smaller/],
+    ['the page of another smaller one', (c) => { inside(withSmaller(c), 'vllm', 'smaller').source = 'https://huggingface.co/nvidia/Other/tree/main' }, /vllm\.smaller\.source/],
     ['the old field', (c) => { first(c).huggingface = null }, /huggingface: not in the contract/],
     ['a download from another repository', (c) => { inside(first(c), 'download').source = 'https://huggingface.co/nvidia/Other/tree/main' }, /download: it is none of the ways/],
     ['a download with the format of another', (c) => { inside(first(c), 'download').format = 'BF16' }, /download: it is none of the ways/],

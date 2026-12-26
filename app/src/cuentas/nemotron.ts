@@ -9,7 +9,7 @@ export interface NemotronModel {
   name: string
   /** Whether TALOS has worked with the real model. */
   tried: boolean
-  /** The smallest of all the ways to get it, Ollama's too. */
+  /** The smallest of all the ways to get it that are given here, Ollama's too. */
   download: { gb: number; format: string; source: string }
   /** What NVIDIA says it needs; null if it does not say. `needs`: any one of them is enough. */
   /** `needs`: when it is a minimum, any one of them is enough; when it was measured, the graphics memory it took and on which card. */
@@ -23,8 +23,9 @@ export interface NemotronModel {
   lmstudio: { id: string; source: string } | null
   /** `model`: the repository with its label, so that it downloads that file and not another. */
   llama_cpp: { model: string; gb: number; format: string; source: string } | null
-  /** `built_in`: whether vLLM brings that reasoning parser; if not, `plugin` is its file in `repo`, or null if it is not known where it is. */
-  vllm: { repo: string; gb: number; format: string; tool_call_parser: string; reasoning_parser: string; built_in: boolean; plugin: string | null; source: string } | null
+  /** `built_in`: whether vLLM brings that reasoning parser; if not, `plugin` is its file in `repo`, or null if it is not known where it is.
+   *  `smaller`: a smaller one NVIDIA publishes without a command to serve it. */
+  vllm: { repo: string; gb: number; format: string; tool_call_parser: string; reasoning_parser: string; built_in: boolean; plugin: string | null; smaller: { repo: string; gb: number; format: string; source: string } | null; source: string } | null
 }
 export interface NemotronCatalogue { read_on: string; models: NemotronModel[] }
 
@@ -72,16 +73,23 @@ export type Larger = 'all' | 'graphics' | 'onlyGraphics' | 'knownMain'
  *  vLLM's is not (its `cpu_offload_gb` is 0 by default); the size of LM Studio's is not known, so it is never the one compared. */
 const sharedOut = (m: NemotronModel): boolean => [m.ollama, m.llama_cpp].some((w) => w?.gb === m.download.gb)
 
-/** In what the smallest download is larger than this computer; null if in nothing that is known (which is not «it fits»). */
-export function largerThan(model: NemotronModel, m: MemoriaEquipo | null): Larger | null {
+/** In what a download is larger than this computer; null if in nothing that is known (which is not «it fits»). `shared`: see `sharedOut`. */
+function larger(gb: number, shared: boolean, m: MemoriaEquipo | null): Larger | null {
   if (!m) return null
-  const size = Math.round(model.download.gb * 1e9)
+  const size = Math.round(gb * 1e9)
   const graphics = m.graficas === null ? null : sum(m.graficas)
   if (graphics === null) return m.ram_bytes !== null && size > m.ram_bytes ? 'knownMain' : null
   if (m.ram_bytes === null) return graphics > 0 && size > graphics ? 'onlyGraphics' : null
   if (size > graphics + m.ram_bytes) return 'all'
   if (graphics === 0 || size <= graphics) return null
-  return sharedOut(model) ? 'graphics' : 'onlyGraphics'
+  return shared ? 'graphics' : 'onlyGraphics'
+}
+/** The smallest download, in the list. */
+export const largerThan = (model: NemotronModel, m: MemoriaEquipo | null): Larger | null => larger(model.download.gb, sharedOut(model), m)
+/** That of one program, in the detail: vLLM's can be larger than the card when the smallest one is not. */
+export function largerWay(model: NemotronModel, way: 'ollama' | 'llama_cpp' | 'vllm', m: MemoriaEquipo | null): Larger | null {
+  const gb = model[way]?.gb
+  return gb === undefined ? null : larger(gb, way !== 'vllm', m)
 }
 
 export function largerText(l: Larger, cards: number): string {
@@ -128,6 +136,21 @@ export function memoryLines(m: NemotronModel, onlyFirst = false): { format: stri
     format: kind === 'measured' ? t('nemotron.memory.measured', { format: o.format }) : without_context ? t('nemotron.memory.contextApart', { format: o.format }) : o.format,
     text: o.with_context === null ? say(o) : t('nemotron.memory.withContext', { needs: say(o), tokens: figure(o.with_context) }),
   }))
+}
+
+/** When NVIDIA states less memory than the files of that same format take, it is said: null if it does not. */
+export function memoryBelowFiles(m: NemotronModel): string | null {
+  if (m.memory?.kind !== 'minimum') return null
+  for (const way of [m.vllm, m.llama_cpp]) {
+    for (const o of m.memory.options.filter((x) => x.format === way?.format)) {
+      const needs = o.needs.find((n) => {
+        const [, cards, gb] = /^(\d+)× ([\d.]+) GB$/.exec(n) ?? []
+        return gb !== undefined && Number(cards) * Number(gb) < way!.gb
+      })
+      if (needs !== undefined) return t('nemotron.about.memoryBelowFiles', { needs, format: o.format, size: sizeText(way!.gb) })
+    }
+  }
+  return null
 }
 
 export const imagesText = (m: NemotronModel): string => t(m.images.value === null ? 'nemotron.unknown' : m.images.value ? 'nemotron.yes' : 'nemotron.no')

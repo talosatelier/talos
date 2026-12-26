@@ -37,6 +37,8 @@ export const NEMOTRON = {
   'nemotron.larger.knownMain': 'Más grande que la memoria principal de este equipo',
   'nemotron.larger.onlyGraphics': { one: 'Más grande que tu tarjeta gráfica', other: 'Más grande que tus tarjetas gráficas juntas' },
 
+  'nemotron.alsoSmaller': 'también {format}, {size}',
+
   'nemotron.col.model': 'Modelo',
   'nemotron.col.download': 'Descarga',
   'nemotron.col.memory': 'Memoria, según NVIDIA',
@@ -67,6 +69,7 @@ export const NEMOTRON = {
   'nemotron.vllm.parserFile': 'vLLM no trae el analizador del pensamiento {parser}: es el fichero {file}, en ese mismo repositorio. Bájalo antes: la orden vale con el fichero en esa ruta. Es un programa que vLLM ejecuta con tus permisos: léelo antes.',
   'nemotron.vllm.parserNowhere': 'vLLM no trae el analizador del pensamiento {parser}, y la página del modelo no dice de dónde sacarlo: por eso no hay aquí una orden para copiar.',
   'nemotron.vllm.severalCards': 'Necesita varias tarjetas gráficas a la vez. Cómo repartirlo entre ellas lo dice NVIDIA en la página del modelo:',
+  'nemotron.vllm.smaller': 'NVIDIA publica también uno más pequeño, {format}, de {size}. La orden que da en esa página sirve el {served}, así que aquí no hay ninguna para el pequeño:',
   'nemotron.server.text': 'llama.cpp, vLLM, SGLang, TensorRT-LLM y NIM se añaden todos como servidor compatible.',
   'nemotron.server.name': 'Un servidor tuyo',
   'nemotron.server.api': 'Al añadirlo, elige «{messages}» en API: con la otra, TALOS no le devuelve al modelo lo que pensó.',
@@ -82,6 +85,7 @@ export const NEMOTRON = {
   'nemotron.about.languagesUnknown': 'Idiomas: no se sabe.',
   'nemotron.about.memoryName': 'Memoria, según NVIDIA:',
   'nemotron.about.memory': 'Lo dice aquí:',
+  'nemotron.about.memoryBelowFiles': 'Dice {needs}, y los ficheros {format} ocupan {size}. Puede que cuente en GiB; no lo dice.',
   'nemotron.about.measured': 'NVIDIA la midió: no es un mínimo.',
   'nemotron.about.memoryUnknown': 'Memoria: NVIDIA no dice cuánta necesita.',
   'nemotron.about.guide': 'La guía para servir tú un modelo es {file}, en {repo}.',

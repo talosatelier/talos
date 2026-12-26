@@ -14,7 +14,7 @@
       "ollama": { "tag": "nemotron-3-nano:4b", "gb": 2.84, "source": "https://ollama.com/library/nemotron-3-nano/tags" },
       "lmstudio": { "id": "nvidia/nemotron-3-nano-4b", "source": "https://lmstudio.ai/models/nvidia/nemotron-3-nano-4b" },
       "llama_cpp": { "model": "nvidia/NVIDIA-Nemotron-3-Nano-4B-GGUF:Q4_K_M", "gb": 2.84, "format": "Q4_K_M", "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-GGUF/tree/main" },
-      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3-Nano-4B-FP8", "gb": 5.28, "format": "FP8", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nano_v3", "built_in": false, "plugin": "nano_v3_reasoning_parser.py", "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-FP8" }
+      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3-Nano-4B-FP8", "gb": 5.28, "format": "FP8", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nano_v3", "built_in": false, "plugin": "nano_v3_reasoning_parser.py", "smaller": null, "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-FP8" }
     },
     {
       "id": "nemotron-3.5-bolt-e2b",
@@ -29,7 +29,7 @@
       "ollama": { "tag": "nemotron-3.5-bolt:e2b", "gb": 4.09, "source": "https://ollama.com/library/nemotron-3.5-bolt/tags" },
       "lmstudio": null,
       "llama_cpp": { "model": "nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-2GB:Q4_K_M", "gb": 4.09, "format": "Q4_K_M", "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-2GB/tree/main" },
-      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16", "gb": 10.28, "format": "BF16", "tool_call_parser": "gemma4", "reasoning_parser": "gemma4", "built_in": true, "plugin": null, "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16" }
+      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16", "gb": 10.28, "format": "BF16", "tool_call_parser": "gemma4", "reasoning_parser": "gemma4", "built_in": true, "plugin": null, "smaller": null, "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16" }
     },
     {
       "id": "nemotron-3.5-bolt-e4b",
@@ -44,7 +44,7 @@
       "ollama": { "tag": "nemotron-3.5-bolt:e4b", "gb": 7.91, "source": "https://ollama.com/library/nemotron-3.5-bolt/tags" },
       "lmstudio": { "id": "nvidia/nemotron-3.5-bolt-e4b", "source": "https://lmstudio.ai/models/nvidia/nemotron-3.5-bolt-e4b" },
       "llama_cpp": { "model": "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB:Q4_K_M", "gb": 7.17, "format": "Q4_K_M", "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB/tree/main" },
-      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16", "gb": 16.03, "format": "BF16", "tool_call_parser": "gemma4", "reasoning_parser": "gemma4", "built_in": true, "plugin": null, "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16" }
+      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16", "gb": 16.03, "format": "BF16", "tool_call_parser": "gemma4", "reasoning_parser": "gemma4", "built_in": true, "plugin": null, "smaller": null, "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16" }
     },
     {
       "id": "nemotron-3.5-lightning",
@@ -59,7 +59,7 @@
       "ollama": { "tag": "nemotron-3.5-lightning:30b", "gb": 25.43, "source": "https://ollama.com/library/nemotron-3.5-lightning/tags" },
       "lmstudio": { "id": "nvidia/nemotron-3.5-lightning", "source": "https://lmstudio.ai/models/nvidia/nemotron-3.5-lightning" },
       "llama_cpp": { "model": "ggml-org/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF:Q4_0", "gb": 18.9, "format": "Q4_0", "source": "https://huggingface.co/ggml-org/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF/tree/main" },
-      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4", "gb": 21.58, "format": "NVFP4", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nemotron_v3", "built_in": true, "plugin": null, "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4" }
+      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4", "gb": 21.58, "format": "NVFP4", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nemotron_v3", "built_in": true, "plugin": null, "smaller": null, "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4" }
     },
     {
       "id": "nemotron-3-nano-30b",
@@ -74,7 +74,7 @@
       "ollama": { "tag": "nemotron-3-nano:30b", "gb": 24.27, "source": "https://ollama.com/library/nemotron-3-nano/tags" },
       "lmstudio": { "id": "nvidia/nemotron-3-nano", "source": "https://lmstudio.ai/models/nvidia/nemotron-3-nano" },
       "llama_cpp": { "model": "ggml-org/NVIDIA-Nemotron-3-Nano-30B-A3B-GGUF:Q4_K_M", "gb": 22.42, "format": "Q4_K_M", "source": "https://huggingface.co/ggml-org/NVIDIA-Nemotron-3-Nano-30B-A3B-GGUF/tree/main" },
-      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4", "gb": 19.36, "format": "NVFP4", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nano_v3", "built_in": false, "plugin": "nano_v3_reasoning_parser.py", "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4" }
+      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4", "gb": 19.36, "format": "NVFP4", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nano_v3", "built_in": false, "plugin": "nano_v3_reasoning_parser.py", "smaller": null, "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4" }
     },
     {
       "id": "nemotron-3-nano-omni",
@@ -89,7 +89,7 @@
       "ollama": { "tag": "nemotron3:33b", "gb": 27.64, "source": "https://ollama.com/library/nemotron3/tags" },
       "lmstudio": { "id": "nvidia/nemotron-3-nano-omni", "source": "https://lmstudio.ai/models/nvidia/nemotron-3-nano-omni" },
       "llama_cpp": { "model": "ggml-org/NVIDIA-Nemotron-3-Nano-Omni-30B-A3B-GGUF:Q4_K_M", "gb": 24.16, "format": "Q4_K_M", "source": "https://huggingface.co/ggml-org/NVIDIA-Nemotron-3-Nano-Omni-30B-A3B-GGUF/tree/main" },
-      "vllm": { "repo": "nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-NVFP4", "gb": 22.43, "format": "NVFP4", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nemotron_v3", "built_in": true, "plugin": null, "source": "https://huggingface.co/nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-NVFP4" }
+      "vllm": { "repo": "nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-NVFP4", "gb": 22.43, "format": "NVFP4", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nemotron_v3", "built_in": true, "plugin": null, "smaller": null, "source": "https://huggingface.co/nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-NVFP4" }
     },
     {
       "id": "nemotron-3.5-bolt-74b",
@@ -104,7 +104,7 @@
       "ollama": { "tag": "nemotron-3.5-bolt:74b-a9b", "gb": 24.75, "source": "https://ollama.com/library/nemotron-3.5-bolt/tags" },
       "lmstudio": { "id": "nvidia/nemotron-3.5-bolt-74b-a9b", "source": "https://lmstudio.ai/models/nvidia/nemotron-3.5-bolt-74b-a9b" },
       "llama_cpp": { "model": "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF", "gb": 23.75, "format": "IQ2", "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF/tree/main" },
-      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB", "gb": 24.12, "format": "IQ2", "tool_call_parser": "qwen3_coder", "reasoning_parser": "ultra_v3", "built_in": false, "plugin": "ultra_v3_reasoning_parser.py", "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB" }
+      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB", "gb": 24.12, "format": "IQ2", "tool_call_parser": "qwen3_coder", "reasoning_parser": "ultra_v3", "built_in": false, "plugin": "ultra_v3_reasoning_parser.py", "smaller": null, "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB" }
     },
     {
       "id": "nemotron-cascade-2",
@@ -119,7 +119,7 @@
       "ollama": { "tag": "nemotron-cascade-2:30b", "gb": 24.27, "source": "https://ollama.com/library/nemotron-cascade-2/tags" },
       "lmstudio": null,
       "llama_cpp": null,
-      "vllm": { "repo": "nvidia/Nemotron-Cascade-2-30B-A3B", "gb": 63.17, "format": "BF16", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nano_v3", "built_in": false, "plugin": null, "source": "https://huggingface.co/nvidia/Nemotron-Cascade-2-30B-A3B" }
+      "vllm": { "repo": "nvidia/Nemotron-Cascade-2-30B-A3B", "gb": 63.17, "format": "BF16", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nano_v3", "built_in": false, "plugin": null, "smaller": null, "source": "https://huggingface.co/nvidia/Nemotron-Cascade-2-30B-A3B" }
     },
     {
       "id": "nemotron-labs-3-elastic",
@@ -134,7 +134,7 @@
       "ollama": null,
       "lmstudio": null,
       "llama_cpp": null,
-      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-Labs-3-Elastic-30B-A3B-FP8", "gb": 32.7, "format": "FP8", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nano_v3", "built_in": false, "plugin": "nano_v3_reasoning_parser.py", "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-3-Elastic-30B-A3B-FP8" }
+      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-Labs-3-Elastic-30B-A3B-FP8", "gb": 32.7, "format": "FP8", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nano_v3", "built_in": false, "plugin": "nano_v3_reasoning_parser.py", "smaller": { "repo": "nvidia/NVIDIA-Nemotron-Labs-3-Elastic-30B-A3B-NVFP4", "gb": 19.37, "format": "NVFP4", "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-3-Elastic-30B-A3B-NVFP4/tree/main" }, "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-3-Elastic-30B-A3B-FP8" }
     },
     {
       "id": "nemotron-labs-3-puzzle-75b",
@@ -149,7 +149,7 @@
       "ollama": null,
       "lmstudio": null,
       "llama_cpp": null,
-      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-NVFP4", "gb": 53.55, "format": "NVFP4", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nemotron_v3", "built_in": true, "plugin": null, "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-NVFP4" }
+      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-NVFP4", "gb": 53.55, "format": "NVFP4", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nemotron_v3", "built_in": true, "plugin": null, "smaller": null, "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-NVFP4" }
     },
     {
       "id": "nemotron-labs-cascade-3",
@@ -164,7 +164,7 @@
       "ollama": null,
       "lmstudio": null,
       "llama_cpp": null,
-      "vllm": { "repo": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B", "gb": 63.17, "format": "BF16", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nano_v3", "built_in": false, "plugin": "scripts/nano_v3_reasoning_parser.py", "source": "https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B" }
+      "vllm": { "repo": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B", "gb": 63.17, "format": "BF16", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nano_v3", "built_in": false, "plugin": "scripts/nano_v3_reasoning_parser.py", "smaller": null, "source": "https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B" }
     },
     {
       "id": "nemotron-3-super",
@@ -179,7 +179,7 @@
       "ollama": { "tag": "nemotron-3-super:120b", "gb": 86.83, "source": "https://ollama.com/library/nemotron-3-super/tags" },
       "lmstudio": { "id": "nvidia/nemotron-3-super", "source": "https://lmstudio.ai/models/nvidia/nemotron-3-super" },
       "llama_cpp": { "model": "ggml-org/Nemotron-3-Super-120B-GGUF:Q4_K", "gb": 69.91, "format": "Q4_K", "source": "https://huggingface.co/ggml-org/Nemotron-3-Super-120B-GGUF/tree/main" },
-      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4", "gb": 80.37, "format": "NVFP4", "tool_call_parser": "qwen3_coder", "reasoning_parser": "super_v3", "built_in": false, "plugin": "super_v3_reasoning_parser.py", "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4" }
+      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4", "gb": 80.37, "format": "NVFP4", "tool_call_parser": "qwen3_coder", "reasoning_parser": "super_v3", "built_in": false, "plugin": "super_v3_reasoning_parser.py", "smaller": null, "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4" }
     },
     {
       "id": "nemotron-3.5-super-vl",
@@ -194,7 +194,7 @@
       "ollama": { "tag": "nemotron-3.5-super:120b", "gb": 90.15, "source": "https://ollama.com/library/nemotron-3.5-super/tags" },
       "lmstudio": { "id": "nvidia/nemotron-3.5-super-vl", "source": "https://lmstudio.ai/models/nvidia/nemotron-3.5-super-vl" },
       "llama_cpp": { "model": "ggml-org/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF:Q4_0", "gb": 73.07, "format": "Q4_0", "source": "https://huggingface.co/ggml-org/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF/tree/main" },
-      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4", "gb": 75.06, "format": "NVFP4", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nemotron_v3", "built_in": true, "plugin": null, "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4" }
+      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4", "gb": 75.06, "format": "NVFP4", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nemotron_v3", "built_in": true, "plugin": null, "smaller": null, "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4" }
     },
     {
       "id": "nemotron-3-ultra",
@@ -209,7 +209,7 @@
       "ollama": null,
       "lmstudio": null,
       "llama_cpp": null,
-      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4", "gb": 352.38, "format": "NVFP4", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nemotron_v3", "built_in": true, "plugin": null, "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4" }
+      "vllm": { "repo": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4", "gb": 352.38, "format": "NVFP4", "tool_call_parser": "qwen3_coder", "reasoning_parser": "nemotron_v3", "built_in": true, "plugin": null, "smaller": null, "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4" }
     }
   ]
 }

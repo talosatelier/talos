@@ -441,12 +441,12 @@ for (const idioma of ['en', 'es'] as const) {
 const NEMOTRON_TEXTS = {
   es: {
     entry: `${NEMOTRON.models.length} modelos abiertos, de`, title: 'Modelos NVIDIA Nemotron', untried: 'no se ha probado con ninguno', memory: /Este equipo: 8 GB de memoria gráfica \(NVIDIA Test Card\), .* de memoria principal\./, unknownMemory: 'memoria gráfica desconocida',
-    onlyMain: 'solo con la memoria principal', slower: 'Más grande que tu tarjeta gráfica: una parte correría desde la memoria principal', all: 'Más grande que la memoria de este equipo', main: 'Más grande que la memoria principal de este equipo',
+    onlyMain: 'solo con la memoria principal', slower: 'Más grande que tu tarjeta gráfica: una parte correría desde la memoria principal', larger: 'Más grande que tu tarjeta gráfica', all: 'Más grande que la memoria de este equipo', main: 'Más grande que la memoria principal de este equipo',
     copied: 'Copiado', mine: 'En tu Ollama', back: 'Cuentas', backToAdd: 'Añadir cuenta', trademark: 'NVIDIA y Nemotron son marcas de NVIDIA Corporation. TALOS no está afiliado a NVIDIA ni cuenta con su respaldo.',
   },
   en: {
     entry: `${NEMOTRON.models.length} open models, from`, title: 'NVIDIA Nemotron models', untried: 'has not been tried with any', memory: /This computer: 8 GB of graphics memory \(NVIDIA Test Card\), .* of main memory\./, unknownMemory: 'graphics memory unknown',
-    onlyMain: 'only with the main memory', slower: 'Larger than your graphics card: part of it would run from main memory, much slower', all: "Larger than this computer's memory", main: "Larger than this computer's main memory",
+    onlyMain: 'only with the main memory', slower: 'Larger than your graphics card: part of it would run from main memory, much slower', larger: 'Larger than your graphics card', all: "Larger than this computer's memory", main: "Larger than this computer's main memory",
     copied: 'Copied', mine: 'In your Ollama', back: 'Accounts', backToAdd: 'Add account', trademark: 'NVIDIA and Nemotron are trademarks of NVIDIA Corporation. TALOS is not affiliated with or endorsed by NVIDIA.',
   },
 } as const
@@ -500,6 +500,18 @@ for (const idioma of ['en', 'es'] as const) {
       await expect(heading).toBeInViewport()
       expect(await heading.evaluate((th) => Math.abs(th.getBoundingClientRect().top - th.closest('.hoja-cuerpo')!.getBoundingClientRect().top))).toBeLessThan(1.5)
       expect(await heading.evaluate((th) => { const b = th.getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) === th })).toBe(true)
+
+      // In the detail, each way with the notice of its own size: here the smallest is not larger than the card, and vLLM's is.
+      const e2b = NEMOTRON.models.find((m) => m.id === 'nemotron-3.5-bolt-e2b')!
+      expect([e2b.download.gb * 1e9 < graphics, e2b.vllm!.gb * 1e9 > graphics]).toEqual([true, true])
+      await model(page, e2b.id).locator('[data-hace="nemotron-how"]').click()
+      await expect(detail(page, e2b.id).locator('[data-nemotron-way-larger]')).toHaveCount(1)
+      await expect(detail(page, e2b.id).locator('[data-nemotron-way="vllm"] [data-nemotron-way-larger]')).toHaveText(T.larger)
+      await model(page, e2b.id).locator('[data-hace="nemotron-how"]').click()
+      // A smaller one that NVIDIA publishes without a command is not kept quiet.
+      const elastic = NEMOTRON.models.find((m) => m.vllm.smaller !== null)!
+      await expect(cuentas(page).locator('[data-nemotron-smaller]')).toHaveCount(1)
+      await expect(model(page, elastic.id).locator('[data-nemotron-smaller]')).toContainText(elastic.vllm.smaller!.format)
 
       const how = model(page, WITH_OLLAMA.id).locator('[data-hace="nemotron-how"]')
       await expect(how).toHaveAttribute('aria-expanded', 'false')

@@ -9,7 +9,7 @@ import { useIdioma } from '../idioma/react.ts'
 import { pedir } from './cuentas.ts'
 import CATALOGUE_DATA from './nemotron.json' with { type: 'json' }
 import {
-  comparedWith, dateText, entryText, figure, imagesText, inOllama, languageNames, languagesText, largerText, largerThan, licenseText, llamaCommand, memoryLines, memorySentence, needsSeveralCards, parserText, readMemory, sizeText, triedText, vllmCommand,
+  comparedWith, dateText, entryText, figure, imagesText, inOllama, languageNames, languagesText, largerText, largerThan, largerWay, licenseText, llamaCommand, memoryBelowFiles, memoryLines, memorySentence, needsSeveralCards, parserText, readMemory, sizeText, triedText, vllmCommand,
   type NemotronCatalogue, type NemotronModel,
 } from './nemotron.ts'
 
@@ -93,7 +93,7 @@ export function NemotronView({ bridge, ollama, backTo, onBack, onAdd }: {
                     {m.tried && <> <span className="insignia insignia--bien">{t('nemotron.tried.badge')}</span></>}
                     {inOllama(m, ollama) && <> <span className="insignia insignia--bien" data-nemotron-in-ollama>{t('nemotron.inOllama')}</span></>}
                   </td>
-                  <td><span className="nemotron-figure">{sizeText(m.download.gb)}</span><div className="sec">{m.download.format}</div></td>
+                  <td><span className="nemotron-figure">{sizeText(m.download.gb)}</span><div className="sec">{m.download.format}</div>{m.vllm?.smaller && <div className="sec" data-nemotron-smaller>{t('nemotron.alsoSmaller', { format: m.vllm.smaller.format, size: sizeText(m.vllm.smaller.gb) })}</div>}</td>
                   <td className={lines ? undefined : 'sec'}>{lines ? lines.map((l, i) => <div key={i}>{l.text} <span className="sec">{l.format}</span></div>) : t('nemotron.memory.notStated')}</td>
                   <td className="nemotron-figure">{miles(m.context.tokens)}</td>
                   <td className={m.images.value === null ? 'sec' : undefined}>{imagesText(m)}</td>
@@ -107,7 +107,7 @@ export function NemotronView({ bridge, ollama, backTo, onBack, onAdd }: {
                     <td colSpan={7} className="texto-mirar">{largerText(larger, known?.graficas?.length ?? 0)}</td>
                   </tr>
                 )}
-                {isOpen && <tr id={`${id}-${m.id}`} data-nemotron-detail={m.id}><td colSpan={7}><Detail m={m} onAdd={onAdd} /></td></tr>}
+                {isOpen && <tr id={`${id}-${m.id}`} data-nemotron-detail={m.id}><td colSpan={7}><Detail m={m} memory={known} onAdd={onAdd} /></td></tr>}
               </Fragment>
             )
           })}
@@ -140,25 +140,30 @@ function CopyLine({ text }: { text: string }): ReactElement {
   )
 }
 
-function Way({ what, name, size, children, control }: { what: string; name: string; size?: string; children: ReactNode; control?: ReactNode }): ReactElement {
+function Way({ what, name, size, larger = null, children, control }: { what: string; name: string; size?: string; larger?: string | null; children: ReactNode; control?: ReactNode }): ReactElement {
   return (
     <div className="ajuste" data-nemotron-way={what}>
-      <div><div className="ajuste__nombre">{name}{size !== undefined && <span className="texto-3 texto-peq"> · {size}</span>}</div><div className="ajuste__texto">{children}</div></div>
+      <div><div className="ajuste__nombre">{name}{size !== undefined && <span className="texto-3 texto-peq"> · {size}</span>}</div>{larger !== null && <p className="texto-mirar texto-peq" data-nemotron-way-larger>{larger}</p>}<div className="ajuste__texto">{children}</div></div>
       <div className="ajuste__control">{control}</div>
     </div>
   )
 }
 
-function Detail({ m, onAdd }: { m: NemotronModel; onAdd: (provider: AddWith, model?: string) => void }): ReactElement {
+function Detail({ m, memory, onAdd }: { m: NemotronModel; memory: MemoriaEquipo | null; onAdd: (provider: AddWith, model?: string) => void }): ReactElement {
   const add = (provider: AddWith, text: string, model?: string) => <button type="button" className="boton boton--contorno boton--peq" onClick={() => onAdd(provider, model)} data-hace="nemotron-add" data-valor={provider}>{text}</button>
   const names = languageNames(m)
   const license = licenseText(m.license.id)
   const parser = m.vllm ? parserText(m.vllm) : null
   const vllm = vllmCommand(m)
+  const below = memoryBelowFiles(m)
+  const larger = (way: 'ollama' | 'llama_cpp' | 'vllm'): string | null => {
+    const l = largerWay(m, way, memory)
+    return l === null ? null : largerText(l, memory?.graficas?.length ?? 0)
+  }
   return (
     <div className="nemotron-detail">
       {m.ollama ? (
-        <Way what="ollama" name="Ollama" size={sizeText(m.ollama.gb)} control={add('ollama', t('nemotron.ollama.add'), m.ollama.tag)}>
+        <Way what="ollama" name="Ollama" size={sizeText(m.ollama.gb)} larger={larger('ollama')} control={add('ollama', t('nemotron.ollama.add'), m.ollama.tag)}>
           <CopyLine text={`ollama pull ${m.ollama.tag}`} />
           <p>{t('nemotron.ollama.then')} {t('nemotron.ollama.context', { tokens: figure(AGENT_TOKENS) })}</p>
         </Way>
@@ -170,13 +175,14 @@ function Detail({ m, onAdd }: { m: NemotronModel; onAdd: (provider: AddWith, mod
         </Way>
       ) : <Way what="lmstudio" name="LM Studio"><p>{t('nemotron.lmstudio.none')}</p></Way>}
       {m.llama_cpp ? (
-        <Way what="llama_cpp" name="llama.cpp" size={`${sizeText(m.llama_cpp.gb)}, ${m.llama_cpp.format}`}><CopyLine text={llamaCommand(m)!} /></Way>
+        <Way what="llama_cpp" name="llama.cpp" size={`${sizeText(m.llama_cpp.gb)}, ${m.llama_cpp.format}`} larger={larger('llama_cpp')}><CopyLine text={llamaCommand(m)!} /></Way>
       ) : <Way what="llama_cpp" name="llama.cpp"><p>{t('nemotron.llama.none')}</p></Way>}
       {m.vllm ? (
-        <Way what="vllm" name="vLLM" size={`${sizeText(m.vllm.gb)}, ${m.vllm.format}`}>
+        <Way what="vllm" name="vLLM" size={`${sizeText(m.vllm.gb)}, ${m.vllm.format}`} larger={larger('vllm')}>
           {vllm !== null && <CopyLine text={vllm} />}
           {parser !== null && <p data-nemotron-parser>{parser}</p>}
           {needsSeveralCards(m) && <><p data-nemotron-several-cards>{t('nemotron.vllm.severalCards')}</p><CopyLine text={m.vllm.source} /></>}
+          {m.vllm.smaller && <><p>{t('nemotron.vllm.smaller', { format: m.vllm.smaller.format, size: sizeText(m.vllm.smaller.gb), served: m.vllm.format })}</p><CopyLine text={m.vllm.smaller.source} /></>}
         </Way>
       ) : <Way what="vllm" name="vLLM"><p>{t('nemotron.vllm.none')}</p></Way>}
       <Way what="server" name={t('nemotron.server.name')} control={add('compatible', t('nemotron.server.add'))}>
@@ -192,6 +198,7 @@ function Detail({ m, onAdd }: { m: NemotronModel; onAdd: (provider: AddWith, mod
           <>
             <p>{t('nemotron.about.memoryName')}</p>
             <ul>{memoryLines(m)?.map((l, i) => <li key={i}>{l.text} ({l.format})</li>)}</ul>
+            {below !== null && <p data-nemotron-below-files>{below}</p>}
             <p>{m.memory.kind === 'measured' && `${t('nemotron.about.measured')} `}{t('nemotron.about.memory')}</p>
             <CopyLine text={m.memory.source} />
           </>
