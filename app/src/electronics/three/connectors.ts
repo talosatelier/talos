@@ -541,7 +541,7 @@ export function gripOf(k: Connector, way: number, board: Thick | null = null): {
       const [low, top] = h.turned ? [-h.front, h.thick - h.front] : [h.front - h.thick, h.front]
       return box(low - SKIN, top + SKIN, stands ? seat.high - SKIN : h.deep)
     }
-    case 'xt': { const half = XT[f]!.high / 2 - 0.05; return box(-half, half, stands ? seat.high : XT[f]!.deep) }
+    case 'xt': { const half = XT[f]!.high / 2 - 0.05; return box(-half, half, stands ? seat.high - SKIN : XT[f]!.deep) }
     // Standing, down to its solder, on the other side of its board; and a bare pad, that is on both. That of a wire that leaves along its board is on one.
     case 'header': {
       if (stands) return box(-wide / 2, wide / 2, seat.high + board!.thickness_mm + 0.05)
