@@ -134,9 +134,46 @@ class TheExample(unittest.TestCase):
                         self.assertTrue(new(self.before, self.look(self.without(net, p))))
         self.assertGreater(len(tried), 40)
 
+    def test_each_signal_taken_to_another_line(self):
+        """One of each function, and the other lines of its own bus: it is an error, or somebody is told at least."""
+        tried = set()
+        for net in self.design["nets"]:
+            for p in net["pins"] if net["function"] not in ("power", "ground") else ():
+                for to in self.lines():
+                    if to is net or (what := (self.like(p), to["function"], to["function"] != net["function"] or self.like(*to["pins"]))) in tried:
+                        continue
+                    tried.add(what)
+                    without = self.without(net, p)
+                    now = self.look({**without, "nets": [n if n["id"] != to["id"] else {**n, "pins": [*n["pins"], p]} for n in without["nets"]]})
+                    with self.subTest(p, to=to["id"]):          # that it has no wires there is of this test
+                        self.assertTrue(new(self.before, {k: at for k, at in now.items() if k[0] != "net_not_wired" and k[1] != "info"}))
+        self.assertGreater(len(tried), 200)
+
+    def test_two_contacts_of_one_part_changed_over(self):
+        """As who puts them in the wrong hole of a plug does."""
+        line, tried, silent = {p: n for n in self.design["nets"] for p in n["pins"]}, set(), set()
+        for p, one in line.items():
+            for q, other in line.items():
+                if p >= q or p.split(":")[0] != q.split(":")[0] or one is other or (what := self.like(p, q)) in tried:
+                    continue
+                tried.add(what)
+                over = {p: q, q: p}
+                nets = [{**n, "pins": [over.get(x, x) for x in n["pins"]]} for n in self.design["nets"]]
+                wires = [{**w, "from": over.get(w["from"], w["from"]), "to": over.get(w["to"], w["to"])} for w in self.design["wires"]]
+                now = self.look({**self.design, "nets": nets, "wires": wires})      # where the wires end is of another rule
+                if not new(self.before, {k: at for k, at in now.items() if k[1] != "info" and k[0] not in ("wire_off_its_contact", "bend_too_tight")}):
+                    silent.add((*what, one["function"], other["function"]))
+        self.assertGreater(len(tried), 60)
+        kinds = {(a[0], *f) for a, _, *f in silent}
+        self.assertEqual(kinds, self.MAY_CHANGE_OVER.keys(), silent)
+
+    # (part, what the two lines are) → why nobody says it
+    MAY_CHANGE_OVER = {**{(part, "phase", "phase"): "the motor turns the other way" for part in ("moteus-c1", "bldc-60")},
+                       **{(part, f, f): "the two ends of a fuse or of a contact" for part, f in (("fuse-ato-5a", "power"), ("fuse-ato-30a", "power"), ("nkk-s821", "power"), ("nkk-s821", "control"), ("schneider-xb5as8442", "control"))},
+                       ("mjpower-ss", "power", "power"): "they are one line inside", ("mjpower-ss", "control", "control"): "the two ends of what the stop opens"}
+
     # What it is written as may be changed without anybody saying it, since nothing depends on it: (what it is, what it is written as) → why
     MAY_BE = {**{("control", x): "the pins of that line only say 0 or 1, and their sheets give them no other use: they are what the program says" for x in FUNCTIONS if x not in ("power", "ground", "phase", "control")},
-              **{("i2c", x): "a pin of a chip can always say 0 and 1" for x in ("gpio", "pwm", "control")}, 
               **{("i2c", x): "the sheets of the two parts give those pins that other use, and which of the two it is, only whoever draws it knows" for x in ("spi", "uart", "servo", "rs485")}}
 
     def test_each_line_written_as_another_thing(self):
@@ -146,7 +183,7 @@ class TheExample(unittest.TestCase):
             for function in FUNCTIONS:
                 if function != net["function"] and not new(self.before, self.look({**self.design, "nets": [{**n, "function": function} if n is net else n for n in self.design["nets"]]})):
                     silent.add((net["function"], function))
-        self.assertEqual(silent - self.MAY_BE.keys(), set())
+        self.assertEqual(silent, self.MAY_BE.keys())
 
     def test_written_as_another_thing_nothing_stops_being_looked_at(self):
         """What was wrong goes on being said: a motor that takes 1 A, a sensor that takes 1 V and wires too thin."""
@@ -233,7 +270,7 @@ class TheExample(unittest.TestCase):
                 bare = {**self.design, "components": [x if x is not c else {**c, "settings": {k: v for k, v in c["settings"].items() if k != key}} for x in self.design["components"]]}
                 if not new(self.before, self.look(bare)):
                     silent[key].add(c["part"])
-        self.assertEqual({k: v for k, v in silent.items() if k not in self.MAY_LACK}, {})
+        self.assertEqual(silent.keys(), self.MAY_LACK.keys(), dict(silent))
 
     def test_the_gauge_of_each_wire(self):
         tried = {(w["awg"], self.like(w["from"], w["to"])): w for w in self.design["wires"]}

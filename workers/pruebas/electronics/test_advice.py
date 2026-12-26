@@ -317,6 +317,7 @@ def fed_by_a_signal_pin_that_gives_less():
     kit = by_a_pin(0.02, takes=0.5)
     yield kit
     move(kit, "s:J.1", "v")
+    off(kit, "l1:K.1")
     yield kit
 
 
@@ -325,6 +326,7 @@ def fed_by_a_signal_pin_of_another_voltage():
     kit = by_a_pin(0.02, volts=(4.5, 5.5))
     yield kit
     move(kit, "s:J.1", "v")
+    off(kit, "l1:K.1")
     yield kit
 
 
@@ -345,6 +347,25 @@ def two_drivers_on_one_motor():
         on(kit, f"a{n}", f"e:X{n}.1")
     yield kit
     off(kit, *(f"e:X{n}.1" for n in (1, 2, 3)))
+    yield kit
+
+
+@case("output_against_output", "Take each phase to an output of its own")
+def two_phases_on_one_line():
+    kit = Kit(b=battery(), d=driver(), m=motor()).set("d", max_phase_a=5, max_a=5).fed("d").net("a1", "phase", "d:X1.1", "m:PH.1", "m:PH.2").net("a2", "phase", "d:X2.1", "m:PH.3")
+    yield kit
+    off(kit, "m:PH.3")
+    move(kit, "m:PH.2", "a2")
+    yield kit.net("a3", "phase", "d:X3.1", "m:PH.3")
+
+
+@case("output_against_output", "Take the three to the outputs of one")
+def a_motor_between_two_drivers():
+    kit = Kit(b=battery(), d=driver(), e="drv", m=motor()).set("d", max_phase_a=5, max_a=5).set("e", max_phase_a=5, max_a=5).fed("d", "e")
+    kit.net("a1", "phase", "d:X1.1", "m:PH.1").net("a2", "phase", "d:X2.1", "m:PH.2").net("a3", "phase", "e:X3.1", "m:PH.3")
+    yield kit
+    off(kit, "e:X3.1")
+    on(kit, "a3", "d:X3.1")
     yield kit
 
 
@@ -386,6 +407,50 @@ def crossed_lines():
     kit.net("sda", "i2c", "l1:J.3", "l2:J.4").net("scl", "i2c", "l1:J.4", "l2:J.3")
     yield kit
     swap(kit, "l2:J.3", "l2:J.4")
+    yield kit
+
+
+@case("bus_lines_crossed", "Take them to the line of their bus")
+def can_on_the_lines_of_i2c():
+    """Each one is written as one of them, and none of the pins can be the other."""
+    kit = i2c_bus().put("n", board("n", *CAN, links=CAN_LINKS, kind="imu", termination="fixed"), can_id=1).put("m", "n", can_id=2)
+    on(kit, "v", "n:J.1", "m:J.1")
+    on(kit, "g", "n:J.2", "m:J.2")
+    on(kit, "sda", "n:C1.1", "n:C1.2")
+    kit.net("h", "can", "m:C1.1").net("l", "can", "m:C1.2")
+    yield kit
+    move(kit, "n:C1.1", "h")
+    move(kit, "n:C1.2", "l")
+    yield kit
+
+
+@case("bus_lines_crossed", "a phase of a motor: it gets all the voltage of the motor")
+def a_bus_on_a_phase():
+    kit = right.phases(Kit(b=battery(volts=(24, 24)), d=driver(), m=motor(), n=board("n", *CAN, links=CAN_LINKS, kind="imu", termination="fixed"), k="n").set("d", max_phase_a=5, max_a=5).set("n", can_id=1).set("k", can_id=2).fed("d", "n", "k"))
+    kit.net("h", "can", "n:C1.1", "k:C1.1").net("l", "can", "n:C1.2")
+    on(kit, "a1", "k:C1.2")
+    yield kit
+    move(kit, "k:C1.2", "l")
+    yield kit
+
+
+@case("bus_lines_crossed", "of `control`: they do not understand each other")
+def a_bus_on_the_line_of_a_stop():
+    kit = turned_on_by_a_stop(SW1=False).put("n", board("n", *CAN, links=CAN_LINKS, kind="imu", termination="fixed"), can_id=1).put("m", "n", can_id=2)
+    on(kit, "v", "n:J.1", "m:J.1")
+    on(kit, "g", "n:J.2", "m:J.2")
+    on(kit, "k", "m:C1.2")
+    kit.net("h", "can", "n:C1.1", "m:C1.1").net("l", "can", "n:C1.2")
+    yield kit
+    move(kit, "m:C1.2", "l")
+    yield kit
+
+
+@case("needed_pin_free", "or take that line out")
+def a_line_that_goes_nowhere():
+    kit = fed(board("a", pin("J.3", "gpio", "out", 3.3, 3.6))).net("s", "gpio", "l1:J.3")
+    yield kit
+    off(kit, "l1:J.3")
     yield kit
 
 
@@ -1007,7 +1072,7 @@ def two_lines_with_wires_missing():
     yield kit.wire("v", "b:X.1", "l2:J.1").wire("g", "b:X.2", "l2:J.2")
 
 
-@case("wire_off_its_contact", "Its length and its resistance are those of its path", None)
+@case("wire_off_its_contact", "A wire does not get to its contacts", None)
 def a_wire_that_does_not_get_there():
     kit = fed(board("a")).wired()
     path = kit.design["wires"][0]["path_mm"]

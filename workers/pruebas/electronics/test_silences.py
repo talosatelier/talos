@@ -1464,6 +1464,13 @@ class OnlyWhatIs(unittest.TestCase):
             with self.subTest(talks):
                 self.assertEqual("baud_differs" in kit.wired().codes(), not talks)
 
+    def test_a_way_in_that_takes_less_than_the_rest_of_its_board(self):
+        """The least of the two figures: that of its pin, or that of the whole part."""
+        for by_pin, by_part, told in ((12, 50, True), (50, 12, True), (50, 50, False)):
+            one = part("one", "mcu_board", [pin("J.1", "power", "power_in", max_v=by_pin), pin("J.2", "ground", "power_in", 0)], volts=(4, by_part), amps=1)
+            with self.subTest(by_pin=by_pin, by_part=by_part):
+                self.assertEqual("supply_out_of_range" in Kit(b=battery(), l=one).fed("l").wired().codes("error"), told)
+
     def test_a_way_in_that_is_needed_is_said_once(self):
         kit = Kit(b=battery(), l=board(), k=board("k")).fed("k")
         kit.design["nets"][1]["pins"].append("l:J.2")
