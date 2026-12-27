@@ -2,8 +2,8 @@ import type { RESTO as ES } from '../es/resto.ts'
 import type { Traduccion } from '../tipos.ts'
 
 export const RESTO: Traduccion<typeof ES> = {
-  'resto.sim.faltaPython': "TALOS's Python is missing on this computer. Run “talos setup” in a terminal to put it in, and come back here.",
-  'resto.sim.faltanProgramas': "TALOS's calculation programs are missing on this computer. Run “talos setup” in a terminal to put them in, and come back here.",
+  'resto.sim.faltaPython': "TALOS's Python is missing on this computer. Run “{command}” in a terminal to put it in, and come back here.",
+  'resto.sim.faltanProgramas': "TALOS's calculation programs are missing on this computer. Run “{command}” in a terminal to put them in, and come back here.",
   'resto.sim.noContesta': "the simulation generator isn't responding.",
   'resto.sim.peticionMala': "It isn't clear what to generate.",
   'resto.sim.cambioProyecto': 'The project has changed.',

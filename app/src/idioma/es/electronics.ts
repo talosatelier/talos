@@ -7,7 +7,7 @@ export const ELECTRONICS = {
   'electronics.list.failed': 'No se han podido leer los diseños de este proyecto ({why}).',
   'electronics.list.permission': 'TALOS no tiene permiso para leer la carpeta «electronics» del proyecto.',
   'electronics.list.outside': '«electronics» no es una carpeta de dentro de este proyecto: no se lee nada de ella.',
-  'electronics.program.noModule': 'los programas de TALOS de este equipo son de antes de la electrónica y no saben abrir sus diseños. Ejecuta «talos setup» en una terminal para ponerlos al día y vuelve aquí.',
+  'electronics.program.noModule': 'los programas de TALOS de este equipo son de antes de la electrónica y no saben abrir sus diseños. Ejecuta «{command}» en una terminal para ponerlos al día y vuelve aquí.',
   'electronics.program.noAnswer': 'el programa que lee los diseños de electrónica no contesta.',
   'electronics.program.badRequest': 'No se entiende lo que se pide.',
   'electronics.program.busy': 'Ya se está abriendo un diseño: espera a que acabe o páralo.',

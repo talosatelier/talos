@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
 import { mkdir, mkdtemp, open, readdir, realpath, rm } from 'node:fs/promises'
 import { join, sep } from 'node:path'
-import { no, objeto, ProgramaAparte, type Contesta, type DatosPrograma, type EstadoPrograma, type Palabras, type Sitio } from './programa-aparte.ts'
+import { no, objeto, ProgramaAparte, setupCommand, type Contesta, type DatosPrograma, type EstadoPrograma, type Palabras, type Sitio } from './programa-aparte.ts'
 import { idioma, t as tr } from '../src/idioma/idioma.ts'
 import type { About, DesignEntry, DesignList, WhatCan } from '../src/electronics/bridge.ts'
 import { isDesignId, nameIn, readDesignRef, readWhatCan, sizeLimit } from '../src/electronics/read.ts'
@@ -44,7 +44,7 @@ export interface ElectronicsData extends DatosPrograma<Request, Finished> {
 }
 
 const WORDS: Palabras = {
-  sinModulo: () => tr('electronics.program.noModule'),
+  sinModulo: () => tr('electronics.program.noModule', { command: setupCommand() }),
   noContesta: () => tr('electronics.program.noAnswer'),
   peticionMala: () => tr('electronics.program.badRequest'),
   cambioProyecto: () => tr('resto.sim.cambioProyecto'),

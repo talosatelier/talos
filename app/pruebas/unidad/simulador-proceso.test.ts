@@ -49,6 +49,21 @@ test('dónde está el generador: el Python y los trabajadores que dice programas
   assert.match((buscarGenerador({ python: PEGA, trabajadores: null }) as { motivo: string }).motivo, /programas de cálculo/)
 })
 
+test('from an AppImage there is no `talos` yet: it says the AppImage, as it is written in a terminal', () => {
+  const before = process.env.APPIMAGE
+  process.env.APPIMAGE = '/home/ana/My apps/TALOS.AppImage'
+  try {
+    for (const missing of [{ python: null, trabajadores: base }, { python: PEGA, trabajadores: null }]) {
+      const said = (buscarGenerador(missing) as { motivo: string }).motivo
+      assert.ok(said.includes("«'/home/ana/My apps/TALOS.AppImage' setup» en una terminal"), said)
+      assert.doesNotMatch(said, /talos setup/)
+    }
+  } finally {
+    if (before === undefined) delete process.env.APPIMAGE
+    else process.env.APPIMAGE = before
+  }
+})
+
 test('sea lo que sea lo que falte, dice cómo se pone: la app recién instalada no tiene ninguno de los dos', () => {
   for (const idioma of ['es', 'en'] as const) {
     ponerIdioma(idioma)

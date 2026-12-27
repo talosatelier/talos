@@ -5,6 +5,7 @@
 // (`simulador.ts`, `exportador.ts`). Sin Electron: se prueba con `node --test`.
 
 import { spawn, type ChildProcess } from 'node:child_process'
+import { ordenPreparar } from './lanzador/conexion-mcp.ts'
 import type { Programas } from './programas.ts'
 import { t as tr } from '../src/idioma/idioma.ts'
 
@@ -19,10 +20,13 @@ export interface EstadoPrograma<P, H = never> {
   hecho?: H
 }
 
+/** What puts the programs of TALOS in from a terminal: with the AppImage there is no `talos` until it has been done. */
+export const setupCommand = (): string => ordenPreparar(process.env.APPIMAGE)
+
 /** El Python de TALOS y la carpeta de sus trabajadores (`programas.ts`), o cuál de los dos falta. */
 export function buscarTrabajadores({ python, trabajadores }: Pick<Programas, 'python' | 'trabajadores'>): Donde {
-  if (!python) return { motivo: tr('resto.sim.faltaPython') }
-  if (!trabajadores) return { motivo: tr('resto.sim.faltanProgramas') }
+  if (!python) return { motivo: tr('resto.sim.faltaPython', { command: setupCommand() }) }
+  if (!trabajadores) return { motivo: tr('resto.sim.faltanProgramas', { command: setupCommand() }) }
   return { programa: python, carpeta: trabajadores }
 }
 
