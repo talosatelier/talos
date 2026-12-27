@@ -34,8 +34,8 @@ The line on top is where we are going: from a sketch to a robot that walks, with
 checks parts and assemblies, exports the robot for simulators and plans how to machine its parts; the rest is not built
 yet (see the [roadmap](ROADMAP.md)).
 
-> **Download:** [`v0.2.0-beta`](https://github.com/talosatelier/talos/releases/tag/v0.2.0-beta), as an AppImage or a
-> `.deb` for Linux x86_64. [How to install it](#install), and [what is new](#new-in-020).
+> **Download:** [`v0.3.0-beta`](https://github.com/talosatelier/talos/releases/tag/v0.3.0-beta), as an AppImage or a
+> `.deb` for Linux x86_64. [How to install it](#install), and [what is new](#new-in-030).
 
 ## What works today
 
@@ -86,9 +86,9 @@ Around those checks:
 - **Component datasheets.** [`datasheets/`](datasheets/) holds bought components as data (today: the ROBOTIS XL330-M288-T
   servo).
 
-### New since 0.2.0
+### New in 0.3.0
 
-On `main`, and not in the `v0.2.0-beta` packages:
+What `v0.3.0-beta` has and `v0.2.0-beta` did not ([coming from it](#coming-from-v020-beta)):
 
 - **Models on a server of your own.** An account can now use vLLM, SGLang, TensorRT-LLM, llama.cpp or NVIDIA NIM. TALOS
   works with the context window the server states (TensorRT-LLM states none: 32,768 tokens are assumed, and it says so),
@@ -105,7 +105,8 @@ On `main`, and not in the `v0.2.0-beta` packages:
   connect a battery, test the wiring with a multimeter and have someone who knows electronics look at it. Nobody has built the
   example. The electrical checks, and the thermal and firmware views, are not ready yet.
 - **Fixes.** What you write to an agent before it has started is no longer lost without a word if you stop it then: TALOS says
-  it was not sent, or that it is not known whether the agent read it, if you stopped it just as it started.
+  it was not sent, or that it is not known whether the agent read it, if you stopped it just as it started. And `prints`
+  (0.7.1) no longer says that a narrow face lacks its skin when it is whole.
 
 ### New in 0.2.0
 
@@ -214,7 +215,7 @@ More in [`docs/esquema.md`](docs/esquema.md) and [`docs/arquitectura.md`](docs/a
 
 ### Install
 
-From the [`v0.2.0-beta` release](https://github.com/talosatelier/talos/releases/tag/v0.2.0-beta), for Linux x86_64 with
+From the [`v0.3.0-beta` release](https://github.com/talosatelier/talos/releases/tag/v0.3.0-beta), for Linux x86_64 with
 systemd. Agents in the app also need `bubblewrap` (the `.deb` recommends it, and `apt` normally brings it), and `prints`
 needs Bambu Studio (AppImage).
 
@@ -222,7 +223,7 @@ needs Bambu Studio (AppImage).
 
 ```sh
 sudo apt update                                           # with an old list of packages, the next line can fail
-sudo apt install ./TALOS-0.2.0-amd64.deb
+sudo apt install ./TALOS-0.3.0-amd64.deb
 talos setup --bambu <path to Bambu_Studio….AppImage>    # its own Python and libraries (asks first); --bambu can wait
 talos doctor                                              # what is installed, what is missing
 talos                                                     # opens the app
@@ -231,16 +232,23 @@ talos                                                     # opens the app
 **AppImage:**
 
 ```sh
-chmod +x TALOS-0.2.0-x86_64.AppImage
-./TALOS-0.2.0-x86_64.AppImage setup --bambu <path to Bambu_Studio….AppImage>
-./TALOS-0.2.0-x86_64.AppImage                             # opens the app
+chmod +x TALOS-0.3.0-x86_64.AppImage
+./TALOS-0.3.0-x86_64.AppImage setup --bambu <path to Bambu_Studio….AppImage>
+./TALOS-0.3.0-x86_64.AppImage                             # opens the app
 ```
 
 On Ubuntu 24.04 the AppImage does not open until it has an AppArmor profile: it says so, with the command to copy.
 
-**To remove it:** `talos uninstall` (or `./TALOS-0.2.0-x86_64.AppImage uninstall`) takes away what `setup` put in. Then,
+**To remove it:** `talos uninstall` (or `./TALOS-0.3.0-x86_64.AppImage uninstall`) takes away what `setup` put in. Then,
 `sudo apt purge talos`, or delete the AppImage. Your settings stay in `~/.config/TALOS`, and the jobs in
 `~/.local/state/talos`. If you gave the AppImage an AppArmor profile, [how to remove it](app/README.md#packaging-and-installing).
+
+#### Coming from `v0.2.0-beta`
+
+- **Run `setup` again**: until then the checks do not run and *Electronics* opens no design. It only downloads what has
+  changed. Your projects and your accounts stay as they are; the receipts of `prints` are marked as of an earlier version, and
+  that check has to be run again.
+- **An AppImage with an AppArmor profile needs a new one**: the profile is for one path, and the file has another name.
 
 #### Coming from `v0.1.0-beta`
 
