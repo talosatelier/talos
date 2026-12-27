@@ -49,7 +49,7 @@ const code = (r: unknown) => (r as { codigo?: string }).codigo
 test('what it can do; if it is not there, does not answer or is of another version, nothing and why', async () => {
   const good = await bench('good').e.quePuede()
   assert.deepEqual([good.why, good.electronics?.examples.map((x) => x.id)], [null, ['leg']])
-  assert.deepEqual(await bench('no_module').e.quePuede(), { electronics: null, why: 'este TALOS aún no sabe abrir diseños de electrónica.' })
+  assert.deepEqual(await bench('no_module').e.quePuede(), { electronics: null, why: 'los programas de TALOS de este equipo son de antes de la electrónica y no saben abrir sus diseños. Ejecuta «talos setup» en una terminal para ponerlos al día y vuelve aquí.' })
   assert.match((await bench('other').e.quePuede()).why!, /\(version\)/)
   const mute = bench('mute')
   const e = new Electronics({ ...mute.e.d, plazoPreguntar: 2000 })

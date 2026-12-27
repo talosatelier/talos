@@ -498,6 +498,15 @@ test('a wire is said from one end to the other, with what the file calls it apar
   }
 })
 
+test('without the rules, the schematic says which pins no wire gets to; with them, it is they who say it', () => {
+  const { nets, wires } = designOf()
+  const cut = openedOf({ nets, wires: wires.filter((w) => w.id !== 'knee_v') })
+  const said = (o: Opened, rules: boolean, focus: string | null = null) => /data-unwired[^>]*>([^<]*)/.exec(page(stateOf(o, { view: 'schematic', focus }, rules)))?.[1] ?? null
+  assert.match(said(cut, false)!, /ningún hilo suyo llega a ellas: .* · J1\.1/)
+  assert.deepEqual([said(cut, true), said(openedOf(), false), said(cut, false, 'hip')], [null, null, null])
+  assert.notEqual(said(cut, false, 'knee'), null)
+})
+
 test('without the rules, it is always said that nobody has checked the design, and nothing that they say is anywhere, nor anything that looks like a «right»', async () => {
   const { ponerIdioma } = (await vite.ssrLoadModule('/src/idioma/idioma.ts')) as { ponerIdioma: (i: string) => void }
   const all = openedOf()

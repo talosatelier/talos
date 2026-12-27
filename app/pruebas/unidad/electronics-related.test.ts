@@ -1,7 +1,7 @@
 // What lights up with what is chosen, and how a line is said. With the made-up leg of electronics-design.mjs.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { batteryNets, canBuses, terminated, voltsLabel, type CanBus } from '../../src/electronics/lines.ts'
+import { batteryNets, canBuses, terminated, unwired, voltsLabel, type CanBus } from '../../src/electronics/lines.ts'
 import { exists, index, related, spokenOf } from '../../src/electronics/related.ts'
 import type { Selection } from '../../src/electronics/types.ts'
 import { designOf, openedOf, partOf, stretchesOf, twoBusesOf, twoPorts } from '../electronics-design.mjs'
@@ -67,6 +67,15 @@ test('VBAT is what comes from the battery through its fuse and its board, and no
   two.components.push({ ...battery!, id: 'second' })
   two.nets.push({ id: 'bat2', name: 'BAT2', function: 'power', voltage_v: 12, pins: ['second:XT60.1'] })
   assert.deepEqual([...batteryNets(index(openedOf(two)))].sort(), ['bat', 'bat2', 'motors'])
+})
+
+test('a pin that is on a line and that no wire gets to is said; not one that its part joins inside, nor all those of a scheme without wires', () => {
+  assert.deepEqual(unwired(x), [])
+  const wires = designOf().wires
+  // Without its wire, the board that was fed by it; its ground still gets there.
+  const cut = wires.find((w) => w.net === 'motors' && w.to.startsWith('knee:'))!
+  assert.deepEqual(unwired(index(openedOf({ nets: designOf().nets, wires: wires.filter((w) => w !== cut) }))), [cut.to])
+  assert.deepEqual(unwired(index(openedOf({ nets: designOf().nets, wires: [], cables: [] }))), [])
 })
 
 test('VBAT is not said of another supply that a contact that chooses or a diode joins with the battery', () => {

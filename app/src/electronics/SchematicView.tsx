@@ -3,10 +3,11 @@ import { useIdioma } from '../idioma/react.ts'
 import { t } from '../idioma/idioma.ts'
 import { IconoVolver } from '../componentes/iconos.tsx'
 import { BusDrawing } from './BusDrawing.tsx'
-import { canBuses } from './lines.ts'
+import { canBuses, unwired } from './lines.ts'
 import { componentName, pinName, words } from './names.ts'
 import { Pinout, type ChosenChip } from './Pinout.tsx'
 import { SchemeDrawing, type Looks } from './SchemeDrawing.tsx'
+import { splitPin } from './read.ts'
 import { inside, neighbours, overview, type Scheme, type Strand } from './scheme.ts'
 import type { Electronics, ElectronicsState, OpenDesign } from './store.ts'
 
@@ -38,6 +39,8 @@ export function SchematicView({ store, state, design }: { store: Electronics; st
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const within = useMemo(() => (focus === null ? null : inside(x, focus, words())), [x, focus, lang])
   const buses = useMemo(() => canBuses(x).filter((b) => focus === null || b.along.some((n) => n.component.id === focus)), [x, focus])
+  // With the rules, it is they who say it.
+  const loose = useMemo(() => (x.opened.check === null ? unwired(x).filter((p) => focus === null || splitPin(p).component === focus) : []), [x, focus])
   const looks = useMemo((): Looks => ({
     selection, related, select: (s) => store.select(s),
     hides: (s) => hidden.functions.has(s.fn) || (s.net !== null && hidden.voltages.has(x.nets.get(s.net)!.voltage_v)),
@@ -62,6 +65,7 @@ export function SchematicView({ store, state, design }: { store: Electronics; st
           <h2>{name === null ? t('electronics.scheme.all') : t('electronics.scheme.one', { name })}</h2>
           <Zoom store={store} zoom={zoom} whole={whole} />
         </header>
+        {loose.length > 0 && <p className="electronics-block__text" role="status" data-unwired>{t('electronics.scheme.unwired', { names: [...loose.slice(0, 4).map((p) => pinName(x, p)), ...(loose.length > 4 ? [t('electronics.wiring.missing.more', { n: loose.length - 4 })] : [])].join(', ') })}</p>}
         {scheme.blocks.length === 0 ? <Empty>{t('electronics.scheme.empty')}</Empty> : <>{drawing(scheme, looks, name ?? t('electronics.scheme.allBoards'))}{focus !== null && scheme.lines.length === 0 && <Empty>{t('electronics.scheme.none')}</Empty>}</>}
       </section>
       {name !== null && (

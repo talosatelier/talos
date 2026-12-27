@@ -874,7 +874,7 @@ test('while it opens: its phase in words and «Stop»; if the program cannot be 
     await expect(page.locator('.electronics-bar')).toHaveCount(0)
     expect(await onElectronics(page, (s) => s.stopped)).toBe(1)
     await page.keyboard.press('Escape')
-    await onElectronics(page, (s) => { s.options.can = { electronics: null, why: 'este TALOS aún no sabe abrir diseños de electrónica.' } })
+    await onElectronics(page, (s) => { s.options.can = { electronics: null, why: 'los programas de TALOS de este equipo son de antes de la electrónica y no saben abrir sus diseños. Ejecuta «talos setup» en una terminal para ponerlos al día y vuelve aquí.' } })
     await trasPrimeraImagen(page)
     await hace(page, 'electronics').click()
     await expect(page.locator('.electronics-bar[role="alert"]')).toContainText('Ahora no se puede abrir ningún diseño: este TALOS aún no sabe abrir diseños de electrónica.')

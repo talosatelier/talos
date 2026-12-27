@@ -74,6 +74,28 @@ export function batteryNets(x: Indexed): ReadonlySet<string> {
   return fed
 }
 
+/**
+ * The pins that a line has and no wire of the design joins to the rest of it: they come out loose in the drawing, and the file says that they are
+ * joined. Past what a part joins inside, and all its grounds; not past a contact. None of a design without wires, which is only a scheme.
+ */
+export function unwired(x: Indexed): string[] {
+  const { nets, wires, components } = x.opened.design
+  if (wires.length === 0) return []
+  const all = joiner()
+  for (const c of components) {
+    const part = partOf(x, c.id)
+    const grounds = part.pins.filter((p) => p.function === 'ground').map((p) => p.id)
+    const opens = part.kind === 'switch' || part.kind === 'estop'
+    for (const [first, ...rest] of [...(opens ? [] : part.links.filter((l) => !l.one_way && l.position === undefined).map((l) => l.pins)), grounds]) for (const p of rest) all.join(`${c.id}:${first}`, `${c.id}:${p}`)
+  }
+  for (const w of wires) all.join(w.from, w.to)
+  return nets.flatMap((n) => {
+    const lots = new Map<string, string[]>()
+    for (const p of n.pins) lots.set(all.of(p), [...(lots.get(all.of(p)) ?? []), p])
+    return [...lots.values()].sort((a, b) => b.length - a.length).slice(1).flat()
+  })
+}
+
 /** `3V3`, `5V`, `12V`, `GND`, `VBAT`; null if it is not known. */
 export function voltsLabel(volts: number | null, ofBattery = false): string | null {
   if (volts === null) return null

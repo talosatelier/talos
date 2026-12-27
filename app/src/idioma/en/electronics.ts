@@ -10,7 +10,7 @@ export const ELECTRONICS: Traduccion<typeof ES> = {
   'electronics.list.failed': "The designs of this project couldn't be read ({why}).",
   'electronics.list.permission': "TALOS isn't allowed to read the “electronics” folder of the project.",
   'electronics.list.outside': "“electronics” isn't a folder inside this project: nothing is read from it.",
-  'electronics.program.noModule': "this TALOS can't open electronics designs yet.",
+  'electronics.program.noModule': "the TALOS programs on this computer are from before Electronics and can't open its designs. Run “talos setup” in a terminal to bring them up to date, and come back here.",
   'electronics.program.noAnswer': "the program that reads the electronics designs isn't responding.",
   'electronics.program.badRequest': "What is being asked for isn't understood.",
   'electronics.program.busy': 'A design is already being opened: wait for it to finish, or stop it.',
@@ -356,6 +356,7 @@ export const ELECTRONICS: Traduccion<typeof ES> = {
   'electronics.scheme.whole': 'See it whole',
   'electronics.scheme.empty': 'This design has no boards.',
   'electronics.scheme.none': "It isn't connected to anything.",
+  'electronics.scheme.unwired': 'The design says that these pins are on a line, and no wire of it gets to them: {names}.',
 
   'electronics.pinout': 'Pinout',
   'electronics.pinout.pins': { one: '{n} in all', other: '{n} in all' },
