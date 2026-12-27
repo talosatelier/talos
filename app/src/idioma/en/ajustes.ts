@@ -204,6 +204,8 @@ export const AJUSTES: Traduccion<typeof ES> = {
   'atajo.cerrarExportar.donde': 'with its panel open; anything being exported carries on',
   'atajo.closeMachining': 'Leave “Machining”',
   'atajo.closeMachining.donde': 'what you put stays; anything being generated carries on',
+  'atajo.closeElectronics': 'Leave “Electronics”',
+  'atajo.closeElectronics.donde': 'what is open and chosen stays',
   'atajo.cerrarSupuestos': 'Close the simulation assumptions',
   'atajo.cerrarSupuestos.donde': 'with the simulation assumptions open in the viewer',
   'atajo.cerrarSimulacion': 'Close the open simulation',

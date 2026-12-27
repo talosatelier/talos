@@ -1,0 +1,725 @@
+amp-pm12 imu 8?..15?V typical=0.03? plugs=J:screw
+  J.1 V+ power power_in -/15/0.03 needed assumed
+  J.2 GND ground power_in 0 needed assumed
+  J.3 V- power power_in -12/-/0.03 needed assumed
+  J.4 OUT analog out 3 assumed
+arduino-nano mcu_board 4.5?..5.5?V typical=0.03? i2c=0 plugs=P+S+L:header-2.54,USB:micro-usb
+  P.1 VIN power passive -/15
+  P.2 GND ground power_in 0 needed
+  P.3 +5V power bidir 5/5.5/0.5
+  P.4 +3V3 power power_out 3.3/-/0.05
+  S.1 D0/RX uart in 5/5 role=rx
+  S.2 D1/TX uart out 5/5 role=tx
+  S.3 A4/SDA i2c open_drain -/5 role=sda
+  S.4 A5/SCL i2c open_drain -/5 role=scl
+  S.5 D10/CS spi out 5/5 role=cs
+  S.6 D11/MOSI spi out 5/5 role=mosi
+  S.7 D12/MISO spi in 5/5 role=miso
+  S.8 D13/SCK spi out 5/5 role=sck
+  L.1 D2 gpio bidir 5/5
+  L.2 D3 gpio bidir 5/5
+  L.3 D4 gpio bidir 5/5
+  L.4 D5 gpio bidir 5/5
+  L.5 D6 gpio bidir 5/5
+  L.6 D7 gpio bidir 5/5
+  L.7 D8 gpio bidir 5/5
+  L.8 A0 analog bidir 5/5
+  L.9 A1 analog bidir 5/5
+  L.10 A2 analog bidir 5/5
+  L.11 A3 analog bidir 5/5
+  USB.1 VBUS power passive 5
+  USB.2 D- usb bidir 3.3 role=dm
+  USB.3 D+ usb bidir 3.3 role=dp
+  USB.4 GND ground passive 0
+  = power USB.1 P.3 one_way level=5
+  = ground P.2 USB.4 level=0
+bridge-gbj601 connector -..100V max=6
+  B.1 + power passive -/-/6
+  B.2 AC1 power passive -/-/6
+  B.3 AC2 power passive -/-/6
+  B.4 - power passive -/-/6
+  = power B.2 B.1 one_way
+  = power B.3 B.1 one_way
+  = power B.4 B.2 one_way
+  = power B.4 B.3 one_way
+bus-bars-8 distribution -..60?V max=100? plugs=P+N:screw
+  P.1 + power passive -/-/100 assumed
+  P.2 + power passive -/-/100 assumed
+  P.3 + power passive -/-/100 assumed
+  P.4 + power passive -/-/100 assumed
+  P.5 + power passive -/-/100 assumed
+  P.6 + power passive -/-/100 assumed
+  P.7 + power passive -/-/100 assumed
+  P.8 + power passive -/-/100 assumed
+  N.1 - ground passive -/-/100 assumed
+  N.2 - ground passive -/-/100 assumed
+  N.3 - ground passive -/-/100 assumed
+  N.4 - ground passive -/-/100 assumed
+  N.5 - ground passive -/-/100 assumed
+  N.6 - ground passive -/-/100 assumed
+  N.7 - ground passive -/-/100 assumed
+  N.8 - ground passive -/-/100 assumed
+  = power P.1 P.2 P.3 P.4 P.5 P.6 P.7 P.8
+  = ground N.1 N.2 N.3 N.4 N.5 N.6 N.7 N.8
+can-hvd230 can_transceiver 3..3.6V abs=6 typical=0.01? termination=none plugs=J:header-2.54,B:screw
+  J.1 3V3 power power_in -/3.6/0.07 abs=6 needed
+  J.2 GND ground power_in 0 needed
+  J.3 CTX can in -/3.6 role=tx
+  J.4 CRX can out 3.3 role=rx
+  B.1 CANH can bidir role=canh
+  B.2 CANL can bidir role=canl
+can-iso1050 can_transceiver 3..5.5V abs=6 typical=0.01? termination=none plugs=J:header-2.54,B:screw
+  J.1 VCC1 power power_in -/5.5 abs=6 needed
+  J.2 GND1 ground power_in 0 needed
+  J.3 GND1 ground passive 0
+  J.4 TXD can in -/5.5 role=tx
+  J.5 RXD can out 3.3 role=rx
+  B.1 VCC2 power power_in -/5.25/0.073 abs=6 needed
+  B.2 GND2 ground power_in 0 needed
+  B.3 GND2 ground passive 0
+  B.4 CANH can bidir role=canh
+  B.5 CANL can bidir role=canl
+  = ground J.2 J.3 level=0
+  = ground B.2 B.3 level=0
+charger-3s charger max=3?
+  O.1 + power power_out 12.6/-/3 assumed
+  O.2 - ground passive 0 assumed
+charger-4s charger max=3?
+  O.1 + power power_out 16.8/-/3 assumed
+  O.2 - ground passive 0 assumed
+charger-6s charger max=3?
+  O.1 + power power_out 25.2/-/3 assumed
+  O.2 - ground passive 0 assumed
+dc-motor-12v motor
+  M.1 M+ phase passive -/-/1.5 peak=6 needed assumed
+  M.2 M- phase passive -/-/1.5 peak=6 needed assumed
+dc-motor-24v-250w motor
+  M.1 M+ phase passive -/-/10 peak=11 needed assumed
+  M.2 M- phase passive -/-/10 peak=11 needed assumed
+diode-1n4001 connector -..50V max=1
+  D.1 A power passive -/-/1
+  D.2 K power passive -/-/1
+  = power D.1 D.2 one_way
+diode-1n5822 connector -..40V max=3
+  D.1 A power passive -/-/3
+  D.2 K power passive -/-/3
+  = power D.1 D.2 one_way
+diode-mbr2045ct connector -..45V max=20 plugs=D:pads
+  D.1 A1 power passive -/-/10
+  D.2 K power passive -/-/20
+  D.3 A2 power passive -/-/10
+  = power D.1 D.2 one_way
+  = power D.3 D.2 one_way
+esp32-devkit mcu_board 4.75?..5.5?V max=0.5? typical=0.24? i2c=0 plugs=P+S+L:header-2.54,USB:micro-usb
+  P.1 5V power bidir 5/5.5
+  P.2 GND ground power_in 0 needed
+  P.3 3V3 power power_out 3.3/-/0.5
+  S.1 RX2 uart in 3.3/3.3 abs=3.6 role=rx
+  S.2 TX2 uart out 3.3/3.3 abs=3.6 role=tx
+  S.3 IO21/SDA i2c open_drain 3.3/3.3 abs=3.6 role=sda
+  S.4 IO22/SCL i2c open_drain 3.3/3.3 abs=3.6 role=scl
+  S.5 IO5/CS spi out 3.3/3.3 abs=3.6 role=cs
+  S.6 IO23/MOSI spi out 3.3/3.3 abs=3.6 role=mosi
+  S.7 IO19/MISO spi in 3.3/3.3 abs=3.6 role=miso
+  S.8 IO18/SCK spi out 3.3/3.3 abs=3.6 role=sck
+  S.9 IO4/TWAI_TX can out 3.3/3.3 abs=3.6 role=tx
+  S.10 IO35/TWAI_RX can in 3.3/3.3 abs=3.6 role=rx
+  L.1 IO13 gpio bidir 3.3/3.3 abs=3.6
+  L.2 IO14 gpio bidir 3.3/3.3 abs=3.6
+  L.3 IO25 gpio bidir 3.3/3.3 abs=3.6
+  L.4 IO26 gpio bidir 3.3/3.3 abs=3.6
+  L.5 IO27 gpio bidir 3.3/3.3 abs=3.6
+  L.6 IO32 gpio bidir 3.3/3.3 abs=3.6
+  L.7 IO33 gpio bidir 3.3/3.3 abs=3.6
+  L.8 IO34 gpio bidir 3.3/3.3 abs=3.6
+  L.9 IO36 gpio bidir 3.3/3.3 abs=3.6
+  L.10 IO39 gpio bidir 3.3/3.3 abs=3.6
+  L.11 IO2 gpio bidir 3.3/3.3 abs=3.6
+  L.12 IO15 gpio bidir 3.3/3.3 abs=3.6
+  USB.1 VBUS power passive 5
+  USB.2 D- usb bidir 3.3 role=dm
+  USB.3 D+ usb bidir 3.3 role=dp
+  USB.4 GND ground passive 0
+  = power P.1 USB.1 level=5
+  = ground P.2 USB.4 level=0
+estop-2nc estop -..125?V max=2? plugs=A+B:screw
+  A.1 11 control passive -/125/2 assumed
+  A.2 12 control passive -/125/2 assumed
+  B.1 21 control passive -/125/2 assumed
+  B.2 22 control passive -/125/2 assumed
+  = control A.1 A.2
+  = control B.1 B.2
+estop-dc-40a estop -..60?V max=40? plugs=M:screw
+  M.1 1 power passive -/60/40 assumed
+  M.2 2 power passive -/60/40 assumed
+  = power M.1 M.2
+fan-12v motor 7?..13.8?V max=0.2? typical=0.15?
+  W.1 + power power_in -/13.8/0.2 needed assumed
+  W.2 - ground power_in 0 needed assumed
+fuse-ato-10a fuse -..32V max=10
+  IN.1 IN power passive -/32/10 needed
+  OUT.1 OUT power passive -/32/10 needed
+  = power IN.1 OUT.1
+fuse-ato-15a fuse -..32V max=15
+  IN.1 IN power passive -/32/15 needed
+  OUT.1 OUT power passive -/32/15 needed
+  = power IN.1 OUT.1
+fuse-ato-20a fuse -..32V max=20
+  IN.1 IN power passive -/32/20 needed
+  OUT.1 OUT power passive -/32/20 needed
+  = power IN.1 OUT.1
+fuse-bf1-30a fuse -..58V max=30 plugs=IN+OUT:screw
+  IN.1 IN power passive -/58/30 needed
+  OUT.1 OUT power passive -/58/30 needed
+  = power IN.1 OUT.1
+fuse-bf1-60a fuse -..58V max=60 plugs=IN+OUT:screw
+  IN.1 IN power passive -/58/60 needed
+  OUT.1 OUT power passive -/58/60 needed
+  = power IN.1 OUT.1
+fuse-bf1-80a fuse -..58V max=80 plugs=IN+OUT:screw
+  IN.1 IN power passive -/58/80 needed
+  OUT.1 OUT power passive -/58/80 needed
+  = power IN.1 OUT.1
+g5le-12v switch -..30V max=8
+  K.1 COM power passive -/125/10 assumed
+  K.2 NO power passive -/125/10 assumed
+  K.3 NC power passive -/125/10 assumed
+  C.1 A1 control passive -/15.6/0.0333 needed assumed
+  C.2 A2 control passive -/15.6 needed assumed
+  = power K.1 K.2
+  = power K.1 K.3
+g5le-5v switch -..30V max=8
+  K.1 COM power passive -/125/10 assumed
+  K.2 NO power passive -/125/10 assumed
+  K.3 NC power passive -/125/10 assumed
+  C.1 A1 control passive -/6.5/0.08 needed assumed
+  C.2 A2 control passive -/6.5 needed assumed
+  = power K.1 K.2
+  = power K.1 K.3
+g9ej-12v switch 7.2..15.6V max=15 typical=0.1
+  M.1 1 power passive -/400/15
+  M.2 2 power passive -/400/15
+  C.1 A1 power power_in -/15.6/0.1 needed
+  C.2 A2 ground power_in 0 needed
+  = power M.1 M.2
+gearmotor-4753 motor 3.5..20V typical=0.01 plugs=E:header-2.54
+  M.1 M+ phase passive -/-/1.5 peak=5.5 needed
+  M.2 M- phase passive -/-/1.5 peak=5.5 needed
+  E.1 GND ground power_in 0 needed
+  E.2 Vcc power power_in -/20/0.01 needed
+  E.3 A gpio out -/20
+  E.4 B gpio out -/20
+ground-strap connector max=10? plugs=A+B:screw
+  A.1 PGND ground passive -/-/10 assumed
+  B.1 SGND ground passive -/-/10 assumed
+  = ground A.1 B.1
+gx14-12v-aux switch 8..16V max=350 typical=0.23 plugs=M:screw
+  M.1 1 power passive -/800/350
+  M.2 2 power passive -/800/350
+  X.1 13 control passive -/24/2
+  X.2 14 control passive -/24/2
+  C.1 A1 power power_in -/16/0.23 needed
+  C.2 A2 ground power_in 0 needed
+  = power M.1 M.2
+  = control X.1 X.2
+gx14-12v switch 8..16V max=350 typical=0.23 plugs=M:screw
+  M.1 1 power passive -/800/350
+  M.2 2 power passive -/800/350
+  C.1 A1 power power_in -/16/0.23 needed
+  C.2 A2 ground power_in 0 needed
+  = power M.1 M.2
+gx14-24v-aux switch 16..32V max=350 typical=0.097 plugs=M:screw
+  M.1 1 power passive -/800/350
+  M.2 2 power passive -/800/350
+  X.1 13 control passive -/24/2
+  X.2 14 control passive -/24/2
+  C.1 A1 power power_in -/32/0.097 needed
+  C.2 A2 ground power_in 0 needed
+  = power M.1 M.2
+  = control X.1 X.2
+gx14-24v switch 16..32V max=350 typical=0.097 plugs=M:screw
+  M.1 1 power passive -/800/350
+  M.2 2 power passive -/800/350
+  C.1 A1 power power_in -/32/0.097 needed
+  C.2 A2 ground power_in 0 needed
+  = power M.1 M.2
+hc-sr04 imu 4.5?..5.5?V typical=0.015 plugs=J:header-2.54
+  J.1 Vcc power power_in -/5.5 needed
+  J.2 Trig control in -/5.5
+  J.3 Echo control out 5
+  J.4 GND ground power_in 0 needed
+hitec-hs422 motor 4.8..6V max=0.8 typical=0.008 plugs=S:header-2.54
+  S.1 GND ground power_in 0 needed
+  S.2 V+ power power_in -/6/0.8 needed
+  S.3 PWM pwm in -/6 needed
+ina219-904 imu 2.7..5.5V typical=0.001? i2c=64,64,65,68,69/10000 plugs=J:header-2.54,S:screw
+  J.1 VIN power power_in -/5.5 needed
+  J.2 GND ground power_in 0 needed
+  J.3 SCL i2c open_drain -/5.5 role=scl
+  J.4 SDA i2c open_drain -/5.5 role=sda
+  S.1 Vin+ power passive -/26/3.2
+  S.2 Vin- power passive -/26/3.2
+  = power S.1 S.2
+lead-12v-nolevel battery
+  L.1 + power power_out assumed
+  L.2 - ground passive 0 assumed
+level-757 can_transceiver 1.8..10V typical=0.002? plugs=A+B:header-2.54
+  A.1 LV power power_in -/5 needed
+  A.2 GND ground power_in 0 needed
+  A.3 A1 gpio bidir -/5
+  A.4 A2 gpio bidir -/5
+  A.5 A3 gpio bidir -/5
+  A.6 A4 gpio bidir -/5
+  B.1 HV power power_in -/10 needed
+  B.2 GND ground passive 0
+  B.3 B1 gpio bidir -/10
+  B.4 B2 gpio bidir -/10
+  B.5 B3 gpio bidir -/10
+  B.6 B4 gpio bidir -/10
+  = ground A.2 B.2 level=0
+lidar-uart imu 4.9?..5.5?V typical=0.45? plugs=J:JST-EH
+  J.1 5V power power_in -/5.5/0.35 needed assumed
+  J.2 GND ground power_in 0 needed assumed
+  J.3 TX uart out 3.3 role=tx assumed
+  J.4 RX uart in -/3.5 role=rx assumed
+  J.5 VMOTO power power_in -/9/0.3 needed assumed
+  J.6 MOTOCTL pwm in -/5 assumed
+liion-10s battery 30..42V max=40?
+  L.1 + power power_out 37/-/40 assumed
+  L.2 - ground passive 0 assumed
+liion-13s battery 39..54.6V max=80?
+  L.1 + power power_out 48.1/-/80 assumed
+  L.2 - ground passive 0 assumed
+lipo-1s-series battery 3..4.2V max=30?
+  L.1 + power power_out 3.7/-/30 assumed
+  L.2 - ground passive assumed
+lipo-2s battery 6..8.4V max=37.5?
+  L.1 + power power_out 7.4/-/37.5 assumed
+  L.2 - ground passive 0 assumed
+lipo-3s-series battery 9..12.6V max=55.00000000000001?
+  L.1 + power power_out 11.1/-/55 assumed
+  L.2 - ground passive assumed
+lipo-3s battery 9..12.6V max=55.00000000000001?
+  L.1 + power power_out 11.1/-/55 assumed
+  L.2 - ground passive 0 assumed
+lipo-4s battery 12..16.8V max=100?
+  L.1 + power power_out 14.8/-/100 assumed
+  L.2 - ground passive 0 assumed
+lipo-6s-big battery 18..25.2V max=150?
+  L.1 + power power_out 22.2/-/150 assumed
+  L.2 - ground passive 0 assumed
+mosfet-switch connector -..30?V max=5? plugs=J:header-2.54,L:screw
+  J.1 SIG control in -/5 assumed
+  J.2 GND ground passive 0 assumed
+  L.1 V+ power passive -/30/5 assumed
+  L.2 GND ground passive 0/-/5 assumed
+  L.3 OUT+ power passive -/30/5 assumed
+  L.4 OUT- control open_drain -/30/5 assumed
+  = power L.1 L.3
+nimh-6v battery 5?..7.25?V max=15?
+  L.1 + power power_out 6/-/15 assumed
+  L.2 - ground passive 0 assumed
+nkk-s823 switch -..30V max=30 plugs=T1+T2+T3+T4+T5+T6:screw
+  T1.1 1 control passive -/30/30
+  T2.1 2 control passive -/30/30
+  T3.1 3 control passive -/30/30
+  T4.1 4 control passive -/30/30
+  T5.1 5 control passive -/30/30
+  T6.1 6 control passive -/30/30
+  = control T2.1 T3.1
+  = control T2.1 T1.1
+  = control T5.1 T6.1
+  = control T5.1 T4.1
+odrive-pro foc_driver 15..58V termination=selectable plugs=P+X:screw,J13+J9:JST-GH
+  P.1 DC+ power power_in -/58 needed
+  P.2 DC- ground power_in 0 needed
+  P.3 DC- ground passive 0
+  X.1 A phase out -/-/20 peak=100
+  X.2 B phase out -/-/20 peak=100
+  X.3 C phase out -/-/20 peak=100
+  J13.1 CAN_12V power passive -/14
+  J13.2 CAN_H can bidir role=canh
+  J13.3 CAN_L can bidir role=canl
+  J13.4 CAN_GND ground passive 0
+  J9.1 CAN_12V power passive -/14
+  J9.2 CAN_H can bidir role=canh
+  J9.3 CAN_L can bidir role=canl
+  J9.4 CAN_GND ground passive 0
+  = ground P.2 P.3 level=0
+  = ground J13.4 J9.4 level=0
+  = power J13.1 J9.1
+  = can J13.2 J9.2
+  = can J13.3 J9.3
+opto-in can_transceiver 3?..5.5?V typical=0.005? plugs=I:screw,J:header-2.54
+  I.1 IN+ control in -/30 assumed
+  I.2 IN- control passive assumed
+  J.1 VCC power power_in -/5.5 needed assumed
+  J.2 GND ground power_in 0 needed assumed
+  J.3 OUT control open_drain assumed
+  J.4 GND ground passive 0 assumed
+  = ground J.2 J.4 level=0
+pack-5v battery 4.9?..5.1?V max=3?
+  L.1 + power power_out 5/-/3 assumed
+  L.2 - ground passive 0 assumed
+pca9685-815 mcu_board 3..5V typical=0.01? i2c=64,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95/10000 plugs=J+Q:header-2.54,T:screw
+  J.1 GND ground power_in 0 needed
+  J.2 OE control in -/5.5
+  J.3 SCL i2c open_drain -/5.5 role=scl
+  J.4 SDA i2c open_drain -/5.5 role=sda
+  J.5 VCC power power_in -/5.5 abs=6 needed
+  J.6 V+ power passive -/12
+  T.1 V+ power passive -/12/8
+  T.2 GND ground passive 0
+  Q.1 GND ground passive 0
+  Q.2 V+ power passive -/12
+  Q.3 PWM0 pwm out -/5.5/0.025
+  Q.4 GND ground passive 0
+  Q.5 V+ power passive -/12
+  Q.6 PWM1 pwm out -/5.5/0.025
+  Q.7 GND ground passive 0
+  Q.8 V+ power passive -/12
+  Q.9 PWM2 pwm out -/5.5/0.025
+  Q.10 GND ground passive 0
+  Q.11 V+ power passive -/12
+  Q.12 PWM3 pwm out -/5.5/0.025
+  Q.13 GND ground passive 0
+  Q.14 V+ power passive -/12
+  Q.15 PWM4 pwm out -/5.5/0.025
+  Q.16 GND ground passive 0
+  Q.17 V+ power passive -/12
+  Q.18 PWM5 pwm out -/5.5/0.025
+  Q.19 GND ground passive 0
+  Q.20 V+ power passive -/12
+  Q.21 PWM6 pwm out -/5.5/0.025
+  Q.22 GND ground passive 0
+  Q.23 V+ power passive -/12
+  Q.24 PWM7 pwm out -/5.5/0.025
+  = power J.6 T.1 Q.2 Q.5 Q.8 Q.11 Q.14 Q.17 Q.20 Q.23
+  = ground J.1 T.2 Q.1 Q.4 Q.7 Q.10 Q.13 Q.16 Q.19 Q.22 level=0
+plug-3 connector max=3? plugs=A+B:JST-EH
+  A.1 1 control passive -/-/3 assumed
+  A.2 2 control passive -/-/3 assumed
+  A.3 3 control passive -/-/3 assumed
+  B.1 1 control passive -/-/3 assumed
+  B.2 2 control passive -/-/3 assumed
+  B.3 3 control passive -/-/3 assumed
+  = control A.1 B.1
+  = control A.2 B.2
+  = control A.3 B.3
+plug-4 connector max=2? plugs=A+B:JST-PH
+  A.1 1 control passive -/-/2 assumed
+  A.2 2 control passive -/-/2 assumed
+  A.3 3 control passive -/-/2 assumed
+  A.4 4 control passive -/-/2 assumed
+  B.1 1 control passive -/-/2 assumed
+  B.2 2 control passive -/-/2 assumed
+  B.3 3 control passive -/-/2 assumed
+  B.4 4 control passive -/-/2 assumed
+  = control A.1 B.1
+  = control A.2 B.2
+  = control A.3 B.3
+  = control A.4 B.4
+plug-ph2 connector max=2? plugs=A+B:JST-PH
+  A.1 1 power passive -/-/2 assumed
+  A.2 2 power passive -/-/2 assumed
+  B.1 1 power passive -/-/2 assumed
+  B.2 2 power passive -/-/2 assumed
+  = power A.1 B.1
+  = power A.2 B.2
+plug-xt30 connector max=15? plugs=A+B:XT30
+  A.1 1 power passive -/-/15 assumed
+  A.2 2 power passive -/-/15 assumed
+  B.1 1 power passive -/-/15 assumed
+  B.2 2 power passive -/-/15 assumed
+  = power A.1 B.1
+  = power A.2 B.2
+plug-xt60 connector max=30? plugs=A+B:XT60
+  A.1 1 power passive -/-/30 assumed
+  A.2 2 power passive -/-/30 assumed
+  B.1 1 power passive -/-/30 assumed
+  B.2 2 power passive -/-/30 assumed
+  = power A.1 B.1
+  = power A.2 B.2
+pololu-1182-a4988 foc_driver 8..35V abs=35 plugs=P+C+M:header-2.54
+  P.1 VMOT power power_in -/35/1 abs=35 peak=2 needed
+  P.2 GND ground power_in 0 needed
+  P.3 VDD power power_in -/5.5/0.008 abs=5.5 needed
+  P.4 GND ground passive 0
+  C.1 STEP control in -/5.5
+  C.2 DIR control in -/5.5
+  C.3 EN control in -/5.5
+  M.1 1A phase out -/-/1 peak=2
+  M.2 1B phase out -/-/1 peak=2
+  M.3 2A phase out -/-/1 peak=2
+  M.4 2B phase out -/-/1 peak=2
+  = ground P.2 P.4 level=0
+pololu-1451-vnh5019 foc_driver 5.5..24V abs=41 plugs=B+O:screw,P+C:header-2.54
+  B.1 VIN power power_in -/24/12 abs=41 peak=30 needed
+  B.2 GND ground power_in 0 needed
+  O.1 OUTA phase out -/-/12 peak=30
+  O.2 OUTB phase out -/-/12 peak=30
+  P.1 VDD power power_in -/5/0.005 needed
+  P.2 GND ground passive 0
+  C.1 INA control in -/5
+  C.2 INB control in -/5
+  C.3 PWM pwm in -/5
+  C.4 CS analog out 5
+  = ground B.2 P.2 level=0
+pololu-2133-drv8825 foc_driver 8.2..45V abs=47 plugs=P+C+M:header-2.54
+  P.1 VMOT power power_in -/45/1.5 abs=47 peak=2.2 needed
+  P.2 GND ground power_in 0 needed
+  P.3 GND ground passive 0
+  C.1 STEP control in -/5.25 abs=7
+  C.2 DIR control in -/5.25 abs=7
+  C.3 EN control in -/5.25 abs=7
+  C.4 SLEEP control in -/5.25 abs=7
+  C.5 RESET control in -/5.25 abs=7
+  M.1 A1 phase out -/-/1.5 peak=2.2
+  M.2 A2 phase out -/-/1.5 peak=2.2
+  M.3 B1 phase out -/-/1.5 peak=2.2
+  M.4 B2 phase out -/-/1.5 peak=2.2
+  = ground P.2 P.3 level=0
+pololu-2858-5v regulator 5.3..36V max=2.2 typical=0.003 efficiency=0.85 plugs=J1:pads
+  J1.1 PG control open_drain
+  J1.2 EN control in -/36
+  J1.3 VIN power power_in -/36 needed
+  J1.4 GND ground power_in 0 needed
+  J1.5 VOUT power power_out 5/-/2.2
+pololu-4092-6v regulator 6.5..50V max=5.5 typical=0.004 efficiency=0.8 plugs=J1:pads
+  J1.1 VOUT power power_out 6/-/5.5
+  J1.2 GND ground passive 0
+  J1.3 GND ground power_in 0 needed
+  J1.4 VIN power power_in -/50 needed
+  J1.5 VRP power passive -/50
+  J1.6 EN control in -/50
+  = ground J1.2 J1.3 level=0
+pololu-4095-12v regulator 13.3..50V max=4.5 typical=0.004 efficiency=0.9 plugs=J1:pads
+  J1.1 VOUT power power_out 12/-/4.5
+  J1.2 GND ground passive 0
+  J1.3 GND ground power_in 0 needed
+  J1.4 VIN power power_in -/50 needed
+  J1.5 VRP power passive -/50
+  J1.6 EN control in -/50
+  = ground J1.2 J1.3 level=0
+pololu-713-tb6612 foc_driver 4.5..13.5V plugs=P+C+M:header-2.54
+  P.1 VMOT power power_in -/13.5/2 peak=6 needed
+  P.2 GND ground power_in 0 needed
+  P.3 VCC power power_in -/5.5/0.01 needed
+  P.4 GND ground passive 0
+  C.1 PWMA control in -/5.5
+  C.2 AIN1 control in -/5.5
+  C.3 AIN2 control in -/5.5
+  C.4 PWMB control in -/5.5
+  C.5 BIN1 control in -/5.5
+  C.6 BIN2 control in -/5.5
+  C.7 STBY control in -/5.5
+  M.1 AO1 phase out -/-/1 peak=3
+  M.2 AO2 phase out -/-/1 peak=3
+  M.3 BO1 phase out -/-/1 peak=3
+  M.4 BO2 phase out -/-/1 peak=3
+  = ground P.2 P.4 level=0
+powerbank-5v3a battery 4.75?..5.25?V max=3? plugs=C:usb-c
+  C.1 VBUS power power_out 5/-/3 assumed
+  C.2 D- usb not_connected assumed
+  C.3 D+ usb not_connected assumed
+  C.4 GND ground passive 0 assumed
+psu-12v5a battery 11.6?..12?V max=5?
+  DC.1 + power power_out 12/-/5 assumed
+  DC.2 - ground passive 0 assumed
+psu-24v-as-battery battery 23.5?..24.5?V max=10? plugs=TB:screw
+  TB.1 V+ power power_out 24/-/10 assumed
+  TB.2 V- ground passive 0 assumed
+psu-lrs-150-24 regulator max=6.5 plugs=TB:screw
+  TB.1 V+ power power_out 24/-/6.5
+  TB.2 V- ground passive 0
+pump-12v motor 9?..13?V max=1? typical=1?
+  W.1 + power power_in -/13/1 needed assumed
+  W.2 - ground power_in 0 needed assumed
+push-start-no switch -..60?V max=2? plugs=S:screw
+  S.1 13 control passive -/60/2 assumed
+  S.2 14 control passive -/60/2 assumed
+  = control S.1 S.2
+relay-module-5v switch 4.5?..5.5?V max=7? typical=0.075? plugs=H:header-2.54,K:screw
+  H.1 VCC power power_in -/5.5/0.09 needed assumed
+  H.2 GND ground power_in 0 needed assumed
+  H.3 IN control in -/5.5 assumed
+  K.1 NO power passive -/30/7 assumed
+  K.2 COM power passive -/30/7 assumed
+  K.3 NC power passive -/30/7 assumed
+  = power K.2 K.1
+  = power K.2 K.3
+rs232-device imu 9?..15?V max=0.2? typical=0.1? plugs=J:screw
+  J.1 V+ power power_in -/15 needed assumed
+  J.2 GND ground power_in 0 needed assumed
+  J.3 TXD uart out 12 role=tx assumed
+  J.4 RXD uart in -/25 role=rx assumed
+  J.5 SG ground passive 0 assumed
+  = ground J.2 J.5 level=0
+rs485-hvd72 can_transceiver 3..3.6V abs=5 max=0.06? typical=0.001? plugs=J:header-2.54,B:screw
+  J.1 VCC power power_in -/3.6 abs=5 needed
+  J.2 GND ground power_in 0 needed
+  J.3 DI uart in -/3.6 role=rx
+  J.4 RO uart out 3.3 role=tx
+  J.5 DE/RE control in -/3.6
+  B.1 'A(+)' rs485 bidir role=dp
+  B.2 'B(-)' rs485 bidir role=dm
+  B.3 GND ground passive 0
+  = ground J.2 B.3 level=0
+sd-50b-12 regulator 19..36V max=4.2 efficiency=0.75 plugs=I+O:screw
+  I.1 +Vi power power_in -/36 needed
+  I.2 -Vi ground power_in 0 needed
+  I.3 -Vi ground passive 0
+  O.1 +Vo power power_out 12/-/4.2
+  O.2 -Vo ground passive 0
+  O.3 -Vo ground passive 0
+  = ground I.2 I.3 level=0
+  = ground O.2 O.3 level=0
+sd-50c-5 regulator 36..72V max=10 efficiency=0.76 plugs=I+O:screw
+  I.1 +Vi power power_in -/72 needed
+  I.2 -Vi ground power_in 0 needed
+  I.3 -Vi ground passive 0
+  O.1 +Vo power power_out 5/-/10
+  O.2 -Vo ground passive 0
+  O.3 -Vo ground passive 0
+  = ground I.2 I.3 level=0
+  = ground O.2 O.3 level=0
+solenoid-12v motor max=1? typical=1?
+  W.1 1 power passive -/13/1 needed assumed
+  W.2 2 power passive -/13/1 needed assumed
+spi-encoder encoder 3?..3.6?V typical=0.012? plugs=J:header-2.54
+  J.1 3V3 power power_in -/3.6 needed assumed
+  J.2 GND ground power_in 0 needed assumed
+  J.3 CLK spi in -/3.6 role=sck assumed
+  J.4 MISO spi out 3.3 role=miso assumed
+  J.5 MOSI spi in -/3.6 role=mosi assumed
+  J.6 CSn spi in -/3.6 role=cs assumed
+stepper-nema17 motor
+  W.1 A+ phase passive -/-/1.5 needed assumed
+  W.2 A- phase passive -/-/1.5 needed assumed
+  W.3 B+ phase passive -/-/1.5 needed assumed
+  W.4 B- phase passive -/-/1.5 needed assumed
+teensy-41 mcu_board 3.6?..5.5?V typical=0.1? i2c=0 plugs=P+S:header-2.54,USB:micro-usb
+  P.1 VIN power bidir 5/5.5
+  P.2 GND ground power_in 0 needed
+  P.3 3V3 power power_out 3.3/-/0.25
+  S.1 RX1 uart in 3.3/3.3 role=rx
+  S.2 TX1 uart out 3.3/3.3 role=tx
+  S.3 SDA i2c open_drain 3.3/3.3 role=sda
+  S.4 SCL i2c open_drain 3.3/3.3 role=scl
+  S.5 CS1 spi out 3.3/3.3 role=cs
+  S.6 CS2 spi out 3.3/3.3 role=cs
+  S.7 MOSI spi out 3.3/3.3 role=mosi
+  S.8 MISO spi in 3.3/3.3 role=miso
+  S.9 SCK spi out 3.3/3.3 role=sck
+  S.10 D2 gpio bidir 3.3/3.3
+  USB.1 VBUS power passive 5
+  USB.2 D- usb bidir 3.3 role=dm
+  USB.3 D+ usb bidir 3.3 role=dp
+  USB.4 GND ground passive 0
+  = power P.1 USB.1 level=5
+  = ground P.2 USB.4 level=0
+terminal-5 distribution -..60?V max=32? plugs=W:screw
+  W.1 1 power passive -/-/32 assumed
+  W.2 2 power passive -/-/32 assumed
+  W.3 3 power passive -/-/32 assumed
+  W.4 4 power passive -/-/32 assumed
+  W.5 5 power passive -/-/32 assumed
+  = power W.1 W.2 W.3 W.4 W.5
+u2d2-hub distribution 3.5..24V max=10 plugs=TB:screw,I+O+Q:JST-EH says='Do not use two of its power inputs at the same time.'
+  DC.1 + power power_in -/24/10
+  DC.2 - ground passive 0
+  TB.1 VDD power power_in -/24/10
+  TB.2 GND ground passive 0
+  I.1 GND ground passive 0
+  I.2 VDD power passive -/24/3
+  I.3 DATA servo passive role=data
+  O.1 GND ground passive 0
+  O.2 VDD power passive -/24/3
+  O.3 DATA servo passive role=data
+  Q.1 GND ground passive 0
+  Q.2 VDD power passive -/24/3
+  Q.3 DATA servo passive role=data
+  = power DC.1 TB.1 O.2 Q.2
+  = ground DC.2 TB.2 I.1 O.1 Q.1 level=0
+  = servo I.3 O.3 Q.3
+u2d2 can_transceiver 4.5?..5.5?V typical=0.05? plugs=U:micro-usb,T+R:JST-EH
+  U.1 VBUS power power_in -/5.5 needed
+  U.2 D- usb bidir 3.3 role=dm
+  U.3 D+ usb bidir 3.3 role=dp
+  U.4 GND ground power_in 0 needed
+  T.1 GND ground passive 0
+  T.2 NC power not_connected
+  T.3 DATA servo bidir 5/5 role=data
+  R.1 GND ground passive 0
+  R.2 NC power not_connected
+  R.3 DATA+ rs485 bidir role=dp
+  R.4 DATA- rs485 bidir role=dm
+  = ground U.4 T.1 R.1 level=0
+usb-camera imu 4.5?..5.25?V max=0.25? typical=0.2? plugs=U:usb-a
+  U.1 VBUS power power_in -/5.25/0.25 needed assumed
+  U.2 D- usb bidir 3.3 role=dm assumed
+  U.3 D+ usb bidir 3.3 role=dp assumed
+  U.4 GND ground power_in 0 needed assumed
+usb-charger-5v5a battery 5?..5.2?V max=5? plugs=C:usb-c
+  C.1 VBUS power power_out 5.1/-/5 assumed
+  C.2 D- usb not_connected assumed
+  C.3 D+ usb not_connected assumed
+  C.4 GND ground passive 0 assumed
+vl53l0x-2490 imu 2.6..5.5V typical=0.01 i2c=41,41/10000 plugs=J:header-2.54
+  J.1 VDD power power_out 2.8/-/0.1
+  J.2 VIN power power_in -/5.5 needed
+  J.3 GND ground power_in 0 needed
+  J.4 SDA i2c open_drain -/5.5 role=sda
+  J.5 SCL i2c open_drain -/5.5 role=scl
+  J.6 XSHUT control in -/2.8
+  J.7 GPIO1 control open_drain
+xl430-w250-t servo_bus 6.5..12V max=1.4 typical=0.052 plugs=A+B:JST-EH
+  A.1 GND ground power_in 0 needed
+  A.2 VDD power power_in -/12/3 needed
+  A.3 DATA servo bidir 5/5 role=data needed
+  B.1 GND ground power_in 0
+  B.2 VDD power power_in -/12/3
+  B.3 DATA servo bidir 5/5 role=data
+  = ground A.1 B.1 level=0
+  = power A.2 B.2
+  = servo A.3 B.3 level=5
+xm430-w350-r servo_bus 10..14.8V max=2.7 typical=0.04 plugs=A+B:JST-EH
+  A.1 GND ground power_in 0 needed
+  A.2 VDD power power_in -/14.8/3 needed
+  A.3 DATA+ rs485 bidir role=dp needed
+  A.4 DATA- rs485 bidir role=dm needed
+  B.1 GND ground power_in 0
+  B.2 VDD power power_in -/14.8/3
+  B.3 DATA+ rs485 bidir role=dp
+  B.4 DATA- rs485 bidir role=dm
+  = ground A.1 B.1 level=0
+  = power A.2 B.2
+  = rs485 A.3 B.3
+  = rs485 A.4 B.4
+dc-motor-12v-b motor
+  M.1 M+ phase passive -/-/1.5 peak=6 needed assumed
+  M.2 M- phase passive -/-/1.5 peak=6 needed assumed
+diode-module-2in connector -..45V max=20 plugs=D:pads
+  D.1 IN power passive -/-/10
+  D.2 OUT power passive -/-/20
+  D.3 IN power passive -/-/10
+  = power D.1 D.3
+  = power D.1 D.2 one_way
+fuse-holder-2in fuse -..45V max=20 plugs=D:pads
+  D.1 IN power passive -/-/10
+  D.2 OUT power passive -/-/20
+  D.3 IN power passive -/-/10
+  = power D.1 D.3
+  = power D.1 D.2
+lipo-6s-bare battery 18..25.2V max=150?
+  L.1 + power power_out 22.2/-/150 assumed
+  L.2 - ground passive 0 assumed
+lipo-6s-top battery 18..25.2V max=150?
+  L.1 + power power_out 22.2/-/150 assumed
+  L.2 - power passive assumed
+relay-auto-40a switch 7.2..15.6V max=15 typical=0.1
+  M.1 30 power passive -/400/15
+  M.2 87 power passive -/400/15
+  C.1 86 control passive -/15.6/0.1 needed
+  C.2 85 control passive needed
+  = power M.1 M.2

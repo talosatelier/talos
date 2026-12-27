@@ -107,6 +107,9 @@ test('H9: la orden de preparar con el AppImage va escapada para sh, se llame com
   const dir = mkdtempSync(join(tmpdir(), 'preparar-orden-'))
   try {
     assert.equal(ordenPreparar(undefined), 'talos setup')
+    // Tried on a clean Ubuntu, coming from 0.2.0: `talos` was that of 0.2.0, first on the PATH, and it said that all was set up.
+    assert.equal(ordenPreparar(undefined, '/opt/TALOS/talos'), '/usr/bin/talos setup')
+    assert.equal(ordenPreparar('/x/TALOS.AppImage', '/tmp/.mount_TALOS/talos'), '/x/TALOS.AppImage setup')
     for (const nombre of ["TALOS de Ale's.AppImage", "x'$(touch HECHO)'.AppImage", 'normal.AppImage', 'con "comillas" y $HOME.AppImage']) {
       const appimage = join(dir, nombre)
       const orden = ordenPreparar(appimage)

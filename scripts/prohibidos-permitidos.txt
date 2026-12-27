@@ -4,3 +4,4 @@
 brand/talos-icono.jpeg  # D-014
 brand/talos-ilustracion.jpeg  # D-014
 docs/media/demo-poster.jpg  # D-290
+workers/talos_trabajadores/electronics/library/models/adafruit-4754-bno085.glb  # D-438 (MIT, Adafruit Industries: ../licences/Adafruit_CAD_Parts.txt)

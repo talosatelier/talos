@@ -13,7 +13,7 @@ An AI agent designs the parts of your robot. TALOS checks that they print, fit a
 [![Status: beta](https://img.shields.io/badge/status-beta-4B0BA0)](#beta-what-is-not-built-or-tested-yet)
 ![Platform: Linux x86_64](https://img.shields.io/badge/platform-Linux%20x86__64-555)
 
-**[Download for Ubuntu](https://github.com/talosatelier/talos/releases/download/v0.2.0-beta/TALOS-0.2.0-amd64.deb)** · **[Get started](#getting-started)** · **[What it does](#what-it-does)** · **[What is not ready](#beta-what-is-not-built-or-tested-yet)** · **[Docs](#documentation)**
+**[Download for Ubuntu](https://github.com/talosatelier/talos/releases/download/v0.3.0-beta/TALOS-0.3.0-amd64.deb)** · **[Get started](#getting-started)** · **[What it does](#what-it-does)** · **[What is not ready](#beta-what-is-not-built-or-tested-yet)** · **[Docs](#documentation)**
 
 </div>
 
@@ -28,12 +28,12 @@ https://github.com/user-attachments/assets/35d33023-94fe-4cf6-ac37-08710d00cc99
 You need a PC (x86_64) with Ubuntu 22.04 or 24.04.
 
 **1. Install it.** Download
-[`TALOS-0.2.0-amd64.deb`](https://github.com/talosatelier/talos/releases/download/v0.2.0-beta/TALOS-0.2.0-amd64.deb) and, in
+[`TALOS-0.3.0-amd64.deb`](https://github.com/talosatelier/talos/releases/download/v0.3.0-beta/TALOS-0.3.0-amd64.deb) and, in
 the folder where you saved it:
 
 ```sh
 sudo apt update
-sudo apt install ./TALOS-0.2.0-amd64.deb
+sudo apt install ./TALOS-0.3.0-amd64.deb
 talos setup    # downloads 416 MB
 talos          # opens the app
 ```

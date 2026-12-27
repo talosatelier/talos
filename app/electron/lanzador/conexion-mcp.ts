@@ -30,7 +30,7 @@ export interface DeDondeConexion {
   /** El proyecto abierto y su carpeta de estado. */
   proyecto: string | null
   estado: string | null
-  /** La orden con la que se prepara TALOS, para decirla si falta (`'<AppImage>' preparar` o `talos setup`). */
+  /** La orden con la que se prepara TALOS, para decirla si falta (`'<AppImage>' setup`, `/usr/bin/talos setup` o `talos setup`). */
   preparar: string
 }
 
@@ -43,9 +43,13 @@ const ejecutable = (r: string): boolean => {
   }
 }
 
-/** La orden que prepara TALOS en este equipo, para pegarla en una terminal: el AppImage, escapado para sh (H9), o `talos`. */
-export function ordenPreparar(appimage: string | undefined): string {
-  return appimage ? `${paraTerminal(appimage)} setup` : 'talos setup'
+/**
+ * La orden que prepara TALOS en este equipo, para pegarla en una terminal: el AppImage, escapado para sh (H9), o `talos`. The one of the .deb,
+ * whole: `setup` says to put its folder first on the PATH, and the `talos` that a version before left there only sets up that version.
+ */
+export function ordenPreparar(appimage: string | undefined, app: string = process.execPath): string {
+  if (appimage) return `${paraTerminal(appimage)} setup`
+  return app.startsWith('/opt/TALOS/') ? '/usr/bin/talos setup' : 'talos setup'
 }
 
 export function conexionParaFuera(d: DeDondeConexion): { ok: ConexionMcp } | { error: { codigo: 'no_existe' | 'sin_talos'; texto: string } } {

@@ -59,7 +59,7 @@ export interface Opciones {
   talos?: () => { env: Record<string, string>; orden: boolean }
   /** ¿Está `socat`? Sin él, el agente arranca pero ninguna orden de su terminal funciona (`medido.ts`, 9). */
   socat?: () => boolean
-  /** Cómo se pone a punto TALOS en este equipo, si la orden no es `talos setup` (un AppImage). */
+  /** Cómo se pone a punto TALOS en este equipo, si la orden no es `talos setup` (un AppImage o el .deb). */
   preparar?: string
   /** El proyecto abierto y su carpeta de estado, como los abrió la aplicación (no se toca el disco aquí). */
   proyecto: () => { carpeta: string | null; estado: string | null }

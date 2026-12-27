@@ -1,0 +1,214 @@
+/* «Electronics» (src/electronics): in the place of the viewer and the tests. Only variables of tokens.css, but for the paper of the
+   schematic and its boards, which are those of the reference of the pinout: their own variables, here at the top. The colours of the
+   functions are in src/electronics/three/colours.ts. Nothing in green: a design is not a test (D-083). */
+:root {
+  --paper: #f0ede6;
+  --paper-ink: #24272c;
+  --paper-dim: #6d6a62;
+  --paper-line: #d6d2c8;
+  --board: #161616;
+  --board-edge: #161616;
+  --board-ink: #f3f2ee;
+  --board-dim: #a3a19a;
+  --contact: #e5a50f;
+  --hole: #8a8a86;
+  --ground-line: #232b36;
+}
+:root[data-tema="oscuro"] {
+  --paper: #0f1013;
+  --paper-ink: #e9e8e4;
+  --paper-dim: #9b9a95;
+  --paper-line: #2b2c31;
+  --board: #1a1b1e;
+  --board-edge: #3b3d44;
+  --board-ink: #f3f2ee;
+  --board-dim: #a3a19a;
+  --ground-line: #8b96a6;
+}
+.electronics { grid-column: -3 / -1; container: electronics / inline-size; background: var(--fondo); }
+.ventana[data-sin-der] .electronics { grid-column: -2 / -1; }
+/* The name of the design gives way first, down to 6rem; when that is not enough, the four views go to a line of their own. */
+.electronics__head { flex-wrap: wrap; row-gap: 0; }
+.electronics__head > .rotulo, .electronics__head > .boton, .electronics__head > .insignia { flex: 0 0 auto; }
+.electronics__name { flex: 1 1 6rem; min-width: 0; max-width: max-content; font-size: var(--letra-peq); color: var(--tinta-2); }
+.pieza-elegida__electronics { margin-top: var(--esp-2); }
+
+/* ---------------------------------------------------------------- what is always said */
+.electronics-bar, .electronics-paper { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: var(--esp-3); padding: var(--esp-15) var(--esp-4); border-bottom: 1px solid var(--raya-suave);
+  font-size: var(--letra-peq); line-height: var(--interlineado-peq); }
+.electronics-bar { background: var(--fondo-suave); }
+.electronics-bar > span { min-width: 0; overflow-wrap: anywhere; user-select: text; }
+.electronics-bar > .boton-icono { flex: 0 0 auto; }
+.electronics-more { flex: 0 0 auto; padding: 0 var(--esp-3); background: var(--fondo-suave); border-bottom: 1px solid var(--raya-suave); }
+.electronics-paper { flex-wrap: wrap; row-gap: var(--esp-1); color: var(--tinta-2); }
+.electronics-paper p { flex: 1 1 24rem; margin: 0; min-width: 0; user-select: text; }
+/* A design with many parts does not take the room of the drawing. */
+.electronics-paper ul { flex: 1 0 100%; max-height: 12rem; overflow: auto; margin: 0; padding: 0 0 0 1.1rem; user-select: text; }
+.electronics-paper [hidden] { display: none; }
+.electronics-paper b { font-weight: var(--peso-fuerte); }
+/* That nobody has checked it, or what the rules leave out: it goes first and at the whole width, and stays there whatever is looked at. */
+.electronics-paper .electronics-paper__first { flex: 1 0 100%; color: var(--tinta); }
+.electronics-paper__nobody .insignia { color: color-mix(in srgb, var(--falla) 88%, var(--tinta)); }  /* AA on --fondo-falla, as in machining-plan.css */
+
+/* ---------------------------------------------------------------- body */
+.electronics__body { flex: 1 1 auto; min-height: 0; display: flex; outline: none; }
+.electronics__stage { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.electronics__stage > .visor { flex: 1 1 auto; min-height: 0; }
+.electronics__stage > [hidden] { display: none; }
+.electronics-panel { flex: 0 0 21rem; min-height: 0; }
+.electronics-panel > .panel__cuerpo { padding-bottom: var(--esp-6); }
+@container electronics (width < 70rem) { .electronics-panel { flex-basis: 17.5rem; } }
+.wiring__note { position: absolute; left: var(--esp-4); top: var(--esp-4); margin: 0; padding: var(--esp-2) var(--esp-3); max-width: 28rem; font-size: var(--letra-peq); }
+.wiring__under { position: absolute; left: var(--esp-4); bottom: var(--esp-3); margin: 0; padding: var(--esp-1) var(--esp-2); max-width: 26rem; font-size: var(--letra-peq); pointer-events: none; }
+
+/* ---------------------------------------------------------------- the schematic: paper, boards, lines */
+.schematic { flex: 1 1 auto; min-height: 0; overflow: auto; background: var(--paper); color: var(--paper-ink); padding: var(--esp-3) var(--esp-4) var(--esp-8); }
+.electronics-block { padding: var(--esp-2) 0 var(--esp-5); }
+.electronics-block + .electronics-block { border-top: 1px solid var(--paper-line); padding-top: var(--esp-4); }
+.electronics-block__head { position: sticky; left: 0; display: flex; align-items: center; gap: var(--esp-2); min-height: 1.75rem; margin-bottom: var(--esp-2); }
+.electronics-block__head h2 { margin: 0; font-size: var(--letra-titulo); font-weight: var(--peso-normal); }
+.schematic .boton--fantasma, .schematic .boton-icono { color: var(--paper-dim); }
+.schematic .boton--fantasma:hover, .schematic .boton-icono:hover { color: var(--paper-ink); background: color-mix(in srgb, var(--paper-ink) 8%, transparent); }
+.electronics-block__text { margin: 0 0 var(--esp-3); font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--paper-dim); }
+.electronics-zoom { margin-left: auto; display: inline-flex; align-items: center; gap: var(--esp-05); }
+.electronics-zoom .boton { min-width: 3.25rem; }
+.scheme { width: max-content; min-width: 100%; }
+/* The drawings are made smaller to fit: without exact widths each letter is rounded to whole pixels, and the text goes out of its label. */
+.drawing { display: block; margin: 0 auto; font-family: var(--letra-mono); text-rendering: geometricPrecision; user-select: none; }
+.drawing text { pointer-events: none; }
+.drawing [data-dim] { opacity: 0.22; }
+.drawing [role="button"], .drawing [data-hace] { cursor: pointer; }
+.drawing [role="button"]:focus { outline: none; }
+.drawing [role="button"]:focus-visible .scheme-block__body { stroke: var(--acento); stroke-width: 2.5; }
+.drawing-chip text, .drawing-volts text { font-weight: 700; }
+.drawing-volts rect { fill: var(--paper); }
+.drawing-volts text { fill: var(--paper-ink); }
+[data-tema="oscuro"] .drawing-chip[data-fn="ground"] rect { stroke: #5b6675; stroke-width: 1; }
+[data-tema="oscuro"] .electronics-swatch[data-fn="ground"] { box-shadow: 0 0 0 1px #5b6675; }
+.drawing-contact { fill: var(--contact); }
+.scheme-block__body { fill: var(--board); stroke: var(--board-edge); stroke-width: 1; }
+.scheme-block[data-main] .scheme-block__body { stroke: var(--contact); stroke-width: 1.5; }
+.scheme-block[data-chosen] .scheme-block__body { stroke: var(--acento); stroke-width: 2.5; }
+.scheme-block [role="button"]:hover .scheme-block__body { stroke: var(--contact); }
+[data-symbol="motor"] .scheme-block__body { fill: var(--paper); stroke: var(--paper-ink); stroke-width: 1.4; }
+[data-symbol="motor"] .scheme-block__title { fill: var(--paper-ink); }
+.scheme-block__title { fill: var(--board-ink); font-family: var(--letra); font-weight: 600; }
+.scheme-block__sub { fill: var(--board-dim); }
+.scheme-row__strong { fill: var(--board-ink); }
+.scheme-row__text { fill: var(--board-dim); }
+.scheme-row__grip { fill: transparent; }
+.scheme-row:focus-visible .scheme-row__grip { stroke: var(--acento); stroke-width: 1.5; }
+.scheme-row[data-chosen] text tspan { fill: var(--contact); }
+.scheme-strand path { fill: none; stroke-linejoin: round; }
+.scheme-strand__grip { stroke: transparent; }
+.scheme-strand__line { pointer-events: none; }
+[data-fn="ground"] > .scheme-strand__line { stroke: var(--ground-line); }
+.scheme-strand:hover .scheme-strand__line, .scheme-strand:focus-visible .scheme-strand__line { stroke-width: 3.2; }
+.scheme-strand:focus-visible .scheme-strand__grip { stroke: color-mix(in srgb, var(--acento) 35%, transparent); }
+.scheme-resistor path, .bus-end path { fill: none; stroke: var(--board-dim); stroke-width: 1.1; stroke-linejoin: round; }
+.scheme-resistor text { fill: var(--board-dim); }
+.bus-end path { stroke: var(--paper-ink); stroke-width: 1.4; }
+/* Nobody says whether it is on: neither drawn as it is nor left out. */
+.scheme-resistor[data-unsaid] path, .bus-end[data-unsaid] path { stroke-dasharray: 2 2; }
+.bus-end text, .bus-line { fill: var(--paper-ink); }
+.bus-line { font-weight: 700; }
+.bus-stub { fill: none; stroke-width: 1.7; }
+
+/* ---------------------------------------------------------------- the pinout, as in the reference */
+.pinout__title { flex: 0 0 auto; font-size: 1.0625rem !important; }
+.pinout__count { margin-left: var(--esp-2); font-family: var(--letra-mono); font-size: var(--letra-base); text-transform: uppercase; color: var(--paper-dim); }
+.pinout__of { font-size: var(--letra-peq); color: var(--paper-dim); }
+.pinout__which { flex-wrap: wrap; margin-bottom: var(--esp-2); background: color-mix(in srgb, var(--paper-ink) 6%, transparent); box-shadow: none; }
+.pinout__which .segmentado__opcion { color: var(--paper-dim); font-family: var(--letra-mono); font-size: var(--letra-mini); }
+.pinout__which .segmentado__opcion.es-activa { background: var(--board); color: var(--board-ink); }
+.pinout__notice { margin: var(--esp-3) 0; text-align: center; font-family: var(--letra-mono); font-size: var(--letra-base); color: var(--paper-dim); }
+.pinout__banks { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: var(--esp-6) 2rem; padding: var(--esp-2) 0 var(--esp-5); }
+.pinout-bank { margin: 0; }
+.pinout-bank figcaption { margin-bottom: var(--esp-3); text-align: center; font-family: var(--letra-mono); font-size: var(--letra-base); text-transform: uppercase; color: var(--paper-dim); }
+.pinout-chip { fill: var(--board); stroke: var(--board-edge); }
+.pinout-hole { fill: none; stroke: var(--hole); stroke-width: 1; }
+.pinout-chip__name { fill: var(--hole); letter-spacing: 0.16em; }
+.pinout-pin__wire { fill: none; stroke: color-mix(in srgb, var(--paper-dim) 60%, transparent); stroke-width: 1; }
+.pinout-pin__wire[data-fn="ground"] { stroke: var(--ground-line) !important; }
+.pinout-pin__more { fill: var(--paper-dim); }
+.pinout-pin__ring { fill: none; stroke: var(--acento); stroke-width: 2; }
+.pinout-pin:hover .drawing-chip rect { filter: brightness(1.08); }
+.drawing .pinout-pin:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; border-radius: 4px; }
+.pinout-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--esp-2) var(--esp-6); margin: 0; padding: var(--esp-4) 0 0; border-top: 1px solid var(--paper-line); list-style: none; font-size: var(--letra-base); }
+.pinout-legend li { display: inline-flex; align-items: center; gap: var(--esp-2); }
+.electronics-swatch { display: inline-block; flex: 0 0 auto; width: 0.625rem; height: 0.625rem; border-radius: 2px; }
+
+/* ---------------------------------------------------------------- the column on the right */
+.electronics-card .propiedades { margin-top: var(--esp-2); }
+.electronics-card__what { padding-left: 0; }
+.electronics-card__see { margin-top: var(--esp-3); }
+.electronics-card > .boton { max-width: 100%; white-space: normal; text-align: left; }
+.electronics-note { display: block; font-size: var(--letra-mini); line-height: var(--interlineado-peq); color: var(--tinta-3); overflow-wrap: anywhere; }
+.electronics-list .fila { width: 100%; }
+.electronics-list .fila__meta { max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* What the card leads to is said whole: two pins of the same board often differ only in how they end. */
+.electronics-go .fila__texto { white-space: normal; overflow-wrap: anywhere; }
+/* A wire: an end on each line, and under them, small, what the file calls it. */
+.electronics-wire { display: block; min-width: 0; }
+.electronics-wire > span { display: block; }
+.electronics-wire .electronics-wire__id { font-size: var(--letra-mini); font-weight: var(--peso-normal); color: var(--tinta-3); }
+.electronics-panel .rotulo-gris { padding-left: 0; }
+.electronics-panel .parrafo { margin-left: 0; margin-right: 0; overflow-wrap: anywhere; }
+/* The name of a figure can be long (that of what several pins share): it takes up to a little over half, and then it is broken. The value is
+   short, since its citation goes under the two at the whole width. */
+.electronics-panel .propiedades { grid-template-columns: fit-content(55%) minmax(0, 1fr); padding: 0; margin-left: 0; margin-right: 0; }
+.electronics-panel .propiedades dt { grid-column: 1; overflow-wrap: anywhere; }
+.electronics-panel .propiedades dd { grid-column: 2; }
+.electronics-panel .propiedades .electronics-under { grid-column: 1 / -1; padding-top: 0; }
+.electronics-panel [hidden] { display: none; }
+.electronics-sources { margin: 0; padding: 0; list-style: none; font-size: var(--letra-peq); }
+.electronics-sources li { padding: var(--esp-1) 0; }
+.electronics-alternates { display: flex; flex-wrap: wrap; gap: var(--esp-05) var(--esp-2); font-size: var(--letra-mini); }
+.electronics-layers { display: flex; flex-wrap: wrap; gap: var(--esp-1); padding-bottom: var(--esp-2); }
+.electronics-layer { display: inline-flex; align-items: center; gap: var(--esp-15); padding: var(--esp-05) var(--esp-2); border: 1px solid var(--raya); border-radius: var(--radio-insignia); background: transparent; color: var(--tinta); font-size: var(--letra-mini); cursor: pointer; }
+.electronics-layer:hover { background: var(--fondo-encima); }
+.electronics-layer[aria-pressed="false"] { color: var(--tinta-3); border-style: dashed; text-decoration: line-through; }
+.electronics-layer[aria-pressed="false"] .electronics-swatch { opacity: 0.25; }
+.electronics-layer__n { color: var(--tinta-3); }
+.electronics-look { display: flex; flex-direction: column; gap: var(--esp-15); font-size: var(--letra-peq); }
+.electronics-check { display: flex; align-items: center; gap: var(--esp-2); cursor: pointer; }
+.electronics-check input { margin: 0; width: 0.875rem; height: 0.875rem; accent-color: var(--acento); }
+.electronics-slider { display: grid; grid-template-columns: minmax(0, 1fr) 7rem 2.75rem; align-items: center; gap: var(--esp-2); }
+.electronics-slider .deslizador { width: 100%; margin: 0; }
+.electronics-slider output { text-align: right; color: var(--tinta-3); }
+/* The title of a section is the whole row, and what it takes to open it. What a button of the band leads to is not left against the edge. */
+.electronics-title { flex: 1 1 auto; min-width: 0; margin: 0; }
+.electronics-title > button { flex-wrap: wrap; align-items: flex-start; align-content: center; gap: var(--esp-05) var(--esp-15); width: 100%; min-height: var(--alto-fila); margin: 0; padding: var(--esp-05) 0 var(--esp-1); border-radius: var(--radio-fila); scroll-margin-top: var(--esp-2); }
+.electronics-title > button > span:first-of-type { flex: 0 1 auto; max-width: calc(100% - 0.625rem - var(--esp-15)); }
+.electronics-title > button > .icono { margin-top: 0.125rem; }
+.electronics-title .insignia { flex-shrink: 1; min-width: 0; letter-spacing: 0; text-transform: none; white-space: normal; line-height: 1.25; text-align: left; }
+.electronics-title .insignia--falla { color: color-mix(in srgb, var(--falla) 88%, var(--tinta)); }  /* AA, as above */
+/* Only the point of the title turns when it is opened. */
+.electronics-title > button[aria-expanded] .insignia .icono { flex: 0 0 auto; transform: none; }
+.electronics-panel [data-section] + [data-section] { padding-top: var(--esp-2); }
+.electronics-testing { margin: 0 0 var(--esp-2); padding: var(--esp-15) var(--esp-2); border-radius: var(--radio-control); background: var(--fondo-mirar); color: var(--tinta-2); font-size: var(--letra-peq); line-height: var(--interlineado-peq); }
+.electronics-dangers { margin: 0 0 var(--esp-3); color: var(--tinta); }
+.electronics-findings { margin: 0 0 var(--esp-2); padding: 0; list-style: none; }
+.electronics-finding { padding: var(--esp-05) 0; border-bottom: 1px solid var(--raya-tabla); font-size: var(--letra-peq); line-height: var(--interlineado-peq); }
+.electronics-finding[data-lit] { box-shadow: inset 2px 0 0 var(--acento); padding-left: var(--esp-2); }
+.electronics-finding__at .boton[aria-pressed="true"] { background: var(--acento-relleno); border-color: var(--acento); }
+.electronics-finding__line { align-items: center; padding-left: 0; padding-right: 0; color: inherit; font: inherit; cursor: pointer; }
+.electronics-finding__line .insignia { margin-right: var(--esp-05); }
+.electronics-finding__text { margin: var(--esp-1) 0; overflow-wrap: anywhere; }
+.electronics-finding__at { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--esp-1); }
+.electronics-finding__at .boton { max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- the first time */
+.electronics-start { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--esp-8) var(--esp-6); }
+.electronics-start__width { max-width: 40rem; margin: 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: var(--esp-4); }
+.electronics-start__width > section { width: 100%; }
+.electronics-start h1 { margin: 0; font-size: var(--letra-grande); font-weight: var(--peso-normal); }
+.electronics-start .rotulo-gris { padding-left: 0; }
+.electronics-start .parrafo { margin-left: 0; margin-right: 0; }
+.electronics-start__icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--radio-caja); background: var(--board); color: var(--contact); }
+.electronics-start__icon svg { width: 1.5rem; height: 1.5rem; }
+.electronics-start .fila { width: 100%; }
+.electronics-start__sample { margin: var(--esp-2) 0; padding: var(--esp-2) var(--esp-3); border-left: 2px solid var(--acento-borde); background: var(--fondo-suave); font-size: var(--letra-peq); line-height: var(--interlineado); user-select: text; }
+.electronics-example { padding: var(--esp-3) var(--esp-4); border: 1px solid var(--raya); border-radius: var(--radio-caja); }
+.electronics-example h3 { margin: 0 0 var(--esp-1); font-size: var(--letra-titulo); font-weight: var(--peso-normal); }
+.electronics-example > .boton { margin-top: var(--esp-2); }

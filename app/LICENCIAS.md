@@ -76,6 +76,7 @@ gathered by `empaquetar.sh` from what is really inside; if one is missing, there
 | The Selawik and JetBrains Mono fonts | OFL-1.1 | `dist/pagina/licencias/` inside `resources/app.asar`, and also in `ventana-npm.txt` |
 | The «turbo» colour map | Apache-2.0 | `resources/licencias/turbo-colormap-LICENSE.txt` |
 | The `talos-ventana` service, the `talos` and `talos-mcp` commands and their 118 external crates | MIT, Apache-2.0, Unlicense, Zlib, MIT-0… (each one's) | `resources/licencias/servicio-talos-ventana-crates.txt` (the text of each crate's licence files, extracted by `paquete/licencias-servicio.mjs` with `cargo metadata`) and `resources/licencias/servicio-talos-ventana-LICENCIAS.md` |
+| The parts of «Electronics» (`resources/workers/talos_trabajadores/electronics/library/`) that come from others: the boards of mjbots (Apache-2.0), the pins of the STM32 of ST (BSD-3-Clause) and a solid of Adafruit (MIT) | those three | `licences/`, in that same folder: `Apache-2.0.txt`, `STM32_open_pin_data.txt` and `Adafruit_CAD_Parts.txt`. Which part comes from where, and what was changed, in its `README.md` |
 | The Rust standard library, compiled into those three programs | MIT OR Apache-2.0, and those of its parts | `resources/licencias/rust-standard-library.html` (the `COPYRIGHT-library.html` that the Rust toolchain ships) |
 | The AppImage launcher (only in the AppImage) | MIT, with libfuse (LGPL-2.1) and others inside | `resources/licencias/lanzador-appimage/` (below) |
 

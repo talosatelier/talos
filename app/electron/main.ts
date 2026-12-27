@@ -20,6 +20,7 @@ import { buscarProgramas, estadoDeSerie } from './programas.ts'
 import { carpetaDeAviso } from './fichero.ts'
 import { registrarExportador } from './exportador-canal.ts'
 import { registerMachining } from './machining-canal.ts'
+import { registerElectronics } from './electronics-canal.ts'
 import { registrarSimulador } from './simulador-canal.ts'
 import { registrarLanzador } from './lanzador/electron.ts'
 import type { Lanzador } from './lanzador/lanzador.ts'
@@ -177,7 +178,7 @@ const espacio = prepararEspacio({
     // Ya no es «el servicio»: que salga no es una caída y no se vuelve a lanzar solo.
     servidor = null
     conexion = null
-    await Promise.all([...[...hijos].map(parar), simulador.parar(), exportador.parar(), machining.parar()])
+    await Promise.all([...[...hijos].map(parar), simulador.parar(), exportador.parar(), machining.parar(), electronics.parar()])
   },
   abrir: async (proyecto, estado) => {
     turno++
@@ -206,6 +207,8 @@ const simulador = registrarSimulador({ ...paraLosProgramas, estado: carpetaDeEst
 const exportador = registrarExportador(paraLosProgramas)
 /** Machining: another one, with the same treatment. */
 const machining = registerMachining({ ...paraLosProgramas, previewFolder: join(espacio.datos, 'machining-preview') })
+/** Electronics: another one. */
+const electronics = registerElectronics({ ...paraLosProgramas, previewFolder: join(espacio.datos, 'electronics-preview') })
 
 /** Sale con 1 tras el aviso, sin dejar su carpeta temporal (con `app.exit` no llega a correr `process.on('exit')`). */
 function salirTrasAviso(): void {

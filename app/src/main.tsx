@@ -8,6 +8,8 @@ import { Exportador, puenteDeExportar } from './exportador.ts'
 import { puenteDeSimulaciones, Simulador } from './simulador.ts'
 import { machiningBridge } from './machining/read.ts'
 import { Machining } from './machining/store.ts'
+import { electronicsBridge } from './electronics/read.ts'
+import { Electronics } from './electronics/store.ts'
 import { leerGuardado } from './guardado.ts'
 import { notasDelProyecto } from './notas.ts'
 import { iniciarAjustes, leerEspacio, type PuenteAjustes } from './ajustes/almacen.ts'
@@ -28,6 +30,7 @@ import './estilo/notas.css'
 import './estilo/exportar.css'
 import './estilo/machining.css'
 import './estilo/machining-plan.css'
+import './estilo/electronics.css'
 // El estilo de la ventana (marco, ambiente, intensidad) va encima de todo: solo cambia variables y lo que pide su boceto.
 import './estilo/ambientes.css'
 import './estilo/estilos.css'
@@ -89,12 +92,17 @@ const bridge = machiningBridge(window.talosMachining)
 const machining = bridge ? new Machining(bridge) : null
 machining?.start()
 
+// Electronics (src/electronics): the design that is open and what is chosen in it live here, for the same reason.
+const wiring = electronicsBridge(window.talosElectronics)
+const electronics = wiring ? new Electronics(wiring, agentes) : null
+electronics?.start()
+
 /** La raíz se vuelve a pintar entera al cambiar el idioma (sin recargar: lo abierto sigue abierto). */
 function Raiz(): ReactNode {
   useIdioma()
   return (
     <LimiteRaiz>
-      <App arranque={arranque} datos={datos} agentes={agentes} notas={notas} simulador={simulador} exportador={exportador} machining={machining} guardado={guardado} pruebas={pruebas} />
+      <App arranque={arranque} datos={datos} agentes={agentes} notas={notas} simulador={simulador} exportador={exportador} machining={machining} electronics={electronics} guardado={guardado} pruebas={pruebas} />
     </LimiteRaiz>
   )
 }

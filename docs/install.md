@@ -1,10 +1,10 @@
 # Installing TALOS
 
-[Install](#install) · [Coming from `v0.1.0-beta`](#coming-from-v010-beta) · [Build it yourself](#build-it-yourself) · [From source](#from-source)
+[Install](#install) · [Coming from `v0.2.0-beta`](#coming-from-v020-beta) · [Coming from `v0.1.0-beta`](#coming-from-v010-beta) · [Build it yourself](#build-it-yourself) · [From source](#from-source)
 
 ## Install
 
-From the [`v0.2.0-beta` release](https://github.com/talosatelier/talos/releases/tag/v0.2.0-beta), for Linux x86_64 with
+From the [`v0.3.0-beta` release](https://github.com/talosatelier/talos/releases/tag/v0.3.0-beta), for Linux x86_64 with
 systemd. Agents in the app also need `bubblewrap` (the `.deb` recommends it, and `apt` normally brings it), and `prints`
 needs Bambu Studio (AppImage).
 
@@ -12,7 +12,7 @@ needs Bambu Studio (AppImage).
 
 ```sh
 sudo apt update                                           # with an old list of packages, the next line can fail
-sudo apt install ./TALOS-0.2.0-amd64.deb
+sudo apt install ./TALOS-0.3.0-amd64.deb
 talos setup --bambu <path to Bambu_Studio….AppImage>    # its own Python and libraries (asks first); --bambu can wait
 talos doctor                                              # what is installed, what is missing
 talos                                                     # opens the app
@@ -21,16 +21,24 @@ talos                                                     # opens the app
 **AppImage:**
 
 ```sh
-chmod +x TALOS-0.2.0-x86_64.AppImage
-./TALOS-0.2.0-x86_64.AppImage setup --bambu <path to Bambu_Studio….AppImage>
-./TALOS-0.2.0-x86_64.AppImage                             # opens the app
+chmod +x TALOS-0.3.0-x86_64.AppImage
+./TALOS-0.3.0-x86_64.AppImage setup --bambu <path to Bambu_Studio….AppImage>
+./TALOS-0.3.0-x86_64.AppImage                             # opens the app
 ```
 
 On Ubuntu 24.04 the AppImage does not open until it has an AppArmor profile: it says so, with the command to copy.
 
-**To remove it:** `talos uninstall` (or `./TALOS-0.2.0-x86_64.AppImage uninstall`) takes away what `setup` put in. Then,
+**To remove it:** `talos uninstall` (or `./TALOS-0.3.0-x86_64.AppImage uninstall`) takes away what `setup` put in. Then,
 `sudo apt purge talos`, or delete the AppImage. Your settings stay in `~/.config/TALOS`, and the jobs in
 `~/.local/state/talos`. If you gave the AppImage an AppArmor profile, [how to remove it](../app/README.md#packaging-and-installing).
+
+### Coming from `v0.2.0-beta`
+
+- **Run `setup` again, that of the new TALOS**: `/usr/bin/talos setup` with the `.deb`, or the new AppImage with `setup`. `talos` alone
+  may still be that of 0.2.0, if you put its folder on your `PATH`. Until then the checks do not run and *Electronics* opens no
+  design. It only downloads what has changed. Your projects and your accounts stay as they are; the receipts of `prints` are
+  marked as of an earlier version, and that check has to be run again.
+- **An AppImage with an AppArmor profile needs a new one**: the profile is for one path, and the file has another name.
 
 ### Coming from `v0.1.0-beta`
 

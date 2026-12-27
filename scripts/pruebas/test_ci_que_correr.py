@@ -59,18 +59,21 @@ class Decidir(unittest.TestCase):
                 self.assertEqual(C.decidir([f]), TODO)
 
     def test_the_tests_one_job_leaves_out_are_run_by_another(self):
-        """Those of machining have a job of their own. If only one of the two were changed, nobody would run them, and nothing would be red."""
+        """Those of machining and of electronics have each a job of their own. If only one side were changed, nobody would run them, and nothing would be red."""
         ci = (RAIZ / ".github/workflows/ci.yml").read_text(encoding="utf-8").partition("\njobs:\n")[2]
         parts = re.split(r"^  (\w+):$", ci, flags=re.M)
         jobs = {name: body for name, body in zip(parts[1::2], parts[2::2])}
         runs = {name: re.findall(r"^ +run: bash workers/probar\.sh(.*)$", body, re.M) for name, body in jobs.items()}
         self.assertEqual({k: v for k, v in runs.items() if v},
-                         {"motor": [" --setup-only", " --without-machining"], "machining": [" --only-machining"]})
-        when = {name: re.findall(r"^    if: (.*)$", jobs[name], re.M) for name in ("motor", "machining")}
+                         {"motor": [" --setup-only", " --without-apart"], "machining": [" --only-machining"], "electronics": [" --only-electronics"]})
+        when = {name: re.findall(r"^    if: (.*)$", jobs[name], re.M) for name in ("motor", "machining", "electronics")}
         self.assertEqual(when["motor"], when["machining"])
+        self.assertEqual(when["motor"], when["electronics"])
         script = (RAIZ / "workers/probar.sh").read_text(encoding="utf-8")
-        self.assertEqual(re.findall(r"workers/tests_without\.py (.*?) 2>&1", script), ["machining"])
-        self.assertTrue(list((RAIZ / "workers/pruebas/machining").glob("test_*.py")))
+        self.assertEqual(re.findall(r"^apart=\((.*)\)$", script, re.M), ["machining electronics"])
+        self.assertEqual(re.findall(r"workers/tests_without\.py (.*?) 2>&1", script), ['"${apart[@]}"'])
+        for folder in ("machining", "electronics"):
+            self.assertTrue(list((RAIZ / "workers/pruebas" / folder).glob("test_*.py")), folder)
 
     def test_sin_ficheros_lo_corre_todo(self):
         self.assertEqual(C.decidir([]), TODO)

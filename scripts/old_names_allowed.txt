@@ -55,3 +55,6 @@ app/pruebas/* | sin_piezas ancho_mm envolvente_entre_solido programa | The id of
 
 # Machining
 contracts/machining/plan.schema.json workers/talos_trabajadores/machining/data/*.json | en | The language of a text, which goes in {"en", "es"}, and not the field of before.
+contracts/electronics/*.schema.json workers/talos_trabajadores/electronics/library/*.json | en | The language of a text, which goes in {"en", "es"}, and not the field of before.
+docs/electronics/firmware.md | nucleo_ | The name of a board of ST, `nucleo_g474re`.
+workers/talos_trabajadores/electronics/rules.py workers/pruebas/electronics/test_doors.py | motor | The kind of a part, in English: a motor.

@@ -1,0 +1,411 @@
+a17-as5600 encoder 3..3.6V abs=4 typical=0.0065 i2c=54,54 plugs=J1:header-2.54
+  J1.1 VCC power power_in -/3.6/- abs=4 needed
+  J1.2 GND ground power_in 0 needed
+  J1.3 SDA i2c open_drain -/3.6/- role=sda
+  J1.4 SCL i2c open_drain -/3.6/- role=scl
+  J1.5 DIR control in -/3.6/-
+a17-as5600-pu encoder 3..3.6V abs=4 typical=0.0065 i2c=54,54/4700 plugs=J1:header-2.54
+  J1.1 VCC power power_in -/3.6/- abs=4 needed
+  J1.2 GND ground power_in 0 needed
+  J1.3 SDA i2c open_drain -/3.6/- role=sda
+  J1.4 SCL i2c open_drain -/3.6/- role=scl
+  J1.5 DIR control in -/3.6/-
+a17-bat-1s-other battery 2.8..4.2V max=2 cuts=yes plugs=P:JST-PH says="One lithium cell, with its own protection against shorts."
+  P.1 - ground passive 0
+  P.2 + power power_out 3.7/-/2
+a17-bat-1s-ph battery 2.8..4.2V max=2 cuts=yes plugs=P:JST-PH says="One lithium cell, with its own protection against shorts. Its protection circuitry cuts by itself on a short."
+  P.1 + power power_out 3.7/-/2
+  P.2 - ground passive 0
+a17-bat-2s battery 6..8.4V max=30 plugs=P:XT60
+  P.1 + power power_out 7.4/-/30 peak=60
+  P.2 - ground passive 0
+a17-bat-3s battery 9..12.6V max=30 plugs=P:XT60
+  P.1 + power power_out 11.1/-/30 peak=60
+  P.2 - ground passive 0
+a17-bat-4s battery 12..16.8V max=30 plugs=P:XT60
+  P.1 + power power_out 14.8/-/30 peak=60
+  P.2 - ground passive 0
+a17-bat-4s-nominal battery max=30 plugs=P:XT60
+  P.1 + power power_out 14.8/-/30
+  P.2 - ground passive 0
+a17-boost-5v regulator 0.5..5.5V typical=0.003 efficiency=0.85? plugs=J1:pads
+  J1.1 SHDN control in
+  J1.2 VIN power power_in -/5.5/1.2 needed
+  J1.3 GND ground power_in 0 needed
+  J1.4 VOUT power power_out 5
+a17-boost-ph regulator 0.5..5.5V typical=0.003 efficiency=0.85? plugs=B:JST-PH,O:pads says="Raises a low voltage to 5 V. The battery goes in by a JST PH plug. Nothing protects it from a battery put in backwards."
+  B.1 VIN power power_in -/5.5/1.2 needed
+  B.2 GND ground power_in 0 needed
+  O.1 VOUT power power_out 5
+  O.2 GND ground passive 0
+  = ground B.2 O.2
+a17-can-3v3-t can_transceiver 3..3.6V abs=6 typical=0.017 termination=fixed plugs=J1:header-2.54,B:JST-PH
+  J1.1 3V3 power power_in -/3.6/- abs=6 needed
+  J1.2 GND ground power_in 0 needed
+  J1.3 CTX uart in -/3.6/- abs=3.8 role=rx
+  J1.4 CRX uart out 3.3 role=tx
+  B.1 CAN_H can bidir abs=16 role=canh
+  B.2 CAN_L can bidir abs=16 role=canl
+  B.3 GND ground passive 0
+  = ground J1.2 B.3
+a17-cross-eh3 connector max=3 plugs=A+B:JST-EH
+  A.1 1 control passive -/250/3
+  A.2 2 control passive -/250/3
+  A.3 3 control passive -/250/3
+  B.1 1 control passive -/250/3
+  B.2 2 control passive -/250/3
+  B.3 3 control passive -/250/3
+  = control A.1 B.3
+  = control A.2 B.2
+  = control A.3 B.1
+a17-cross-ph3 connector max=2 plugs=A+B:JST-PH
+  A.1 1 control passive -/100/2
+  A.2 2 control passive -/100/2
+  A.3 3 control passive -/100/2
+  B.1 1 control passive -/100/2
+  B.2 2 control passive -/100/2
+  B.3 3 control passive -/100/2
+  = control A.1 B.3
+  = control A.2 B.2
+  = control A.3 B.1
+a17-cross-xt30 connector max=15 plugs=A+B:XT30
+  A.1 1 power passive -/500/15
+  A.2 2 power passive -/500/15
+  B.1 1 power passive -/500/15
+  B.2 2 power passive -/500/15
+  = power A.1 B.2
+  = power A.2 B.1
+a17-custom-driver foc_driver termination=none plugs=P:XT30,C:JST-PH,X:pads
+  P.1 V+ power power_in needed assumed
+  P.2 GND ground power_in 0 needed assumed
+  C.1 CAN_H can bidir role=canh assumed
+  C.2 CAN_L can bidir role=canl assumed
+  C.3 GND ground passive 0 assumed
+  X.1 A phase out assumed
+  X.2 B phase out assumed
+  X.3 C phase out assumed
+  = ground P.2 C.3
+a17-custom-sensor imu plugs=J1:header-2.54
+  J1.1 VCC power power_in needed assumed
+  J1.2 GND ground power_in 0 needed assumed
+  J1.3 OUT gpio out assumed
+a17-diode connector -..40V max=3
+  A.1 A power passive -/40/3
+  K.1 K power passive -/40/3
+  = power A.1 K.1 one_way
+a17-drv8833 foc_driver 2.7..10.8V abs=11.8 max=2.4 typical=0.0017 plugs=P+M:pads,J1:header-2.54
+  P.1 VIN power power_in -/10.8/- abs=11.8 needed
+  P.2 GND ground power_in 0 needed
+  M.1 AOUT1 phase out -/-/1.2 peak=2
+  M.2 AOUT2 phase out -/-/1.2 peak=2
+  M.3 BOUT1 phase out -/-/1.2 peak=2
+  M.4 BOUT2 phase out -/-/1.2 peak=2
+  J1.1 GND ground passive 0
+  J1.2 AIN1 pwm in -/5.75/- abs=7
+  J1.3 AIN2 pwm in -/5.75/- abs=7
+  J1.4 BIN1 pwm in -/5.75/- abs=7
+  J1.5 BIN2 pwm in -/5.75/- abs=7
+  = ground P.2 J1.1
+a17-drv8871 foc_driver 6.5..45V abs=50 max=3.6 typical=0.003 plugs=P+M:screw,J1:header-2.54
+  P.1 VM power power_in -/45/- abs=50 needed
+  P.2 GND ground power_in 0 needed
+  M.1 OUT1 phase out peak=3.6
+  M.2 OUT2 phase out peak=3.6
+  J1.1 GND ground passive 0
+  J1.2 IN1 pwm in -/5.5/- abs=7
+  J1.3 IN2 pwm in -/5.5/- abs=7
+  = ground P.2 J1.1
+a17-fs90 servo_bus 4.8..6V max=0.6 typical=0.2 plugs=W:header-2.54
+  W.1 "GND (brown)" ground power_in 0 needed
+  W.2 "V+ (red)" power power_in -/6/- needed
+  W.3 "PWM (orange)" pwm in 3.3/6
+a17-fuse-10a fuse -..32V max=10 hot=20:10,65:8,85:7 says="It melts and cuts when more than 10 A go through it for a while."
+  IN.1 IN power passive -/32/10 needed
+  OUT.1 OUT power passive -/32/10 needed
+  = power IN.1 OUT.1
+a17-fuse-15a fuse -..32V max=15 hot=20:14,65:12,85:11 says="It melts and cuts when more than 15 A go through it for a while."
+  IN.1 IN power passive -/32/15 needed
+  OUT.1 OUT power passive -/32/15 needed
+  = power IN.1 OUT.1
+a17-fuse-2a fuse -..32V max=2 hot=20:2,65:2,85:2 says="It melts and cuts when more than 2 A go through it for a while."
+  IN.1 IN power passive -/32/2 needed
+  OUT.1 OUT power passive -/32/2 needed
+  = power IN.1 OUT.1
+a17-fuse-3a fuse -..32V max=3 hot=20:3,65:3,85:2 says="It melts and cuts when more than 3 A go through it for a while."
+  IN.1 IN power passive -/32/3 needed
+  OUT.1 OUT power passive -/32/3 needed
+  = power IN.1 OUT.1
+a17-fuse-60v fuse -..60V max=30 says="It melts and cuts when more than 15 A go through it for a while."
+  IN.1 IN power passive -/60/30 needed
+  OUT.1 OUT power passive -/60/30 needed
+  = power IN.1 OUT.1
+a17-ina219 distribution 3..5.5V abs=6 max=3.2 typical=0.001 i2c=64,64,65,68,69/10000 plugs=J1:header-2.54,J2:screw
+  J1.1 VCC power power_in -/5.5/- abs=6 needed
+  J1.2 GND ground power_in 0 needed
+  J1.3 SCL i2c open_drain -/5.5/- role=scl
+  J1.4 SDA i2c open_drain -/5.5/- role=sda
+  J2.1 Vin+ power passive -/26/3.2
+  J2.2 Vin- power passive -/26/3.2
+  = power J2.1 J2.2
+a17-ldo-3v3 regulator 4.75..15V abs=20 max=0.8 typical=0.005 linear plugs=J1:header-2.54
+  J1.1 GND ground power_in 0 needed
+  J1.2 VOUT power power_out 3.3/-/0.8
+  J1.3 VIN power power_in -/15/- abs=20 needed
+a17-motor-12v motor -..12V max=5 typical=0.3 plugs=E:header-2.54
+  M.1 "M1 (red)" phase passive -/-/5 needed
+  M.2 "M2 (black)" phase passive -/-/5 needed
+  E.1 "GND (green)" ground passive 0
+  E.2 "Vcc (blue)" power power_in -/20/-
+  E.3 "A (yellow)" gpio out
+  E.4 "B (white)" gpio out
+a17-motor-6v motor -..6V max=2 typical=0.12 plugs=E:header-2.54
+  M.1 "M1 (red)" phase passive -/-/2 needed
+  M.2 "M2 (black)" phase passive -/-/2 needed
+  E.1 "GND (green)" ground passive 0
+  E.2 "Vcc (blue)" power power_in -/20/-
+  E.3 "A (yellow)" gpio out
+  E.4 "B (white)" gpio out
+a17-nano mcu_board 4.5..15V typical=0.03? i2c=0 plugs=J1+J2:header-2.54,USB:micro-usb
+  J1.1 D1/TX uart out 5/5.5/0.04 abs=5.5 role=tx
+  J1.2 D0/RX uart in 5/5.5/0.04 abs=5.5 role=rx
+  J1.3 RESET control in 5/5.5
+  J1.4 GND ground passive 0
+  J1.5 D2 gpio bidir 5/5.5/0.04 abs=5.5
+  J1.6 D3 pwm bidir 5/5.5/0.04 abs=5.5
+  J1.7 D4 gpio bidir 5/5.5/0.04 abs=5.5
+  J1.8 D5 pwm bidir 5/5.5/0.04 abs=5.5
+  J1.9 D6 pwm bidir 5/5.5/0.04 abs=5.5
+  J1.10 D7 gpio bidir 5/5.5/0.04 abs=5.5
+  J1.11 D8 gpio bidir 5/5.5/0.04 abs=5.5
+  J1.12 D9 pwm bidir 5/5.5/0.04 abs=5.5
+  J1.13 D10 pwm bidir 5/5.5/0.04 abs=5.5
+  J1.14 D11 pwm bidir 5/5.5/0.04 abs=5.5 uses="SPI MOSI"
+  J1.15 D12 gpio bidir 5/5.5/0.04 abs=5.5 uses="SPI MISO"
+  J2.1 D13 gpio bidir 5/5.5/0.04 abs=5.5 uses="SPI SCK"
+  J2.2 3V3 power power_out 3.3/-/0.05
+  J2.3 AREF analog in -/5.5/-
+  J2.4 A0 analog bidir 5/5.5/0.04 abs=5.5
+  J2.5 A1 analog bidir 5/5.5/0.04 abs=5.5
+  J2.6 A2 analog bidir 5/5.5/0.04 abs=5.5
+  J2.7 A3 analog bidir 5/5.5/0.04 abs=5.5
+  J2.8 A4 i2c open_drain 5/5.5/0.04 abs=5.5 role=sda uses="I2C SDA"
+  J2.9 A5 i2c open_drain 5/5.5/0.04 abs=5.5 role=scl uses="I2C SCL"
+  J2.10 A6 analog bidir 5/5.5/0.04 abs=5.5
+  J2.11 A7 analog bidir 5/5.5/0.04 abs=5.5
+  J2.12 5V power bidir 5/5.5 abs=6
+  J2.13 RESET control in 5/5.5
+  J2.14 GND ground passive 0
+  J2.15 VIN power passive -/15/-
+  USB.1 VBUS power passive 5
+  USB.2 D- usb bidir 3.3 role=dm
+  USB.3 D+ usb bidir 3.3 role=dp
+  USB.4 GND ground passive 0
+  = ground J1.4 J2.14 USB.4
+  = power USB.1 J2.12 one_way
+a17-pca9685 distribution 3..5V i2c=64,64,65,66,67/10000 plugs=J1+S0+S1+S2+S3+S4+S5+S6+S7:header-2.54,T:screw
+  J1.1 GND ground power_in 0 needed
+  J1.2 OE control in -/5.5/-
+  J1.3 SCL i2c open_drain -/5.5/- role=scl
+  J1.4 SDA i2c open_drain -/5.5/- role=sda
+  J1.5 VCC power power_in -/5.5/- needed
+  J1.6 V+ power passive
+  T.1 V+ power passive -/12/-
+  T.2 GND ground passive 0
+  S0.1 GND ground passive 0
+  S0.2 V+ power passive
+  S0.3 PWM pwm out
+  S1.1 GND ground passive 0
+  S1.2 V+ power passive
+  S1.3 PWM pwm out
+  S2.1 GND ground passive 0
+  S2.2 V+ power passive
+  S2.3 PWM pwm out
+  S3.1 GND ground passive 0
+  S3.2 V+ power passive
+  S3.3 PWM pwm out
+  S4.1 GND ground passive 0
+  S4.2 V+ power passive
+  S4.3 PWM pwm out
+  S5.1 GND ground passive 0
+  S5.2 V+ power passive
+  S5.3 PWM pwm out
+  S6.1 GND ground passive 0
+  S6.2 V+ power passive
+  S6.3 PWM pwm out
+  S7.1 GND ground passive 0
+  S7.2 V+ power passive
+  S7.3 PWM pwm out
+  = power J1.6 T.1 S0.2 S1.2 S2.2 S3.2 S4.2 S5.2 S6.2 S7.2
+  = ground J1.1 T.2 S0.1 S1.1 S2.1 S3.1 S4.1 S5.1 S6.1 S7.1
+a17-pico mcu_board 1.8..5.5V typical=0.094 i2c=0 plugs=J1+J2:header-2.54,USB:micro-usb
+  J1.1 GP0 uart out 3.3/3.6/0.012 abs=3.8 role=tx uses="UART0 TX,I2C0 SDA"
+  J1.2 GP1 uart in 3.3/3.6/0.012 abs=3.8 role=rx uses="UART0 RX,I2C0 SCL"
+  J1.3 GND ground passive 0
+  J1.4 GP2 gpio bidir 3.3/3.6/0.012 abs=3.8 uses="I2C1 SDA"
+  J1.5 GP3 gpio bidir 3.3/3.6/0.012 abs=3.8 uses="I2C1 SCL"
+  J1.6 GP4 i2c open_drain 3.3/3.6/0.012 abs=3.8 role=sda uses="I2C0 SDA,UART1 TX"
+  J1.7 GP5 i2c open_drain 3.3/3.6/0.012 abs=3.8 role=scl uses="I2C0 SCL,UART1 RX"
+  J1.8 GND ground passive 0
+  J1.9 GP6 gpio bidir 3.3/3.6/0.012 abs=3.8 uses="I2C1 SDA"
+  J1.10 GP7 gpio bidir 3.3/3.6/0.012 abs=3.8 uses="I2C1 SCL"
+  J1.11 GP8 gpio bidir 3.3/3.6/0.012 abs=3.8
+  J1.12 GP9 gpio bidir 3.3/3.6/0.012 abs=3.8
+  J1.13 GND ground passive 0
+  J1.14 GP10 gpio bidir 3.3/3.6/0.012 abs=3.8 uses="I2C1 SDA"
+  J1.15 GP11 gpio bidir 3.3/3.6/0.012 abs=3.8 uses="I2C1 SCL"
+  J1.16 GP12 gpio bidir 3.3/3.6/0.012 abs=3.8
+  J1.17 GP13 gpio bidir 3.3/3.6/0.012 abs=3.8
+  J1.18 GND ground passive 0
+  J1.19 GP14 gpio bidir 3.3/3.6/0.012 abs=3.8 uses="I2C1 SDA"
+  J1.20 GP15 gpio bidir 3.3/3.6/0.012 abs=3.8 uses="I2C1 SCL"
+  J2.1 GP16 gpio bidir 3.3/3.6/0.012 abs=3.8
+  J2.2 GP17 gpio bidir 3.3/3.6/0.012 abs=3.8
+  J2.3 GND ground passive 0
+  J2.4 GP18 gpio bidir 3.3/3.6/0.012 abs=3.8
+  J2.5 GP19 gpio bidir 3.3/3.6/0.012 abs=3.8
+  J2.6 GP20 gpio bidir 3.3/3.6/0.012 abs=3.8 uses="I2C0 SDA"
+  J2.7 GP21 gpio bidir 3.3/3.6/0.012 abs=3.8 uses="I2C0 SCL"
+  J2.8 GND ground passive 0
+  J2.9 GP22 gpio bidir 3.3/3.6/0.012 abs=3.8
+  J2.10 RUN control in 3.3/3.6 abs=3.8
+  J2.11 GP26 analog bidir 3.3/3.6/0.012 abs=3.8 uses="ADC0,I2C1 SDA"
+  J2.12 GP27 analog bidir 3.3/3.6/0.012 abs=3.8 uses="ADC1,I2C1 SCL"
+  J2.13 AGND ground passive 0
+  J2.14 GP28 analog bidir 3.3/3.6/0.012 abs=3.8 uses=ADC2
+  J2.15 ADC_VREF analog in -/3.6/-
+  J2.16 3V3(OUT) power power_out 3.3/-/0.3
+  J2.17 3V3_EN control in -/5.5/-
+  J2.18 GND ground passive 0
+  J2.19 VSYS power power_in -/5.5/- needed
+  J2.20 VBUS power passive 5
+  USB.1 VBUS power passive 5
+  USB.2 D- usb bidir 3.3 role=dm
+  USB.3 D+ usb bidir 3.3 role=dp
+  USB.4 GND ground passive 0
+  = ground J1.3 J1.8 J1.13 J1.18 J2.3 J2.8 J2.13 J2.18 USB.4
+  = power USB.1 J2.20 level=5
+  = power J2.20 J2.19 one_way
+a17-radio mcu_board 3?..3.6?V max=0.35? typical=0.25? plugs=J1:header-2.54
+  J1.1 VCC power power_in -/3.6/- needed assumed
+  J1.2 GND ground power_in 0 needed assumed
+  J1.3 TX uart out 3.3 role=tx assumed
+  J1.4 RX uart in -/3.6/- role=rx assumed
+a17-reg-12v regulator 13.3..50V max=4.5 typical=0.004 efficiency=0.8 plugs=J1+J2:pads
+  J1.1 VOUT power power_out 12/-/4.5
+  J1.2 GND ground passive 0
+  J1.3 GND ground power_in 0 needed
+  J1.4 VIN power power_in -/50/- needed
+  J1.5 VRP power passive -/50/-
+  J1.6 EN control in -/50/-
+  J2.1 VOUT power power_out 12/-/4.5
+  J2.2 GND ground passive 0
+  J2.3 GND ground passive 0
+  J2.4 VIN power power_in -/50/-
+  J2.5 VRP power passive -/50/-
+  J2.6 PG control open_drain
+  = power J1.1 J2.1 level=12
+  = ground J1.2 J1.3 J2.2 J2.3
+  = power J1.4 J2.4
+  = power J1.5 J2.5
+a17-reg-6v regulator 6.5..50V max=5.5 typical=0.004 efficiency=0.8 plugs=J1+J2:pads
+  J1.1 VOUT power power_out 6/-/5.5
+  J1.2 GND ground passive 0
+  J1.3 GND ground power_in 0 needed
+  J1.4 VIN power power_in -/50/- needed
+  J1.5 VRP power passive -/50/-
+  J1.6 EN control in -/50/-
+  J2.1 VOUT power power_out 6/-/5.5
+  J2.2 GND ground passive 0
+  J2.3 GND ground passive 0
+  J2.4 VIN power power_in -/50/-
+  J2.5 VRP power passive -/50/-
+  J2.6 PG control open_drain
+  = power J1.1 J2.1 level=6
+  = ground J1.2 J1.3 J2.2 J2.3
+  = power J1.4 J2.4
+  = power J1.5 J2.5
+a17-relay-12v switch -..30V max=8 typical=0.033? plugs=C+K:pads
+  C.1 COIL+ control passive abs=21.6 needed
+  C.2 COIL- control passive needed
+  K.1 COM power passive -/30/8
+  K.2 NO power passive -/30/8
+  = power K.1 K.2
+a17-rs485-5v can_transceiver 4.75..5.25V abs=7 typical=0.05? plugs=J1:header-2.54,B:screw
+  J1.1 RO uart out 5 role=tx
+  J1.2 RE control in -/5.5/-
+  J1.3 DE control in -/5.5/-
+  J1.4 DI uart in -/5.5/- role=rx
+  J1.5 VCC power power_in -/5.25/- abs=7 needed
+  J1.6 GND ground power_in 0 needed
+  B.1 A rs485 bidir -/12/- abs=15
+  B.2 B rs485 bidir -/12/- abs=15
+a17-series-xt60 distribution max=30 plugs=A+B+C:XT60
+  A.1 + power passive -/500/30
+  A.2 - ground passive 0/-/30
+  B.1 + power passive -/500/30
+  B.2 - ground passive 0/-/30
+  C.1 + power passive -/500/30
+  C.2 - ground passive 0/-/30
+  = power A.1 C.1
+  = power A.2 B.1
+  = ground B.2 C.2
+a17-shifter distribution 1.8..10V typical=0.004 i2c=0/10000 plugs=L+H:header-2.54
+  L.1 LV power power_in -/5/- needed
+  L.2 GND ground passive 0
+  L.3 A1 gpio bidir 3.3/3.6
+  L.4 A2 gpio bidir 3.3/3.6
+  L.5 A3 gpio bidir 3.3/3.6
+  L.6 A4 gpio bidir 3.3/3.6
+  H.1 HV power power_in -/10/- needed
+  H.2 GND ground passive 0
+  H.3 B1 gpio bidir 5/10
+  H.4 B2 gpio bidir 5/10
+  H.5 B3 gpio bidir 5/10
+  H.6 B4 gpio bidir 5/10
+  = ground L.2 H.2
+a17-swap-ph3 connector max=2 plugs=A+B:JST-PH
+  A.1 1 control passive -/100/2
+  A.2 2 control passive -/100/2
+  A.3 3 control passive -/100/2
+  B.1 1 control passive -/100/2
+  B.2 2 control passive -/100/2
+  B.3 3 control passive -/100/2
+  = control A.1 B.2
+  = control A.2 B.1
+  = control A.3 B.3
+a17-usb-cam imu 4.75?..5.25?V max=0.7? typical=0.5? plugs=U:usb-c
+  U.1 VBUS power power_in 5/5.25 needed assumed
+  U.2 D- usb bidir 3.3 role=dm needed assumed
+  U.3 D+ usb bidir 3.3 role=dp needed assumed
+  U.4 GND ground power_in 0 needed assumed
+a17-wago-3 distribution max=32 plugs=W1+W2+W3:screw
+  W1.1 1 power passive -/450/32
+  W2.1 2 power passive -/450/32
+  W3.1 3 power passive -/450/32
+  = power W1.1 W2.1 W3.1
+a17-wago-5 distribution max=32 plugs=W1+W2+W3+W4+W5:screw
+  W1.1 1 power passive -/450/32
+  W2.1 2 power passive -/450/32
+  W3.1 3 power passive -/450/32
+  W4.1 4 power passive -/450/32
+  W5.1 5 power passive -/450/32
+  = power W1.1 W2.1 W3.1 W4.1 W5.1
+a17-xm430 servo_bus 10..14.8V max=2.3 typical=0.04 plugs=TTL-A+TTL-B:JST-EH
+  TTL-A.1 GND ground power_in 0 needed
+  TTL-A.2 VDD power power_in -/14.8/3 needed
+  TTL-A.3 DATA servo bidir 5/5.5 role=data needed
+  TTL-B.1 GND ground power_in 0
+  TTL-B.2 VDD power power_in -/14.8/3
+  TTL-B.3 DATA servo bidir 5/5.5 role=data
+  = power TTL-A.2 TTL-B.2
+  = servo TTL-A.3 TTL-B.3 level=5
+  = ground TTL-A.1 TTL-B.1
+a17-y-xt60 distribution max=30 plugs=A+B+C:XT60
+  A.1 + power passive -/500/30
+  A.2 - ground passive 0/-/30
+  B.1 + power passive -/500/30
+  B.2 - ground passive 0/-/30
+  C.1 + power passive -/500/30
+  C.2 - ground passive 0/-/30
+  = power A.1 B.1 C.1
+  = ground A.2 B.2 C.2

@@ -36,7 +36,8 @@ Around those checks:
 - **Electronics.** *Electronics*, in the left column: the boards, motors, battery and wires of a robot, seen through its parts
   in 3D, and the same design as a schematic with the pins of each board and chip. Choose a board, a pin or a wire in one view
   and it lights up in the others, with where each of its figures comes from: a document of its maker, or *assumed*. It opens
-  an example, a biped with ten FOC motors, and the designs that an agent leaves in the `electronics` folder of your project,
+  an example, a biped with ten FOC motors, and the designs that an agent leaves in the `electronics` folder of your project
+  ([format](../contracts/electronics/README.md)),
   with a library of 17 parts or your own. **TALOS only draws the design: it does not say whether it is right or dangerous, and
   the page says so on top.** Before you connect a battery, test the wiring with a multimeter and have someone who knows
   electronics look at it.

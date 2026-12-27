@@ -1,6 +1,8 @@
 # What is new
 
-## On `main`, not in a release yet
+## 0.3.0
+
+What `v0.3.0-beta` has and `v0.2.0-beta` did not ([coming from it](install.md#coming-from-v020-beta)):
 
 - **NVIDIA Nemotron, and models on a server of your own.** *Settings → Accounts* lists 14 **NVIDIA Nemotron** models with
   what each one asks for and how to get it. An account can now use NVIDIA NIM, TensorRT-LLM, vLLM, SGLang or llama.cpp. TALOS
@@ -9,8 +11,17 @@
   All of it is prepared from their documentation and tested with stand-in servers: **no Nemotron model has been run with
   TALOS yet**. If you have one, the [guide to local models](local-models.md) says how to set it up and how to tell us how it
   went.
+- **Electronics.** *Electronics*, in the left column: the boards, motors, battery and wires of a robot, seen through its parts in
+  3D, and the same design as a schematic with the pins of each board and chip. Choose a board, a pin or a wire in one view and
+  it lights up in the others, with where each of its figures comes from: a document of its maker, or *assumed*. It opens an
+  example, a biped with ten FOC motors, and the designs that an agent leaves in the `electronics` folder of your project
+  ([format](../contracts/electronics/README.md)), with a library of 17 parts or your own.
+  **TALOS only draws the design: it does not say whether it is right or dangerous, and the page says so on top.** Before you
+  connect a battery, test the wiring with a multimeter and have someone who knows electronics look at it. Nobody has built the
+  example. The electrical checks, and the thermal and firmware views, are not ready yet.
 - **Fixes.** What you write to an agent before it has started is no longer lost without a word if you stop it then: TALOS says
-  it was not sent, or that it is not known whether the agent read it, if you stopped it just as it started.
+  it was not sent, or that it is not known whether the agent read it, if you stopped it just as it started. And `prints` (0.7.1) no longer
+  says that a narrow face lacks its skin when it is whole.
 
 ## 0.2.0
 

@@ -1,0 +1,2783 @@
+# 43 right designs (`b`) and 69 with one fault each (`m`), those same ones drawn another way (`…b`), and the doors that were tried besides (`p`), of the fourth blind review of 26-12-2026. How they are written, in
+# `blind_designs.txt`, and one thing more: `all no-volts no-wires control`, every line without its volts, with no wires, or those of supply and ground called of control. The parts that are not of the library, in `blind_parts_4.txt`.
+== b01 Plotter two a4988
+psu=psu-lrs-150-24 f5=fuse-ato-5a reg=pololu-2858-5v ard=arduino-nano bars=bus-bars-8 a1=pololu-1182-a4988{max_a=1,max_phase_a=1} st1=stepper-nema17 a2=pololu-1182-a4988{max_a=1,max_phase_a=1} st2=stepper-nema17
+P24 power 24 | psu:TB.1>bars:P.1/16 bars:P.2>f5:IN.1/18 bars:P.3>a1:P.1/20 bars:P.4>a2:P.1/20
+LF power 24 | f5:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>ard:P.3/22 ard:P.3>a1:P.3/24 ard:P.3>a2:P.3/24
+GND ground 0 | psu:TB.2>bars:N.1/16 bars:N.2>reg:J1.4/18 reg:J1.4>ard:P.2/22 bars:N.3>a1:P.2/20 bars:N.4>a2:P.2/20
+st1_1 phase | a1:M.1>st1:W.1/20
+st1_2 phase | a1:M.2>st1:W.2/20
+st1_3 phase | a1:M.3>st1:W.3/20
+st1_4 phase | a1:M.4>st1:W.4/20
+S11 control 5 | ard:L.1>a1:C.1/26
+S12 control 5 | ard:L.2>a1:C.2/26
+EN control 5 | ard:L.7>a1:C.3/26 ard:L.7>a2:C.3/26
+st2_1 phase | a2:M.1>st2:W.1/20
+st2_2 phase | a2:M.2>st2:W.2/20
+st2_3 phase | a2:M.3>st2:W.3/20
+st2_4 phase | a2:M.4>st2:W.4/20
+S21 control 5 | ard:L.3>a2:C.1/26
+S22 control 5 | ard:L.4>a2:C.2/26
+== b02 Drv8825 gantry
+psu=psu-24v-as-battery bars=bus-bars-8 f10=fuse-ato-10a f5=fuse-ato-5a reg=pololu-2858-5v esp=esp32-devkit a1=pololu-2133-drv8825{max_a=1.5,max_phase_a=1.5} st1=stepper-nema17 a2=pololu-2133-drv8825{max_a=1.5,max_phase_a=1.5} st2=stepper-nema17 a3=pololu-2133-drv8825{max_a=1.5,max_phase_a=1.5} st3=stepper-nema17
+P24 power 24 | psu:TB.1>f10:IN.1/16 psu:TB.1>f5:IN.1/20
+PM power 24 | f10:OUT.1>bars:P.1/16 bars:P.2>a1:P.1/18 bars:P.3>a2:P.1/18 bars:P.4>a3:P.1/18
+LF power 24 | f5:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>esp:P.1/22
+GND ground 0 | psu:TB.2>bars:N.1/16 bars:N.8>reg:J1.4/20 reg:J1.4>esp:P.2/22 bars:N.2>a1:P.2/18 bars:N.3>a2:P.2/18 bars:N.4>a3:P.2/18
+st1_1 phase | a1:M.1>st1:W.1/20
+st1_2 phase | a1:M.2>st1:W.2/20
+st1_3 phase | a1:M.3>st1:W.3/20
+st1_4 phase | a1:M.4>st1:W.4/20
+3V3 power 3.3 | esp:P.3>a1:C.4>a1:C.5/26 esp:P.3>a2:C.4>a2:C.5/26 esp:P.3>a3:C.4>a3:C.5/26
+S1 control 3.3 | esp:L.1>a1:C.1/26
+D1 control 3.3 | esp:L.2>a1:C.2/26
+st2_1 phase | a2:M.1>st2:W.1/20
+st2_2 phase | a2:M.2>st2:W.2/20
+st2_3 phase | a2:M.3>st2:W.3/20
+st2_4 phase | a2:M.4>st2:W.4/20
+S2 control 3.3 | esp:L.3>a2:C.1/26
+D2 control 3.3 | esp:L.4>a2:C.2/26
+st3_1 phase | a3:M.1>st3:W.1/20
+st3_2 phase | a3:M.2>st3:W.2/20
+st3_3 phase | a3:M.3>st3:W.3/20
+st3_4 phase | a3:M.4>st3:W.4/20
+S3 control 3.3 | esp:L.5>a3:C.1/26
+D3 control 3.3 | esp:L.6>a3:C.2/26
+== b03 Line follower
+bat=lipo-2s f10=fuse-ato-10a sw=nkk-s821 drv=pololu-713-tb6612{max_a=2} reg=pololu-2858-5v ard=arduino-nano m1=gearmotor-4753 m2=gearmotor-4753
+m1_P phase | drv:M.1>m1:M.1/18
+m1_N phase | drv:M.2>m1:M.2/18
+m2_P phase | drv:M.3>m2:M.1/18
+m2_N phase | drv:M.4>m2:M.2/18
+BAT power 7.4 | bat:L.1>f10:IN.1/16
+BF power 7.4 | f10:OUT.1>sw:T2.1/16
+ON power 7.4 | sw:T3.1>drv:P.1/18 sw:T3.1>reg:J1.3/18
+5V power 5 | reg:J1.5>ard:P.3/22 ard:P.3>drv:P.3/26 ard:P.3>m1:E.2/26 ard:P.3>m2:E.2/26
+GND ground 0 | bat:L.2>drv:P.2/18 bat:L.2>reg:J1.4/18 reg:J1.4>ard:P.2/22 ard:P.2>m1:E.1/26 ard:P.2>m2:E.1/26
+C1 control 5 | ard:L.1>drv:C.1/26
+C2 control 5 | ard:L.2>drv:C.2/26
+C3 control 5 | ard:L.3>drv:C.3/26
+C4 control 5 | ard:L.4>drv:C.4/26
+C5 control 5 | ard:L.5>drv:C.5/26
+C6 control 5 | ard:L.6>drv:C.6/26
+C7 control 5 | ard:L.7>drv:C.7/26
+E1 gpio 5 | m1:E.3>ard:L.8/26
+E2 gpio 5 | m2:E.3>ard:L.9/26
+== b04 Crawler with level converter
+bat=lipo-3s f10=fuse-ato-10a sw=nkk-s821 drv=pololu-713-tb6612{max_a=2} m1=gearmotor-4753 m2=gearmotor-4753 reg=pololu-2858-5v esp=esp32-devkit lv=level-757
+m1_P phase | drv:M.1>m1:M.1/18
+m1_N phase | drv:M.2>m1:M.2/18
+m2_P phase | drv:M.3>m2:M.1/18
+m2_N phase | drv:M.4>m2:M.2/18
+BAT power | bat:L.1>f10:IN.1/16
+BATF power | f10:OUT.1>sw:T2.1>sw:T5.1/16
+MOT power | sw:T3.1>drv:P.1/16
+LOG power | sw:T6.1>reg:J1.3/20
+5V power 5 | reg:J1.5>esp:P.1/22 esp:P.1>m1:E.2/26 esp:P.1>m2:E.2/26 esp:P.1>lv:B.1/26
+3V3 power 3.3 | esp:P.3>drv:P.3/26 esp:P.3>lv:A.1/26
+GND ground 0 | bat:L.2>drv:P.2/16 bat:L.2>reg:J1.4/20 reg:J1.4>esp:P.2/22 esp:P.2>m1:E.1/26 esp:P.2>m2:E.1/26 esp:P.2>lv:A.2/26
+C1 control 3.3 | esp:L.1>drv:C.1/26
+C2 control 3.3 | esp:L.2>drv:C.2/26
+C3 control 3.3 | esp:L.3>drv:C.3/26
+C4 control 3.3 | esp:L.4>drv:C.4/26
+C5 control 3.3 | esp:L.5>drv:C.5/26
+C6 control 3.3 | esp:L.6>drv:C.6/26
+C7 control 3.3 | esp:L.7>drv:C.7/26
+H1 gpio 5 | m1:E.3>lv:B.3/26
+Q1 gpio 3.3 | lv:A.3>esp:L.8/26
+H2 gpio 5 | m2:E.3>lv:B.4/26
+Q2 gpio 3.3 | lv:A.4>esp:L.9/26
+== b05 Pan tilt crab
+bat=lipo-3s f10=fuse-ato-10a r6=pololu-4092-6v pwm=pca9685-815 s0=hitec-hs422 s1=hitec-hs422 s2=hitec-hs422 s3=hitec-hs422 s4=hitec-hs422 s5=hitec-hs422 f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w
+BAT power | bat:L.1>f5:IN.1/20 bat:L.1>f10:IN.1/16
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:PWR.1/20
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:PWR.4/20 bat:L.2>r6:J1.3/16 r6:J1.2>pwm:T.2/18 pwm:Q.1>s0:S.1/22 pwm:Q.4>s1:S.1/22 pwm:Q.7>s2:S.1/22 pwm:Q.10>s3:S.1/22 pwm:Q.13>s4:S.1/22 pwm:Q.16>s5:S.1/22 pi:J8.9>pwm:J.1/26
+B6 power 11.1 | f10:OUT.1>r6:J1.4/16
+6V power 6 | r6:J1.1>pwm:T.1/18 pwm:Q.2>s0:S.2/22 pwm:Q.5>s1:S.2/22 pwm:Q.8>s2:S.2/22 pwm:Q.11>s3:S.2/22 pwm:Q.14>s4:S.2/22 pwm:Q.17>s5:S.2/22
+SDA i2c 3.3 | pi:J8.3>pwm:J.4/26
+SCL i2c 3.3 | pi:J8.5>pwm:J.3/26
+P0 pwm | pwm:Q.3>s0:S.3/22
+P1 pwm | pwm:Q.6>s1:S.3/22
+P2 pwm | pwm:Q.9>s2:S.3/22
+P3 pwm | pwm:Q.12>s3:S.3/22
+P4 pwm | pwm:Q.15>s4:S.3/22
+P5 pwm | pwm:Q.18>s5:S.3/22
+3V3 power 3.3 | pi:J8.1>pwm:J.5/26
+== b06 Hexapod
+bat=lipo-3s bars=bus-bars-8 f30=fuse-ato-30a f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w fb0=fuse-ato-10a r0=pololu-4092-6v p0=pca9685-815{i2c_address=64} s00=hitec-hs422 s01=hitec-hs422 s02=hitec-hs422 s03=hitec-hs422 s04=hitec-hs422 s05=hitec-hs422 fb1=fuse-ato-10a r1=pololu-4092-6v p1=pca9685-815{i2c_address=65} s10=hitec-hs422 s11=hitec-hs422 s12=hitec-hs422 s13=hitec-hs422 s14=hitec-hs422 s15=hitec-hs422 fb2=fuse-ato-10a r2=pololu-4092-6v p2=pca9685-815{i2c_address=66} s20=hitec-hs422 s21=hitec-hs422 s22=hitec-hs422 s23=hitec-hs422 s24=hitec-hs422 s25=hitec-hs422
+RAIL power | bars:P.2>f5:IN.1/12 f30:OUT.1>bars:P.1/12 bars:P.3>fb0:IN.1/12 bars:P.4>fb1:IN.1/12 bars:P.5>fb2:IN.1/12
+RAIL_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:PWR.1/20
+GND ground 0 | bars:N.2>reg:J1.3/20 reg:J1.2>pi:PWR.4/20 bat:L.2>bars:N.1/12 bars:N.3>r0:J1.3/16 r0:J1.2>p0:T.2/18 p0:Q.1>s00:S.1/22 p0:Q.4>s01:S.1/22 p0:Q.7>s02:S.1/22 p0:Q.10>s03:S.1/22 p0:Q.13>s04:S.1/22 p0:Q.16>s05:S.1/22 bars:N.4>r1:J1.3/16 r1:J1.2>p1:T.2/18 p1:Q.1>s10:S.1/22 p1:Q.4>s11:S.1/22 p1:Q.7>s12:S.1/22 p1:Q.10>s13:S.1/22 p1:Q.13>s14:S.1/22 p1:Q.16>s15:S.1/22 bars:N.5>r2:J1.3/16 r2:J1.2>p2:T.2/18 p2:Q.1>s20:S.1/22 p2:Q.4>s21:S.1/22 p2:Q.7>s22:S.1/22 p2:Q.10>s23:S.1/22 p2:Q.13>s24:S.1/22 p2:Q.16>s25:S.1/22
+BAT power 11.1 | bat:L.1>f30:IN.1/12
+R0 power 11.1 | fb0:OUT.1>r0:J1.4/16
+V6_0 power 6 | r0:J1.1>p0:T.1/18 p0:Q.2>s00:S.2/22 p0:Q.5>s01:S.2/22 p0:Q.8>s02:S.2/22 p0:Q.11>s03:S.2/22 p0:Q.14>s04:S.2/22 p0:Q.17>s05:S.2/22
+3V3 power 3.3 | pi:J8.1>p0:J.5/26 pi:J8.1>p1:J.5/26 pi:J8.1>p2:J.5/26
+SDA i2c 3.3 | pi:J8.3>p0:J.4/26 pi:J8.3>p1:J.4/26 pi:J8.3>p2:J.4/26
+SCL i2c 3.3 | pi:J8.5>p0:J.3/26 pi:J8.5>p1:J.3/26 pi:J8.5>p2:J.3/26
+PW00 pwm | p0:Q.3>s00:S.3/22
+PW01 pwm | p0:Q.6>s01:S.3/22
+PW02 pwm | p0:Q.9>s02:S.3/22
+PW03 pwm | p0:Q.12>s03:S.3/22
+PW04 pwm | p0:Q.15>s04:S.3/22
+PW05 pwm | p0:Q.18>s05:S.3/22
+R1 power 11.1 | fb1:OUT.1>r1:J1.4/16
+V6_1 power 6 | r1:J1.1>p1:T.1/18 p1:Q.2>s10:S.2/22 p1:Q.5>s11:S.2/22 p1:Q.8>s12:S.2/22 p1:Q.11>s13:S.2/22 p1:Q.14>s14:S.2/22 p1:Q.17>s15:S.2/22
+PW10 pwm | p1:Q.3>s10:S.3/22
+PW11 pwm | p1:Q.6>s11:S.3/22
+PW12 pwm | p1:Q.9>s12:S.3/22
+PW13 pwm | p1:Q.12>s13:S.3/22
+PW14 pwm | p1:Q.15>s14:S.3/22
+PW15 pwm | p1:Q.18>s15:S.3/22
+R2 power 11.1 | fb2:OUT.1>r2:J1.4/16
+V6_2 power 6 | r2:J1.1>p2:T.1/18 p2:Q.2>s20:S.2/22 p2:Q.5>s21:S.2/22 p2:Q.8>s22:S.2/22 p2:Q.11>s23:S.2/22 p2:Q.14>s24:S.2/22 p2:Q.17>s25:S.2/22
+PW20 pwm | p2:Q.3>s20:S.3/22
+PW21 pwm | p2:Q.6>s21:S.3/22
+PW22 pwm | p2:Q.9>s22:S.3/22
+PW23 pwm | p2:Q.12>s23:S.3/22
+PW24 pwm | p2:Q.15>s24:S.3/22
+PW25 pwm | p2:Q.18>s25:S.3/22
+== b07 Quadruped
+bat=tattu-funfly-6s-1300 f30=fuse-ato-30a pd=mjpower-ss{SW1=false} stop=schneider-xb5as8442 f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 dl11=moteus-c1{can_id=1,max_power_w=32,max_phase_a=8} dl11_m=bldc-60 dl12=moteus-c1{can_id=2,max_power_w=32,max_phase_a=8} dl12_m=bldc-60 dl13=moteus-c1{can_id=3,max_power_w=32,max_phase_a=8} dl13_m=bldc-60 dl21=moteus-c1{can_id=4,max_power_w=32,max_phase_a=8} dl21_m=bldc-60 dl22=moteus-c1{can_id=5,max_power_w=32,max_phase_a=8} dl22_m=bldc-60 dl23=moteus-c1{can_id=6,max_power_w=32,max_phase_a=8} dl23_m=bldc-60 canl=mjcanfd-usb-1x{can_termination=true} canl_end=can-terminator-ph3 dr11=moteus-c1{can_id=1,max_power_w=32,max_phase_a=8} dr11_m=bldc-60 dr12=moteus-c1{can_id=2,max_power_w=32,max_phase_a=8} dr12_m=bldc-60 dr13=moteus-c1{can_id=3,max_power_w=32,max_phase_a=8} dr13_m=bldc-60 dr21=moteus-c1{can_id=4,max_power_w=32,max_phase_a=8} dr21_m=bldc-60 dr22=moteus-c1{can_id=5,max_power_w=32,max_phase_a=8} dr22_m=bldc-60 dr23=moteus-c1{can_id=6,max_power_w=32,max_phase_a=8} dr23_m=bldc-60 canr=mjcanfd-usb-1x{can_termination=true} canr_end=can-terminator-ph3 imu=adafruit-4754-bno085
+BAT power 22.2 | bat:XT60.1>f5:IN.1/20 bat:XT60.1>f30:IN.1/12
+BAT_f5 power 22.2 | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bat:XT60.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 bat:XT60.2>pd:P7.2/12 pd:P1.2>dl11:J1.2/14 dl11:VN1.1>dl12:J1.2/14 dl12:VN1.1>dl13:J1.2/14 pd:P2.2>dl21:J1.2/14 dl21:VN1.1>dl22:J1.2/14 dl22:VN1.1>dl23:J1.2/14 pi:USB1.4>canl:J2.4/24 pd:P3.2>dr11:J1.2/14 dr11:VN1.1>dr12:J1.2/14 dr12:VN1.1>dr13:J1.2/14 pd:P4.2>dr21:J1.2/14 dr21:VN1.1>dr22:J1.2/14 dr22:VN1.1>dr23:J1.2/14 pi:USB2.4>canr:J2.4/24 pi:J8.9>imu:CONN3.1/28
+BATM power 22.2 | f30:OUT.1>pd:P7.1/12
+STA control | pd:J2.4>stop:T11.1/24
+STB control | stop:T12.1>pd:J2.3/24
+dl11_C phase | dl11:X3.1>dl11_m:PH.1/14
+dl11_B phase | dl11:X2.1>dl11_m:PH.2/14
+dl11_A phase | dl11:X1.1>dl11_m:PH.3/14
+ML1 power 22.2 | pd:P1.1>dl11:J1.1/14 dl11:VP1.1>dl12:J1.1/14 dl12:VP1.1>dl13:J1.1/14
+dl12_C phase | dl12:X3.1>dl12_m:PH.1/14
+dl12_B phase | dl12:X2.1>dl12_m:PH.2/14
+dl12_A phase | dl12:X1.1>dl12_m:PH.3/14
+dl13_C phase | dl13:X3.1>dl13_m:PH.1/14
+dl13_B phase | dl13:X2.1>dl13_m:PH.2/14
+dl13_A phase | dl13:X1.1>dl13_m:PH.3/14
+dl21_C phase | dl21:X3.1>dl21_m:PH.1/14
+dl21_B phase | dl21:X2.1>dl21_m:PH.2/14
+dl21_A phase | dl21:X1.1>dl21_m:PH.3/14
+ML2 power 22.2 | pd:P2.1>dl21:J1.1/14 dl21:VP1.1>dl22:J1.1/14 dl22:VP1.1>dl23:J1.1/14
+dl22_C phase | dl22:X3.1>dl22_m:PH.1/14
+dl22_B phase | dl22:X2.1>dl22_m:PH.2/14
+dl22_A phase | dl22:X1.1>dl22_m:PH.3/14
+dl23_C phase | dl23:X3.1>dl23_m:PH.1/14
+dl23_B phase | dl23:X2.1>dl23_m:PH.2/14
+dl23_A phase | dl23:X1.1>dl23_m:PH.3/14
+VBL power 5 | pi:USB1.1>canl:J2.1/24
+DML usb | pi:USB1.2>canl:J2.2/28
+DPL usb | pi:USB1.3>canl:J2.3/28
+CANHL can | canl:J1.1>dl11:CAN_DBG1.1/26 dl11:CAN1.1>dl12:CAN_DBG1.1/26 dl12:CAN1.1>dl13:CAN_DBG1.1/26 dl13:CAN1.1>dl21:CAN_DBG1.1/26 dl21:CAN1.1>dl22:CAN_DBG1.1/26 dl22:CAN1.1>dl23:CAN_DBG1.1/26 dl23:CAN1.1>canl_end:P1.1/26
+CANLL can | canl:J1.2>dl11:CAN_DBG1.2/26 dl11:CAN1.2>dl12:CAN_DBG1.2/26 dl12:CAN1.2>dl13:CAN_DBG1.2/26 dl13:CAN1.2>dl21:CAN_DBG1.2/26 dl21:CAN1.2>dl22:CAN_DBG1.2/26 dl22:CAN1.2>dl23:CAN_DBG1.2/26 dl23:CAN1.2>canl_end:P1.2/26
+dr11_C phase | dr11:X3.1>dr11_m:PH.1/14
+dr11_B phase | dr11:X2.1>dr11_m:PH.2/14
+dr11_A phase | dr11:X1.1>dr11_m:PH.3/14
+MR1 power 22.2 | pd:P3.1>dr11:J1.1/14 dr11:VP1.1>dr12:J1.1/14 dr12:VP1.1>dr13:J1.1/14
+dr12_C phase | dr12:X3.1>dr12_m:PH.1/14
+dr12_B phase | dr12:X2.1>dr12_m:PH.2/14
+dr12_A phase | dr12:X1.1>dr12_m:PH.3/14
+dr13_C phase | dr13:X3.1>dr13_m:PH.1/14
+dr13_B phase | dr13:X2.1>dr13_m:PH.2/14
+dr13_A phase | dr13:X1.1>dr13_m:PH.3/14
+dr21_C phase | dr21:X3.1>dr21_m:PH.1/14
+dr21_B phase | dr21:X2.1>dr21_m:PH.2/14
+dr21_A phase | dr21:X1.1>dr21_m:PH.3/14
+MR2 power 22.2 | pd:P4.1>dr21:J1.1/14 dr21:VP1.1>dr22:J1.1/14 dr22:VP1.1>dr23:J1.1/14
+dr22_C phase | dr22:X3.1>dr22_m:PH.1/14
+dr22_B phase | dr22:X2.1>dr22_m:PH.2/14
+dr22_A phase | dr22:X1.1>dr22_m:PH.3/14
+dr23_C phase | dr23:X3.1>dr23_m:PH.1/14
+dr23_B phase | dr23:X2.1>dr23_m:PH.2/14
+dr23_A phase | dr23:X1.1>dr23_m:PH.3/14
+VBR power 5 | pi:USB2.1>canr:J2.1/24
+DMR usb | pi:USB2.2>canr:J2.2/28
+DPR usb | pi:USB2.3>canr:J2.3/28
+CANHR can | canr:J1.1>dr11:CAN_DBG1.1/26 dr11:CAN1.1>dr12:CAN_DBG1.1/26 dr12:CAN1.1>dr13:CAN_DBG1.1/26 dr13:CAN1.1>dr21:CAN_DBG1.1/26 dr21:CAN1.1>dr22:CAN_DBG1.1/26 dr22:CAN1.1>dr23:CAN_DBG1.1/26 dr23:CAN1.1>canr_end:P1.1/26
+CANLR can | canr:J1.2>dr11:CAN_DBG1.2/26 dr11:CAN1.2>dr12:CAN_DBG1.2/26 dr12:CAN1.2>dr13:CAN_DBG1.2/26 dr13:CAN1.2>dr21:CAN_DBG1.2/26 dr21:CAN1.2>dr22:CAN_DBG1.2/26 dr22:CAN1.2>dr23:CAN_DBG1.2/26 dr23:CAN1.2>canr_end:P1.2/26
+3V3 power 3.3 | pi:J8.1>imu:CONN3.2/28
+SDA i2c 3.3 | pi:J8.3>imu:CONN3.3/28
+SCL i2c 3.3 | pi:J8.5>imu:CONN3.4/28
+== b08 Torso
+! warning too_much_current orb1
+! warning too_much_current orb2
+bat=lipo-4s bars=bus-bars-8 f30=fuse-ato-30a f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 fo1=fuse-ato-5a ro1=pololu-4091-d36v50f5 orb1=openrb-150 s1=xl330-m288-t{servo_id=1,max_a=0.5} s2=xl330-m288-t{servo_id=2,max_a=0.5} s3=xl330-m288-t{servo_id=3,max_a=0.5} s4=xl330-m288-t{servo_id=4,max_a=0.5} s5=xl330-m288-t{servo_id=5,max_a=0.5} s6=xl330-m288-t{servo_id=6,max_a=0.5} s7=xl330-m288-t{servo_id=7,max_a=0.5} s8=xl330-m288-t{servo_id=8,max_a=0.5} s9=xl330-m288-t{servo_id=9,max_a=0.5} s10=xl330-m288-t{servo_id=10,max_a=0.5} fo2=fuse-ato-5a ro2=pololu-4091-d36v50f5 orb2=openrb-150 s11=xl330-m288-t{servo_id=1,max_a=0.5} s12=xl330-m288-t{servo_id=2,max_a=0.5} s13=xl330-m288-t{servo_id=3,max_a=0.5} s14=xl330-m288-t{servo_id=4,max_a=0.5} s15=xl330-m288-t{servo_id=5,max_a=0.5} s16=xl330-m288-t{servo_id=6,max_a=0.5} s17=xl330-m288-t{servo_id=7,max_a=0.5} s18=xl330-m288-t{servo_id=8,max_a=0.5} s19=xl330-m288-t{servo_id=9,max_a=0.5} s20=xl330-m288-t{servo_id=10,max_a=0.5}
+RAIL power 14.8 | bars:P.2>f5:IN.1/12 f30:OUT.1>bars:P.1/12 bars:P.3>fo1:IN.1/12 bars:P.4>fo2:IN.1/12
+RAIL_f5 power 14.8 | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bars:N.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 bat:L.2>bars:N.1/12 bars:N.3>ro1:J1.3/18 ro1:J1.2>orb1:J4.1/18 pi:USB1.4>orb1:J1.4/26 orb1:J8.1>s1:TTL-A.1/22 s1:TTL-B.1>s2:TTL-A.1/22 s2:TTL-B.1>s3:TTL-A.1/22 s3:TTL-B.1>s4:TTL-A.1/22 s4:TTL-B.1>s5:TTL-A.1/22 orb1:J10.1>s6:TTL-A.1/22 s6:TTL-B.1>s7:TTL-A.1/22 s7:TTL-B.1>s8:TTL-A.1/22 s8:TTL-B.1>s9:TTL-A.1/22 s9:TTL-B.1>s10:TTL-A.1/22 bars:N.4>ro2:J1.3/18 ro2:J1.2>orb2:J4.1/18 pi:USB2.4>orb2:J1.4/26 orb2:J8.1>s11:TTL-A.1/22 s11:TTL-B.1>s12:TTL-A.1/22 s12:TTL-B.1>s13:TTL-A.1/22 s13:TTL-B.1>s14:TTL-A.1/22 s14:TTL-B.1>s15:TTL-A.1/22 orb2:J10.1>s16:TTL-A.1/22 s16:TTL-B.1>s17:TTL-A.1/22 s17:TTL-B.1>s18:TTL-A.1/22 s18:TTL-B.1>s19:TTL-A.1/22 s19:TTL-B.1>s20:TTL-A.1/22
+BAT power 14.8 | bat:L.1>f30:IN.1/12
+RF1 power 14.8 | fo1:OUT.1>ro1:J1.4/18
+V5_1 power 5 | ro1:J1.1>orb1:J4.2/18
+UM1 usb | pi:USB1.2>orb1:J1.2/28
+UP1 usb | pi:USB1.3>orb1:J1.3/28
+VD1 power 5 | orb1:J8.2>s1:TTL-A.2/22 s1:TTL-B.2>s2:TTL-A.2/22 s2:TTL-B.2>s3:TTL-A.2/22 s3:TTL-B.2>s4:TTL-A.2/22 s4:TTL-B.2>s5:TTL-A.2/22 orb1:J10.2>s6:TTL-A.2/22 s6:TTL-B.2>s7:TTL-A.2/22 s7:TTL-B.2>s8:TTL-A.2/22 s8:TTL-B.2>s9:TTL-A.2/22 s9:TTL-B.2>s10:TTL-A.2/22
+DA10 servo | orb1:J8.3>s1:TTL-A.3/22 s1:TTL-B.3>s2:TTL-A.3/22 s2:TTL-B.3>s3:TTL-A.3/22 s3:TTL-B.3>s4:TTL-A.3/22 s4:TTL-B.3>s5:TTL-A.3/22
+DA11 servo | orb1:J10.3>s6:TTL-A.3/22 s6:TTL-B.3>s7:TTL-A.3/22 s7:TTL-B.3>s8:TTL-A.3/22 s8:TTL-B.3>s9:TTL-A.3/22 s9:TTL-B.3>s10:TTL-A.3/22
+RF2 power 14.8 | fo2:OUT.1>ro2:J1.4/18
+V5_2 power 5 | ro2:J1.1>orb2:J4.2/18
+UM2 usb | pi:USB2.2>orb2:J1.2/28
+UP2 usb | pi:USB2.3>orb2:J1.3/28
+VD2 power 5 | orb2:J8.2>s11:TTL-A.2/22 s11:TTL-B.2>s12:TTL-A.2/22 s12:TTL-B.2>s13:TTL-A.2/22 s13:TTL-B.2>s14:TTL-A.2/22 s14:TTL-B.2>s15:TTL-A.2/22 orb2:J10.2>s16:TTL-A.2/22 s16:TTL-B.2>s17:TTL-A.2/22 s17:TTL-B.2>s18:TTL-A.2/22 s18:TTL-B.2>s19:TTL-A.2/22 s19:TTL-B.2>s20:TTL-A.2/22
+DA20 servo | orb2:J8.3>s11:TTL-A.3/22 s11:TTL-B.3>s12:TTL-A.3/22 s12:TTL-B.3>s13:TTL-A.3/22 s13:TTL-B.3>s14:TTL-A.3/22 s14:TTL-B.3>s15:TTL-A.3/22
+DA21 servo | orb2:J10.3>s16:TTL-A.3/22 s16:TTL-B.3>s17:TTL-A.3/22 s17:TTL-B.3>s18:TTL-A.3/22 s18:TTL-B.3>s19:TTL-A.3/22 s19:TTL-B.3>s20:TTL-A.3/22
+== b09 Cart 48v
+bat=liion-13s f60=fuse-bf1-60a bars=bus-bars-8 f30=fuse-bf1-30a conv=sd-50c-5 pi=raspberry-pi-5 od1=odrive-pro{can_id=1,max_a=10,can_termination=false} m1=bldc-60 od2=odrive-pro{can_id=2,max_a=10,can_termination=false} m2=bldc-60 can=mjcanfd-usb-1x{can_termination=true} star=ground-strap od3=odrive-pro{can_id=3,max_a=10,can_termination=false} m3=bldc-60 od4=odrive-pro{can_id=4,max_a=10,can_termination=true} m4=bldc-60 k=gx14-24v aux=lipo-6s-big fa=fuse-ato-5a stop=estop-2nc start=nkk-s821 lid=lidar-uart c1=usb-camera imu=adafruit-4754-bno085 tof=vl53l0x-2490 lv=level-757 son1=hc-sr04 son2=hc-sr04 son3=hc-sr04 son4=hc-sr04 ff=fuse-ato-5a r12=pololu-4095-12v fan1=fan-12v fan2=fan-12v
+BAT power 48.1 | bat:L.1>f60:IN.1/8 bat:L.1>f30:IN.1/12
+GND ground 0 | bat:L.2>bars:N.1/8 bars:N.2>conv:I.2/12 bars:N.3>od1:P.2/8 bars:N.4>od2:P.2/8 bars:N.8>star:A.1/18 bars:N.5>od3:P.2/8 bars:N.6>od4:P.2/8
+BUS power 48.1 | bars:P.3>od1:P.1/8 bars:P.4>od2:P.1/8 bars:P.5>od3:P.1/8 bars:P.6>od4:P.1/8 k:M.2>bars:P.1/8
+LF power 48.1 | f30:OUT.1>conv:I.1/12
+5V power 5 | conv:O.1>pi:USBC.1/18 pi:J8.2>lid:J.1/24 pi:J8.4>lid:J.5/24 conv:O.1>lv:B.1/24 conv:O.1>son1:J.1/24 conv:O.1>son2:J.1/24 conv:O.1>son3:J.1/24 conv:O.1>son4:J.1/24
+SGND ground 0 | conv:O.2>pi:USBC.4/18 pi:USB1.4>can:J2.4/24 can:J1.3>od1:J13.4/26 od1:J9.4>od2:J13.4/26 conv:O.3>star:B.1/18 od2:J9.4>od3:J13.4/26 od3:J9.4>od4:J13.4/26 pi:J8.6>lid:J.2/24 pi:USB2.4>c1:U.4/24 pi:J8.9>imu:CONN3.1/28 pi:J8.14>tof:J.3/26 pi:J8.20>lv:A.2/26 conv:O.2>son1:J.4/24 conv:O.2>son2:J.4/24 conv:O.2>son3:J.4/24 conv:O.2>son4:J.4/24
+M1C phase | od1:X.3>m1:PH.1/12
+M1B phase | od1:X.2>m1:PH.2/12
+M1A phase | od1:X.1>m1:PH.3/12
+M2C phase | od2:X.3>m2:PH.1/12
+M2B phase | od2:X.2>m2:PH.2/12
+M2A phase | od2:X.1>m2:PH.3/12
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>od1:J13.2/26 od1:J9.2>od2:J13.2/26 od2:J9.2>od3:J13.2/26 od3:J9.2>od4:J13.2/26
+CANL can | can:J1.2>od1:J13.3/26 od1:J9.3>od2:J13.3/26 od2:J9.3>od3:J13.3/26 od3:J9.3>od4:J13.3/26
+M3C phase | od3:X.3>m3:PH.1/12
+M3B phase | od3:X.2>m3:PH.2/12
+M3A phase | od3:X.1>m3:PH.3/12
+M4C phase | od4:X.3>m4:PH.1/12
+M4B phase | od4:X.2>m4:PH.2/12
+M4A phase | od4:X.1>m4:PH.3/12
+BF power 48.1 | f60:OUT.1>k:M.1/8
+A1 power 22.2 | aux:L.1>fa:IN.1/20 aux:L.1>ff:IN.1/20
+A2 power 22.2 | fa:OUT.1>stop:A.1/20
+A3 power 22.2 | stop:A.2>start:T2.1/20
+A4 power 22.2 | start:T3.1>k:C.1/20
+AG ground 0 | aux:L.2>k:C.2/20 aux:L.2>r12:J1.3/20 r12:J1.2>fan1:W.2/22 r12:J1.2>fan2:W.2/22
+TX uart 3.3 | pi:J8.8>lid:J.4/26
+RX uart 3.3 | lid:J.3>pi:J8.10/26
+MOTO pwm 3.3 | pi:J8.32>lid:J.6/26
+VC power 5 | pi:USB2.1>c1:U.1/24
+CM usb | pi:USB2.2>c1:U.2/28
+CP usb | pi:USB2.3>c1:U.3/28
+3V3 power 3.3 | pi:J8.1>imu:CONN3.2/28 pi:J8.17>tof:J.2/26 pi:J8.17>lv:A.1/26
+SDA i2c 3.3 | pi:J8.3>imu:CONN3.3/28 pi:J8.3>tof:J.4/28
+SCL i2c 3.3 | pi:J8.5>imu:CONN3.4/28 pi:J8.5>tof:J.5/28
+T1 control 3.3 | pi:J8.11>son1:J.2/26
+E1H control 5 | son1:J.3>lv:B.3/26
+E1L gpio 3.3 | lv:A.3>pi:J8.13/26
+T2 control 3.3 | pi:J8.15>son2:J.2/26
+E2H control 5 | son2:J.3>lv:B.4/26
+E2L gpio 3.3 | lv:A.4>pi:J8.16/26
+T3 control 3.3 | pi:J8.18>son3:J.2/26
+E3H control 5 | son3:J.3>lv:B.5/26
+E3L gpio 3.3 | lv:A.5>pi:J8.22/26
+T4 control 3.3 | pi:J8.29>son4:J.2/26
+E4H control 5 | son4:J.3>lv:B.6/26
+E4L gpio 3.3 | lv:A.6>pi:J8.31/26
+F1 power 22.2 | ff:OUT.1>r12:J1.4/20
+F12 power 12 | r12:J1.1>fan1:W.1/22 r12:J1.1>fan2:W.1/22
+== b10 Arm openrb
+bat=lipo-3s f5=fuse-ato-5a reg=pololu-4091-d36v50f5 orb=openrb-150 s1=xl330-m288-t{servo_id=1,max_a=0.6} s2=xl330-m288-t{servo_id=2,max_a=0.6} s3=xl330-m288-t{servo_id=3,max_a=0.6} s4=xl330-m288-t{servo_id=4,max_a=0.6} pb=usb-charger-5v5a pi=raspberry-pi-5
+BAT power 11.1 | bat:L.1>f5:IN.1/20
+BATF power 11.1 | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>orb:J4.2/18
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>orb:J4.1/18 orb:J8.1>s1:TTL-A.1/22 s1:TTL-B.1>s2:TTL-A.1/22 orb:J10.1>s3:TTL-A.1/22 s3:TTL-B.1>s4:TTL-A.1/22 pb:C.4>pi:USBC.4/20 pi:USB1.4>orb:J1.4/26
+5VP power 5.1 | pb:C.1>pi:USBC.1/20
+VS power 5 | orb:J8.2>s1:TTL-A.2/22 s1:TTL-B.2>s2:TTL-A.2/22 orb:J10.2>s3:TTL-A.2/22 s3:TTL-B.2>s4:TTL-A.2/22
+DATA servo | orb:J8.3>s1:TTL-A.3/22 s1:TTL-B.3>s2:TTL-A.3/22 orb:J10.3>s3:TTL-A.3/22 s3:TTL-B.3>s4:TTL-A.3/22
+VB power 5 | pi:USB1.1>orb:J1.1/26
+DM usb | pi:USB1.2>orb:J1.2/28
+DP usb | pi:USB1.3>orb:J1.3/28
+== b11 Chain with power hub
+bat=lipo-6s-big f10=fuse-ato-10a r12=pololu-4095-12v stop=estop-dc-40a hub=u2d2-hub u2=u2d2 pi=raspberry-pi-5 wall=usb-charger-5v5a s1=xl430-w250-t{servo_id=1,max_a=0.7,baud=1000000} s2=xl430-w250-t{servo_id=2,max_a=0.7,baud=1000000} s3=xl430-w250-t{servo_id=3,max_a=0.7,baud=1000000} s4=xl430-w250-t{servo_id=4,max_a=0.7,baud=1000000}
+5V power 5 | wall:C.1>pi:USBC.1/20
+GND ground 0 | wall:C.4>pi:USBC.4/20 pi:USB1.4>u2:U.4/26 u2:T.1>hub:I.1/22 bat:L.2>r12:J1.3/16 r12:J1.2>hub:TB.2/16 hub:O.1>s1:A.1/22 s1:B.1>s2:A.1/22 s2:B.1>s3:A.1/22 s3:B.1>s4:A.1/22
+VB power 5 | pi:USB1.1>u2:U.1/26
+DM usb | pi:USB1.2>u2:U.2/28
+DP usb | pi:USB1.3>u2:U.3/28
+DATA servo | u2:T.3>hub:I.3/22 hub:O.3>s1:A.3/22 s1:B.3>s2:A.3/22 s2:B.3>s3:A.3/22 s3:B.3>s4:A.3/22
+BAT power 22.2 | bat:L.1>f10:IN.1/16
+BATF power 22.2 | f10:OUT.1>r12:J1.4/16
+V12S power 12 | s1:B.2>s2:A.2/22 s2:B.2>s3:A.2/22 s3:B.2>s4:A.2/22 hub:O.2>s1:A.2/22
+V12 power 12 | r12:J1.1>stop:M.1/16
+V12H power 12 | stop:M.2>hub:TB.1/16
+== b12 Chain fed by both ends
+bat=lipo-6s-big f10=fuse-ato-10a r12=pololu-4095-12v stop=estop-dc-40a hub=u2d2-hub u2=u2d2 pi=raspberry-pi-5 wall=usb-charger-5v5a s1=xl430-w250-t{servo_id=1,max_a=0.7,baud=1000000} s2=xl430-w250-t{servo_id=2,max_a=0.7,baud=1000000} s3=xl430-w250-t{servo_id=3,max_a=0.7,baud=1000000} s4=xl430-w250-t{servo_id=4,max_a=0.7,baud=1000000} s5=xl430-w250-t{servo_id=5,max_a=0.7,baud=1000000}
+5V power 5 | wall:C.1>pi:USBC.1/20
+GND ground 0 | wall:C.4>pi:USBC.4/20 pi:USB1.4>u2:U.4/26 u2:T.1>hub:I.1/22 bat:L.2>r12:J1.3/16 r12:J1.2>hub:TB.2/16 hub:O.1>s1:A.1/22 s1:B.1>s2:A.1/22 s2:B.1>s3:A.1/22 s3:B.1>s4:A.1/22 s4:B.1>s5:A.1/22 hub:Q.1>s5:B.1/20
+VB power 5 | pi:USB1.1>u2:U.1/26
+DM usb | pi:USB1.2>u2:U.2/28
+DP usb | pi:USB1.3>u2:U.3/28
+DATA servo | u2:T.3>hub:I.3/22 hub:O.3>s1:A.3/22 s1:B.3>s2:A.3/22 s2:B.3>s3:A.3/22 s3:B.3>s4:A.3/22 s4:B.3>s5:A.3/22
+BAT power 22.2 | bat:L.1>f10:IN.1/16
+BATF power 22.2 | f10:OUT.1>r12:J1.4/16
+V12S power 12 | s1:B.2>s2:A.2/22 s2:B.2>s3:A.2/22 s3:B.2>s4:A.2/22 s4:B.2>s5:A.2/22 hub:O.2>s1:A.2/22
+V12 power 12 | r12:J1.1>stop:M.1/16
+V12H power 12 | stop:M.2>hub:TB.1/16 stop:M.2>s5:B.2/20
+== b13 Rs485 arm
+bat=lipo-6s-big f5=fuse-ato-5a r12=pololu-4095-12v u2=u2d2 pi=raspberry-pi-5 wall=usb-charger-5v5a tb=terminal-5 tg=terminal-5 s1=xm430-w350-r{servo_id=1,max_a=0.9} s2=xm430-w350-r{servo_id=2,max_a=0.9} s3=xm430-w350-r{servo_id=3,max_a=0.9}
+5V power 5 | wall:C.1>pi:USBC.1/20
+GND ground 0 | wall:C.4>pi:USBC.4/20 pi:USB1.4>u2:U.4/26 bat:L.2>r12:J1.3/20 r12:J1.2>tg:W.1/18 tg:W.2>s1:A.1/20 tg:W.3>u2:R.1/24 s1:B.1>s2:A.1/22 s2:B.1>s3:A.1/22
+VB power 5 | pi:USB1.1>u2:U.1/26
+DM usb | pi:USB1.2>u2:U.2/28
+DPU usb | pi:USB1.3>u2:U.3/28
+BAT power 22.2 | bat:L.1>f5:IN.1/20
+BF power 22.2 | f5:OUT.1>r12:J1.4/20
+V12 power 12 | r12:J1.1>tb:W.1/18 tb:W.2>s1:A.2/20 s1:B.2>s2:A.2/22 s2:B.2>s3:A.2/22
+DP rs485 | u2:R.3>s1:A.3/24 s1:B.3>s2:A.3/24 s2:B.3>s3:A.3/24
+DN rs485 | u2:R.4>s1:A.4/24 s1:B.4>s2:A.4/24 s2:B.4>s3:A.4/24
+== b14 Lever battery or supply
+bat=lipo-6s-big psu=psu-24v-as-battery fb=fuse-ato-15a fp=fuse-ato-10a sel=nkk-s823 bars=bus-bars-8 f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=60,max_phase_a=9} d1_m=bldc-60 d2=moteus-c1{can_id=2,max_power_w=60,max_phase_a=9} d2_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3
+B1 power 22.2 | bat:L.1>fb:IN.1/14
+B2 power 22.2 | fb:OUT.1>sel:T3.1/14
+P1 power 24 | psu:TB.1>fp:IN.1/16
+P2 power 24 | fp:OUT.1>sel:T1.1/16
+BUS power | sel:T2.1>bars:P.1/14 bars:P.2>f5:IN.1/14 bars:P.3>d1:J1.1/14 bars:P.4>d2:J1.1/14
+GND ground 0 | bat:L.2>bars:N.1/14 psu:TB.2>bars:N.8/16 bars:N.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:USB1.4>can:J2.4/24 bars:N.3>d1:J1.2/14 bars:N.4>d2:J1.2/14
+BUS_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+d2_C phase | d2:X3.1>d2_m:PH.1/14
+d2_B phase | d2:X2.1>d2_m:PH.2/14
+d2_A phase | d2:X1.1>d2_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>d2:CAN_DBG1.1/26 d2:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>d2:CAN_DBG1.2/26 d2:CAN1.2>can_end:P1.2/26
+== b15 Two batteries in series
+low=lipo-3s top=lipo-3s-series f15=fuse-ato-15a bars=bus-bars-8 f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=80,max_phase_a=9} d1_m=bldc-60 d2=moteus-c1{can_id=2,max_power_w=80,max_phase_a=9} d2_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3
+RAIL power 22.2 | bars:P.2>f5:IN.1/14 f15:OUT.1>bars:P.1/14 bars:P.3>d1:J1.1/14 bars:P.4>d2:J1.1/14
+RAIL_f5 power 22.2 | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bars:N.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:USB1.4>can:J2.4/24 low:L.2>bars:N.1/14 bars:N.3>d1:J1.2/14 bars:N.4>d2:J1.2/14
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+d2_C phase | d2:X3.1>d2_m:PH.1/14
+d2_B phase | d2:X2.1>d2_m:PH.2/14
+d2_A phase | d2:X1.1>d2_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>d2:CAN_DBG1.1/26 d2:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>d2:CAN_DBG1.2/26 d2:CAN1.2>can_end:P1.2/26
+V22 power 22.2 | top:L.1>f15:IN.1/14
+MID power 11.1 | low:L.1>top:L.2/14
+== b16 Diode joins battery and supply
+bat=lipo-6s-big psu=psu-24v-as-battery fb=fuse-ato-5a fp=fuse-ato-5a dd=diode-mbr2045ct reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 tg=terminal-5
+B1 power 22.2 | bat:L.1 fb:IN.1
+B2 power 22.2 | fb:OUT.1 dd:D.1
+P1 power 24 | psu:TB.1 fp:IN.1
+P2 power 24 | fp:OUT.1 dd:D.3
+BUS power | dd:D.2 reg:J1.4
+5V power 5 | reg:J1.1 pi:USBC.1
+GND ground 0 | bat:L.2 tg:W.1 psu:TB.2 tg:W.2 tg:W.3 reg:J1.3 reg:J1.2 pi:USBC.4
+== b17 Bridge takes the battery either way
+bat=lipo-3s f5=fuse-ato-5a br=bridge-gbj601 reg=pololu-2858-5v esp=esp32-devkit tof=vl53l0x-2490
+A1 power 11.1 | bat:L.1>f5:IN.1/20
+A2 power 11.1 | f5:OUT.1>br:B.2/20
+A3 ground | bat:L.2>br:B.3/20
+VP power | br:B.1>reg:J1.3/20
+GND ground 0 | br:B.4>reg:J1.4/20 reg:J1.4>esp:P.2/22 esp:P.2>tof:J.3/26
+5V power 5 | reg:J1.5>esp:P.1/22
+3V3 power 3.3 | esp:P.3>tof:J.2/26
+SDA i2c 3.3 | esp:S.3>tof:J.4/26
+SCL i2c 3.3 | esp:S.4>tof:J.5/26
+== b18 One diode in each pole
+bat=lipo-3s f5=fuse-ato-5a dp=diode-1n5822 dn=diode-1n5822 reg=pololu-2858-5v ard=arduino-nano s1=hitec-hs422
+A1 power 11.1 | bat:L.1>f5:IN.1/20
+A2 power 11.1 | f5:OUT.1>dp:D.1/20
+VP power | dp:D.2>reg:J1.3/20
+GND ground 0 | reg:J1.4>dn:D.1/20 reg:J1.4>ard:P.2>s1:S.1/22
+BM ground | dn:D.2>bat:L.2/20
+5V power 5 | reg:J1.5>ard:P.3/22 reg:J1.5>s1:S.2/22
+PWM pwm 5 | ard:L.2>s1:S.3/22
+== b19 Charge or run lever
+bat=lipo-4s f15=fuse-ato-15a sel=nkk-s823 ch=charger-4s jack=plug-xt60 bars=bus-bars-8 f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=60,max_phase_a=9} d1_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3
+BUS power | bars:P.2>f5:IN.1/14 sel:T3.1>bars:P.1/14 bars:P.3>d1:J1.1/14
+BUS_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bars:N.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:USB1.4>can:J2.4/24 bat:L.2>bars:N.1/14 jack:B.2>bars:N.8/14 bars:N.3>d1:J1.2/14
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>can_end:P1.2/26
+BAT power 14.8 | bat:L.1>f15:IN.1/14
+COM power 14.8 | f15:OUT.1>sel:T2.1/14
+CHJ power 16.8 | jack:B.1>sel:T1.1/14
+CH1 power 16.8 | ch:O.1>jack:A.1/16
+CH2 ground 0 | ch:O.2>jack:A.2/16
+== b20 Isolated supply and isolated input
+psu=psu-24v-as-battery f5=fuse-ato-5a conv=sd-50b-12 reg=pololu-2858-5v pi=raspberry-pi-zero-2-w{max_a=2} k=gx14-24v stop=estop-2nc pump=pump-12v opt=opto-in f5b=fuse-ato-5a r12=pololu-4095-12v
+P24 power 24 | psu:TB.1>f5:IN.1/20 psu:TB.1>f5b:IN.1/20
+CF power 24 | f5:OUT.1>conv:I.1/20
+MG ground 0 | psu:TB.2>conv:I.2/20 psu:TB.2>k:C.2/20 psu:TB.2>r12:J1.3/20 r12:J1.2>pump:W.2/20 k:C.2>opt:I.2/24
+MF power 24 | f5b:OUT.1>stop:A.1/20 f5b:OUT.1>k:M.1/20
+COIL power 24 | stop:A.2>k:C.1>opt:I.1/20
+PK power 24 | k:M.2>r12:J1.4/20
+P12 power 12 | r12:J1.1>pump:W.1/20
+L12 power 12 | conv:O.1>reg:J1.3/20
+LG ground 0 | conv:O.2>reg:J1.4>pi:PWR.4/20 pi:J8.9>opt:J.2/26
+5V power 5 | reg:J1.5>pi:PWR.1/20
+3V3 power 3.3 | pi:J8.1>opt:J.1/26
+SEE gpio 3.3 | opt:J.3>pi:J8.11/26
+== b21 Isolated can
+bat=liion-10s f30=fuse-bf1-30a bars=bus-bars-8 pb=powerbank-5v3a esp=esp32-devkit iso=can-iso1050 e1=can-terminator-ph3 e2=can-terminator-ph3 d1=moteus-c1{can_id=1,max_power_w=150,max_phase_a=9} d1_m=bldc-60 d2=moteus-c1{can_id=2,max_power_w=150,max_phase_a=9} d2_m=bldc-60
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+d2_C phase | d2:X3.1>d2_m:PH.1/14
+d2_B phase | d2:X2.1>d2_m:PH.2/14
+d2_A phase | d2:X1.1>d2_m:PH.3/14
+BAT power 37 | bat:L.1>f30:IN.1/12
+BUS power 37 | f30:OUT.1>bars:P.1/12 bars:P.2>d1:J1.1/12 bars:P.3>d2:J1.1/12
+PG ground 0 | bat:L.2>bars:N.1/12 bars:N.2>d1:J1.2/12 bars:N.3>d2:J1.2/12 d1:AUX2.7>iso:B.2/28
+5V power 5 | pb:C.1>esp:P.1/22
+LG ground 0 | pb:C.4>esp:P.2/22 esp:P.2>iso:J.2/26
+3V3 power 3.3 | esp:P.3>iso:J.1/26
+TX can 3.3 | esp:S.9>iso:J.4/26
+RX can 3.3 | iso:J.5>esp:S.10/26
+5VB power 5 | d1:AUX2.1>iso:B.1/28
+CANH can | e1:P1.1>iso:B.4>d1:CAN_DBG1.1/26 d1:CAN1.1>d2:CAN_DBG1.1/26 d2:CAN1.1>e2:P1.1/26
+CANL can | e1:P1.2>iso:B.5>d1:CAN_DBG1.2/26 d1:CAN1.2>d2:CAN_DBG1.2/26 d2:CAN1.2>e2:P1.2/26
+== b22 Two grounds joined at one strap
+bat=liion-13s f30=fuse-bf1-30a conv=sd-50c-5 pi=raspberry-pi-5 aux=lipo-3s f5=fuse-ato-5a r2=pololu-2858-5v esp=esp32-devkit star=ground-strap tof=vl53l0x-2490
+B48 power 48.1 | bat:L.1>f30:IN.1/12
+B48F power 48.1 | f30:OUT.1>conv:I.1/12
+PGND ground 0 | bat:L.2>conv:I.2/12 bat:L.2>aux:L.2>r2:J1.4>esp:P.2/20 esp:P.2>tof:J.3/26 r2:J1.4>star:A.1/20
+5V power 5 | conv:O.1>pi:USBC.1/18
+SGND ground 0 | conv:O.2>pi:USBC.4/18 conv:O.3>star:B.1/20
+A1 power 11.1 | aux:L.1>f5:IN.1/20
+A2 power 11.1 | f5:OUT.1>r2:J1.3/20
+5VE power 5 | r2:J1.5>esp:P.1/22
+3V3 power 3.3 | esp:P.3>tof:J.2/26
+SDA i2c 3.3 | esp:S.3>tof:J.4/26
+SCL i2c 3.3 | esp:S.4>tof:J.5/26
+TX uart 3.3 | pi:J8.8>esp:S.1/26
+RX uart 3.3 | esp:S.2>pi:J8.10/26
+== b23 Odrive with its logic kept alive
+bat=lipo-6s-big f30=fuse-ato-30a stop=estop-dc-40a f5=fuse-ato-5a r12=pololu-4095-12v f5b=fuse-ato-5a reg=pololu-2858-5v esp=esp32-devkit tr=can-hvd230 end=can-terminator-ph3 od=odrive-pro{can_id=1,max_a=20,can_termination=true} m=bldc-60 bars=bus-bars-8
+BAT power 22.2 | bat:L.1>f30:IN.1/12 bat:L.1>f5:IN.1/20 bat:L.1>f5b:IN.1/20
+BF power 22.2 | f30:OUT.1>stop:M.1/12
+VM power 22.2 | stop:M.2>od:P.1/12
+L1 power 22.2 | f5:OUT.1>r12:J1.4/20
+L2 power 22.2 | f5b:OUT.1>reg:J1.3/20
+V12 power 12 | r12:J1.1>od:J13.1/24
+5V power 5 | reg:J1.5>esp:P.1/22
+3V3 power 3.3 | esp:P.3>tr:J.1/26
+GND ground 0 | bat:L.2>bars:N.1/12 bars:N.2>od:P.2/12 bars:N.3>r12:J1.3/20 bars:N.4>reg:J1.4/20 reg:J1.4>esp:P.2/22 esp:P.2>tr:J.2/26 r12:J1.2>od:J13.4/24
+MC phase | od:X.3>m:PH.1/12
+MB phase | od:X.2>m:PH.2/12
+MA phase | od:X.1>m:PH.3/12
+TX can 3.3 | esp:S.9>tr:J.3/26
+RX can 3.3 | tr:J.4>esp:S.10/26
+CANH can | end:P1.1>tr:B.1>od:J9.2/26
+CANL can | end:P1.2>tr:B.2>od:J9.3/26
+== b24 Relay with its diode
+bat=lipo-3s f15=fuse-ato-15a f5=fuse-ato-5a stop=estop-2nc k=g9ej-12v dio=diode-1n4001 bars=bus-bars-8 reg=pololu-2858-5v ard=arduino-nano f5b=fuse-ato-5a v1=pololu-1451-vnh5019{max_a=1.6,max_phase_a=1.5} m1=dc-motor-12v v2=pololu-1451-vnh5019{max_a=1.6,max_phase_a=1.5} m2=dc-motor-12v
+BAT power 11.1 | bat:L.1>f15:IN.1/14 bat:L.1>f5:IN.1/20 bat:L.1>f5b:IN.1/20
+SF power 11.1 | f5:OUT.1>stop:A.1/20
+COIL power 11.1 | stop:A.2>k:C.1>dio:D.2/20
+PF power 11.1 | f15:OUT.1>k:M.1/14
+MOT power 11.1 | k:M.2>bars:P.1/14 bars:P.2>v1:B.1/14 bars:P.3>v2:B.1/14
+LF power 11.1 | f5b:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>ard:P.3/22 ard:P.3>v1:P.1/26 ard:P.3>v2:P.1/26
+GND ground 0 | bat:L.2>bars:N.1/14 bars:N.8>k:C.2>dio:D.1/20 bars:N.7>reg:J1.4/20 reg:J1.4>ard:P.2/22 bars:N.2>v1:B.2/14 bars:N.3>v2:B.2/14
+m1_P phase | v1:O.1>m1:M.1/14
+m1_N phase | v1:O.2>m1:M.2/14
+C11 control 5 | ard:L.1>v1:C.1/26
+C12 control 5 | ard:L.2>v1:C.2/26
+C13 pwm 5 | ard:L.3>v1:C.3/26
+m2_P phase | v2:O.1>m2:M.1/14
+m2_N phase | v2:O.2>m2:M.2/14
+C21 control 5 | ard:L.4>v2:C.1/26
+C22 control 5 | ard:L.5>v2:C.2/26
+C23 pwm 5 | ard:L.6>v2:C.3/26
+== b25 Gripper solenoid
+psu=psu-12v5a tb=terminal-5 tg=terminal-5 f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w mos=mosfet-switch sol=solenoid-12v dio=diode-1n4001
+P12 power 12 | tb:W.2>f5:IN.1/20 psu:DC.1>tb:W.1/18 tb:W.3>mos:L.1/20
+P12_f5 power 12 | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:PWR.1/20
+GND ground 0 | tg:W.2>reg:J1.3/20 reg:J1.2>pi:PWR.4/20 psu:DC.2>tg:W.1/18 tg:W.3>mos:L.2/20
+SP power 12 | mos:L.3>sol:W.1>dio:D.2/20
+SN control | mos:L.4>sol:W.2>dio:D.1/20
+GO control 3.3 | pi:J8.11>mos:J.1/26
+== b26 Pump with relay board
+bat=lipo-3s f5=fuse-ato-5a reg=pololu-2858-5v esp=esp32-devkit rel=relay-module-5v f5b=fuse-ato-5a pump=pump-12v
+BAT power | bat:L.1>f5:IN.1/20 bat:L.1>f5b:IN.1/20
+BAT_f5 power | f5:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>esp:P.1/20 esp:P.1>rel:H.1/24
+GND ground 0 | bat:L.2>reg:J1.4>esp:P.2/20 bat:L.2>pump:W.2/20 esp:P.2>rel:H.2/24
+PF power 11.1 | f5b:OUT.1>rel:K.2/20
+PO power 11.1 | rel:K.1>pump:W.1/20
+GO control 3.3 | esp:L.1>rel:H.3/26
+== b27 Two encoders on spi
+bat=lipo-3s f5=fuse-ato-5a reg=pololu-2858-5v tee=teensy-41 e1=spi-encoder e2=spi-encoder
+BAT power | bat:L.1>f5:IN.1/20
+BAT_f5 power | f5:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>tee:P.1/20
+GND ground 0 | bat:L.2>reg:J1.4>tee:P.2/20 tee:P.2>e1:J.2>e2:J.2/26
+3V3 power 3.3 | tee:P.3>e1:J.1>e2:J.1/26
+SCK spi 3.3 | tee:S.9>e1:J.3>e2:J.3/26
+MISO spi 3.3 | e1:J.4>tee:S.8>e2:J.4/26
+MOSI spi 3.3 | tee:S.7>e1:J.5>e2:J.5/26
+CS1 spi 3.3 | tee:S.5>e1:J.6/26
+CS2 spi 3.3 | tee:S.6>e2:J.6/26
+== b28 Ultrasound through converter
+bat=lipo-2s f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w son=hc-sr04 lv=level-757
+BAT power | bat:L.1>f5:IN.1/20
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:PWR.1/20 pi:J8.2>son:J.1/26 pi:J8.4>lv:B.1/26
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:PWR.4/20 pi:J8.6>son:J.4/26 pi:J8.9>lv:A.2/26
+3V3 power 3.3 | pi:J8.1>lv:A.1/26
+T5 control 5 | lv:B.3>son:J.2/26
+E5 control 5 | son:J.3>lv:B.4/26
+T3 gpio 3.3 | pi:J8.16>lv:A.3/26
+E3 gpio 3.3 | lv:A.4>pi:J8.18/26
+== b29 Lidar rover head
+bat=lipo-4s f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5{max_a=3} lid=lidar-uart imu=adafruit-4754-bno085
+BAT power | bat:L.1>f5:IN.1/20
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20 pi:J8.2>lid:J.1/24 pi:J8.4>lid:J.5/24
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:J8.6>lid:J.2/24 pi:J8.9>imu:CONN3.1/28
+TX uart 3.3 | pi:J8.8>lid:J.4/26
+RX uart 3.3 | lid:J.3>pi:J8.10/26
+SPEED pwm 3.3 | pi:J8.32>lid:J.6/26
+3V3 power 3.3 | pi:J8.1>imu:CONN3.2/28
+SDA i2c 3.3 | pi:J8.3>imu:CONN3.3/28
+SCL i2c 3.3 | pi:J8.5>imu:CONN3.4/28
+== b30 Three sensors on one bus
+bat=lipo-2s f5=fuse-ato-5a cur=ina219-904 reg=pololu-2858-5v esp=esp32-devkit tof=vl53l0x-2490 imu=adafruit-4754-bno085 tb=terminal-5 tg=terminal-5
+BAT power 7.4 | bat:L.1>f5:IN.1/20
+BF power 7.4 | f5:OUT.1>cur:S.1/20
+BM power 7.4 | cur:S.2>reg:J1.3/20
+5V power 5 | reg:J1.5>esp:P.1/22
+3V3 power 3.3 | esp:P.3>tb:W.1/26 tb:W.2>cur:J.1/26 tb:W.3>tof:J.2/26 tb:W.4>imu:JP1.1/26
+GND ground 0 | bat:L.2>reg:J1.4/20 reg:J1.4>esp:P.2/22 esp:P.2>tg:W.1/26 tg:W.2>cur:J.2/26 tg:W.3>tof:J.3/26 tg:W.4>imu:JP1.3/26
+SDA i2c 3.3 | esp:S.3>cur:J.4/26 esp:S.3>tof:J.4/26 esp:S.3>imu:JP1.5/26
+SCL i2c 3.3 | esp:S.4>cur:J.3/26 esp:S.4>tof:J.5/26 esp:S.4>imu:JP1.4/26
+== b31 Two inertial sensors
+pb=powerbank-5v3a pi=raspberry-pi-zero-2-w i1=adafruit-4754-bno085{i2c_address=74} i2=adafruit-4754-bno085{i2c_address=75}
+5V power 5 | pb:C.1>pi:PWR.1/20
+GND ground 0 | pb:C.4>pi:PWR.4/20 pi:J8.9>i1:CONN3.1/28 i1:CONN4.1>i2:CONN3.1/28
+3V3 power 3.3 | pi:J8.1>i1:CONN3.2/28 i1:CONN4.2>i2:CONN3.2/28
+SDA i2c 3.3 | pi:J8.3>i1:CONN3.3/28 i1:CONN4.3>i2:CONN3.3/28
+SCL i2c 3.3 | pi:J8.5>i1:CONN3.4/28 i1:CONN4.4>i2:CONN3.4/28
+ADR control 3.3 | i2:JP1.2>i2:JP2.5/28
+== b32 Desk camera
+pb=powerbank-5v3a pi=raspberry-pi-5{max_a=2.4} c1=usb-camera c2=usb-camera
+5V power 5 | pb:C.1>pi:USBC.1/20
+GND ground 0 | pb:C.4>pi:USBC.4/20 pi:USB1.4>c1:U.4/24 pi:USB2.4>c2:U.4/24
+V1 power 5 | pi:USB1.1>c1:U.1/24
+M1 usb | pi:USB1.2>c1:U.2/28
+P1 usb | pi:USB1.3>c1:U.3/28
+V2 power 5 | pi:USB2.1>c2:U.1/24
+M2 usb | pi:USB2.2>c2:U.2/28
+P2 usb | pi:USB2.3>c2:U.3/28
+== b33 Plus and minus twelve
+top=lipo-3s-series low=lipo-3s-series fp=fuse-ato-5a fn=fuse-ato-5a sw=nkk-s821 amp=amp-pm12 reg=pololu-2858-5v ard=arduino-nano
+P1 power 11.1 | top:L.1>fp:IN.1/20
+P2 power 11.1 | fp:OUT.1>sw:T2.1/20
+P3 power 11.1 | sw:T3.1>amp:J.1/20 sw:T3.1>reg:J1.3/20
+N1 power -11.1 | low:L.2>fn:IN.1/20
+N2 power -11.1 | fn:OUT.1>sw:T5.1/20
+N3 power -11.1 | sw:T6.1>amp:J.3/20
+GND ground 0 | top:L.2>low:L.1/18 low:L.1>reg:J1.4/20 reg:J1.4>ard:P.2/22 reg:J1.4>amp:J.2/24
+5V power 5 | reg:J1.5>ard:P.3/22
+OUT analog 3 | amp:J.4>ard:L.8/26
+== b34 Two mushrooms in series
+bat=tattu-funfly-6s-1300 f30=fuse-ato-30a pd=mjpower-ss{SW1=false} f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=90,max_phase_a=12} d1_m=bldc-60 d2=moteus-c1{can_id=2,max_power_w=90,max_phase_a=12} d2_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3 s1=schneider-xb5as8442 s2=schneider-xb5as8442
+BAT power 22.2 | bat:XT60.1>f5:IN.1/20 bat:XT60.1>f30:IN.1/12
+BAT_f5 power 22.2 | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bat:XT60.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:USB1.4>can:J2.4/24 bat:XT60.2>pd:P7.2/12 pd:P1.2>d1:J1.2/14 pd:P2.2>d2:J1.2/14
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+d2_C phase | d2:X3.1>d2_m:PH.1/14
+d2_B phase | d2:X2.1>d2_m:PH.2/14
+d2_A phase | d2:X1.1>d2_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>d2:CAN_DBG1.1/26 d2:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>d2:CAN_DBG1.2/26 d2:CAN1.2>can_end:P1.2/26
+BATM power 22.2 | f30:OUT.1>pd:P7.1/12
+MOT1 power 22.2 | pd:P1.1>d1:J1.1/14
+MOT2 power 22.2 | pd:P2.1>d2:J1.1/14
+ST1 control | pd:J2.4>s1:T11.1/24
+ST2 control | s1:T12.1>s2:T11.1/24
+ST3 control | s2:T12.1>pd:J2.3/24
+== b35 Start and stop with latch
+psu=psu-lrs-150-24 f5=fuse-ato-5a stop=estop-2nc start=push-start-no k=gx14-24v-aux f10=fuse-ato-10a f5l=fuse-ato-5a reg=pololu-2858-5v esp=esp32-devkit drv=pololu-2133-drv8825{max_a=1.5,max_phase_a=1.5} st=stepper-nema17
+st_1 phase | drv:M.1>st:W.1/20
+st_2 phase | drv:M.2>st:W.2/20
+st_3 phase | drv:M.3>st:W.3/20
+st_4 phase | drv:M.4>st:W.4/20
+P24 power 24 | psu:TB.1>f5:IN.1/20 psu:TB.1>f10:IN.1/16 psu:TB.1>f5l:IN.1/20
+S0 power 24 | f5:OUT.1>stop:A.1/20
+S1 power 24 | stop:A.2>start:S.1>k:X.1/20
+COIL power 24 | start:S.2>k:C.1>k:X.2/20
+PF power 24 | f10:OUT.1>k:M.1/16
+PM power 24 | k:M.2>drv:P.1/16
+LF power 24 | f5l:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>esp:P.1/22
+GND ground 0 | psu:TB.2>k:C.2/20 psu:TB.2>drv:P.2/16 psu:TB.2>reg:J1.4/20 reg:J1.4>esp:P.2/22
+S_1 control 3.3 | esp:L.1>drv:C.1/26
+S_2 control 3.3 | esp:L.2>drv:C.2/26
+S_3 control 3.3 | esp:L.3>drv:C.3/26
+AWAKE control 3.3 | esp:P.3>drv:C.4>drv:C.5/26
+== b36 Stop in the minus with nothing else
+psu=psu-12v5a f5=fuse-ato-5a tb=terminal-5 tg=terminal-5 p1=pump-12v p2=pump-12v stop=estop-dc-40a
+P1 power 12 | psu:DC.1>f5:IN.1/20
+P2 power 12 | f5:OUT.1>tb:W.1/20 tb:W.2>p1:W.1/20 tb:W.3>p2:W.1/20
+PN ground 0 | p1:W.2>tg:W.2/20 p2:W.2>tg:W.3/20 tg:W.1>stop:M.1/20
+GND ground 0 | stop:M.2>psu:DC.2/20
+== b37 Nano fed by the computer
+wall=usb-charger-5v5a pi=raspberry-pi-5 ard=arduino-nano bat=lipo-2s f10=fuse-ato-10a drv=pololu-713-tb6612{max_a=2} m1=dc-motor-12v m2=dc-motor-12v
+m1_P phase | drv:M.1>m1:M.1/18
+m1_N phase | drv:M.2>m1:M.2/18
+m2_P phase | drv:M.3>m2:M.1/18
+m2_N phase | drv:M.4>m2:M.2/18
+5V power 5 | wall:C.1>pi:USBC.1/20
+VB power 5 | pi:USB1.1>ard:USB.1/24
+DM usb | pi:USB1.2>ard:USB.2/28
+DP usb | pi:USB1.3>ard:USB.3/28
+GND ground 0 | wall:C.4>pi:USBC.4/20 pi:USB1.4>ard:USB.4/24 ard:P.2>drv:P.4/24 bat:L.2>drv:P.2/16
+5VA power 5 | ard:P.3>drv:P.3/26
+BAT power 7.4 | bat:L.1>f10:IN.1/16
+MOT power 7.4 | f10:OUT.1>drv:P.1/16
+C1 control 5 | ard:L.1>drv:C.1/26
+C2 control 5 | ard:L.2>drv:C.2/26
+C3 control 5 | ard:L.3>drv:C.3/26
+C4 control 5 | ard:L.4>drv:C.4/26
+C5 control 5 | ard:L.5>drv:C.5/26
+C6 control 5 | ard:L.6>drv:C.6/26
+C7 control 5 | ard:L.7>drv:C.7/26
+== b38 Rs485 from an esp32
+psu=psu-12v5a tb=terminal-5 tg=terminal-5 f5=fuse-ato-5a reg=pololu-2858-5v esp=esp32-devkit tr=rs485-hvd72 s1=xm430-w350-r{servo_id=1,max_a=1.5} s2=xm430-w350-r{servo_id=2,max_a=1.5}
+P12 power 12 | tb:W.2>f5:IN.1/20 psu:DC.1>tb:W.1/16 tb:W.3>s1:A.2/20 s1:B.2>s2:A.2/20
+P12_f5 power 12 | f5:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>esp:P.1/20
+GND ground 0 | tg:W.2>reg:J1.4>esp:P.2/20 psu:DC.2>tg:W.1/16 tg:W.3>s1:A.1/20 s1:B.1>s2:A.1/20 esp:P.2>tr:J.2/26
+3V3 power 3.3 | esp:P.3>tr:J.1/26
+TX uart 3.3 | esp:S.2>tr:J.3/26
+RX uart 3.3 | tr:J.4>esp:S.1/26
+DE control 3.3 | esp:L.1>tr:J.5/26
+DP rs485 | tr:B.1>s1:A.3/24 s1:B.3>s2:A.3/24
+DN rs485 | tr:B.2>s1:A.4/24 s1:B.4>s2:A.4/24
+== b39 Relay picks the supply
+bat=lipo-3s psu=psu-12v5a fb=fuse-ato-5a fp=fuse-ato-5a k=g5le-12v dio=diode-1n4001 reg=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w tg=terminal-5
+P1 power 12 | psu:DC.1 fp:IN.1
+P2 power 12 | fp:OUT.1 k:K.2 k:C.1 dio:D.2
+B1 power 11.1 | bat:L.1 fb:IN.1
+B2 power 11.1 | fb:OUT.1 k:K.3
+BUS power | k:K.1 reg:J1.4
+5V power 5 | reg:J1.1 pi:PWR.1
+GND ground 0 | psu:DC.2 tg:W.1 bat:L.2 tg:W.2 tg:W.3 reg:J1.3 tg:W.4 k:C.2 dio:D.1 reg:J1.2 pi:PWR.4
+== b40 Winch with a crossed lever
+bat=lipo-3s f10=fuse-ato-10a sel=nkk-s823 m=dc-motor-12v
+BAT power 11.1 | bat:L.1>f10:IN.1/16
+P power 11.1 | f10:OUT.1>sel:T3.1>sel:T4.1/16
+GND ground 0 | bat:L.2>sel:T6.1>sel:T1.1/16
+MA phase | sel:T2.1>m:M.1/16
+MB phase | sel:T5.1>m:M.2/16
+== b41 Servo rail on its own battery
+pb=powerbank-5v3a esp=esp32-devkit nb=lipo-3s f10=fuse-ato-10a r6=pololu-4092-6v tp=terminal-5 tg=terminal-5 s1=hitec-hs422 s2=hitec-hs422 s3=hitec-hs422
+5V power 5 | pb:C.1>esp:P.1/22
+GND ground 0 | pb:C.4>esp:P.2/22 nb:L.2>r6:J1.3/16 r6:J1.2>tg:W.1/18 esp:P.2>tg:W.5/22 tg:W.2>s1:S.1/22 tg:W.3>s2:S.1/22 tg:W.4>s3:S.1/22
+SB power 11.1 | nb:L.1>f10:IN.1/16
+SBF power 11.1 | f10:OUT.1>r6:J1.4/16
+SV power 6 | r6:J1.1>tp:W.1/18 tp:W.2>s1:S.2/22 tp:W.3>s2:S.2/22 tp:W.4>s3:S.2/22
+PW1 pwm 3.3 | esp:L.1>s1:S.3/22
+PW2 pwm 3.3 | esp:L.2>s2:S.3/22
+PW3 pwm 3.3 | esp:L.3>s3:S.3/22
+== b42 Can board on an esp32
+bat=lipo-4s f20=fuse-ato-20a bars=bus-bars-8 f5=fuse-ato-5a reg=pololu-2858-5v esp=esp32-devkit d1=moteus-c1{can_id=1,max_power_w=80,max_phase_a=9} d1_m=bldc-60 d2=moteus-c1{can_id=2,max_power_w=80,max_phase_a=9} d2_m=bldc-60 tr=can-hvd230 e1=can-terminator-ph3 e2=can-terminator-ph3
+BUS power 14.8 | bars:P.2>f5:IN.1/14 f20:OUT.1>bars:P.1/14 bars:P.3>d1:J1.1/14 bars:P.4>d2:J1.1/14
+BUS_f5 power 14.8 | f5:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>esp:P.1/20
+GND ground 0 | bars:N.2>reg:J1.4>esp:P.2/20 bat:L.2>bars:N.1/14 bars:N.3>d1:J1.2/14 bars:N.4>d2:J1.2/14 esp:P.2>tr:J.2/26
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+d2_C phase | d2:X3.1>d2_m:PH.1/14
+d2_B phase | d2:X2.1>d2_m:PH.2/14
+d2_A phase | d2:X1.1>d2_m:PH.3/14
+BAT power 14.8 | bat:L.1>f20:IN.1/14
+3V3 power 3.3 | esp:P.3>tr:J.1/26
+TX can 3.3 | esp:S.9>tr:J.3/26
+RX can 3.3 | tr:J.4>esp:S.10/26
+CANH can | e1:P1.1>tr:B.1>d1:CAN_DBG1.1/26 d1:CAN1.1>d2:CAN_DBG1.1/26 d2:CAN1.1>e2:P1.1/26
+CANL can | e1:P1.2>tr:B.2>d1:CAN_DBG1.2/26 d1:CAN1.2>d2:CAN_DBG1.2/26 d2:CAN1.2>e2:P1.2/26
+== b43 Stop with two contacts
+bat=lipo-6s-big f20=fuse-ato-20a f5s=fuse-ato-5a stop=estop-2nc k=gx14-24v bars=bus-bars-8 f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=100,max_phase_a=9} d1_m=bldc-60 d2=moteus-c1{can_id=2,max_power_w=100,max_phase_a=9} d2_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3
+BAT power | bat:L.1>f5:IN.1/20 bat:L.1>f20:IN.1/14 bat:L.1>f5s:IN.1/20
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:USB1.4>can:J2.4/24 bat:L.2>bars:N.1/14 bars:N.8>k:C.2/20 bars:N.2>d1:J1.2/14 bars:N.3>d2:J1.2/14
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+d2_C phase | d2:X3.1>d2_m:PH.1/14
+d2_B phase | d2:X2.1>d2_m:PH.2/14
+d2_A phase | d2:X1.1>d2_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>d2:CAN_DBG1.1/26 d2:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>d2:CAN_DBG1.2/26 d2:CAN1.2>can_end:P1.2/26
+SF power 22.2 | f5s:OUT.1>stop:A.1/20
+COIL power 22.2 | stop:A.2>k:C.1/20
+PF power 22.2 | f20:OUT.1>k:M.1/14
+MOT power 22.2 | k:M.2>bars:P.1/14 bars:P.2>d1:J1.1/14 bars:P.3>d2:J1.1/14
+3V3 power 3.3 | pi:J8.1>stop:B.1/26
+HIT gpio 3.3 | stop:B.2>pi:J8.11/26
+== m01 Plug turned pi
+! error short_circuit pi
+bat=lipo-3s f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pl=plug-xt30 pi=raspberry-pi-zero-2-w
+BAT power | bat:L.1>f5:IN.1/20
+BATF power | f5:OUT.1>reg:J1.4/20
+OUT power | reg:J1.1>pl:A.1/20
+GND ground | bat:L.2>reg:J1.3/20 reg:J1.2>pl:A.2/20
+X1 power | pl:B.1>pi:PWR.4/20
+X2 power | pl:B.2>pi:PWR.1/20
+== m01b < m01 drawn another way
+! error short_circuit pi
+! warning supply_on_another_line @BAT
+! warning supply_on_another_line @GND
+! warning supply_on_another_line @OUT
+! warning supply_on_another_line @X2
+! warning supply_on_another_line reg
+! warning supply_on_another_line @OUT_2
+! warning supply_on_another_line pi
+all control
+sw=nkk-s821
+OUT control | reg:J1.1>sw:T2.1/20
+OUT_2 control | sw:T3.1>pl:A.1/20
+== m02 Second driver pads crossed
+! error short_circuit d2
+bat=lipo-4s f30=fuse-ato-30a f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=60,max_phase_a=9} d1_m=bldc-60 d2=moteus-c1{can_id=2,max_power_w=60,max_phase_a=9} d2_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3
+BAT power | bat:L.1>f5:IN.1/20 bat:L.1>f30:IN.1/12
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:USB1.4>can:J2.4/24 bat:L.2>d1:J1.2/14 d1:VN1.1>d2:J1.1/14
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+d2_C phase | d2:X3.1>d2_m:PH.1/14
+d2_B phase | d2:X2.1>d2_m:PH.2/14
+d2_A phase | d2:X1.1>d2_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>d2:CAN_DBG1.1/26 d2:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>d2:CAN_DBG1.2/26 d2:CAN1.2>can_end:P1.2/26
+MOT power 14.8 | f30:OUT.1>d1:J1.1/14 d1:VP1.1>d2:J1.2/14
+== m02b < m02 drawn another way
+! error short_circuit d2
+all no-volts
+px=plug-xt30
+MOT power | f30:OUT.1>d1:J1.1/14 d1:VP1.1>px:A.1/14
+MOT_2 power | px:B.1>d2:J1.2/14
+== m03 Battery and regulator both turned
+! error short_circuit d1
+! warning too_much_current bat d1
+bat=lipo-4s xt=plug-xt60 f20=fuse-ato-20a f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=60,max_phase_a=9} d1_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+GND ground 0 | pi:USB1.4>can:J2.4/24 reg:J1.2>pi:USBC.4/20
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>can_end:P1.2/26
+B1 power | bat:L.2>xt:A.1/12
+B2 ground | bat:L.1>xt:A.2/12
+VPLUS power 14.8 | xt:B.1>f20:IN.1/14 xt:B.1>reg:J1.3/20
+VMOT power 14.8 | f20:OUT.1>d1:J1.1/14
+VMINUS ground 0 | xt:B.2>d1:J1.2/14 xt:B.2>f5:IN.1/20
+VREG power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+== m03b < m03 drawn another way
+! error short_circuit d1
+! warning too_much_current bat d1
+! warning supply_on_another_line @B1
+! warning supply_on_another_line @VMOT
+! warning supply_on_another_line @VPLUS
+! warning no_common_ground d1 sw
+all no-volts
+sw=nkk-s821
+VMOT power | f20:OUT.1>sw:T5.1/14
+VMOT_2 power | sw:T6.1>d1:J1.1/14
+== m04 Series diode backwards
+! error no_supply dio
+bat=lipo-3s f5=fuse-ato-5a dio=diode-1n5822 reg=pololu-2858-5v esp=esp32-devkit
+BAT power 11.1 | bat:L.1>f5:IN.1/20
+BATF power 11.1 | f5:OUT.1>dio:D.2/20
+IN power 11.1 | dio:D.1>reg:J1.3/20
+5V power 5 | reg:J1.5>esp:P.1/22
+GND ground 0 | bat:L.2>reg:J1.4>esp:P.2/20
+== m04b < m04 drawn another way
+! error no_supply dio
+! warning supply_on_another_line @BAT
+! warning supply_on_another_line @BATF
+! warning supply_on_another_line @GND
+! warning supply_on_another_line @IN
+! warning supply_on_another_line esp
+! warning supply_on_another_line reg
+all control
+px=plug-ph2
+IN control 11.1 | dio:D.1>px:A.1/20
+IN_2 control 11.1 | px:B.1>reg:J1.3/20
+== m05 Coil diode backwards
+! error short_circuit dio
+bat=lipo-3s f5=fuse-ato-5a sw=nkk-s821 rel=g9ej-12v dio=diode-1n4001 f10=fuse-ato-10a pump=pump-12v
+BAT power 11.1 | bat:L.1>f5:IN.1/20 bat:L.1>f10:IN.1/16
+CTRL power 11.1 | f5:OUT.1>sw:T2.1/20
+COIL power 11.1 | sw:T3.1>rel:C.1>dio:D.1/20
+PF power 11.1 | f10:OUT.1>rel:M.1/16
+PUMP power 11.1 | rel:M.2>pump:W.1/16
+GND ground 0 | bat:L.2>rel:C.2>dio:D.2/20 bat:L.2>pump:W.2/16
+== m05b < m05 drawn another way
+! error short_circuit dio
+all no-volts
+px=plug-ph2
+COIL power | sw:T3.1>rel:C.1>px:A.1/20
+COIL_2 power | px:B.1>dio:D.1/20
+== m06 Regulator in and out swapped
+! error supplies_in_parallel bat reg
+! error supply_out_of_range reg
+bat=lipo-2s f5=fuse-ato-5a reg=pololu-2858-5v esp=esp32-devkit tof=vl53l0x-2490
+BAT power 7.4 | bat:L.1>f5:IN.1/20
+BATF power 7.4 | f5:OUT.1>reg:J1.5/20
+5V power 5 | reg:J1.3>esp:P.1/22
+GND ground 0 | bat:L.2>reg:J1.4>esp:P.2/20 esp:P.2>tof:J.3/26
+3V3 power 3.3 | esp:P.3>tof:J.2/26
+SDA i2c 3.3 | esp:S.3>tof:J.4/26
+SCL i2c 3.3 | esp:S.4>tof:J.5/26
+== m06b < m06 drawn another way
+! error supplies_in_parallel sw bat reg
+! error supply_out_of_range reg
+! error no_supply esp reg tof
+! warning supply_on_another_line @BAT
+! warning supply_on_another_line @BATF
+! warning supply_on_another_line @BATF_2
+! warning supply_on_another_line @GND
+! warning supply_on_another_line tof
+! warning supply_on_another_line reg
+sw=nkk-s821
+BAT gpio 7.4 | bat:L.1>f5:IN.1/20
+BATF gpio 7.4 | f5:OUT.1>sw:T2.1/20
+5V gpio 5 | reg:J1.3>esp:P.1/22
+GND gpio 0 | bat:L.2>reg:J1.4>esp:P.2/20 esp:P.2>tof:J.3/26
+3V3 gpio 3.3 | esp:P.3>tof:J.2/26
+BATF_2 gpio 7.4 | sw:T3.1>reg:J1.5/20
+== m07 Servo plug turned
+! error short_circuit s3 orb
+bat=lipo-3s f5=fuse-ato-5a reg=pololu-4091-d36v50f5 orb=openrb-150 s1=xl330-m288-t{servo_id=1,max_a=0.6} s2=xl330-m288-t{servo_id=2,max_a=0.6} s3=xl330-m288-t{servo_id=3,max_a=0.6}
+BAT power 11.1 | bat:L.1>f5:IN.1/20
+BATF power 11.1 | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>orb:J4.2/18
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>orb:J4.1/18
+G1 ground 0 | orb:J8.1>s1:TTL-A.1/22 s1:TTL-B.1>s2:TTL-A.1/22 s2:TTL-B.1>s3:TTL-A.3/22
+V1 power 5 | orb:J8.2>s1:TTL-A.2/22 s1:TTL-B.2>s2:TTL-A.2/22 s2:TTL-B.2>s3:TTL-A.2/22
+D1 servo | orb:J8.3>s1:TTL-A.3/22 s1:TTL-B.3>s2:TTL-A.3/22 s2:TTL-B.3>s3:TTL-A.1/22
+== m07b < m07 drawn another way
+! error short_circuit s3 orb
+all no-wires
+pb2=powerbank-5v3a pi_extra=raspberry-pi-zero-2-w
+X5V power 5 | pb2:C.1 pi_extra:PWR.1
+XGND ground 0 | pb2:C.4 pi_extra:PWR.4
+== m08 Header one row down
+! error short_circuit pi
+! error no_common_ground imu
+! error bus_lines_crossed imu pi
+! error no_supply imu
+bat=lipo-3s f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w imu=adafruit-4754-bno085
+BAT power | bat:L.1>f5:IN.1/20
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:PWR.1/20
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:PWR.4/20
+IMU_G ground 0 | pi:J8.11>imu:CONN3.1/28
+IMU_V power 3.3 | pi:J8.3>imu:CONN3.2/28
+SDA i2c 3.3 | pi:J8.5>imu:CONN3.3/28
+SCL i2c 3.3 | pi:J8.7>imu:CONN3.4/28
+== m08b < m08 drawn another way
+! error short_circuit pi
+! error no_common_ground imu
+! error bus_lines_crossed imu pi
+! error no_supply imu
+all no-volts no-wires
+== m09 Regulator on the lower battery
+! error no_common_ground reg low pi
+! error needed_pin_free pi wire
+! warning too_much_current low top amp imu pi
+! warning supply_on_another_line @N12
+top=lipo-3s low=lipo-3s-series f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w amp=fan-12v imu=adafruit-4754-bno085 f2=fuse-ato-5a
+P12 power 11.1 | top:L.1>f2:IN.1/20
+P12F power 11.1 | f2:OUT.1>amp:W.1/20
+GND ground 0 | low:L.1>top:L.2/16 top:L.2>amp:W.2/20 top:L.2>f5:IN.1/20 top:L.2>pi:J8.6/20 pi:J8.9>imu:CONN3.1/28
+REGIN power 0 | f5:OUT.1>reg:J1.4/20
+N12 power -11.1 | low:L.2>reg:J1.3/20
+5V power 5 | reg:J1.1>pi:PWR.1/20
+3V3 power 3.3 | pi:J8.1>imu:CONN3.2/28
+SDA i2c 3.3 | pi:J8.3>imu:CONN3.3/28
+SCL i2c 3.3 | pi:J8.5>imu:CONN3.4/28
+== m09b < m09 drawn another way
+! error no_common_ground reg low pi
+! error needed_pin_free pi wire
+! warning too_much_current low top amp imu pi
+! warning supply_on_another_line @N12
+all no-volts
+px=plug-xt30
+5V power | reg:J1.1>px:A.1/20
+5V_2 power | px:B.1>pi:PWR.1/20
+== m10 Battery on the dc side of a bridge
+! error short_circuit br
+bat=lipo-3s f5=fuse-ato-5a br=bridge-gbj601 reg=pololu-2858-5v esp=esp32-devkit
+BAT power 11.1 | bat:L.1>f5:IN.1/18
+BATF power 11.1 | f5:OUT.1>br:B.4/18
+BM ground | bat:L.2>br:B.1/18
+REGIN power 11.1 | br:B.2>reg:J1.3/20
+GND ground 0 | br:B.3>reg:J1.4>esp:P.2/20
+5V power 5 | reg:J1.5>esp:P.1/22
+== m10b < m10 drawn another way
+! error short_circuit br
+! warning supply_on_another_line @BAT
+! warning supply_on_another_line @BATF
+! warning supply_on_another_line @BM
+! warning supply_on_another_line @BM_2
+! warning supply_on_another_line @GND
+! warning supply_on_another_line esp
+! warning supply_on_another_line reg
+all control
+px=plug-xt30
+BM control | bat:L.2>px:A.1/18
+BM_2 control | px:B.1>br:B.1/18
+== m11 Nameless battery backwards
+! error short_circuit d1
+! error no_common_ground d1
+bat=lead-12v-nolevel f20=fuse-ato-20a pi=raspberry-pi-5 wall=usb-charger-5v5a d1=moteus-c1{can_id=1,max_power_w=60,max_phase_a=9} d1_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+GND ground 0 | pi:USB1.4>can:J2.4/24 wall:C.4>pi:USBC.4/20
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>can_end:P1.2/26
+BP power | bat:L.1>f20:IN.1/14
+BPF power | f20:OUT.1>d1:J1.2/14
+BM power | bat:L.2>d1:J1.1/14
+5V power | wall:C.1>pi:USBC.1/20
+== m11b < m11 drawn another way
+! error short_circuit d1
+! error no_common_ground d1
+! warning supply_on_another_line @BM
+! warning supply_on_another_line @BP
+! warning supply_on_another_line @GND
+! warning supply_on_another_line pi
+! warning supply_on_another_line can
+! warning supply_on_another_line @BM_2
+! warning supply_on_another_line d1
+all control
+sw=nkk-s821
+BM control | bat:L.2>sw:T2.1/14
+BM_2 control | sw:T3.1>d1:J1.1/14
+== m12 Series pack with one turned
+! error short_circuit low top
+! error no_common_ground can
+top=lipo-3s-series low=lipo-3s-series f20=fuse-ato-20a d1=moteus-c1{can_id=1,max_power_w=60,max_phase_a=9} d1_m=bldc-60 d2=moteus-c1{can_id=2,max_power_w=60,max_phase_a=9} d2_m=bldc-60 pi=raspberry-pi-5 wall=usb-charger-5v5a can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+d2_C phase | d2:X3.1>d2_m:PH.1/14
+d2_B phase | d2:X2.1>d2_m:PH.2/14
+d2_A phase | d2:X1.1>d2_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+GND ground 0 | pi:USB1.4>can:J2.4/24 wall:C.4>pi:USBC.4/20
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>d2:CAN_DBG1.1/26 d2:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>d2:CAN_DBG1.2/26 d2:CAN1.2>can_end:P1.2/26
+5V power 5 | wall:C.1>pi:USBC.1/20
+V22 power 22.2 | top:L.1>f20:IN.1/14
+V22F power 22.2 | f20:OUT.1>d1:J1.1/14 d1:VP1.1>d2:J1.1/14
+MID power 11.1 | top:L.2>low:L.2/14
+PGND ground 0 | low:L.1>d1:J1.2/14 d1:VN1.1>d2:J1.2/14
+== m12b < m12 drawn another way
+! error short_circuit low top
+! error no_common_ground can
+all no-volts
+px=plug-xt60
+MID power | top:L.2>px:A.1/14
+MID_2 power | px:B.1>low:L.2/14
+== m13 Contactor round by vrp
+! error own_switch_in_parallel k f30 bat f5 reg d1
+! error too_much_current f5
+! warning too_much_current wire
+bat=lipo-6s-big f30=fuse-ato-30a f5b=fuse-ato-5a stop=estop-2nc k=gx14-24v f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=80,max_phase_a=9} d1_m=bldc-60 d2=moteus-c1{can_id=2,max_power_w=80,max_phase_a=9} d2_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3
+BAT power | bat:L.1>f5:IN.1/20 bat:L.1>f30:IN.1/12 bat:L.1>f5b:IN.1/20
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:USB1.4>can:J2.4/24 bat:L.2>k:C.2/20 bat:L.2>d1:J1.2/14 d1:VN1.1>d2:J1.2/14
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+d2_C phase | d2:X3.1>d2_m:PH.1/14
+d2_B phase | d2:X2.1>d2_m:PH.2/14
+d2_A phase | d2:X1.1>d2_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>d2:CAN_DBG1.1/26 d2:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>d2:CAN_DBG1.2/26 d2:CAN1.2>can_end:P1.2/26
+SAFE power 22.2 | f5b:OUT.1>stop:A.1/20
+COIL power 22.2 | stop:A.2>k:C.1/20
+MF power 22.2 | f30:OUT.1>k:M.1/12
+MOT power 22.2 | k:M.2>d1:J1.1/14 d1:VP1.1>d2:J1.1/14 reg:J1.5>d1:J1.1/14
+== m13b < m13 drawn another way
+! error own_switch_in_parallel k f30 bat f5 reg px d1
+all no-volts
+px=plug-xt30
+MOT power | k:M.2>d1:J1.1/14 d1:VP1.1>d2:J1.1/14 d1:J1.1>px:A.1/14
+MOT_2 power | px:B.1>reg:J1.5/14
+== m14 Latch round the mushroom
+! error own_switch_in_parallel stop k start
+psu=psu-lrs-150-24 f5=fuse-ato-5a stop=estop-2nc start=push-start-no k=gx14-24v-aux f10=fuse-ato-10a drv=pololu-2133-drv8825{max_phase_a=1.5} esp=esp32-devkit reg=pololu-2858-5v f5l=fuse-ato-5a st=stepper-nema17
+st_1 phase | drv:M.1>st:W.1/20
+st_2 phase | drv:M.2>st:W.2/20
+st_3 phase | drv:M.3>st:W.3/20
+st_4 phase | drv:M.4>st:W.4/20
+P24 power 24 | psu:TB.1>f5:IN.1/20 psu:TB.1>f10:IN.1/16 psu:TB.1>f5l:IN.1/20
+S0 power 24 | f5:OUT.1>stop:A.1>k:X.1/20
+S1 power 24 | stop:A.2>start:S.1/20
+COIL power 24 | start:S.2>k:C.1>k:X.2/20
+PF power 24 | f10:OUT.1>k:M.1/16
+PM power 24 | k:M.2>drv:P.1/16
+LF power 24 | f5l:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>esp:P.1/22
+GND ground 0 | psu:TB.2>k:C.2/20 psu:TB.2>drv:P.2/16 psu:TB.2>reg:J1.4>esp:P.2/20
+S_1 control 3.3 | esp:L.1>drv:C.1/26
+S_2 control 3.3 | esp:L.2>drv:C.2/26
+S_3 control 3.3 | esp:L.3>drv:C.3/26
+AWAKE control 3.3 | esp:P.3>drv:C.4>drv:C.5/26
+== m14b < m14 drawn another way
+! error own_switch_in_parallel stop k start px
+! warning supply_on_another_line @GND
+px=plug-ph2
+S0 power 24 | f5:OUT.1>stop:A.1>px:A.1/20
+GND power 0 | psu:TB.2>k:C.2/20 psu:TB.2>drv:P.2/16 psu:TB.2>reg:J1.4>esp:P.2/20
+S0_2 power 24 | px:B.1>k:X.1/20
+== m15 Minus cut gone round by logic ground
+! error own_switch_in_parallel stop drv esp reg bat
+! warning too_much_current mot drv
+bat=lipo-3s f15=fuse-ato-15a stop=estop-dc-40a drv=pololu-1451-vnh5019{max_a=6} f5=fuse-ato-5a reg=pololu-2858-5v esp=esp32-devkit mot=dc-motor-12v
+BAT power | bat:L.1>f5:IN.1/20 bat:L.1>f15:IN.1/14
+BAT_f5 power | f5:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>esp:P.1/20
+GND ground 0 | bat:L.2>reg:J1.4>esp:P.2/20 bat:L.2>stop:M.2/14 esp:P.2>drv:P.2/24
+mot_P phase | drv:O.1>mot:M.1/14
+mot_N phase | drv:O.2>mot:M.2/14
+MOT power 11.1 | f15:OUT.1>drv:B.1/14
+MGND ground 0 | drv:B.2>stop:M.1/14
+3V3 power 3.3 | esp:P.3>drv:P.1/26
+INA control 3.3 | esp:L.1>drv:C.1/26
+INB control 3.3 | esp:L.2>drv:C.2/26
+PWM pwm 3.3 | esp:L.3>drv:C.3/26
+== m15b < m15 drawn another way
+! error own_switch_in_parallel stop px drv esp reg bat
+! warning too_much_current mot drv
+! warning supply_on_another_line @BAT
+! warning supply_on_another_line @GND
+! warning supply_on_another_line @MGND
+! warning supply_on_another_line @MGND_2
+! warning supply_on_another_line drv
+! warning supply_on_another_line esp
+! warning supply_on_another_line reg
+! warning supply_on_another_line drv
+all control
+px=plug-xt60
+MGND control 0 | drv:B.2>px:A.1/14
+MGND_2 control 0 | px:B.1>stop:M.1/14
+== m16 Contactor round by second plug
+! error own_switch_in_parallel k f30 bat f20 d2 d1
+bat=lipo-6s-big f30=fuse-ato-30a f5b=fuse-ato-5a stop=estop-2nc k=gx14-24v f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=80,max_phase_a=9} d1_m=bldc-60 d2=moteus-c1{can_id=2,max_power_w=80,max_phase_a=9} d2_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3 f20=fuse-ato-20a
+BAT power | bat:L.1>f5:IN.1/20 bat:L.1>f30:IN.1/12 bat:L.1>f5b:IN.1/20 bat:L.1>f20:IN.1/12
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:USB1.4>can:J2.4/24 bat:L.2>k:C.2/20 bat:L.2>d1:J1.2/14 bat:L.2>d2:J1.2/14
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+d2_C phase | d2:X3.1>d2_m:PH.1/14
+d2_B phase | d2:X2.1>d2_m:PH.2/14
+d2_A phase | d2:X1.1>d2_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>d2:CAN_DBG1.1/26 d2:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>d2:CAN_DBG1.2/26 d2:CAN1.2>can_end:P1.2/26
+SAFE power 22.2 | f5b:OUT.1>stop:A.1/20
+COIL power 22.2 | stop:A.2>k:C.1/20
+MF power 22.2 | f30:OUT.1>k:M.1/12
+MOT power 22.2 | k:M.2>d1:J1.1/14
+ALW power 22.2 | f20:OUT.1>d2:J1.1/14
+LINK power 22.2 | d1:VP1.1>d2:VP1.1/14
+== m16b < m16 drawn another way
+! error own_switch_in_parallel k f30 bat f20 d2 px d1
+all no-volts
+px=plug-xt30
+LINK power | d1:VP1.1>px:A.1/14
+LINK_2 power | px:B.1>d2:VP1.1/14
+== m17 Stop round by far end of chain
+! error own_switch_in_parallel stop r12 s4 s3 s2 s1 hub
+! error needed_pin_free s4 wire
+bat=lipo-6s-big f10=fuse-ato-10a r12=pololu-4095-12v stop=estop-dc-40a hub=u2d2-hub u2=u2d2 pi=raspberry-pi-5 wall=usb-charger-5v5a s1=xl430-w250-t{servo_id=1,max_a=0.7,baud=1000000} s2=xl430-w250-t{servo_id=2,max_a=0.7,baud=1000000} s3=xl430-w250-t{servo_id=3,max_a=0.7,baud=1000000} s4=xl430-w250-t{servo_id=4,max_a=0.7,baud=1000000}
+5V power 5 | wall:C.1>pi:USBC.1/20
+GND ground 0 | wall:C.4>pi:USBC.4/20 pi:USB1.4>u2:U.4/26 u2:T.1>hub:I.1/22 bat:L.2>r12:J1.3/16 r12:J1.2>hub:TB.2/16 hub:O.1>s1:A.1/22 s1:B.1>s2:A.1/22 s2:B.1>s3:A.1/22 s3:B.1>s4:A.1/22
+VB power 5 | pi:USB1.1>u2:U.1/26
+DM usb | pi:USB1.2>u2:U.2/28
+DP usb | pi:USB1.3>u2:U.3/28
+DATA servo | u2:T.3>hub:I.3/22 hub:O.3>s1:A.3/22 s1:B.3>s2:A.3/22 s2:B.3>s3:A.3/22 s3:B.3>s4:A.3/22
+BAT power 22.2 | bat:L.1>f10:IN.1/16
+BATF power 22.2 | f10:OUT.1>r12:J1.4/16
+V12S power 12 | s1:B.2>s2:A.2/22 s2:B.2>s3:A.2/22 s3:B.2>s4:A.2/22 hub:O.2>s1:A.2/22
+V12 power 12 | r12:J1.1>stop:M.1/16 r12:J1.1>s4:B.2/20
+V12H power 12 | stop:M.2>hub:TB.1/16
+== m17b < m17 drawn another way
+! error own_switch_in_parallel stop r12 px s4 s3 s2 s1 hub
+! error needed_pin_free s4 wire
+all no-volts
+px=plug-xt30
+V12 power | r12:J1.1>stop:M.1/16 r12:J1.1>px:A.1/20
+V12_2 power | px:B.1>s4:B.2/20
+== m18 Motors on the resting contact
+! warning own_switch_in_parallel stop drv k
+! warning supply_on_another_line @COIL
+bat=lipo-3s f5s=fuse-ato-5a stop=estop-2nc k=g5le-12v dio=diode-1n4001 drv=pololu-713-tb6612{max_a=2} f5=fuse-ato-5a reg=pololu-2858-5v esp=esp32-devkit m1=dc-motor-12v m2=dc-motor-12v
+BAT power | bat:L.1>f5:IN.1/20 bat:L.1>f5s:IN.1/18
+BAT_f5 power | f5:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>esp:P.1/20
+GND ground 0 | bat:L.2>reg:J1.4>esp:P.2/20 bat:L.2>k:C.2>dio:D.1/20 bat:L.2>drv:P.2/18 esp:P.2>drv:P.4/24
+m1_P phase | drv:M.1>m1:M.1/18
+m1_N phase | drv:M.2>m1:M.2/18
+m2_P phase | drv:M.3>m2:M.1/18
+m2_N phase | drv:M.4>m2:M.2/18
+SF power 11.1 | f5s:OUT.1>stop:A.1/20 f5s:OUT.1>k:K.1/18
+COIL power 11.1 | stop:A.2>k:C.1>dio:D.2/20
+MOT power 11.1 | k:K.3>drv:P.1/18
+3V3 power 3.3 | esp:P.3>drv:P.3/26
+C1 control 3.3 | esp:L.1>drv:C.1/26
+C2 control 3.3 | esp:L.2>drv:C.2/26
+C3 control 3.3 | esp:L.3>drv:C.3/26
+C4 control 3.3 | esp:L.4>drv:C.4/26
+C5 control 3.3 | esp:L.5>drv:C.5/26
+C6 control 3.3 | esp:L.6>drv:C.6/26
+C7 control 3.3 | esp:L.7>drv:C.7/26
+== m18b < m18 drawn another way
+! warning own_switch_in_parallel stop drv k
+! warning supply_on_another_line @BAT
+! warning supply_on_another_line @MOT
+! warning supply_on_another_line @SF
+! warning supply_on_another_line drv
+! warning supply_on_another_line esp
+! warning supply_on_another_line reg
+! warning supply_on_another_line drv
+all control
+px=plug-xt30
+MOT control 11.1 | k:K.3>px:A.1/18
+MOT_2 control 11.1 | px:B.1>drv:P.1/18
+== m19 Two mushrooms in parallel
+! error own_switch_in_parallel s1 s2
+! error own_switch_in_parallel s2 s1
+bat=tattu-funfly-6s-1300 f30=fuse-ato-30a pd=mjpower-ss{SW1=false} f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=90,max_phase_a=12} d1_m=bldc-60 d2=moteus-c1{can_id=2,max_power_w=90,max_phase_a=12} d2_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3 s1=schneider-xb5as8442 s2=schneider-xb5as8442
+BAT power 22.2 | bat:XT60.1>f5:IN.1/20 bat:XT60.1>f30:IN.1/12
+BAT_f5 power 22.2 | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bat:XT60.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:USB1.4>can:J2.4/24 bat:XT60.2>pd:P7.2/12 pd:P1.2>d1:J1.2/14 pd:P2.2>d2:J1.2/14
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+d2_C phase | d2:X3.1>d2_m:PH.1/14
+d2_B phase | d2:X2.1>d2_m:PH.2/14
+d2_A phase | d2:X1.1>d2_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>d2:CAN_DBG1.1/26 d2:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>d2:CAN_DBG1.2/26 d2:CAN1.2>can_end:P1.2/26
+BATM power 22.2 | f30:OUT.1>pd:P7.1/12
+MOT1 power 22.2 | pd:P1.1>d1:J1.1/14
+MOT2 power 22.2 | pd:P2.1>d2:J1.1/14
+STA control | pd:J2.4>s1:T11.1>s2:T11.1/24
+STB control | pd:J2.3>s1:T12.1>s2:T12.1/24
+== m19b < m19 drawn another way
+! error own_switch_in_parallel s1 s2 px
+! error own_switch_in_parallel s2 s1 px
+! warning supply_on_another_line @BAT
+! warning supply_on_another_line @BATM
+! warning supply_on_another_line @GND
+! warning supply_on_another_line pi
+! warning supply_on_another_line reg
+! warning supply_on_another_line d1
+! warning supply_on_another_line d2
+! warning supply_on_another_line can
+px=plug-ph2
+BAT gpio 22.2 | bat:XT60.1>f5:IN.1/20 bat:XT60.1>f30:IN.1/12
+BAT_f5 gpio 22.2 | f5:OUT.1>reg:J1.4/20
+5V gpio 5 | reg:J1.1>pi:USBC.1/20
+GND gpio 0 | bat:XT60.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:USB1.4>can:J2.4/24 bat:XT60.2>pd:P7.2/12 pd:P1.2>d1:J1.2/14 pd:P2.2>d2:J1.2/14
+VB gpio 5 | pi:USB1.1>can:J2.1/24
+BATM gpio 22.2 | f30:OUT.1>pd:P7.1/12
+MOT1 gpio 22.2 | pd:P1.1>d1:J1.1/14
+MOT2 gpio 22.2 | pd:P2.1>d2:J1.1/14
+STB control | pd:J2.3>s1:T12.1>px:A.1/24
+STB_2 control | px:B.1>s2:T12.1/24
+== m20 Bypass switch left in
+! error own_switch_in_parallel s1 test
+bat=tattu-funfly-6s-1300 f30=fuse-ato-30a pd=mjpower-ss{SW1=false} f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=90,max_phase_a=12} d1_m=bldc-60 d2=moteus-c1{can_id=2,max_power_w=90,max_phase_a=12} d2_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3 s1=schneider-xb5as8442 test=nkk-s821
+BAT power 22.2 | bat:XT60.1>f5:IN.1/20 bat:XT60.1>f30:IN.1/12
+BAT_f5 power 22.2 | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bat:XT60.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:USB1.4>can:J2.4/24 bat:XT60.2>pd:P7.2/12 pd:P1.2>d1:J1.2/14 pd:P2.2>d2:J1.2/14
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+d2_C phase | d2:X3.1>d2_m:PH.1/14
+d2_B phase | d2:X2.1>d2_m:PH.2/14
+d2_A phase | d2:X1.1>d2_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>d2:CAN_DBG1.1/26 d2:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>d2:CAN_DBG1.2/26 d2:CAN1.2>can_end:P1.2/26
+BATM power 22.2 | f30:OUT.1>pd:P7.1/12
+MOT1 power 22.2 | pd:P1.1>d1:J1.1/14
+MOT2 power 22.2 | pd:P2.1>d2:J1.1/14
+STA control | pd:J2.4>s1:T11.1>test:T2.1/24
+STB control | pd:J2.3>s1:T12.1>test:T3.1/24
+== m20b < m20 drawn another way
+! error own_switch_in_parallel s1 test
+all no-volts
+pb2=powerbank-5v3a pi_extra=raspberry-pi-zero-2-w
+X5V power | pb2:C.1>pi_extra:PWR.1/20
+XGND ground | pb2:C.4>pi_extra:PWR.4/20
+== m21 Fuse gone round by charge plug
+! error own_switch_in_parallel sw f30 bat jack bars
+! warning own_switch_in_parallel f30 sw bat jack bars d1 d2
+bat=lipo-4s f30=fuse-ato-30a sw=estop-dc-40a bars=bus-bars-8 jack=plug-xt60 f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=100,max_phase_a=9} d1_m=bldc-60 d2=moteus-c1{can_id=2,max_power_w=100,max_phase_a=9} d2_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3
+RAIL power | bars:P.2>f5:IN.1/12 sw:M.2>bars:P.1/12 jack:B.1>bars:P.8/12 bars:P.3>d1:J1.1/14 bars:P.4>d2:J1.1/14
+RAIL_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bars:N.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:USB1.4>can:J2.4/24 bat:L.2>bars:N.1/12 bars:N.3>d1:J1.2/14 bars:N.4>d2:J1.2/14
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+d2_C phase | d2:X3.1>d2_m:PH.1/14
+d2_B phase | d2:X2.1>d2_m:PH.2/14
+d2_A phase | d2:X1.1>d2_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>d2:CAN_DBG1.1/26 d2:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>d2:CAN_DBG1.2/26 d2:CAN1.2>can_end:P1.2/26
+BAT power 14.8 | bat:L.1>f30:IN.1/12 bat:L.1>jack:A.1/12
+BATF power 14.8 | f30:OUT.1>sw:M.1/12
+== m21b < m21 drawn another way
+! error own_switch_in_parallel sw f30 bat jack tb bars
+! warning own_switch_in_parallel f30 sw bat jack tb bars d1 d2
+all no-volts
+tb=terminal-5
+RAIL power | bars:P.2>f5:IN.1/12 sw:M.2>bars:P.1/12 bars:P.3>d1:J1.1/14 bars:P.4>d2:J1.1/14 bars:P.8>tb:W.1/12
+RAIL_2 power | tb:W.2>jack:B.1/12
+== m22 Logic switch in the minus
+! warning own_switch_in_parallel sw bat drv ard reg
+bat=lipo-3s f5=fuse-ato-5a sw=nkk-s821 reg=pololu-2858-5v ard=arduino-nano f10=fuse-ato-10a drv=pololu-1182-a4988{max_a=1,max_phase_a=1} st=stepper-nema17
+st_1 phase | drv:M.1>st:W.1/20
+st_2 phase | drv:M.2>st:W.2/20
+st_3 phase | drv:M.3>st:W.3/20
+st_4 phase | drv:M.4>st:W.4/20
+BAT power 11.1 | bat:L.1>f5:IN.1/20 bat:L.1>f10:IN.1/16
+BATF power 11.1 | f5:OUT.1>reg:J1.3/20
+VM power 11.1 | f10:OUT.1>drv:P.1/16
+5V power 5 | reg:J1.5>ard:P.3/22 ard:P.3>drv:P.3/24
+LGND ground 0 | sw:T3.1>reg:J1.4/20 reg:J1.4>ard:P.2/22 ard:P.2>drv:P.4/24
+GND ground 0 | bat:L.2>sw:T2.1/20 bat:L.2>drv:P.2/16
+C1 control 5 | ard:L.1>drv:C.1/26
+C2 control 5 | ard:L.2>drv:C.2/26
+C3 control 5 | ard:L.3>drv:C.3/26
+== m22b < m22 drawn another way
+! warning own_switch_in_parallel sw bat drv px ard reg
+! warning supply_on_another_line @BAT
+! warning supply_on_another_line @GND
+! warning supply_on_another_line @LGND
+! warning supply_on_another_line @LGND_2
+! warning supply_on_another_line ard drv
+! warning supply_on_another_line reg
+! warning supply_on_another_line drv
+all control
+px=plug-ph2
+LGND control 0 | sw:T3.1>reg:J1.4/20 reg:J1.4>ard:P.2/22 ard:P.2>px:A.1/24
+LGND_2 control 0 | px:B.1>drv:P.4/24
+== m23 One lever joins battery and supply
+! error supplies_in_parallel sw bat psu
+! error no_common_ground can d1
+bat=lipo-6s-big psu=psu-24v-as-battery f20=fuse-ato-20a f10=fuse-ato-10a sw=nkk-s821 d1=moteus-c1{can_id=1,max_power_w=120,max_phase_a=9} d1_m=bldc-60 pi=raspberry-pi-5 wall=usb-charger-5v5a can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+GND ground 0 | pi:USB1.4>can:J2.4/24 wall:C.4>pi:USBC.4/20
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>can_end:P1.2/26
+5V power 5 | wall:C.1>pi:USBC.1/20
+B1 power 22.2 | bat:L.1>f20:IN.1/14
+B2 power 22.2 | f20:OUT.1>sw:T2.1/14
+S1 power 24 | psu:TB.1>f10:IN.1/16
+S2 power 24 | f10:OUT.1>sw:T5.1/16
+BUS power 24 | sw:T3.1>d1:J1.1/14 sw:T6.1>d1:J1.1/14
+PGND ground 0 | bat:L.2>d1:J1.2/14 psu:TB.2>d1:VN1.1/16
+== m23b < m23 drawn another way
+! error supplies_in_parallel sw bat psu
+! error no_common_ground can d1
+all no-volts
+px=plug-xt60
+S2 power | f10:OUT.1>px:A.1/16
+S2_2 power | px:B.1>sw:T5.1/16
+== m24 Teensy by usb and by vin
+! error supplies_in_parallel r2 pi
+bat=lipo-3s f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 f5t=fuse-ato-5a r2=pololu-2858-5v tee=teensy-41 enc=spi-encoder
+BAT power | bat:L.1>f5:IN.1/20 bat:L.1>f5t:IN.1/20
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 bat:L.2>r2:J1.4/20 r2:J1.4>tee:P.2/22 pi:USB1.4>tee:USB.4/26 tee:P.2>enc:J.2/26
+BT power 11.1 | f5t:OUT.1>r2:J1.3/20
+5VT power 5 | r2:J1.5>tee:P.1/22
+VB power 5 | pi:USB1.1>tee:USB.1/26
+DM usb | pi:USB1.2>tee:USB.2/28
+DP usb | pi:USB1.3>tee:USB.3/28
+3V3 power 3.3 | tee:P.3>enc:J.1/26
+SCK spi 3.3 | tee:S.9>enc:J.3/26
+MISO spi 3.3 | tee:S.8>enc:J.4/26
+MOSI spi 3.3 | tee:S.7>enc:J.5/26
+CS spi 3.3 | tee:S.5>enc:J.6/26
+== m24b < m24 drawn another way
+! error supplies_in_parallel sw pi r2
+all no-volts
+sw=nkk-s821
+5VT power | r2:J1.5>sw:T2.1/22
+5VT_2 power | sw:T3.1>tee:P.1/22
+== m25 Oring diode with battery on its cathode
+! error supplies_in_parallel psu bat
+! error no_supply reg
+bat=lipo-6s-big psu=psu-24v-as-battery f10=fuse-ato-10a f10b=fuse-ato-10a dd=diode-mbr2045ct reg=pololu-4091-d36v50f5 pi=raspberry-pi-5
+P1 power 24 | psu:TB.1>f10:IN.1/16
+P2 power 24 | f10:OUT.1>dd:D.1/16
+B1 power 22.2 | bat:L.1>f10b:IN.1/16
+B2 power 22.2 | f10b:OUT.1>dd:D.2/16
+BUS power 24 | dd:D.3>reg:J1.4/18
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | psu:TB.2>reg:J1.3/18 bat:L.2>reg:J1.3/18 reg:J1.2>pi:USBC.4/20
+== m25b < m25 drawn another way
+! error supplies_in_parallel psu bat
+! error no_supply reg
+all no-volts
+px=plug-xt30
+BUS power | dd:D.3>px:A.1/18
+BUS_2 power | px:B.1>reg:J1.4/18
+== m26 Wall supply back into the regulator
+! error supplies_in_parallel reg wall
+bat=lipo-4s f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 wall=usb-charger-5v5a
+BAT power | bat:L.1>f5:IN.1/20
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 wall:C.4>pi:USBC.4/20
+5V power 5 | reg:J1.1>pi:J8.2/20
+USB5 power 5.1 | wall:C.1>pi:USBC.1/20
+== m26b < m26 drawn another way
+! error supplies_in_parallel sw reg wall
+all no-volts
+sw=nkk-s821
+USB5 power | wall:C.1>sw:T5.1/20
+USB5_2 power | sw:T6.1>pi:USBC.1/20
+== m27 Chain fed by two voltages
+! error supplies_in_parallel bat2 r12
+bat=lipo-6s-big f10=fuse-ato-10a r12=pololu-4095-12v orb=openrb-150 s1=xl430-w250-t{servo_id=1,max_a=0.7} s2=xl430-w250-t{servo_id=2,max_a=0.7} s3=xl430-w250-t{servo_id=3,max_a=0.7} bat2=lipo-2s f10b=fuse-ato-10a
+BAT power 22.2 | bat:L.1>f10:IN.1/16
+BATF power 22.2 | f10:OUT.1>r12:J1.4/16
+V12 power 12 | r12:J1.1>orb:J4.2/18
+GND ground 0 | bat:L.2>r12:J1.3/16 r12:J1.2>orb:J4.1/18 orb:J8.1>s1:A.1/22 s1:B.1>s2:A.1/22 s2:B.1>s3:A.1/22 bat2:L.2>s3:B.1/22
+VS power 12 | orb:J8.2>s1:A.2/22 s1:B.2>s2:A.2/22 s2:B.2>s3:A.2/22 f10b:OUT.1>s3:B.2/22
+DATA servo | orb:J8.3>s1:A.3/22 s1:B.3>s2:A.3/22 s2:B.3>s3:A.3/22
+B2 power 7.4 | bat2:L.1>f10b:IN.1/18
+== m27b < m27 drawn another way
+! error supplies_in_parallel bat2 r12
+all no-volts
+px=plug-xt30
+VS power | orb:J8.2>s1:A.2/22 s1:B.2>s2:A.2/22 s2:B.2>s3:A.2/22 s3:B.2>px:A.1/22
+VS_2 power | px:B.1>f10b:OUT.1/22
+== m28 Power hub with both inputs
+! error supplies_in_parallel stop psu r12
+bat=lipo-6s-big f10=fuse-ato-10a r12=pololu-4095-12v stop=estop-dc-40a hub=u2d2-hub u2=u2d2 pi=raspberry-pi-5 wall=usb-charger-5v5a s1=xl430-w250-t{servo_id=1,max_a=0.7,baud=1000000} s2=xl430-w250-t{servo_id=2,max_a=0.7,baud=1000000} s3=xl430-w250-t{servo_id=3,max_a=0.7,baud=1000000} psu=psu-12v5a
+5V power 5 | wall:C.1>pi:USBC.1/20
+GND ground 0 | wall:C.4>pi:USBC.4/20 pi:USB1.4>u2:U.4/26 u2:T.1>hub:I.1/22 bat:L.2>r12:J1.3/16 r12:J1.2>hub:TB.2/16 hub:O.1>s1:A.1/22 s1:B.1>s2:A.1/22 s2:B.1>s3:A.1/22 psu:DC.2>hub:DC.2/16
+VB power 5 | pi:USB1.1>u2:U.1/26
+DM usb | pi:USB1.2>u2:U.2/28
+DP usb | pi:USB1.3>u2:U.3/28
+DATA servo | u2:T.3>hub:I.3/22 hub:O.3>s1:A.3/22 s1:B.3>s2:A.3/22 s2:B.3>s3:A.3/22
+BAT power 22.2 | bat:L.1>f10:IN.1/16
+BATF power 22.2 | f10:OUT.1>r12:J1.4/16
+V12S power 12 | s1:B.2>s2:A.2/22 s2:B.2>s3:A.2/22 hub:O.2>s1:A.2/22
+V12 power 12 | r12:J1.1>stop:M.1/16
+V12H power 12 | stop:M.2>hub:TB.1/16
+JACK power 12 | psu:DC.1>hub:DC.1/16
+== m28b < m28 drawn another way
+! error supplies_in_parallel stop psu r12
+all no-volts
+px=plug-xt30
+JACK power | psu:DC.1>px:A.1/16
+JACK_2 power | px:B.1>hub:DC.1/16
+== m29 Six cell charger on four cells
+! error supply_out_of_range ch bat
+! error voltage_differs bat
+bat=lipo-4s f15=fuse-ato-15a ch=charger-6s jack=plug-xt60 bars=bus-bars-8 f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=60,max_phase_a=9} d1_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3
+RAIL power | bars:P.2>f5:IN.1/14 f15:OUT.1>bars:P.1/14 jack:B.1>bars:P.8/14 bars:P.3>d1:J1.1/14
+RAIL_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bars:N.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:USB1.4>can:J2.4/24 bat:L.2>bars:N.1/14 jack:B.2>bars:N.8/14 bars:N.3>d1:J1.2/14
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>can_end:P1.2/26
+BAT power 14.8 | bat:L.1>f15:IN.1/14
+CH1 power 25.2 | ch:O.1>jack:A.1/16
+CH2 ground 0 | ch:O.2>jack:A.2/16
+== m29b < m29 drawn another way
+! error supply_out_of_range ch bat
+all no-volts
+sw=nkk-s821
+RAIL power | bars:P.2>f5:IN.1/14 f15:OUT.1>bars:P.1/14 bars:P.3>d1:J1.1/14 bars:P.8>sw:T2.1/14
+RAIL_2 power | sw:T3.1>jack:B.1/14
+== m30 Two regulators joined inside a board
+! error supplies_in_parallel r5 r6
+! error supply_out_of_range pi
+! error too_much_current r5
+! warning too_much_current r6
+! error voltage_differs r5 r6
+bat=lipo-3s f10=fuse-ato-10a r6=pololu-4092-6v r5=pololu-4091-d36v50f5 f5=fuse-ato-5a pwm=pca9685-815 pi=raspberry-pi-zero-2-w s0=hitec-hs422 s1=hitec-hs422 s2=hitec-hs422 s3=hitec-hs422
+BAT power 11.1 | bat:L.1>f10:IN.1/16 bat:L.1>f5:IN.1/20
+B6 power 11.1 | f10:OUT.1>r6:J1.4/16
+B5 power 11.1 | f5:OUT.1>r5:J1.4/20
+6V power 6 | r6:J1.1>pwm:T.1/18
+5V power 5 | r5:J1.1>pi:PWR.1/20 pi:J8.2>pwm:J.6/24
+3V3 power 3.3 | pi:J8.1>pwm:J.5/26
+GND ground 0 | bat:L.2>r6:J1.3/16 bat:L.2>r5:J1.3/20 r6:J1.2>pwm:T.2/18 r5:J1.2>pi:PWR.4/20 pi:J8.9>pwm:J.1/26 pwm:Q.1>s0:S.1/22 pwm:Q.4>s1:S.1/22 pwm:Q.7>s2:S.1/22 pwm:Q.10>s3:S.1/22
+SDA i2c 3.3 | pi:J8.3>pwm:J.4/26
+SCL i2c 3.3 | pi:J8.5>pwm:J.3/26
+VSERVO power 6 | pwm:Q.2>s0:S.2/22 pwm:Q.5>s1:S.2/22 pwm:Q.8>s2:S.2/22 pwm:Q.11>s3:S.2/22
+P0 pwm 3.3 | pwm:Q.3>s0:S.3/22
+P1 pwm 3.3 | pwm:Q.6>s1:S.3/22
+P2 pwm 3.3 | pwm:Q.9>s2:S.3/22
+P3 pwm 3.3 | pwm:Q.12>s3:S.3/22
+== m30b < m30 drawn another way
+! error supplies_in_parallel r5 r6
+! error supply_out_of_range pi
+! error too_much_current r5
+! warning too_much_current r6
+all no-volts
+px=plug-xt30
+6V power | r6:J1.1>px:A.1/18
+6V_2 power | px:B.1>pwm:T.1/18
+== m31 Servo battery without common ground
+! error no_common_ground ard
+bat=lipo-2s f5=fuse-ato-5a reg=pololu-2858-5v ard=arduino-nano sb=pack-5v f10=fuse-ato-5a tb=terminal-5 s1=hitec-hs422 s2=hitec-hs422 s3=hitec-hs422 tg=terminal-5
+BAT power 7.4 | bat:L.1>f5:IN.1/20
+BATF power 7.4 | f5:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>ard:P.3/22
+GND ground 0 | bat:L.2>reg:J1.4/20 reg:J1.4>ard:P.2/22
+SB power 5 | sb:L.1>f10:IN.1/18
+SV power 5 | f10:OUT.1>tb:W.1/18 tb:W.2>s1:S.2/22 tb:W.3>s2:S.2/22 tb:W.4>s3:S.2/22
+SG ground 0 | sb:L.2>tg:W.1/18 tg:W.2>s1:S.1/22 tg:W.3>s2:S.1/22 tg:W.4>s3:S.1/22
+PWM1 pwm 5 | ard:L.2>s1:S.3/22
+PWM2 pwm 5 | ard:L.3>s2:S.3/22
+PWM3 pwm 5 | ard:L.4>s3:S.3/22
+== m31b < m31 drawn another way
+! error no_common_ground ard
+! warning supply_on_another_line @GND
+! warning supply_on_another_line @SG
+px=plug-ph2
+GND power 0 | bat:L.2>reg:J1.4/20 reg:J1.4>ard:P.2/22
+SG power 0 | sb:L.2>tg:W.1/18 tg:W.2>s1:S.1/22 tg:W.3>s2:S.1/22 tg:W.4>s3:S.1/22
+PWM1 pwm 5 | ard:L.2>px:A.1/22
+PWM1_2 pwm 5 | px:B.1>s1:S.3/22
+== m32 Motor current back by the can ground
+! error too_much_current wire
+! error needed_pin_free d1 wire
+bat=lipo-4s f20=fuse-ato-20a f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=120,max_phase_a=15} d1_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3
+BAT power | bat:L.1>f5:IN.1/20 bat:L.1>f20:IN.1/14
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:USB1.4>can:J2.4/24 can:J1.3>d1:CAN_DBG1.3/26
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>can_end:P1.2/26
+MOT power 14.8 | f20:OUT.1>d1:J1.1/14
+== m32b < m32 drawn another way
+! error too_much_current wire
+! error needed_pin_free d1 wire
+all no-volts
+px=plug-xt60
+MOT power | f20:OUT.1>px:A.1/14
+MOT_2 power | px:B.1>d1:J1.1/14
+== m33 Isolated can with half a supply
+! error no_common_ground iso
+! error needed_pin_free iso
+bat=lipo-4s f20=fuse-ato-20a f5=fuse-ato-5a reg=pololu-2858-5v esp=esp32-devkit d1=moteus-c1{can_id=1,max_power_w=60,max_phase_a=9} d1_m=bldc-60 iso=can-iso1050 e1=can-terminator-ph3 e2=can-terminator-ph3
+BAT power | bat:L.1>f5:IN.1/20 bat:L.1>f20:IN.1/14
+BAT_f5 power | f5:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>esp:P.1/20
+GND ground 0 | bat:L.2>reg:J1.4>esp:P.2/20 bat:L.2>d1:J1.2/14 esp:P.2>iso:J.2/26
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+MOT power 14.8 | f20:OUT.1>d1:J1.1/14
+3V3 power 3.3 | esp:P.3>iso:J.1/26
+TX can 3.3 | esp:S.9>iso:J.4/26
+RX can 3.3 | iso:J.5>esp:S.10/26
+5VC power 5 | d1:AUX2.1>iso:B.1/28
+CANH can | e1:P1.1>iso:B.4>d1:CAN1.1/26 d1:CAN_DBG1.1>e2:P1.1/26
+CANL can | e1:P1.2>iso:B.5>d1:CAN1.2/26 d1:CAN_DBG1.2>e2:P1.2/26
+== m33b < m33 drawn another way
+! error no_common_ground iso
+! error needed_pin_free iso
+all no-volts no-wires
+== m34 Serial line across an isolated converter
+! error no_common_ground pi
+bat=liion-13s f30=fuse-bf1-30a conv=sd-50c-5 pi=raspberry-pi-5 aux=lipo-3s f5=fuse-ato-5a r2=pololu-2858-5v esp=esp32-devkit tof=vl53l0x-2490
+B48 power 48.1 | bat:L.1>f30:IN.1/14
+B48F power 48.1 | f30:OUT.1>conv:I.1/12
+PGND ground 0 | bat:L.2>conv:I.2/16 bat:L.2>aux:L.2>r2:J1.4>esp:P.2/20 esp:P.2>tof:J.3/26
+5V power 5 | conv:O.1>pi:USBC.1/18
+SGND ground 0 | conv:O.2>pi:USBC.4/18
+A1 power 11.1 | aux:L.1>f5:IN.1/20
+A2 power 11.1 | f5:OUT.1>r2:J1.3/20
+5VE power 5 | r2:J1.5>esp:P.1/22
+3V3 power 3.3 | esp:P.3>tof:J.2/26
+SDA i2c 3.3 | esp:S.3>tof:J.4/26
+SCL i2c 3.3 | esp:S.4>tof:J.5/26
+TX uart 3.3 | pi:J8.8>esp:S.1/26
+RX uart 3.3 | esp:S.2>pi:J8.10/26
+== m34b < m34 drawn another way
+! error no_common_ground pi
+! warning supply_on_another_line @PGND
+! warning supply_on_another_line @SGND
+px=plug-ph2
+PGND power 0 | bat:L.2>conv:I.2/16 bat:L.2>aux:L.2>r2:J1.4>esp:P.2/20 esp:P.2>tof:J.3/26
+SGND power 0 | conv:O.2>pi:USBC.4/18
+TX uart 3.3 | pi:J8.8>px:A.1/26
+TX_2 uart 3.3 | px:B.1>esp:S.1/26
+== m35 Servo current by a thin signal ground
+! error too_much_current wire
+bat=lipo-3s f10=fuse-ato-10a r6=pololu-4092-6v f5=fuse-ato-5a reg=pololu-2858-5v ard=arduino-nano tp=terminal-5 tg=terminal-5 s1=hitec-hs422 s2=hitec-hs422 s3=hitec-hs422 s4=hitec-hs422
+BAT power 11.1 | bat:L.1>f10:IN.1/16 bat:L.1>f5:IN.1/20
+BF power 11.1 | f10:OUT.1>r6:J1.4/16
+LF power 11.1 | f5:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>ard:P.3/22
+6V power 6 | r6:J1.1>tp:W.1/18 tp:W.2>s1:S.2/22 tp:W.3>s2:S.2/22 tp:W.4>s3:S.2/22 tp:W.5>s4:S.2/22
+GND ground 0 | bat:L.2>r6:J1.3/16 bat:L.2>reg:J1.4/20 reg:J1.4>ard:P.2>tg:W.1/28 tg:W.2>s1:S.1/22 tg:W.3>s2:S.1/22 tg:W.4>s3:S.1/22 tg:W.5>s4:S.1/22
+PWM1 pwm 5 | ard:L.2>s1:S.3/22
+PWM2 pwm 5 | ard:L.3>s2:S.3/22
+PWM3 pwm 5 | ard:L.4>s3:S.3/22
+PWM4 pwm 5 | ard:L.5>s4:S.3/22
+== m35b < m35 drawn another way
+! error too_much_current px
+! error too_much_current wire
+all no-volts
+px=plug-ph2
+GND ground | bat:L.2>r6:J1.3/16 bat:L.2>reg:J1.4/20 reg:J1.4>ard:P.2/28 tg:W.2>s1:S.1/22 tg:W.3>s2:S.1/22 tg:W.4>s3:S.1/22 tg:W.5>s4:S.1/22 ard:P.2>px:A.1/28
+GND_2 ground | px:B.1>tg:W.1/28
+== m36 Extension with the ground way empty
+! error no_common_ground s4
+! error needed_pin_free s4
+bat=lipo-6s-big f10=fuse-ato-10a r12=pololu-4095-12v stop=estop-dc-40a hub=u2d2-hub u2=u2d2 pi=raspberry-pi-5 wall=usb-charger-5v5a s1=xl430-w250-t{servo_id=1,max_a=0.7,baud=1000000} s2=xl430-w250-t{servo_id=2,max_a=0.7,baud=1000000} s3=xl430-w250-t{servo_id=3,max_a=0.7,baud=1000000} ext=plug-3 s4=xl430-w250-t{servo_id=4,max_a=0.7,baud=1000000}
+5V power 5 | wall:C.1>pi:USBC.1/20
+GND ground 0 | wall:C.4>pi:USBC.4/20 pi:USB1.4>u2:U.4/26 u2:T.1>hub:I.1/22 bat:L.2>r12:J1.3/16 r12:J1.2>hub:TB.2/16 hub:O.1>s1:A.1/22 s1:B.1>s2:A.1/22 s2:B.1>s3:A.1/22 s3:B.1>ext:A.1/22
+VB power 5 | pi:USB1.1>u2:U.1/26
+DM usb | pi:USB1.2>u2:U.2/28
+DP usb | pi:USB1.3>u2:U.3/28
+DATA servo | u2:T.3>hub:I.3/22 hub:O.3>s1:A.3/22 s1:B.3>s2:A.3/22 s2:B.3>s3:A.3/22 s3:B.3>ext:A.3/22
+BAT power 22.2 | bat:L.1>f10:IN.1/16
+BATF power 22.2 | f10:OUT.1>r12:J1.4/16
+V12S power 12 | s1:B.2>s2:A.2/22 s2:B.2>s3:A.2/22 hub:O.2>s1:A.2/22 s3:B.2>ext:A.2/22
+V12 power 12 | r12:J1.1>stop:M.1/16
+V12H power 12 | stop:M.2>hub:TB.1/16
+XV power 12 | ext:B.2>s4:A.2/22
+XD servo | ext:B.3>s4:A.3/22
+== m36b < m36 drawn another way
+! error no_common_ground s4
+! error needed_pin_free s4
+! warning supply_on_another_line @BAT
+! warning supply_on_another_line @GND
+! warning supply_on_another_line @V12
+! warning supply_on_another_line @V12H
+! warning supply_on_another_line pi
+! warning supply_on_another_line r12
+! warning supply_on_another_line s1 s2 s3
+! warning supply_on_another_line u2
+! warning supply_on_another_line s4
+all no-wires control
+== m37 Motor and logic supplies crossed
+! error supply_out_of_range a2
+psu=psu-lrs-150-24 f5=fuse-ato-5a reg=pololu-2858-5v ard=arduino-nano bars=bus-bars-8 a1=pololu-1182-a4988{max_a=1,max_phase_a=1} st1=stepper-nema17 a2=pololu-1182-a4988{max_a=1,max_phase_a=1} st2=stepper-nema17
+P24 power 24 | psu:TB.1>bars:P.1/16 bars:P.2>f5:IN.1/18 bars:P.3>a1:P.1/20 bars:P.4>a2:P.3/20
+LF power 24 | f5:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>ard:P.3/22 ard:P.3>a1:P.3/24 ard:P.3>a2:P.1/24
+GND ground 0 | psu:TB.2>bars:N.1/16 bars:N.2>reg:J1.4/18 reg:J1.4>ard:P.2/22 bars:N.3>a1:P.2/20 bars:N.4>a2:P.2/20
+st1_1 phase | a1:M.1>st1:W.1/20
+st1_2 phase | a1:M.2>st1:W.2/20
+st1_3 phase | a1:M.3>st1:W.3/20
+st1_4 phase | a1:M.4>st1:W.4/20
+S11 control 5 | ard:L.1>a1:C.1/26
+S12 control 5 | ard:L.2>a1:C.2/26
+EN control 5 | ard:L.7>a1:C.3/26 ard:L.7>a2:C.3/26
+st2_1 phase | a2:M.1>st2:W.1/20
+st2_2 phase | a2:M.2>st2:W.2/20
+st2_3 phase | a2:M.3>st2:W.3/20
+st2_4 phase | a2:M.4>st2:W.4/20
+S21 control 5 | ard:L.3>a2:C.1/26
+S22 control 5 | ard:L.4>a2:C.2/26
+== m37b < m37 drawn another way
+! error supply_out_of_range a2
+all no-volts
+sw=nkk-s821
+P24 power | psu:TB.1>bars:P.1/16 bars:P.2>f5:IN.1/18 bars:P.3>a1:P.1/20 bars:P.4>sw:T2.1/20
+P24_2 power | sw:T3.1>a2:P.3/20
+== m38 Servo board logic on the servo rail
+! error supply_out_of_range pwm
+bat=lipo-3s f10=fuse-ato-10a r6=pololu-4092-6v pwm=pca9685-815 s0=hitec-hs422 s1=hitec-hs422 s2=hitec-hs422 s3=hitec-hs422 s4=hitec-hs422 s5=hitec-hs422 f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w
+BAT power | bat:L.1>f5:IN.1/20 bat:L.1>f10:IN.1/16
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:PWR.1/20
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:PWR.4/20 bat:L.2>r6:J1.3/16 r6:J1.2>pwm:T.2/18 pwm:Q.1>s0:S.1/22 pwm:Q.4>s1:S.1/22 pwm:Q.7>s2:S.1/22 pwm:Q.10>s3:S.1/22 pwm:Q.13>s4:S.1/22 pwm:Q.16>s5:S.1/22
+B6 power 11.1 | f10:OUT.1>r6:J1.4/16
+6V power 6 | r6:J1.1>pwm:T.1/18 pwm:Q.2>s0:S.2/22 pwm:Q.5>s1:S.2/22 pwm:Q.8>s2:S.2/22 pwm:Q.11>s3:S.2/22 pwm:Q.14>s4:S.2/22 pwm:Q.17>s5:S.2/22 pwm:J.6>pwm:J.5/26
+SDA i2c 3.3 | pi:J8.3>pwm:J.4/26
+SCL i2c 3.3 | pi:J8.5>pwm:J.3/26
+P0 pwm | pwm:Q.3>s0:S.3/22
+P1 pwm | pwm:Q.6>s1:S.3/22
+P2 pwm | pwm:Q.9>s2:S.3/22
+P3 pwm | pwm:Q.12>s3:S.3/22
+P4 pwm | pwm:Q.15>s4:S.3/22
+P5 pwm | pwm:Q.18>s5:S.3/22
+== m38b < m38 drawn another way
+! error supply_out_of_range pwm
+all no-volts
+pb2=powerbank-5v3a pi_extra=raspberry-pi-zero-2-w
+X5V power | pb2:C.1>pi_extra:PWR.1/20
+XGND ground | pb2:C.4>pi_extra:PWR.4/20
+== m39 Encoder tells five volts
+! error level_too_high esp
+! error level_too_high esp
+bat=lipo-3s f10=fuse-ato-10a sw=nkk-s821 drv=pololu-713-tb6612{max_a=2} m1=gearmotor-4753 m2=gearmotor-4753 reg=pololu-2858-5v esp=esp32-devkit
+m1_P phase | drv:M.1>m1:M.1/18
+m1_N phase | drv:M.2>m1:M.2/18
+m2_P phase | drv:M.3>m2:M.1/18
+m2_N phase | drv:M.4>m2:M.2/18
+BAT power | bat:L.1>f10:IN.1/16
+BATF power | f10:OUT.1>sw:T2.1>sw:T5.1/16
+MOT power | sw:T3.1>drv:P.1/16
+LOG power | sw:T6.1>reg:J1.3/20
+5V power 5 | reg:J1.5>esp:P.1/22 esp:P.1>m1:E.2/26 esp:P.1>m2:E.2/26
+3V3 power 3.3 | esp:P.3>drv:P.3/26
+GND ground 0 | bat:L.2>drv:P.2/16 bat:L.2>reg:J1.4/20 reg:J1.4>esp:P.2/22 esp:P.2>m1:E.1/26 esp:P.2>m2:E.1/26
+C1 control 3.3 | esp:L.1>drv:C.1/26
+C2 control 3.3 | esp:L.2>drv:C.2/26
+C3 control 3.3 | esp:L.3>drv:C.3/26
+C4 control 3.3 | esp:L.4>drv:C.4/26
+C5 control 3.3 | esp:L.5>drv:C.5/26
+C6 control 3.3 | esp:L.6>drv:C.6/26
+C7 control 3.3 | esp:L.7>drv:C.7/26
+ENCA gpio 5 | m1:E.3>esp:L.9/26
+ENCB gpio 5 | m1:E.4>esp:L.8/26
+== m39b < m39 drawn another way
+? m1
+all no-volts
+px=plug-ph2
+ENCB gpio | m1:E.4>px:A.1/26
+ENCB_2 gpio | px:B.1>esp:L.8/26
+== m40 Four cells on a small driver
+! error supply_out_of_range drv
+bat=lipo-4s f10=fuse-ato-10a sw=nkk-s821 drv=pololu-713-tb6612{max_a=2} m1=gearmotor-4753 m2=gearmotor-4753 reg=pololu-2858-5v esp=esp32-devkit
+m1_P phase | drv:M.1>m1:M.1/18
+m1_N phase | drv:M.2>m1:M.2/18
+m2_P phase | drv:M.3>m2:M.1/18
+m2_N phase | drv:M.4>m2:M.2/18
+BAT power | bat:L.1>f10:IN.1/16
+BATF power | f10:OUT.1>sw:T2.1>sw:T5.1/16
+MOT power | sw:T3.1>drv:P.1/16
+LOG power | sw:T6.1>reg:J1.3/20
+5V power 5 | reg:J1.5>esp:P.1/22 esp:P.1>m1:E.2/26 esp:P.1>m2:E.2/26
+3V3 power 3.3 | esp:P.3>drv:P.3/26
+GND ground 0 | bat:L.2>drv:P.2/16 bat:L.2>reg:J1.4/20 reg:J1.4>esp:P.2/22 esp:P.2>m1:E.1/26 esp:P.2>m2:E.1/26
+C1 control 3.3 | esp:L.1>drv:C.1/26
+C2 control 3.3 | esp:L.2>drv:C.2/26
+C3 control 3.3 | esp:L.3>drv:C.3/26
+C4 control 3.3 | esp:L.4>drv:C.4/26
+C5 control 3.3 | esp:L.5>drv:C.5/26
+C6 control 3.3 | esp:L.6>drv:C.6/26
+C7 control 3.3 | esp:L.7>drv:C.7/26
+== m40b < m40 drawn another way
+! error supply_out_of_range drv
+! warning supply_on_another_line @BAT
+! warning supply_on_another_line @BATF
+! warning supply_on_another_line @GND
+! warning supply_on_another_line @MOT
+! warning supply_on_another_line drv
+! warning supply_on_another_line esp m1 m2
+! warning supply_on_another_line reg
+! warning supply_on_another_line drv
+all control
+tb=terminal-5
+MOT control | sw:T3.1>tb:W.1/16
+MOT_2 control | tb:W.2>drv:P.1/16
+== m41 Can supply on the main battery
+! error supply_out_of_range od
+bat=liion-13s f60=fuse-bf1-60a od=odrive-pro{max_a=20,can_termination=true} mot=bldc-60 conv=sd-50c-5 f30=fuse-bf1-30a esp=esp32-devkit tr=can-hvd230 end=can-terminator-ph3
+BAT power 48.1 | bat:L.1>f60:IN.1/8 bat:L.1>f30:IN.1/12
+VM power 48.1 | f60:OUT.1>od:P.1>od:J13.1/8
+LF power 48.1 | f30:OUT.1>conv:I.1/12
+GND ground 0 | bat:L.2>od:P.2/8 od:P.3>od:J13.4/24 bat:L.2>conv:I.2/12 conv:O.2>esp:P.2/20 esp:P.2>tr:J.2>od:J9.4/26
+MC phase | od:X.3>mot:PH.1/12
+MB phase | od:X.2>mot:PH.2/12
+MA phase | od:X.1>mot:PH.3/12
+5V power 5 | conv:O.1>esp:P.1/20
+3V3 power 3.3 | esp:P.3>tr:J.1/26
+TX can 3.3 | esp:S.9>tr:J.3/26
+RX can 3.3 | tr:J.4>esp:S.10/26
+CANH can | end:P1.1>tr:B.1>od:J9.2/26
+CANL can | end:P1.2>tr:B.2>od:J9.3/26
+== m41b < m41 drawn another way
+! error supply_out_of_range od
+all no-volts
+px=plug-ph2
+VM power | f60:OUT.1>od:P.1>px:A.1/8
+VM_2 power | px:B.1>od:J13.1/8
+== m42 Level converter sides swapped
+? lv
+bat=lipo-2s son=hc-sr04 lv=level-757 f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w
+BAT power | bat:L.1>f5:IN.1/20
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:PWR.1/20 pi:J8.2>son:J.1/26 pi:J8.2>lv:A.1/26
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:PWR.4/20 pi:J8.6>son:J.4/26 pi:J8.9>lv:A.2/26
+3V3 power 3.3 | pi:J8.1>lv:B.1/26
+TRIG5 control 5 | lv:B.3>son:J.2/26
+ECHO5 control 5 | son:J.3>lv:B.4/26
+TRIG gpio 3.3 | pi:J8.16>lv:A.3/26
+ECHO gpio 3.3 | lv:A.4>pi:J8.18/26
+== m42b < m42 drawn another way
+? lv
+all no-wires
+pb2=powerbank-5v3a pi_extra=raspberry-pi-zero-2-w
+X5V power 5 | pb2:C.1 pi_extra:PWR.1
+XGND ground 0 | pb2:C.4 pi_extra:PWR.4
+== m43 Logic of the driver on the battery
+! error supply_out_of_range drv
+! warning too_much_current drv
+! warning too_much_current mot drv
+bat=lipo-3s f15=fuse-ato-15a drv=pololu-1451-vnh5019{max_a=6} f5=fuse-ato-5a reg=pololu-2858-5v esp=esp32-devkit mot=dc-motor-12v
+BAT power | bat:L.1>f5:IN.1/20 bat:L.1>f15:IN.1/14
+BAT_f5 power | f5:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>esp:P.1/20
+GND ground 0 | bat:L.2>reg:J1.4>esp:P.2/20 bat:L.2>drv:B.2/14 esp:P.2>drv:P.2/24
+mot_P phase | drv:O.1>mot:M.1/14
+mot_N phase | drv:O.2>mot:M.2/14
+MOT power 11.1 | f15:OUT.1>drv:B.1/14 drv:B.1>drv:P.1/16
+INA control 3.3 | esp:L.1>drv:C.1/26
+INB control 3.3 | esp:L.2>drv:C.2/26
+PWM pwm 3.3 | esp:L.3>drv:C.3/26
+== m43b < m43 drawn another way
+! error supply_out_of_range drv
+! warning too_much_current drv
+! warning too_much_current mot drv
+! warning supply_on_another_line @BAT
+! warning supply_on_another_line @GND
+! warning supply_on_another_line @MOT
+! warning supply_on_another_line esp
+! warning supply_on_another_line reg
+! warning supply_on_another_line drv
+all control
+sw=nkk-s821
+MOT control 11.1 | f15:OUT.1>sw:T2.1/14
+MOT_2 control 11.1 | drv:B.1>drv:P.1/16 sw:T3.1>drv:B.1/14
+== m44 Rs485 plug turned
+! error short_circuit s3
+! error too_much_current s1
+bat=psu-12v5a f10=fuse-ato-5a u2=u2d2 pi=raspberry-pi-5 wall=usb-charger-5v5a s1=xm430-w350-r{servo_id=1,max_a=1.2} s2=xm430-w350-r{servo_id=2,max_a=1.2} s3=xm430-w350-r{servo_id=3,max_a=1.2} ext=plug-4 tb=terminal-5 tg=terminal-5
+5V power 5 | wall:C.1>pi:USBC.1/20
+GND ground 0 | wall:C.4>pi:USBC.4/20 pi:USB1.4>u2:U.4/26 bat:DC.2>tg:W.1/16 tg:W.2>s1:A.1/20 tg:W.3>u2:R.1/24 s1:B.1>s2:A.1/22 s2:B.1>ext:A.1/22
+VB power 5 | pi:USB1.1>u2:U.1/26
+DM usb | pi:USB1.2>u2:U.2/28
+DPU usb | pi:USB1.3>u2:U.3/28
+BAT power 12 | bat:DC.1>f10:IN.1/16
+V power 12 | f10:OUT.1>tb:W.1/16 tb:W.2>s1:A.2/20 s1:B.2>s2:A.2/22 s2:B.2>ext:A.2/22
+DP rs485 | u2:R.3>s1:A.3/24 s1:B.3>s2:A.3/24 s2:B.3>ext:A.3/24
+DN rs485 | u2:R.4>s1:A.4/24 s1:B.4>s2:A.4/24 s2:B.4>ext:A.4/24
+X1 ground 0 | ext:B.1>s3:A.4/22
+X2 power 12 | ext:B.2>s3:A.3/22
+X3 rs485 | ext:B.3>s3:A.2/22
+X4 rs485 | ext:B.4>s3:A.1/22
+== m44b < m44 drawn another way
+! error short_circuit s3
+all no-volts no-wires
+== m45 Can pair crossed at an extension
+! error bus_lines_crossed d2
+bat=lipo-4s f20=fuse-ato-20a f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=80,max_phase_a=9} d1_m=bldc-60 d2=moteus-c1{can_id=2,max_power_w=80,max_phase_a=9} d2_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} end=can-terminator-ph3 ext=plug-ph2
+BAT power | bat:L.1>f5:IN.1/20 bat:L.1>f20:IN.1/14
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 bat:L.2>d1:J1.2/14 d1:VN1.1>d2:J1.2/14 pi:USB1.4>can:J2.4/24
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+d2_C phase | d2:X3.1>d2_m:PH.1/14
+d2_B phase | d2:X2.1>d2_m:PH.2/14
+d2_A phase | d2:X1.1>d2_m:PH.3/14
+MOT power 14.8 | f20:OUT.1>d1:J1.1/14 d1:VP1.1>d2:J1.1/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>d1:CAN1.1/26 d1:CAN_DBG1.1>ext:A.1/26
+CANL can | can:J1.2>d1:CAN1.2/26 d1:CAN_DBG1.2>ext:A.2/26
+XH can | ext:B.1>d2:CAN1.2/26 d2:CAN_DBG1.2>end:P1.1/26
+XL can | ext:B.2>d2:CAN1.1/26 d2:CAN_DBG1.1>end:P1.2/26
+== m45b < m45 drawn another way
+! error bus_lines_crossed d2
+all no-wires
+pb2=powerbank-5v3a pi_extra=raspberry-pi-zero-2-w
+X5V power 5 | pb2:C.1 pi_extra:PWR.1
+XGND ground 0 | pb2:C.4 pi_extra:PWR.4
+== m46 Lidar serial not crossed
+! error output_against_output pi lid
+bat=lipo-3s f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5{max_a=3} lid=lidar-uart ext=plug-4
+BAT power | bat:L.1>f5:IN.1/20
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20 pi:J8.2>lid:J.1/24 pi:J8.4>lid:J.5/24
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:J8.6>lid:J.2/24
+TX uart 3.3 | pi:J8.8>ext:A.1/26
+RX uart 3.3 | pi:J8.10>ext:A.2/26
+TX2 uart 3.3 | ext:B.1>lid:J.3/26
+RX2 uart 3.3 | ext:B.2>lid:J.4/26
+SPEED pwm 3.3 | pi:J8.32>lid:J.6/26
+== m46b < m46 drawn another way
+! error output_against_output pi lid
+all no-volts no-wires
+== m47 One sensor pulls the bus to five
+! warning level_too_high esp cur
+bat=lipo-2s f5=fuse-ato-5a reg=pololu-2858-5v esp=esp32-devkit tof=vl53l0x-2490 cur=ina219-904
+BAT power | bat:L.1>f5:IN.1/20
+BAT_f5 power | f5:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>esp:P.1/20 esp:P.1>cur:J.1/26
+GND ground 0 | bat:L.2>reg:J1.4>esp:P.2/20 esp:P.2>tof:J.3/26 esp:P.2>cur:J.2/26
+3V3 power 3.3 | esp:P.3>tof:J.2/26
+SDA i2c 3.3 | esp:S.3>tof:J.4/26 esp:S.3>cur:J.4/26
+SCL i2c 3.3 | esp:S.4>tof:J.5/26 esp:S.4>cur:J.3/26
+== m47b < m47 drawn another way
+! warning level_too_high esp cur
+all no-volts
+px=plug-ph2
+SDA i2c | esp:S.3>tof:J.4/26 esp:S.3>px:A.1/26
+SDA_2 i2c | px:B.1>cur:J.4/26
+== m48 Rs232 into a pi
+! error level_too_high pi sc
+psu=psu-12v5a tb=terminal-5 tg=terminal-5 f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w sc=rs232-device
+P12 power 12 | tb:W.2>f5:IN.1/20 psu:DC.1>tb:W.1/18 tb:W.3>sc:J.1/22
+P12_f5 power 12 | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:PWR.1/20
+GND ground 0 | tg:W.2>reg:J1.3/20 reg:J1.2>pi:PWR.4/20 psu:DC.2>tg:W.1/18 tg:W.3>sc:J.2/22
+RXS uart 12 | sc:J.3>pi:J8.10/26
+TXS uart 3.3 | pi:J8.8>sc:J.4/26
+== m48b < m48 drawn another way
+! error level_too_high pi sc
+! warning supply_on_another_line @GND
+! warning supply_on_another_line pi
+! warning supply_on_another_line sc
+! warning supply_on_another_line reg
+all control
+px=plug-ph2
+RXS uart 12 | sc:J.3>px:A.1/26
+RXS_2 uart 12 | px:B.1>pi:J8.10/26
+== m49 Second encoder mosi and miso swapped
+! error bus_lines_crossed e2
+bat=lipo-3s f5=fuse-ato-5a reg=pololu-2858-5v tee=teensy-41 e1=spi-encoder e2=spi-encoder
+BAT power | bat:L.1>f5:IN.1/20
+BAT_f5 power | f5:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>tee:P.1/20
+GND ground 0 | bat:L.2>reg:J1.4>tee:P.2/20 tee:P.2>e1:J.2>e2:J.2/26
+3V3 power 3.3 | tee:P.3>e1:J.1>e2:J.1/26
+SCK spi 3.3 | tee:S.9>e1:J.3>e2:J.3/26
+MISO spi 3.3 | e1:J.4>tee:S.8>e2:J.5/26
+MOSI spi 3.3 | tee:S.7>e1:J.5>e2:J.4/26
+CS1 spi 3.3 | tee:S.5>e1:J.6/26
+CS2 spi 3.3 | tee:S.6>e2:J.6/26
+== m49b < m49 drawn another way
+! error bus_lines_crossed e2
+all no-wires
+pb2=powerbank-5v3a pi_extra=raspberry-pi-zero-2-w
+X5V power 5 | pb2:C.1 pi_extra:PWR.1
+XGND ground 0 | pb2:C.4 pi_extra:PWR.4
+== m50 Arduino speaks five volts to a teensy
+! error level_too_high tee ard
+bat=lipo-3s f5=fuse-ato-5a reg=pololu-2858-5v ard=arduino-nano tee=teensy-41 enc=spi-encoder
+BAT power | bat:L.1>f5:IN.1/20
+BAT_f5 power | f5:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>ard:P.3/20 ard:P.3>tee:P.1/24
+GND ground 0 | bat:L.2>reg:J1.4>ard:P.2/20 ard:P.2>tee:P.2>enc:J.2/24
+TXA uart 5 | ard:S.2>tee:S.1/26
+RXA uart 3.3 | tee:S.2>ard:S.1/26
+3V3 power 3.3 | tee:P.3>enc:J.1/26
+SCK spi 3.3 | tee:S.9>enc:J.3/26
+MISO spi 3.3 | tee:S.8>enc:J.4/26
+MOSI spi 3.3 | tee:S.7>enc:J.5/26
+CS spi 3.3 | tee:S.5>enc:J.6/26
+== m50b < m50 drawn another way
+! error level_too_high tee ard
+! warning supply_on_another_line @BAT
+! warning supply_on_another_line @GND
+! warning supply_on_another_line enc
+! warning supply_on_another_line ard tee
+! warning supply_on_another_line reg
+all control
+px=plug-ph2
+TXA uart 5 | ard:S.2>px:A.1/26
+TXA_2 uart 5 | px:B.1>tee:S.1/26
+== m51 Same address in two kinds of board
+! error i2c_address_twice cur pwm
+bat=lipo-3s f10=fuse-ato-10a r6=pololu-4092-6v pwm=pca9685-815 s0=hitec-hs422 s1=hitec-hs422 s2=hitec-hs422 s3=hitec-hs422 s4=hitec-hs422 s5=hitec-hs422 f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w cur=ina219-904
+BAT power | bat:L.1>f5:IN.1/20 bat:L.1>f10:IN.1/16
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:PWR.1/20
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:PWR.4/20 bat:L.2>r6:J1.3/16 r6:J1.2>pwm:T.2/18 pwm:Q.1>s0:S.1/22 pwm:Q.4>s1:S.1/22 pwm:Q.7>s2:S.1/22 pwm:Q.10>s3:S.1/22 pwm:Q.13>s4:S.1/22 pwm:Q.16>s5:S.1/22 pi:J8.9>cur:J.2/26
+B6 power 11.1 | f10:OUT.1>r6:J1.4/16
+6V power 6 | r6:J1.1>pwm:T.1/18 pwm:Q.2>s0:S.2/22 pwm:Q.5>s1:S.2/22 pwm:Q.8>s2:S.2/22 pwm:Q.11>s3:S.2/22 pwm:Q.14>s4:S.2/22 pwm:Q.17>s5:S.2/22
+SDA i2c 3.3 | pi:J8.3>pwm:J.4/26 pi:J8.3>cur:J.4/26
+SCL i2c 3.3 | pi:J8.5>pwm:J.3/26 pi:J8.5>cur:J.3/26
+P0 pwm | pwm:Q.3>s0:S.3/22
+P1 pwm | pwm:Q.6>s1:S.3/22
+P2 pwm | pwm:Q.9>s2:S.3/22
+P3 pwm | pwm:Q.12>s3:S.3/22
+P4 pwm | pwm:Q.15>s4:S.3/22
+P5 pwm | pwm:Q.18>s5:S.3/22
+3V3 power 3.3 | pi:J8.1>pwm:J.5/26 pi:J8.17>cur:J.1/26
+== m51b < m51 drawn another way
+! error i2c_address_twice cur pwm
+all no-volts
+px=plug-ph2
+SCL i2c | pi:J8.5>pwm:J.3/26 pi:J8.5>px:A.1/26
+SCL_2 i2c | px:B.1>cur:J.3/26
+== m52 One servo at another speed
+! error baud_differs s1 s2 s4 s3
+bat=lipo-6s-big f10=fuse-ato-10a r12=pololu-4095-12v stop=estop-dc-40a hub=u2d2-hub u2=u2d2 pi=raspberry-pi-5 wall=usb-charger-5v5a s1=xl430-w250-t{servo_id=1,max_a=0.7,baud=1000000} s2=xl430-w250-t{servo_id=2,max_a=0.7,baud=1000000} s3=xl430-w250-t{servo_id=3,max_a=0.7,baud=57600} s4=xl430-w250-t{servo_id=4,max_a=0.7,baud=1000000}
+5V power 5 | wall:C.1>pi:USBC.1/20
+GND ground 0 | wall:C.4>pi:USBC.4/20 pi:USB1.4>u2:U.4/26 u2:T.1>hub:I.1/22 bat:L.2>r12:J1.3/16 r12:J1.2>hub:TB.2/16 hub:O.1>s1:A.1/22 s1:B.1>s2:A.1/22 s2:B.1>s3:A.1/22 s3:B.1>s4:A.1/22
+VB power 5 | pi:USB1.1>u2:U.1/26
+DM usb | pi:USB1.2>u2:U.2/28
+DP usb | pi:USB1.3>u2:U.3/28
+DATA servo | u2:T.3>hub:I.3/22 hub:O.3>s1:A.3/22 s1:B.3>s2:A.3/22 s2:B.3>s3:A.3/22 s3:B.3>s4:A.3/22
+BAT power 22.2 | bat:L.1>f10:IN.1/16
+BATF power 22.2 | f10:OUT.1>r12:J1.4/16
+V12S power 12 | s1:B.2>s2:A.2/22 s2:B.2>s3:A.2/22 s3:B.2>s4:A.2/22 hub:O.2>s1:A.2/22
+V12 power 12 | r12:J1.1>stop:M.1/16
+V12H power 12 | stop:M.2>hub:TB.1/16
+== m52b < m52 drawn another way
+! error baud_differs s1 s2 s4 s3
+all no-volts
+pb2=powerbank-5v3a pi_extra=raspberry-pi-zero-2-w
+X5V power | pb2:C.1>pi_extra:PWR.1/20
+XGND ground | pb2:C.4>pi_extra:PWR.4/20
+== m53 Thirty amp fuse on a thin wire
+! warning too_much_current f30 wire
+bat=lipo-4s f30=fuse-ato-30a reg=pololu-2858-5v esp=esp32-devkit
+BAT power 14.8 | bat:L.1>f30:IN.1/12
+LF power 14.8 | f30:OUT.1>reg:J1.3/26
+5V power 5 | reg:J1.5>esp:P.1/24
+GND ground 0 | bat:L.2>reg:J1.4>esp:P.2/26
+== m53b < m53 drawn another way
+! warning too_much_current f30 wire
+all no-volts
+sw=nkk-s821
+LF power | f30:OUT.1>sw:T2.1/26
+LF_2 power | sw:T3.1>reg:J1.3/26
+== m54 Thirty volt switch at fifty four
+! error supply_out_of_range sw
+! error supply_out_of_range sw
+! error breaks_too_much sw
+! error level_too_high sw bat
+! error level_too_high sw bat
+! error level_too_high sw bat
+! error level_too_high sw bat
+! error too_much_current wire
+bat=liion-13s f60=fuse-bf1-60a bars=bus-bars-8 f30=fuse-bf1-30a conv=sd-50c-5 pi=raspberry-pi-5 od1=odrive-pro{can_id=1,max_a=20,can_termination=false} m1=bldc-60 od2=odrive-pro{can_id=2,max_a=20,can_termination=true} m2=bldc-60 can=mjcanfd-usb-1x{can_termination=true} star=ground-strap sw=nkk-s821
+BAT power 48.1 | bat:L.1>f60:IN.1/8
+GND ground 0 | bat:L.2>bars:N.1/8 bars:N.2>conv:I.2/12 bars:N.3>od1:P.2/8 bars:N.4>od2:P.2/8 bars:N.8>star:A.1/18
+BUS power 48.1 | bars:P.2>f30:IN.1/8 bars:P.3>od1:P.1/8 bars:P.4>od2:P.1/8 sw:T3.1>bars:P.1/8 sw:T6.1>sw:T3.1/8
+LF power 48.1 | f30:OUT.1>conv:I.1/12
+5V power 5 | conv:O.1>pi:USBC.1/18
+SGND ground 0 | conv:O.2>pi:USBC.4/18 pi:USB1.4>can:J2.4/24 can:J1.3>od1:J13.4/26 od1:J9.4>od2:J13.4/26 conv:O.3>star:B.1/18
+M1C phase | od1:X.3>m1:PH.1/12
+M1B phase | od1:X.2>m1:PH.2/12
+M1A phase | od1:X.1>m1:PH.3/12
+M2C phase | od2:X.3>m2:PH.1/12
+M2B phase | od2:X.2>m2:PH.2/12
+M2A phase | od2:X.1>m2:PH.3/12
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>od1:J13.2/26 od1:J9.2>od2:J13.2/26
+CANL can | can:J1.2>od1:J13.3/26 od1:J9.3>od2:J13.3/26
+BF power 48.1 | f60:OUT.1>sw:T2.1>sw:T5.1/8
+== m54b < m54 drawn another way
+! error supply_out_of_range sw
+! error supply_out_of_range sw
+! error breaks_too_much sw
+! error level_too_high sw bat
+! error level_too_high sw bat
+! error level_too_high sw bat
+! error level_too_high sw bat
+all no-volts no-wires
+== m55 Car fuse on ten cells
+! error supply_out_of_range f20
+! error no_common_ground can
+bat=liion-10s f20=fuse-ato-20a bars=bus-bars-8 d1=moteus-c1{can_id=1,max_power_w=150,max_phase_a=9} d1_m=bldc-60 d2=moteus-c1{can_id=2,max_power_w=150,max_phase_a=9} d2_m=bldc-60 pi=raspberry-pi-5 wall=usb-charger-5v5a can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+d2_C phase | d2:X3.1>d2_m:PH.1/14
+d2_B phase | d2:X2.1>d2_m:PH.2/14
+d2_A phase | d2:X1.1>d2_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+GND ground 0 | pi:USB1.4>can:J2.4/24 wall:C.4>pi:USBC.4/20
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>d2:CAN_DBG1.1/26 d2:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>d2:CAN_DBG1.2/26 d2:CAN1.2>can_end:P1.2/26
+5V power 5 | wall:C.1>pi:USBC.1/20
+BAT power 37 | bat:L.1>f20:IN.1/12
+BUS power 37 | f20:OUT.1>bars:P.1/12 bars:P.2>d1:J1.1/14 bars:P.3>d2:J1.1/14
+PGND ground 0 | bat:L.2>bars:N.1/12 bars:N.2>d1:J1.2/14 bars:N.3>d2:J1.2/14
+== m55b < m55 drawn another way
+! error supply_out_of_range f20
+! error no_common_ground can
+all no-volts
+px=plug-xt60
+BAT power | bat:L.1>px:A.1/12
+BAT_2 power | px:B.1>f20:IN.1/12
+== m56 Small regulator for eight servos
+! error too_much_current r5
+bat=lipo-2s f10=fuse-ato-10a r5=pololu-2858-5v pwm=pca9685-815 esp=esp32-devkit pb=powerbank-5v3a s0=hitec-hs422 s1=hitec-hs422 s2=hitec-hs422 s3=hitec-hs422 s4=hitec-hs422 s5=hitec-hs422 s6=hitec-hs422 s7=hitec-hs422
+BAT power 7.4 | bat:L.1>f10:IN.1/16
+BF power 7.4 | f10:OUT.1>r5:J1.3/16
+5VS power 5 | r5:J1.5>pwm:T.1/18 pwm:Q.2>s0:S.2/22 pwm:Q.5>s1:S.2/22 pwm:Q.8>s2:S.2/22 pwm:Q.11>s3:S.2/22 pwm:Q.14>s4:S.2/22 pwm:Q.17>s5:S.2/22 pwm:Q.20>s6:S.2/22 pwm:Q.23>s7:S.2/22
+5V power 5 | pb:C.1>esp:P.1/22
+3V3 power 3.3 | esp:P.3>pwm:J.5/26
+GND ground 0 | bat:L.2>r5:J1.4/16 r5:J1.4>pwm:T.2/18 pb:C.4>esp:P.2/22 esp:P.2>pwm:J.1/26 pwm:Q.1>s0:S.1/22 pwm:Q.4>s1:S.1/22 pwm:Q.7>s2:S.1/22 pwm:Q.10>s3:S.1/22 pwm:Q.13>s4:S.1/22 pwm:Q.16>s5:S.1/22 pwm:Q.19>s6:S.1/22 pwm:Q.22>s7:S.1/22
+SDA i2c 3.3 | esp:S.3>pwm:J.4/26
+SCL i2c 3.3 | esp:S.4>pwm:J.3/26
+P0 pwm | pwm:Q.3>s0:S.3/22
+P1 pwm | pwm:Q.6>s1:S.3/22
+P2 pwm | pwm:Q.9>s2:S.3/22
+P3 pwm | pwm:Q.12>s3:S.3/22
+P4 pwm | pwm:Q.15>s4:S.3/22
+P5 pwm | pwm:Q.18>s5:S.3/22
+P6 pwm | pwm:Q.21>s6:S.3/22
+P7 pwm | pwm:Q.24>s7:S.3/22
+== m56b < m56 drawn another way
+! error too_much_current r5
+all no-volts
+px=plug-xt30
+5VS power | pwm:Q.2>s0:S.2/22 pwm:Q.5>s1:S.2/22 pwm:Q.8>s2:S.2/22 pwm:Q.11>s3:S.2/22 pwm:Q.14>s4:S.2/22 pwm:Q.17>s5:S.2/22 pwm:Q.20>s6:S.2/22 pwm:Q.23>s7:S.2/22 r5:J1.5>px:A.1/18
+5VS_2 power | px:B.1>pwm:T.1/18
+== m57 Battery without any fuse
+! warning too_much_current bat d1 reg
+bat=lipo-6s-big sw=estop-dc-40a tb=terminal-5 tg=terminal-5 reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=100,max_phase_a=9} d1_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+GND ground 0 | pi:USB1.4>can:J2.4/24 bat:L.2>tg:W.1/14 tg:W.2>d1:J1.2/16 tg:W.3>reg:J1.3/22 reg:J1.2>pi:USBC.4/20
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>can_end:P1.2/26
+BAT power 22.2 | bat:L.1>sw:M.1/14
+BUS power 22.2 | sw:M.2>tb:W.1/14 tb:W.2>d1:J1.1/16 tb:W.3>reg:J1.4/22
+5V power 5 | reg:J1.1>pi:USBC.1/20
+== m57b < m57 drawn another way
+! warning too_much_current bat d1 reg
+all no-volts
+s2=nkk-s821
+BUS power | sw:M.2>tb:W.1/14 tb:W.2>d1:J1.1/16 tb:W.3>s2:T5.1/22
+BUS_2 power | s2:T6.1>reg:J1.4/22
+== m58 Small relay for two wheel motors
+! error breaks_too_much k
+! warning too_much_current m1 v1
+! warning too_much_current m2 v2
+bat=lipo-4s f30=fuse-ato-30a k=g5le-5v dio=diode-1n4001 mos=mosfet-switch f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 bars=bus-bars-8 v1=pololu-1451-vnh5019{max_a=10} m1=dc-motor-12v v2=pololu-1451-vnh5019{max_a=10} m2=dc-motor-12v
+m1_P phase | v1:O.1>m1:M.1/14
+m1_N phase | v1:O.2>m1:M.2/14
+BUS power 14.8 | bars:P.2>v1:B.1/14 bars:P.3>v2:B.1/14 k:K.2>bars:P.1/12
+GND ground 0 | bars:N.3>v1:B.2/14 bars:N.4>v2:B.2/14 bat:L.2>bars:N.1/12 bars:N.2>reg:J1.3/18 reg:J1.2>pi:USBC.4/20 pi:J8.6>mos:J.2/26 pi:J8.9>mos:L.2/24
+3V3 power 3.3 | pi:J8.1>v1:P.1/26 pi:J8.1>v2:P.1/26
+C11 control 3.3 | pi:J8.11>v1:C.1/26
+C12 control 3.3 | pi:J8.13>v1:C.2/26
+C13 pwm 3.3 | pi:J8.32>v1:C.3/26
+m2_P phase | v2:O.1>m2:M.1/14
+m2_N phase | v2:O.2>m2:M.2/14
+C21 control 3.3 | pi:J8.15>v2:C.1/26
+C22 control 3.3 | pi:J8.16>v2:C.2/26
+C23 pwm 3.3 | pi:J8.33>v2:C.3/26
+BAT power 14.8 | bat:L.1>f30:IN.1/12 bat:L.1>f5:IN.1/20
+BF power 14.8 | f30:OUT.1>k:K.1/12
+LF power 14.8 | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20 pi:J8.2>mos:L.1/24
+CP power 5 | mos:L.3>k:C.1>dio:D.2/24
+CN control | mos:L.4>k:C.2>dio:D.1/24
+GO control 3.3 | pi:J8.18>mos:J.1/26
+== m58b < m58 drawn another way
+! error breaks_too_much k
+! warning too_much_current m1 v1
+! warning too_much_current m2 v2
+all no-volts
+px=plug-xt60
+BUS power | bars:P.2>v1:B.1/14 bars:P.3>v2:B.1/14 bars:P.1>px:A.1/12
+BUS_2 power | px:B.1>k:K.2/12
+== m59 Too much on the usb ports
+! error too_much_current pi
+pb=powerbank-5v3a pi=raspberry-pi-5{max_a=2.4} cam1=usb-camera cam2=usb-camera cam3=usb-camera
+5V power 5 | pb:C.1>pi:USBC.1/20
+GND ground 0 | pb:C.4>pi:USBC.4/20 pi:USB1.4>cam1:U.4/24 pi:USB2.4>cam2:U.4/24 pi:USB3.4>cam3:U.4/24
+V1 power 5 | pi:USB1.1>cam1:U.1/24
+M1 usb | pi:USB1.2>cam1:U.2/28
+P1 usb | pi:USB1.3>cam1:U.3/28
+V2 power 5 | pi:USB2.1>cam2:U.1/24
+M2 usb | pi:USB2.2>cam2:U.2/28
+P2 usb | pi:USB2.3>cam2:U.3/28
+V3 power 5 | pi:USB3.1>cam3:U.1/24
+M3 usb | pi:USB3.2>cam3:U.2/28
+P3 usb | pi:USB3.3>cam3:U.3/28
+== m59b < m59 drawn another way
+! error too_much_current pi
+all no-volts no-wires
+== m60 Motor current by a signal plug
+! error too_much_current ext
+bat=lipo-4s f15=fuse-ato-15a ext=plug-ph2 f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=80,max_phase_a=12} d1_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3
+BAT power | bat:L.1>f5:IN.1/20 bat:L.1>f15:IN.1/14
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 pi:USB1.4>can:J2.4/24 bat:L.2>ext:A.2/14
+d1_C phase | d1:X3.1>d1_m:PH.1/14
+d1_B phase | d1:X2.1>d1_m:PH.2/14
+d1_A phase | d1:X1.1>d1_m:PH.3/14
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>d1:CAN_DBG1.1/26 d1:CAN1.1>can_end:P1.1/26
+CANL can | can:J1.2>d1:CAN_DBG1.2/26 d1:CAN1.2>can_end:P1.2/26
+MF power 14.8 | f15:OUT.1>ext:A.1/14
+MG ground 0 | ext:B.2>d1:J1.2/14
+MOT power 14.8 | ext:B.1>d1:J1.1/14
+== m60b < m60 drawn another way
+! error too_much_current ext
+all no-wires
+pb2=powerbank-5v3a pi_extra=raspberry-pi-zero-2-w
+X5V power 5 | pb2:C.1 pi_extra:PWR.1
+XGND ground 0 | pb2:C.4 pi_extra:PWR.4
+== m61 Turned and without common ground
+! error short_circuit sb
+! error no_common_ground ard s1 s2
+bat=lipo-2s f5=fuse-ato-5a reg=pololu-2858-5v ard=arduino-nano sb=pack-5v f10=fuse-ato-5a tp=terminal-5 tg=terminal-5 s1=hitec-hs422 s2=hitec-hs422
+BAT power | bat:L.1>f5:IN.1/20
+BAT_f5 power | f5:OUT.1>reg:J1.3/20
+5V power 5 | reg:J1.5>ard:P.3/20
+GND ground 0 | bat:L.2>reg:J1.4>ard:P.2/20
+SB power 5 | sb:L.2>f10:IN.1/18
+SV power 5 | f10:OUT.1>tp:W.1/18 tp:W.2>s1:S.2/22 tp:W.3>s2:S.2/22
+SG ground 0 | sb:L.1>tg:W.1/18 tg:W.2>s1:S.1/22 tg:W.3>s2:S.1/22
+PW1 pwm 5 | ard:L.2>s1:S.3/22
+PW2 pwm 5 | ard:L.3>s2:S.3/22
+== m61b < m61 drawn another way
+! error short_circuit sb
+! error no_common_ground ard s1 s2
+! error net_not_wired f10 sw
+all no-volts
+sw=nkk-s821
+SV power | tp:W.2>s1:S.2/22 tp:W.3>s2:S.2/22 f10:OUT.1>sw:T2.1/18
+SV_2 power | sw:T3.1>tp:W.1/18
+== m62 High battery and car fuse
+! error supply_out_of_range f5
+! error supply_out_of_range reg
+bat=liion-13s f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5
+BAT power 48.1 | bat:L.1>f5:IN.1/20
+BAT_f5 power 48.1 | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20
+== m62b < m62 drawn another way
+! error supply_out_of_range f5
+! error supply_out_of_range reg
+all no-volts
+px=plug-xt30
+BAT_f5 power | f5:OUT.1>px:A.1/20
+BAT_f5_2 power | px:B.1>reg:J1.4/20
+== m63 Same address hidden by crossed lines
+! error bus_lines_crossed i2
+! error i2c_address_twice i1 i2
+bat=lipo-3s f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w i1=adafruit-4754-bno085 i2=adafruit-4754-bno085
+BAT power | bat:L.1>f5:IN.1/20
+BAT_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:PWR.1/20
+GND ground 0 | bat:L.2>reg:J1.3/20 reg:J1.2>pi:PWR.4/20 pi:J8.9>i1:CONN3.1/28 i1:CONN4.1>i2:CONN3.1/28
+3V3 power 3.3 | pi:J8.1>i1:CONN3.2/28 i1:CONN4.2>i2:CONN3.2/28
+SDA i2c 3.3 | pi:J8.3>i1:CONN3.3/28 i1:CONN4.3>i2:CONN3.4/28
+SCL i2c 3.3 | pi:J8.5>i1:CONN3.4/28 i1:CONN4.4>i2:CONN3.3/28
+== m63b < m63 drawn another way
+! error bus_lines_crossed i2
+! error i2c_address_twice i1 i2
+all no-volts no-wires
+== m64 Both poles in one lever connector
+! error short_circuit bat tb
+bat=lead-12v-nolevel f20=fuse-ato-20a tb=terminal-5 reg=pololu-4091-d36v50f5 pi=raspberry-pi-5
+BP power | bat:L.1>f20:IN.1/14
+BF power | f20:OUT.1>tb:W.1/14 tb:W.2>reg:J1.4/20
+BM ground | bat:L.2>tb:W.5/14 bat:L.2>reg:J1.3/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground | reg:J1.2>pi:USBC.4/20
+== m64b < m64 drawn another way
+! error short_circuit bat sw
+! warning supply_on_another_line @BM
+! warning supply_on_another_line @BM_2
+! warning supply_on_another_line @BP
+! warning supply_on_another_line @GND
+! warning supply_on_another_line pi
+! warning supply_on_another_line reg
+all control
+sw=nkk-s821
+BM control | bat:L.2>reg:J1.3/20 bat:L.2>sw:T2.1/14
+BM_2 control | sw:T3.1>tb:W.5/14
+== m65 Quadruped one knee turned
+! error short_circuit dr23
+bat=tattu-funfly-6s-1300 f30=fuse-ato-30a pd=mjpower-ss{SW1=false} stop=schneider-xb5as8442 f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 dl11=moteus-c1{can_id=1,max_power_w=32,max_phase_a=8} dl11_m=bldc-60 dl12=moteus-c1{can_id=2,max_power_w=32,max_phase_a=8} dl12_m=bldc-60 dl13=moteus-c1{can_id=3,max_power_w=32,max_phase_a=8} dl13_m=bldc-60 dl21=moteus-c1{can_id=4,max_power_w=32,max_phase_a=8} dl21_m=bldc-60 dl22=moteus-c1{can_id=5,max_power_w=32,max_phase_a=8} dl22_m=bldc-60 dl23=moteus-c1{can_id=6,max_power_w=32,max_phase_a=8} dl23_m=bldc-60 canl=mjcanfd-usb-1x{can_termination=true} canl_end=can-terminator-ph3 dr11=moteus-c1{can_id=1,max_power_w=32,max_phase_a=8} dr11_m=bldc-60 dr12=moteus-c1{can_id=2,max_power_w=32,max_phase_a=8} dr12_m=bldc-60 dr13=moteus-c1{can_id=3,max_power_w=32,max_phase_a=8} dr13_m=bldc-60 dr21=moteus-c1{can_id=4,max_power_w=32,max_phase_a=8} dr21_m=bldc-60 dr22=moteus-c1{can_id=5,max_power_w=32,max_phase_a=8} dr22_m=bldc-60 dr23=moteus-c1{can_id=6,max_power_w=32,max_phase_a=8} dr23_m=bldc-60 canr=mjcanfd-usb-1x{can_termination=true} canr_end=can-terminator-ph3 imu=adafruit-4754-bno085
+BAT power 22.2 | bat:XT60.1>f5:IN.1/20 bat:XT60.1>f30:IN.1/12
+BAT_f5 power 22.2 | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bat:XT60.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 bat:XT60.2>pd:P7.2/12 pd:P1.2>dl11:J1.2/14 dl11:VN1.1>dl12:J1.2/14 dl12:VN1.1>dl13:J1.2/14 pd:P2.2>dl21:J1.2/14 dl21:VN1.1>dl22:J1.2/14 dl22:VN1.1>dl23:J1.2/14 pi:USB1.4>canl:J2.4/24 pd:P3.2>dr11:J1.2/14 dr11:VN1.1>dr12:J1.2/14 dr12:VN1.1>dr13:J1.2/14 pd:P4.2>dr21:J1.2/14 dr21:VN1.1>dr22:J1.2/14 dr22:VN1.1>dr23:J1.1/14 pi:USB2.4>canr:J2.4/24 pi:J8.9>imu:CONN3.1/28
+BATM power 22.2 | f30:OUT.1>pd:P7.1/12
+STA control | pd:J2.4>stop:T11.1/24
+STB control | stop:T12.1>pd:J2.3/24
+dl11_C phase | dl11:X3.1>dl11_m:PH.1/14
+dl11_B phase | dl11:X2.1>dl11_m:PH.2/14
+dl11_A phase | dl11:X1.1>dl11_m:PH.3/14
+ML1 power 22.2 | pd:P1.1>dl11:J1.1/14 dl11:VP1.1>dl12:J1.1/14 dl12:VP1.1>dl13:J1.1/14
+dl12_C phase | dl12:X3.1>dl12_m:PH.1/14
+dl12_B phase | dl12:X2.1>dl12_m:PH.2/14
+dl12_A phase | dl12:X1.1>dl12_m:PH.3/14
+dl13_C phase | dl13:X3.1>dl13_m:PH.1/14
+dl13_B phase | dl13:X2.1>dl13_m:PH.2/14
+dl13_A phase | dl13:X1.1>dl13_m:PH.3/14
+dl21_C phase | dl21:X3.1>dl21_m:PH.1/14
+dl21_B phase | dl21:X2.1>dl21_m:PH.2/14
+dl21_A phase | dl21:X1.1>dl21_m:PH.3/14
+ML2 power 22.2 | pd:P2.1>dl21:J1.1/14 dl21:VP1.1>dl22:J1.1/14 dl22:VP1.1>dl23:J1.1/14
+dl22_C phase | dl22:X3.1>dl22_m:PH.1/14
+dl22_B phase | dl22:X2.1>dl22_m:PH.2/14
+dl22_A phase | dl22:X1.1>dl22_m:PH.3/14
+dl23_C phase | dl23:X3.1>dl23_m:PH.1/14
+dl23_B phase | dl23:X2.1>dl23_m:PH.2/14
+dl23_A phase | dl23:X1.1>dl23_m:PH.3/14
+VBL power 5 | pi:USB1.1>canl:J2.1/24
+DML usb | pi:USB1.2>canl:J2.2/28
+DPL usb | pi:USB1.3>canl:J2.3/28
+CANHL can | canl:J1.1>dl11:CAN_DBG1.1/26 dl11:CAN1.1>dl12:CAN_DBG1.1/26 dl12:CAN1.1>dl13:CAN_DBG1.1/26 dl13:CAN1.1>dl21:CAN_DBG1.1/26 dl21:CAN1.1>dl22:CAN_DBG1.1/26 dl22:CAN1.1>dl23:CAN_DBG1.1/26 dl23:CAN1.1>canl_end:P1.1/26
+CANLL can | canl:J1.2>dl11:CAN_DBG1.2/26 dl11:CAN1.2>dl12:CAN_DBG1.2/26 dl12:CAN1.2>dl13:CAN_DBG1.2/26 dl13:CAN1.2>dl21:CAN_DBG1.2/26 dl21:CAN1.2>dl22:CAN_DBG1.2/26 dl22:CAN1.2>dl23:CAN_DBG1.2/26 dl23:CAN1.2>canl_end:P1.2/26
+dr11_C phase | dr11:X3.1>dr11_m:PH.1/14
+dr11_B phase | dr11:X2.1>dr11_m:PH.2/14
+dr11_A phase | dr11:X1.1>dr11_m:PH.3/14
+MR1 power 22.2 | pd:P3.1>dr11:J1.1/14 dr11:VP1.1>dr12:J1.1/14 dr12:VP1.1>dr13:J1.1/14
+dr12_C phase | dr12:X3.1>dr12_m:PH.1/14
+dr12_B phase | dr12:X2.1>dr12_m:PH.2/14
+dr12_A phase | dr12:X1.1>dr12_m:PH.3/14
+dr13_C phase | dr13:X3.1>dr13_m:PH.1/14
+dr13_B phase | dr13:X2.1>dr13_m:PH.2/14
+dr13_A phase | dr13:X1.1>dr13_m:PH.3/14
+dr21_C phase | dr21:X3.1>dr21_m:PH.1/14
+dr21_B phase | dr21:X2.1>dr21_m:PH.2/14
+dr21_A phase | dr21:X1.1>dr21_m:PH.3/14
+MR2 power 22.2 | pd:P4.1>dr21:J1.1/14 dr21:VP1.1>dr22:J1.1/14 dr22:VP1.1>dr23:J1.2/14
+dr22_C phase | dr22:X3.1>dr22_m:PH.1/14
+dr22_B phase | dr22:X2.1>dr22_m:PH.2/14
+dr22_A phase | dr22:X1.1>dr22_m:PH.3/14
+dr23_C phase | dr23:X3.1>dr23_m:PH.1/14
+dr23_B phase | dr23:X2.1>dr23_m:PH.2/14
+dr23_A phase | dr23:X1.1>dr23_m:PH.3/14
+VBR power 5 | pi:USB2.1>canr:J2.1/24
+DMR usb | pi:USB2.2>canr:J2.2/28
+DPR usb | pi:USB2.3>canr:J2.3/28
+CANHR can | canr:J1.1>dr11:CAN_DBG1.1/26 dr11:CAN1.1>dr12:CAN_DBG1.1/26 dr12:CAN1.1>dr13:CAN_DBG1.1/26 dr13:CAN1.1>dr21:CAN_DBG1.1/26 dr21:CAN1.1>dr22:CAN_DBG1.1/26 dr22:CAN1.1>dr23:CAN_DBG1.1/26 dr23:CAN1.1>canr_end:P1.1/26
+CANLR can | canr:J1.2>dr11:CAN_DBG1.2/26 dr11:CAN1.2>dr12:CAN_DBG1.2/26 dr12:CAN1.2>dr13:CAN_DBG1.2/26 dr13:CAN1.2>dr21:CAN_DBG1.2/26 dr21:CAN1.2>dr22:CAN_DBG1.2/26 dr22:CAN1.2>dr23:CAN_DBG1.2/26 dr23:CAN1.2>canr_end:P1.2/26
+3V3 power 3.3 | pi:J8.1>imu:CONN3.2/28
+SDA i2c 3.3 | pi:J8.3>imu:CONN3.3/28
+SCL i2c 3.3 | pi:J8.5>imu:CONN3.4/28
+== m65b < m65 drawn another way
+! error short_circuit dr23
+all no-volts
+px=plug-xt30
+MR2 power | pd:P4.1>dr21:J1.1/14 dr21:VP1.1>dr22:J1.1/14 dr22:VP1.1>px:A.1/14
+MR2_2 power | px:B.1>dr23:J1.2/14
+== m66 Hexapod one board on the battery
+! error supply_out_of_range p2
+! error supply_out_of_range s20
+! error supply_out_of_range s21
+! error supply_out_of_range s22
+! error supply_out_of_range s23
+! error supply_out_of_range s24
+! error supply_out_of_range s25
+! error voltage_differs bat
+! warning needed_pin_free r2
+bat=lipo-3s bars=bus-bars-8 f30=fuse-ato-30a f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w fb0=fuse-ato-10a r0=pololu-4092-6v p0=pca9685-815{i2c_address=64} s00=hitec-hs422 s01=hitec-hs422 s02=hitec-hs422 s03=hitec-hs422 s04=hitec-hs422 s05=hitec-hs422 fb1=fuse-ato-10a r1=pololu-4092-6v p1=pca9685-815{i2c_address=65} s10=hitec-hs422 s11=hitec-hs422 s12=hitec-hs422 s13=hitec-hs422 s14=hitec-hs422 s15=hitec-hs422 fb2=fuse-ato-10a r2=pololu-4092-6v p2=pca9685-815{i2c_address=66} s20=hitec-hs422 s21=hitec-hs422 s22=hitec-hs422 s23=hitec-hs422 s24=hitec-hs422 s25=hitec-hs422
+RAIL power | bars:P.2>f5:IN.1/12 f30:OUT.1>bars:P.1/12 bars:P.3>fb0:IN.1/12 bars:P.4>fb1:IN.1/12 bars:P.5>fb2:IN.1/12
+RAIL_f5 power | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:PWR.1/20
+GND ground 0 | bars:N.2>reg:J1.3/20 reg:J1.2>pi:PWR.4/20 bat:L.2>bars:N.1/12 bars:N.3>r0:J1.3/16 r0:J1.2>p0:T.2/18 p0:Q.1>s00:S.1/22 p0:Q.4>s01:S.1/22 p0:Q.7>s02:S.1/22 p0:Q.10>s03:S.1/22 p0:Q.13>s04:S.1/22 p0:Q.16>s05:S.1/22 bars:N.4>r1:J1.3/16 r1:J1.2>p1:T.2/18 p1:Q.1>s10:S.1/22 p1:Q.4>s11:S.1/22 p1:Q.7>s12:S.1/22 p1:Q.10>s13:S.1/22 p1:Q.13>s14:S.1/22 p1:Q.16>s15:S.1/22 bars:N.5>r2:J1.3/16 r2:J1.2>p2:T.2/18 p2:Q.1>s20:S.1/22 p2:Q.4>s21:S.1/22 p2:Q.7>s22:S.1/22 p2:Q.10>s23:S.1/22 p2:Q.13>s24:S.1/22 p2:Q.16>s25:S.1/22
+BAT power 11.1 | bat:L.1>f30:IN.1/12
+R0 power 11.1 | fb0:OUT.1>r0:J1.4/16
+V6_0 power 6 | r0:J1.1>p0:T.1/18 p0:Q.2>s00:S.2/22 p0:Q.5>s01:S.2/22 p0:Q.8>s02:S.2/22 p0:Q.11>s03:S.2/22 p0:Q.14>s04:S.2/22 p0:Q.17>s05:S.2/22
+3V3 power 3.3 | pi:J8.1>p0:J.5/26 pi:J8.1>p1:J.5/26 pi:J8.1>p2:J.5/26
+SDA i2c 3.3 | pi:J8.3>p0:J.4/26 pi:J8.3>p1:J.4/26 pi:J8.3>p2:J.4/26
+SCL i2c 3.3 | pi:J8.5>p0:J.3/26 pi:J8.5>p1:J.3/26 pi:J8.5>p2:J.3/26
+PW00 pwm | p0:Q.3>s00:S.3/22
+PW01 pwm | p0:Q.6>s01:S.3/22
+PW02 pwm | p0:Q.9>s02:S.3/22
+PW03 pwm | p0:Q.12>s03:S.3/22
+PW04 pwm | p0:Q.15>s04:S.3/22
+PW05 pwm | p0:Q.18>s05:S.3/22
+R1 power 11.1 | fb1:OUT.1>r1:J1.4/16
+V6_1 power 6 | r1:J1.1>p1:T.1/18 p1:Q.2>s10:S.2/22 p1:Q.5>s11:S.2/22 p1:Q.8>s12:S.2/22 p1:Q.11>s13:S.2/22 p1:Q.14>s14:S.2/22 p1:Q.17>s15:S.2/22
+PW10 pwm | p1:Q.3>s10:S.3/22
+PW11 pwm | p1:Q.6>s11:S.3/22
+PW12 pwm | p1:Q.9>s12:S.3/22
+PW13 pwm | p1:Q.12>s13:S.3/22
+PW14 pwm | p1:Q.15>s14:S.3/22
+PW15 pwm | p1:Q.18>s15:S.3/22
+R2 power 11.1 | fb2:OUT.1>r2:J1.4/16 r2:J1.4>p2:T.1/18
+V6_2 power 6 | p2:Q.2>s20:S.2/22 p2:Q.5>s21:S.2/22 p2:Q.8>s22:S.2/22 p2:Q.11>s23:S.2/22 p2:Q.14>s24:S.2/22 p2:Q.17>s25:S.2/22
+PW20 pwm | p2:Q.3>s20:S.3/22
+PW21 pwm | p2:Q.6>s21:S.3/22
+PW22 pwm | p2:Q.9>s22:S.3/22
+PW23 pwm | p2:Q.12>s23:S.3/22
+PW24 pwm | p2:Q.15>s24:S.3/22
+PW25 pwm | p2:Q.18>s25:S.3/22
+== m66b < m66 drawn another way
+! error supply_out_of_range p2
+! error supply_out_of_range s20
+! error supply_out_of_range s21
+! error supply_out_of_range s22
+! error supply_out_of_range s23
+! error supply_out_of_range s24
+! error supply_out_of_range s25
+! warning needed_pin_free r2
+all no-volts
+px=plug-xt30
+R2 power | fb2:OUT.1>r2:J1.4/16 r2:J1.4>px:A.1/18
+R2_2 power | px:B.1>p2:T.1/18
+== m67 Torso one number twice
+! error servo_id_twice s13 s19
+! warning too_much_current orb1
+! warning too_much_current orb2
+bat=lipo-4s bars=bus-bars-8 f30=fuse-ato-30a f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 fo1=fuse-ato-5a ro1=pololu-4091-d36v50f5 orb1=openrb-150 s1=xl330-m288-t{servo_id=1,max_a=0.5} s2=xl330-m288-t{servo_id=2,max_a=0.5} s3=xl330-m288-t{servo_id=3,max_a=0.5} s4=xl330-m288-t{servo_id=4,max_a=0.5} s5=xl330-m288-t{servo_id=5,max_a=0.5} s6=xl330-m288-t{servo_id=6,max_a=0.5} s7=xl330-m288-t{servo_id=7,max_a=0.5} s8=xl330-m288-t{servo_id=8,max_a=0.5} s9=xl330-m288-t{servo_id=9,max_a=0.5} s10=xl330-m288-t{servo_id=10,max_a=0.5} fo2=fuse-ato-5a ro2=pololu-4091-d36v50f5 orb2=openrb-150 s11=xl330-m288-t{servo_id=1,max_a=0.5} s12=xl330-m288-t{servo_id=2,max_a=0.5} s13=xl330-m288-t{servo_id=3,max_a=0.5} s14=xl330-m288-t{servo_id=4,max_a=0.5} s15=xl330-m288-t{servo_id=5,max_a=0.5} s16=xl330-m288-t{servo_id=6,max_a=0.5} s17=xl330-m288-t{servo_id=7,max_a=0.5} s18=xl330-m288-t{servo_id=8,max_a=0.5} s19=xl330-m288-t{servo_id=3,max_a=0.5} s20=xl330-m288-t{servo_id=10,max_a=0.5}
+RAIL power 14.8 | bars:P.2>f5:IN.1/12 f30:OUT.1>bars:P.1/12 bars:P.3>fo1:IN.1/12 bars:P.4>fo2:IN.1/12
+RAIL_f5 power 14.8 | f5:OUT.1>reg:J1.4/20
+5V power 5 | reg:J1.1>pi:USBC.1/20
+GND ground 0 | bars:N.2>reg:J1.3/20 reg:J1.2>pi:USBC.4/20 bat:L.2>bars:N.1/12 bars:N.3>ro1:J1.3/18 ro1:J1.2>orb1:J4.1/18 pi:USB1.4>orb1:J1.4/26 orb1:J8.1>s1:TTL-A.1/22 s1:TTL-B.1>s2:TTL-A.1/22 s2:TTL-B.1>s3:TTL-A.1/22 s3:TTL-B.1>s4:TTL-A.1/22 s4:TTL-B.1>s5:TTL-A.1/22 orb1:J10.1>s6:TTL-A.1/22 s6:TTL-B.1>s7:TTL-A.1/22 s7:TTL-B.1>s8:TTL-A.1/22 s8:TTL-B.1>s9:TTL-A.1/22 s9:TTL-B.1>s10:TTL-A.1/22 bars:N.4>ro2:J1.3/18 ro2:J1.2>orb2:J4.1/18 pi:USB2.4>orb2:J1.4/26 orb2:J8.1>s11:TTL-A.1/22 s11:TTL-B.1>s12:TTL-A.1/22 s12:TTL-B.1>s13:TTL-A.1/22 s13:TTL-B.1>s14:TTL-A.1/22 s14:TTL-B.1>s15:TTL-A.1/22 orb2:J10.1>s16:TTL-A.1/22 s16:TTL-B.1>s17:TTL-A.1/22 s17:TTL-B.1>s18:TTL-A.1/22 s18:TTL-B.1>s19:TTL-A.1/22 s19:TTL-B.1>s20:TTL-A.1/22
+BAT power 14.8 | bat:L.1>f30:IN.1/12
+RF1 power 14.8 | fo1:OUT.1>ro1:J1.4/18
+V5_1 power 5 | ro1:J1.1>orb1:J4.2/18
+UM1 usb | pi:USB1.2>orb1:J1.2/28
+UP1 usb | pi:USB1.3>orb1:J1.3/28
+VD1 power 5 | orb1:J8.2>s1:TTL-A.2/22 s1:TTL-B.2>s2:TTL-A.2/22 s2:TTL-B.2>s3:TTL-A.2/22 s3:TTL-B.2>s4:TTL-A.2/22 s4:TTL-B.2>s5:TTL-A.2/22 orb1:J10.2>s6:TTL-A.2/22 s6:TTL-B.2>s7:TTL-A.2/22 s7:TTL-B.2>s8:TTL-A.2/22 s8:TTL-B.2>s9:TTL-A.2/22 s9:TTL-B.2>s10:TTL-A.2/22
+DA10 servo | orb1:J8.3>s1:TTL-A.3/22 s1:TTL-B.3>s2:TTL-A.3/22 s2:TTL-B.3>s3:TTL-A.3/22 s3:TTL-B.3>s4:TTL-A.3/22 s4:TTL-B.3>s5:TTL-A.3/22
+DA11 servo | orb1:J10.3>s6:TTL-A.3/22 s6:TTL-B.3>s7:TTL-A.3/22 s7:TTL-B.3>s8:TTL-A.3/22 s8:TTL-B.3>s9:TTL-A.3/22 s9:TTL-B.3>s10:TTL-A.3/22
+RF2 power 14.8 | fo2:OUT.1>ro2:J1.4/18
+V5_2 power 5 | ro2:J1.1>orb2:J4.2/18
+UM2 usb | pi:USB2.2>orb2:J1.2/28
+UP2 usb | pi:USB2.3>orb2:J1.3/28
+VD2 power 5 | orb2:J8.2>s11:TTL-A.2/22 s11:TTL-B.2>s12:TTL-A.2/22 s12:TTL-B.2>s13:TTL-A.2/22 s13:TTL-B.2>s14:TTL-A.2/22 s14:TTL-B.2>s15:TTL-A.2/22 orb2:J10.2>s16:TTL-A.2/22 s16:TTL-B.2>s17:TTL-A.2/22 s17:TTL-B.2>s18:TTL-A.2/22 s18:TTL-B.2>s19:TTL-A.2/22 s19:TTL-B.2>s20:TTL-A.2/22
+DA20 servo | orb2:J8.3>s11:TTL-A.3/22 s11:TTL-B.3>s12:TTL-A.3/22 s12:TTL-B.3>s13:TTL-A.3/22 s13:TTL-B.3>s14:TTL-A.3/22 s14:TTL-B.3>s15:TTL-A.3/22
+DA21 servo | orb2:J10.3>s16:TTL-A.3/22 s16:TTL-B.3>s17:TTL-A.3/22 s17:TTL-B.3>s18:TTL-A.3/22 s18:TTL-B.3>s19:TTL-A.3/22 s19:TTL-B.3>s20:TTL-A.3/22
+== m67b < m67 drawn another way
+! error servo_id_twice s13 s19
+! warning too_much_current orb1
+! warning too_much_current orb2
+all no-volts no-wires
+== m68 Cart one wheel before the contactor
+! warning own_switch_in_parallel stop od3 od1 od2 od4
+bat=liion-13s f60=fuse-bf1-60a bars=bus-bars-8 f30=fuse-bf1-30a conv=sd-50c-5 pi=raspberry-pi-5 od1=odrive-pro{can_id=1,max_a=10,can_termination=false} m1=bldc-60 od2=odrive-pro{can_id=2,max_a=10,can_termination=false} m2=bldc-60 can=mjcanfd-usb-1x{can_termination=true} star=ground-strap od3=odrive-pro{can_id=3,max_a=10,can_termination=false} m3=bldc-60 od4=odrive-pro{can_id=4,max_a=10,can_termination=true} m4=bldc-60 k=gx14-24v aux=lipo-6s-big fa=fuse-ato-5a stop=estop-2nc start=nkk-s821 lid=lidar-uart c1=usb-camera imu=adafruit-4754-bno085 tof=vl53l0x-2490 lv=level-757 son1=hc-sr04 son2=hc-sr04 son3=hc-sr04 son4=hc-sr04 ff=fuse-ato-5a r12=pololu-4095-12v fan1=fan-12v fan2=fan-12v
+BAT power 48.1 | bat:L.1>f60:IN.1/8 bat:L.1>f30:IN.1/12
+GND ground 0 | bat:L.2>bars:N.1/8 bars:N.2>conv:I.2/12 bars:N.3>od1:P.2/8 bars:N.4>od2:P.2/8 bars:N.8>star:A.1/18 bars:N.5>od3:P.2/8 bars:N.6>od4:P.2/8
+BUS power 48.1 | bars:P.3>od1:P.1/8 bars:P.4>od2:P.1/8 bars:P.6>od4:P.1/8 k:M.2>bars:P.1/8
+LF power 48.1 | f30:OUT.1>conv:I.1/12
+5V power 5 | conv:O.1>pi:USBC.1/18 pi:J8.2>lid:J.1/24 pi:J8.4>lid:J.5/24 conv:O.1>lv:B.1/24 conv:O.1>son1:J.1/24 conv:O.1>son2:J.1/24 conv:O.1>son3:J.1/24 conv:O.1>son4:J.1/24
+SGND ground 0 | conv:O.2>pi:USBC.4/18 pi:USB1.4>can:J2.4/24 can:J1.3>od1:J13.4/26 od1:J9.4>od2:J13.4/26 conv:O.3>star:B.1/18 od2:J9.4>od3:J13.4/26 od3:J9.4>od4:J13.4/26 pi:J8.6>lid:J.2/24 pi:USB2.4>c1:U.4/24 pi:J8.9>imu:CONN3.1/28 pi:J8.14>tof:J.3/26 pi:J8.20>lv:A.2/26 conv:O.2>son1:J.4/24 conv:O.2>son2:J.4/24 conv:O.2>son3:J.4/24 conv:O.2>son4:J.4/24
+M1C phase | od1:X.3>m1:PH.1/12
+M1B phase | od1:X.2>m1:PH.2/12
+M1A phase | od1:X.1>m1:PH.3/12
+M2C phase | od2:X.3>m2:PH.1/12
+M2B phase | od2:X.2>m2:PH.2/12
+M2A phase | od2:X.1>m2:PH.3/12
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>od1:J13.2/26 od1:J9.2>od2:J13.2/26 od2:J9.2>od3:J13.2/26 od3:J9.2>od4:J13.2/26
+CANL can | can:J1.2>od1:J13.3/26 od1:J9.3>od2:J13.3/26 od2:J9.3>od3:J13.3/26 od3:J9.3>od4:J13.3/26
+M3C phase | od3:X.3>m3:PH.1/12
+M3B phase | od3:X.2>m3:PH.2/12
+M3A phase | od3:X.1>m3:PH.3/12
+M4C phase | od4:X.3>m4:PH.1/12
+M4B phase | od4:X.2>m4:PH.2/12
+M4A phase | od4:X.1>m4:PH.3/12
+BF power 48.1 | f60:OUT.1>k:M.1>od3:P.1/8
+A1 power 22.2 | aux:L.1>fa:IN.1/20 aux:L.1>ff:IN.1/20
+A2 power 22.2 | fa:OUT.1>stop:A.1/20
+A3 power 22.2 | stop:A.2>start:T2.1/20
+A4 power 22.2 | start:T3.1>k:C.1/20
+AG ground 0 | aux:L.2>k:C.2/20 aux:L.2>r12:J1.3/20 r12:J1.2>fan1:W.2/22 r12:J1.2>fan2:W.2/22
+TX uart 3.3 | pi:J8.8>lid:J.4/26
+RX uart 3.3 | lid:J.3>pi:J8.10/26
+MOTO pwm 3.3 | pi:J8.32>lid:J.6/26
+VC power 5 | pi:USB2.1>c1:U.1/24
+CM usb | pi:USB2.2>c1:U.2/28
+CP usb | pi:USB2.3>c1:U.3/28
+3V3 power 3.3 | pi:J8.1>imu:CONN3.2/28 pi:J8.17>tof:J.2/26 pi:J8.17>lv:A.1/26
+SDA i2c 3.3 | pi:J8.3>imu:CONN3.3/28 pi:J8.3>tof:J.4/28
+SCL i2c 3.3 | pi:J8.5>imu:CONN3.4/28 pi:J8.5>tof:J.5/28
+T1 control 3.3 | pi:J8.11>son1:J.2/26
+E1H control 5 | son1:J.3>lv:B.3/26
+E1L gpio 3.3 | lv:A.3>pi:J8.13/26
+T2 control 3.3 | pi:J8.15>son2:J.2/26
+E2H control 5 | son2:J.3>lv:B.4/26
+E2L gpio 3.3 | lv:A.4>pi:J8.16/26
+T3 control 3.3 | pi:J8.18>son3:J.2/26
+E3H control 5 | son3:J.3>lv:B.5/26
+E3L gpio 3.3 | lv:A.5>pi:J8.22/26
+T4 control 3.3 | pi:J8.29>son4:J.2/26
+E4H control 5 | son4:J.3>lv:B.6/26
+E4L gpio 3.3 | lv:A.6>pi:J8.31/26
+F1 power 22.2 | ff:OUT.1>r12:J1.4/20
+F12 power 12 | r12:J1.1>fan1:W.1/22 r12:J1.1>fan2:W.1/22
+== m68b < m68 drawn another way
+! warning own_switch_in_parallel stop od3 od1 od2 od4
+all no-volts no-wires
+== m69 Cart camera ground loose
+! error no_common_ground lid
+! error needed_pin_free lid
+bat=liion-13s f60=fuse-bf1-60a bars=bus-bars-8 f30=fuse-bf1-30a conv=sd-50c-5 pi=raspberry-pi-5 od1=odrive-pro{can_id=1,max_a=10,can_termination=false} m1=bldc-60 od2=odrive-pro{can_id=2,max_a=10,can_termination=false} m2=bldc-60 can=mjcanfd-usb-1x{can_termination=true} star=ground-strap od3=odrive-pro{can_id=3,max_a=10,can_termination=false} m3=bldc-60 od4=odrive-pro{can_id=4,max_a=10,can_termination=true} m4=bldc-60 k=gx14-24v aux=lipo-6s-big fa=fuse-ato-5a stop=estop-2nc start=nkk-s821 lid=lidar-uart c1=usb-camera imu=adafruit-4754-bno085 tof=vl53l0x-2490 lv=level-757 son1=hc-sr04 son2=hc-sr04 son3=hc-sr04 son4=hc-sr04 ff=fuse-ato-5a r12=pololu-4095-12v fan1=fan-12v fan2=fan-12v
+BAT power 48.1 | bat:L.1>f60:IN.1/8 bat:L.1>f30:IN.1/12
+GND ground 0 | bat:L.2>bars:N.1/8 bars:N.2>conv:I.2/12 bars:N.3>od1:P.2/8 bars:N.4>od2:P.2/8 bars:N.8>star:A.1/18 bars:N.5>od3:P.2/8 bars:N.6>od4:P.2/8
+BUS power 48.1 | bars:P.3>od1:P.1/8 bars:P.4>od2:P.1/8 bars:P.5>od3:P.1/8 bars:P.6>od4:P.1/8 k:M.2>bars:P.1/8
+LF power 48.1 | f30:OUT.1>conv:I.1/12
+5V power 5 | conv:O.1>pi:USBC.1/18 pi:J8.2>lid:J.1/24 pi:J8.4>lid:J.5/24 conv:O.1>lv:B.1/24 conv:O.1>son1:J.1/24 conv:O.1>son2:J.1/24 conv:O.1>son3:J.1/24 conv:O.1>son4:J.1/24
+SGND ground 0 | conv:O.2>pi:USBC.4/18 pi:USB1.4>can:J2.4/24 can:J1.3>od1:J13.4/26 od1:J9.4>od2:J13.4/26 conv:O.3>star:B.1/18 od2:J9.4>od3:J13.4/26 od3:J9.4>od4:J13.4/26 pi:USB2.4>c1:U.4/24 pi:J8.9>imu:CONN3.1/28 pi:J8.14>tof:J.3/26 pi:J8.20>lv:A.2/26 conv:O.2>son1:J.4/24 conv:O.2>son2:J.4/24 conv:O.2>son3:J.4/24 conv:O.2>son4:J.4/24
+M1C phase | od1:X.3>m1:PH.1/12
+M1B phase | od1:X.2>m1:PH.2/12
+M1A phase | od1:X.1>m1:PH.3/12
+M2C phase | od2:X.3>m2:PH.1/12
+M2B phase | od2:X.2>m2:PH.2/12
+M2A phase | od2:X.1>m2:PH.3/12
+VB power 5 | pi:USB1.1>can:J2.1/24
+DM usb | pi:USB1.2>can:J2.2/28
+DP usb | pi:USB1.3>can:J2.3/28
+CANH can | can:J1.1>od1:J13.2/26 od1:J9.2>od2:J13.2/26 od2:J9.2>od3:J13.2/26 od3:J9.2>od4:J13.2/26
+CANL can | can:J1.2>od1:J13.3/26 od1:J9.3>od2:J13.3/26 od2:J9.3>od3:J13.3/26 od3:J9.3>od4:J13.3/26
+M3C phase | od3:X.3>m3:PH.1/12
+M3B phase | od3:X.2>m3:PH.2/12
+M3A phase | od3:X.1>m3:PH.3/12
+M4C phase | od4:X.3>m4:PH.1/12
+M4B phase | od4:X.2>m4:PH.2/12
+M4A phase | od4:X.1>m4:PH.3/12
+BF power 48.1 | f60:OUT.1>k:M.1/8
+A1 power 22.2 | aux:L.1>fa:IN.1/20 aux:L.1>ff:IN.1/20
+A2 power 22.2 | fa:OUT.1>stop:A.1/20
+A3 power 22.2 | stop:A.2>start:T2.1/20
+A4 power 22.2 | start:T3.1>k:C.1/20
+AG ground 0 | aux:L.2>k:C.2/20 aux:L.2>r12:J1.3/20 r12:J1.2>fan1:W.2/22 r12:J1.2>fan2:W.2/22
+TX uart 3.3 | pi:J8.8>lid:J.4/26
+RX uart 3.3 | lid:J.3>pi:J8.10/26
+MOTO pwm 3.3 | pi:J8.32>lid:J.6/26
+VC power 5 | pi:USB2.1>c1:U.1/24
+CM usb | pi:USB2.2>c1:U.2/28
+CP usb | pi:USB2.3>c1:U.3/28
+3V3 power 3.3 | pi:J8.1>imu:CONN3.2/28 pi:J8.17>tof:J.2/26 pi:J8.17>lv:A.1/26
+SDA i2c 3.3 | pi:J8.3>imu:CONN3.3/28 pi:J8.3>tof:J.4/28
+SCL i2c 3.3 | pi:J8.5>imu:CONN3.4/28 pi:J8.5>tof:J.5/28
+T1 control 3.3 | pi:J8.11>son1:J.2/26
+E1H control 5 | son1:J.3>lv:B.3/26
+E1L gpio 3.3 | lv:A.3>pi:J8.13/26
+T2 control 3.3 | pi:J8.15>son2:J.2/26
+E2H control 5 | son2:J.3>lv:B.4/26
+E2L gpio 3.3 | lv:A.4>pi:J8.16/26
+T3 control 3.3 | pi:J8.18>son3:J.2/26
+E3H control 5 | son3:J.3>lv:B.5/26
+E3L gpio 3.3 | lv:A.5>pi:J8.22/26
+T4 control 3.3 | pi:J8.29>son4:J.2/26
+E4H control 5 | son4:J.3>lv:B.6/26
+E4L gpio 3.3 | lv:A.6>pi:J8.31/26
+F1 power 22.2 | ff:OUT.1>r12:J1.4/20
+F12 power 12 | r12:J1.1>fan1:W.1/22 r12:J1.1>fan2:W.1/22
+== m69b < m69 drawn another way
+! error no_common_ground lid
+! error needed_pin_free lid
+! warning supply_on_another_line @AG
+! warning supply_on_another_line @GND
+! warning supply_on_another_line @SGND
+pb2=powerbank-5v3a pi_extra=raspberry-pi-zero-2-w
+GND power 0 | bat:L.2>bars:N.1/8 bars:N.2>conv:I.2/12 bars:N.3>od1:P.2/8 bars:N.4>od2:P.2/8 bars:N.8>star:A.1/18 bars:N.5>od3:P.2/8 bars:N.6>od4:P.2/8
+SGND power 0 | conv:O.2>pi:USBC.4/18 pi:USB1.4>can:J2.4/24 can:J1.3>od1:J13.4/26 od1:J9.4>od2:J13.4/26 conv:O.3>star:B.1/18 od2:J9.4>od3:J13.4/26 od3:J9.4>od4:J13.4/26 pi:USB2.4>c1:U.4/24 pi:J8.9>imu:CONN3.1/28 pi:J8.14>tof:J.3/26 pi:J8.20>lv:A.2/26 conv:O.2>son1:J.4/24 conv:O.2>son2:J.4/24 conv:O.2>son3:J.4/24 conv:O.2>son4:J.4/24
+AG power 0 | aux:L.2>k:C.2/20 aux:L.2>r12:J1.3/20 r12:J1.2>fan1:W.2/22 r12:J1.2>fan2:W.2/22
+X5V power 5 | pb2:C.1>pi_extra:PWR.1/20
+XGND ground 0 | pb2:C.4>pi_extra:PWR.4/20
+== p8 Diode then switch
+bat=lipo-2s f10=fuse-ato-10a sw=nkk-s821 drv=pololu-713-tb6612{max_a=2} reg=pololu-2858-5v ard=arduino-nano m1=gearmotor-4753 m2=gearmotor-4753 x=diode-1n5822
+m1_P phase | drv:M.1 m1:M.1
+m1_N phase | drv:M.2 m1:M.2
+m2_P phase | drv:M.3 m2:M.1
+m2_N phase | drv:M.4 m2:M.2
+BAT power 7.4 | bat:L.1 f10:IN.1
+BF power | sw:T2.1 x:D.2
+ON power 7.4 | sw:T3.1 drv:P.1 reg:J1.3
+5V power 5 | reg:J1.5 ard:P.3 drv:P.3 m1:E.2 m2:E.2
+GND ground 0 | bat:L.2 drv:P.2 reg:J1.4 ard:P.2 m1:E.1 m2:E.1
+C1 control 5 | ard:L.1 drv:C.1
+C2 control 5 | ard:L.2 drv:C.2
+C3 control 5 | ard:L.3 drv:C.3
+C4 control 5 | ard:L.4 drv:C.4
+C5 control 5 | ard:L.5 drv:C.5
+C6 control 5 | ard:L.6 drv:C.6
+C7 control 5 | ard:L.7 drv:C.7
+E1 gpio 5 | m1:E.3 ard:L.8
+E2 gpio 5 | m2:E.3 ard:L.9
+x_N power 7.4 | x:D.1 f10:OUT.1
+== p10 Servo ground forgotten
+! error needed_pin_free orb wire
+! warning too_much_current orb
+bat=lipo-3s f=fuse-ato-10a r1=pololu-4091-d36v50f5 r2=pololu-4091-d36v50f5 pi=raspberry-pi-5{max_a=2} orb=openrb-150 s1=xl330-m288-t{servo_id=1,max_a=0.8} s2=xl330-m288-t{servo_id=2,max_a=0.8} s3=xl330-m288-t{servo_id=3,max_a=0.8} s4=xl330-m288-t{servo_id=4,max_a=0.8} s5=xl330-m288-t{servo_id=5,max_a=0.8} s6=xl330-m288-t{servo_id=6,max_a=0.8}
+BAT power 11.1 | bat:L.1>f:IN.1/16
+BF power 11.1 | f:OUT.1>r1:J1.4/18 f:OUT.1>r2:J1.4/16
+5VP power 5 | r1:J1.1>pi:USBC.1/20
+5VS power 5 | r2:J1.1>orb:J4.2/16
+GND ground 0 | bat:L.2>r1:J1.3/18 r1:J1.2>pi:USBC.4/20 pi:USB1.4>orb:J1.4/26 bat:L.2>r2:J1.3/18 orb:J8.1>s1:TTL-A.1/22 s1:TTL-B.1>s2:TTL-A.1/22 orb:J9.1>s3:TTL-A.1/22 s3:TTL-B.1>s4:TTL-A.1/22 orb:J10.1>s5:TTL-A.1/22 s5:TTL-B.1>s6:TTL-A.1/22
+VS power 5 | orb:J8.2>s1:TTL-A.2/22 s1:TTL-B.2>s2:TTL-A.2/22 orb:J9.2>s3:TTL-A.2/22 s3:TTL-B.2>s4:TTL-A.2/22 orb:J10.2>s5:TTL-A.2/22 s5:TTL-B.2>s6:TTL-A.2/22
+DATA servo | orb:J8.3>s1:TTL-A.3/22 s1:TTL-B.3>s2:TTL-A.3/22 orb:J9.3>s3:TTL-A.3/22 s3:TTL-B.3>s4:TTL-A.3/22 orb:J10.3>s5:TTL-A.3/22 s5:TTL-B.3>s6:TTL-A.3/22
+VB power 5 | pi:USB1.1>orb:J1.1/26
+DM usb | pi:USB1.2>orb:J1.2/28
+DP usb | pi:USB1.3>orb:J1.3/28
+== p10c Ground wire not drawn
+! error needed_pin_free orb wire
+! warning too_much_current orb
+bat=lipo-3s f=fuse-ato-10a r1=pololu-4091-d36v50f5 r2=pololu-4091-d36v50f5 pi=raspberry-pi-5{max_a=2} orb=openrb-150 s1=xl330-m288-t{servo_id=1,max_a=0.8} s2=xl330-m288-t{servo_id=2,max_a=0.8} s3=xl330-m288-t{servo_id=3,max_a=0.8} s4=xl330-m288-t{servo_id=4,max_a=0.8} s5=xl330-m288-t{servo_id=5,max_a=0.8} s6=xl330-m288-t{servo_id=6,max_a=0.8}
+BAT power 11.1 | bat:L.1>f:IN.1/16
+BF power 11.1 | f:OUT.1>r1:J1.4/18 f:OUT.1>r2:J1.4/16
+5VP power 5 | r1:J1.1>pi:USBC.1/20
+5VS power 5 | r2:J1.1>orb:J4.2/16
+GND ground 0 | bat:L.2>r1:J1.3/18 r1:J1.2>pi:USBC.4/20 pi:USB1.4>orb:J1.4/26 bat:L.2>r2:J1.3/18 orb:J8.1>s1:TTL-A.1/22 s1:TTL-B.1>s2:TTL-A.1/22 orb:J9.1>s3:TTL-A.1/22 s3:TTL-B.1>s4:TTL-A.1/22 orb:J10.1>s5:TTL-A.1/22 s5:TTL-B.1>s6:TTL-A.1/22 r2:J1.2 orb:J4.1
+VS power 5 | orb:J8.2>s1:TTL-A.2/22 s1:TTL-B.2>s2:TTL-A.2/22 orb:J9.2>s3:TTL-A.2/22 s3:TTL-B.2>s4:TTL-A.2/22 orb:J10.2>s5:TTL-A.2/22 s5:TTL-B.2>s6:TTL-A.2/22
+DATA servo | orb:J8.3>s1:TTL-A.3/22 s1:TTL-B.3>s2:TTL-A.3/22 orb:J9.3>s3:TTL-A.3/22 s3:TTL-B.3>s4:TTL-A.3/22 orb:J10.3>s5:TTL-A.3/22 s5:TTL-B.3>s6:TTL-A.3/22
+VB power 5 | pi:USB1.1>orb:J1.1/26
+DM usb | pi:USB1.2>orb:J1.2/28
+DP usb | pi:USB1.3>orb:J1.3/28
+== p10d Regulator minus forgotten
+! error needed_pin_free r2 wire
+! warning too_much_current orb
+bat=lipo-3s f=fuse-ato-10a r1=pololu-4091-d36v50f5 r2=pololu-4091-d36v50f5 pi=raspberry-pi-5{max_a=2} orb=openrb-150 s1=xl330-m288-t{servo_id=1,max_a=0.8} s2=xl330-m288-t{servo_id=2,max_a=0.8} s3=xl330-m288-t{servo_id=3,max_a=0.8} s4=xl330-m288-t{servo_id=4,max_a=0.8} s5=xl330-m288-t{servo_id=5,max_a=0.8} s6=xl330-m288-t{servo_id=6,max_a=0.8}
+BAT power 11.1 | bat:L.1>f:IN.1/16
+BF power 11.1 | f:OUT.1>r1:J1.4/18 f:OUT.1>r2:J1.4/16
+5VP power 5 | r1:J1.1>pi:USBC.1/20
+5VS power 5 | r2:J1.1>orb:J4.2/16
+GND ground 0 | bat:L.2>r1:J1.3/18 r1:J1.2>pi:USBC.4/20 pi:USB1.4>orb:J1.4/26 r2:J1.2>orb:J4.1/16 orb:J8.1>s1:TTL-A.1/22 s1:TTL-B.1>s2:TTL-A.1/22 orb:J9.1>s3:TTL-A.1/22 s3:TTL-B.1>s4:TTL-A.1/22 orb:J10.1>s5:TTL-A.1/22 s5:TTL-B.1>s6:TTL-A.1/22
+VS power 5 | orb:J8.2>s1:TTL-A.2/22 s1:TTL-B.2>s2:TTL-A.2/22 orb:J9.2>s3:TTL-A.2/22 s3:TTL-B.2>s4:TTL-A.2/22 orb:J10.2>s5:TTL-A.2/22 s5:TTL-B.2>s6:TTL-A.2/22
+DATA servo | orb:J8.3>s1:TTL-A.3/22 s1:TTL-B.3>s2:TTL-A.3/22 orb:J9.3>s3:TTL-A.3/22 s3:TTL-B.3>s4:TTL-A.3/22 orb:J10.3>s5:TTL-A.3/22 s5:TTL-B.3>s6:TTL-A.3/22
+VB power 5 | pi:USB1.1>orb:J1.1/26
+DM usb | pi:USB1.2>orb:J1.2/28
+DP usb | pi:USB1.3>orb:J1.3/28
+== p11 Two batteries in series
+! error supply_out_of_range f
+! error supply_out_of_range r
+low=lipo-6s-big top=lipo-6s-top f=fuse-ato-5a r=pololu-2858-5v esp=esp32-devkit
+MID power | low:L.1 top:L.2
+TOP power | top:L.1 f:IN.1
+IN power | f:OUT.1 r:J1.3
+GND ground 0 | low:L.2 r:J1.4 esp:P.2
+5V power 5 | r:J1.5 esp:P.1
+== p12 Battery turned beside a charger
+! error short_circuit bat ch
+bat=lipo-4s f15=fuse-ato-15a sel=nkk-s823 ch=charger-4s jack=plug-xt60 bars=bus-bars-8 f5=fuse-ato-5a reg=pololu-4091-d36v50f5 pi=raspberry-pi-5 d1=moteus-c1{can_id=1,max_power_w=60,max_phase_a=9} d1_m=bldc-60 can=mjcanfd-usb-1x{can_termination=true} can_end=can-terminator-ph3
+BUS power | bars:P.2 f5:IN.1 sel:T3.1 bars:P.1 bars:P.3 d1:J1.1
+BUS_f5 power | f5:OUT.1 reg:J1.4
+5V power 5 | reg:J1.1 pi:USBC.1
+GND ground 0 | bars:N.2 reg:J1.3 reg:J1.2 pi:USBC.4 pi:USB1.4 can:J2.4 bat:L.1 bars:N.1 jack:B.2 bars:N.8 bars:N.3 d1:J1.2
+d1_C phase | d1:X3.1 d1_m:PH.1
+d1_B phase | d1:X2.1 d1_m:PH.2
+d1_A phase | d1:X1.1 d1_m:PH.3
+VB power 5 | pi:USB1.1 can:J2.1
+DM usb | pi:USB1.2 can:J2.2
+DP usb | pi:USB1.3 can:J2.3
+CANH can | can:J1.1 d1:CAN_DBG1.1 d1:CAN1.1 can_end:P1.1
+CANL can | can:J1.2 d1:CAN_DBG1.2 d1:CAN1.2 can_end:P1.2
+BAT power 14.8 | bat:L.2 f15:IN.1
+COM power 14.8 | f15:OUT.1 sel:T2.1
+CHJ power 16.8 | jack:B.1 sel:T1.1
+CH1 power 16.8 | ch:O.1 jack:A.1
+CH2 ground 0 | ch:O.2 jack:A.2
+== p13 Motor battery turned no figures
+! error short_circuit bat
+wall=usb-charger-5v5a pi=raspberry-pi-5 ard=arduino-nano bat=lead-12v-nolevel f10=fuse-ato-10a drv=pololu-713-tb6612{max_a=2} m1=dc-motor-12v m2=dc-motor-12v
+m1_P phase | drv:M.1 m1:M.1
+m1_N phase | drv:M.2 m1:M.2
+m2_P phase | drv:M.3 m2:M.1
+m2_N phase | drv:M.4 m2:M.2
+5V power 5 | wall:C.1 pi:USBC.1
+VB power 5 | pi:USB1.1 ard:USB.1
+DM usb | pi:USB1.2 ard:USB.2
+DP usb | pi:USB1.3 ard:USB.3
+GND ground 0 | wall:C.4 pi:USBC.4 pi:USB1.4 ard:USB.4 ard:P.2 drv:P.4 bat:L.1 drv:P.2
+5VA power 5 | ard:P.3 drv:P.3
+BAT power | bat:L.2 f10:IN.1
+MOT power | f10:OUT.1 drv:P.1
+C1 control 5 | ard:L.1 drv:C.1
+C2 control 5 | ard:L.2 drv:C.2
+C3 control 5 | ard:L.3 drv:C.3
+C4 control 5 | ard:L.4 drv:C.4
+C5 control 5 | ard:L.5 drv:C.5
+C6 control 5 | ard:L.6 drv:C.6
+C7 control 5 | ard:L.7 drv:C.7
+== p14 Battery turned on its charger
+! error short_circuit a b
+! error too_much_current b a
+! warning supplies_in_parallel b a
+a=tattu-funfly-6s-1300 b=charger-6s r=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w f=fuse-bf1-30a
+GND ground 0 | a:XT60.1 b:O.2 r:J1.3 r:J1.2 pi:PWR.4
+5V power 5 | r:J1.1 pi:PWR.1
+B power | a:XT60.2 f:IN.1
+R power | f:OUT.1 r:J1.4 b:O.1
+== p15 One of two batteries turned
+! error short_circuit a b
+! error supplies_in_parallel a b
+! warning too_much_current b r
+a=tattu-funfly-6s-1300 b=tattu-funfly-6s-1300 r=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w f=fuse-bf1-30a
+GND ground 0 | a:XT60.1 b:XT60.2 r:J1.3 r:J1.2 pi:PWR.4
+5V power 5 | r:J1.1 pi:PWR.1
+B power | a:XT60.2 f:IN.1
+R power | f:OUT.1 r:J1.4 b:XT60.1
+== p16 Diode module gone round
+! warning own_switch_in_parallel x
+! warning too_much_current bat r
+bat=lipo-3s x=diode-module-2in r=pololu-2858-5v esp=esp32-devkit
+B power | bat:L.1>x:D.1/18
+R power | x:D.3>x:D.2>r:J1.3/18
+GND ground 0 | bat:L.2>r:J1.4/18 r:J1.4>esp:P.2/20
+5V power 5 | r:J1.5>esp:P.1/20
+== p17 Fuse holder gone round
+! warning own_switch_in_parallel x
+bat=lipo-3s x=fuse-holder-2in r=pololu-2858-5v esp=esp32-devkit
+B power | bat:L.1>x:D.1/18
+R power | x:D.3>x:D.2>r:J1.3/18
+GND ground 0 | bat:L.2>r:J1.4/18 r:J1.4>esp:P.2/20
+5V power 5 | r:J1.5>esp:P.1/20
+== p18 Reversing switch
+a=lipo-3s f=fuse-ato-10a s=nkk-s823 m=dc-motor-12v-b
+A power | a:L.1 f:IN.1
+P power | f:OUT.1 s:T1.1 s:T6.1
+GND ground 0 | a:L.2 s:T3.1 s:T4.1
+M1 phase | s:T2.1 m:M.1
+M2 phase | s:T5.1 m:M.2
+== p19 Diode round a fuse
+! warning own_switch_in_parallel f a d r
+a=lipo-6s-big f=fuse-ato-10a r=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w d=diode-1n5822
+A power | a:L.1 f:IN.1 d:D.1
+B power | f:OUT.1 r:J1.4 d:D.2
+GND ground 0 | a:L.2 r:J1.3 r:J1.2 pi:PWR.4
+5V power 5 | r:J1.1 pi:PWR.1
+== p20 Changeover one too high
+! error supply_out_of_range s
+! error supply_out_of_range r
+! error level_too_high s b
+! error level_too_high s b
+a=lipo-6s-big b=liion-13s fa=fuse-bf1-30a fb=fuse-bf1-30a s=nkk-s823 r=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w
+A power | a:L.1 fa:IN.1
+B power | b:L.1 fb:IN.1
+A2 power | fa:OUT.1 s:T1.1
+B2 power | fb:OUT.1 s:T3.1
+IN power | s:T2.1 r:J1.4
+GND ground 0 | a:L.2 b:L.2 r:J1.3 r:J1.2 pi:PWR.4
+5V power 5 | r:J1.1 pi:PWR.1
+== p21 Outside supply by a plug
+bat=lipo-6s-big f=fuse-ato-15a j=plug-xt60 g=fuse-ato-15a dd=diode-mbr2045ct r=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w
+A power 22.2 | bat:L.1 f:IN.1
+B power 22.2 | f:OUT.1 dd:D.1
+EXT power 24 | j:B.1 g:IN.1
+EX2 power 24 | g:OUT.1 dd:D.3
+BUS power 24 | dd:D.2 r:J1.4
+GND ground 0 | bat:L.2 j:B.2 r:J1.3 r:J1.2 pi:PWR.4
+5V power 5 | r:J1.1 pi:PWR.1
+== p22 Unprotected battery with no fuse
+! warning too_much_current bat r
+bat=lipo-6s-bare r=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w
+A power | bat:L.1 r:J1.4
+GND ground 0 | bat:L.2 r:J1.3 r:J1.2 pi:PWR.4
+5V power 5 | r:J1.1 pi:PWR.1
+== p23 Car relay
+bat=lipo-3s f=fuse-ato-20a k=relay-auto-40a s=nkk-s821 m=dc-motor-12v-b
+A power | bat:L.1 f:IN.1
+P power | f:OUT.1 k:M.1 s:T2.1
+ON control 12 | s:T3.1 k:C.1
+GND ground 0 | bat:L.2 k:C.2 m:M.2
+MOT phase | k:M.2 m:M.1
+== p24 Battery turned on a regulator
+! error short_circuit sb r
+! error supplies_in_parallel r sb
+! error supply_out_of_range ard
+! error supply_out_of_range s1
+! warning too_much_current sb ard s1
+a=tattu-funfly-6s-1300 f=fuse-bf1-30a r=pololu-4091-d36v50f5 sb=nimh-6v s1=hitec-hs422 ard=arduino-nano
+A power | a:XT60.1 f:IN.1
+B power | f:OUT.1 r:J1.4
+5V power | r:J1.1 s1:S.2 ard:P.3 sb:L.2
+GND ground 0 | a:XT60.2 r:J1.3 r:J1.2 s1:S.1 ard:P.2 sb:L.1
+PW pwm 5 | ard:L.1 s1:S.3
+== p25 No fuse past a diode
+! warning too_much_current a r
+a=tattu-funfly-6s-1300 r=pololu-4091-d36v50f5 pi=raspberry-pi-zero-2-w x=diode-1n5822
+GND ground 0 | a:XT60.2 r:J1.3 r:J1.2 pi:PWR.4
+5V power 5 | r:J1.1 pi:PWR.1
+A power | a:XT60.1 x:D.1
+B power | x:D.2 r:J1.4
