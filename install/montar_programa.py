@@ -28,6 +28,8 @@ ENTRA = (
     "install/environment.json", "install/ejemplo", "install/README.md",
     "skill", "datasheets",
     ":(glob)contracts/*.schema.json", "contracts/commands", "contracts/core", "contracts/examples",
+    # What an agent writes for «Electronics», with skill/electronics.md. Not its README: it is about the rules, and this version goes without them (D-508).
+    "contracts/electronics/design.schema.json", "contracts/electronics/part.schema.json",
     "core/README.md", "docs/licencias-python.md",
     # Con lo que install/ejemplo/hacer.py dibuja la rodilla y pide a Bambu Studio un proyecto de sus perfiles.
     "test_parts/__init__.py", "test_parts/_aguanta.py", "test_parts/_auxiliares.py", "test_parts/_malla.py", "test_parts/_rodilla.py",

@@ -7,6 +7,7 @@ What an agent reads to use TALOS, stage by stage (D-097): at each step, only wha
 | `SKILL.md` | What TALOS is, which stage is next and what is never done | Always |
 | `stages/1-brief.md` … `stages/5-report.md` | What goes in, what comes out, how each stage is done and how it is checked | On reaching it |
 | `receipts.md` | Reading a receipt, calling a command and what to do when it fails | With the first receipt (stages 3 and 4) |
+| `electronics.md` | How a design of the electronics is written (`talos-electronics/1`): its fields, the parts there are and their pins | When the person asks for the boards, the wiring or the cables |
 | `template/` | `PROJECT.md` (the page someone else can carry on from) and one file per stage, to copy into the project | When a project starts |
 
 The fields and codes of each command are not copied here: `talos explain <command>` gives them, and it comes from
@@ -50,7 +51,8 @@ template and `talos stages`. **Not tried:** the stage-by-stage skill with a real
 (translated from Spanish on 21-12-2026).
 
 What these files name (commands, fields, codes, paths, verdicts) is tied to `contracts/` by
-`scripts/pruebas/test_habilidad.py`.
+`scripts/pruebas/test_habilidad.py`. The example and the commands of `electronics.md`, by
+`workers/pruebas/electronics/test_guide.py`: a change of the format or of the library that breaks them stops there.
 
 Each command checks that the receipts it receives are the ones the core published (D-140), and `holds`, that the loads
 are those of its `simulate` (D-142). That they are also up to date is checked by `talos stages` (D-121). Limits: whoever
