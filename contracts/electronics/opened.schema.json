@@ -160,34 +160,78 @@
         "not_checked",
         "wires"
       ],
-      "if": {
-        "properties": {
-          "checked": {
-            "maxItems": 0
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "findings": {
-            "contains": {
-              "properties": {
-                "code": {
-                  "const": "rules_failed"
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "checked": {
+                "maxItems": 0
+              }
+            }
+          },
+          "then": {
+            "anyOf": [
+              {
+                "properties": {
+                  "rules": {
+                    "const": 0
+                  }
                 }
+              },
+              {
+                "properties": {
+                  "findings": {
+                    "contains": {
+                      "properties": {
+                        "code": {
+                          "const": "rules_failed"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "rules": {
+                "const": 0
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "findings": {
+                "maxItems": 0
+              },
+              "checked": {
+                "maxItems": 0
+              },
+              "not_checked": {
+                "maxItems": 0
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "not_checked": {
+                "minItems": 1
               }
             }
           }
         }
-      },
+      ],
       "properties": {
         "format": {
           "const": "talos-electronics-check/1"
         },
         "rules": {
-          "description": "Goes up when what is found changes.",
+          "description": "Goes up when what is found changes. 0: no rule has looked at the design, and nothing is said of it but what is measured of its wires.",
           "type": "integer",
-          "minimum": 1
+          "minimum": 0
         },
         "findings": {
           "description": "The errors first.",
@@ -278,7 +322,7 @@
           }
         },
         "checked": {
-          "description": "The rules that ran. None if they failed: then `rules_failed` is in the findings, and nothing has been checked.",
+          "description": "The rules that ran. None if `rules` is 0, or if they failed: then `rules_failed` is in the findings. Either way, nothing has been checked.",
           "type": "array",
           "items": {
             "enum": [
@@ -322,8 +366,7 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/unseen"
-          },
-          "minItems": 1
+          }
         },
         "wires": {
           "description": "wire id → what is worked out from its path.",

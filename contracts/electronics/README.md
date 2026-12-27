@@ -18,12 +18,12 @@ One JSON line per thing said, exit code 0 done, 1 could not be done, 2 bad reque
 One line, without loading CadQuery (< 1 s):
 
 ```json
-{"electronics": {"version": "0.1.0", "rules": 11,
+{"electronics": {"version": "0.1.0", "rules": 0,
   "examples": [{"id": "foc_biped", "name": {"en": "", "es": ""}, "description": {"en": "", "es": ""}}],
   "parts":    [{"id": "moteus-c1", "name": "moteus-c1", "maker": "mjbots", "kind": "foc_driver"}]}}
 ```
 
-`rules`: a whole number from 1, that goes up when what is found in a design changes. `version` is only to be read by a person.
+`rules`: a whole number, that goes up when what is found in a design changes; 0, no rule looks at it (`WITH_RULES`, in `electronics/__init__.py`), which is how it goes out today (D-508). `version` is only to be read by a person.
 
 ## `make --project FOLDER --request JSON --preview FOLDER`
 
@@ -35,9 +35,9 @@ One line, without loading CadQuery (< 1 s):
 | `<id>.stl` | of an example, its mechanics: binary STL, frame of the assembly |
 | `<part id>.glb` | the model of each part that has one: **millimetres** (glTF says metres), in the frame of the part |
 
-Answers `{"done": {"id": "preview"}}`. It writes nothing in the project. A design with errors **is opened**: they are in `check.findings`.
+Answers `{"done": {"id": "preview"}}`. It writes nothing in the project. With the rules on, a design with errors **is opened**: they are in `check.findings`.
 
-Phases (`phase`): `reading`, `mechanics` (only of an example), `checking`, `saving`.
+Phases (`phase`): `reading`, `mechanics` (only of an example), `checking` (only with the rules on), `saving`.
 Codes of `failure`: `bad_request`, `no_design` (there is none with that id), `design_unreadable` (with the place: `wires[3].awg`),
 `unknown_part` (it is neither in the library nor in the project), `part_twice` (one of the project with the `id` of one of the library), `too_big` (a design, or
 the parts of the project it names between them all, over 16 MB; one of those parts, over 1 MB; components with more than 5000 pins between them all; lines that name more than
@@ -51,6 +51,13 @@ A design is read whole before anything is used: every field has to be there, and
 - a pin, a component, a line or a cable that is not there, and a part that is neither in the library nor in the project;
 - a `rotation` that is not a rotation, and an `i2c_address` that its part cannot have;
 - a wire over a kilometre long.
+
+With the rules off, nobody would say that a design contradicts itself, and whoever solders by the drawing would join what its lines keep apart. So it also stops, at the first of these:
+
+- a pin that is on two lines, and a wire that goes to a pin that is not on its line;
+- a wire whose path ends up to 5 mm from a contact of another line, and nearer to it than to its own.
+
+A pin of a line that no wire gets to does not stop it: the schematic says it.
 
 A text is measured as the page does, in UTF-16 units: an emoji counts as two.
 
@@ -106,8 +113,8 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 
 ## What the rules understand
 
-**The rules are in testing, and the app shows nothing of what they find (D-508):** they still miss dangers, and warn for no reason. Of `check`, the page takes only `wires`. Whoever runs this program by hand
-gets the rest in `design.json`: it is there to work on the rules, and it is no review of a design. Do not build or connect anything by it, nor tell anybody that TALOS has checked it.
+**This version goes out with the rules off (D-508):** they still miss dangers, and warn for no reason. Neither the program runs any of them nor the page says anything of theirs, and above every design it
+says that nobody has checked it. What follows, down to «How to write what a finding asks for», is how they are when they are on (`WITH_RULES` and `RULES`, which go together), and is there to go on working on them.
 
 - **Pins** are `component:pin`; the pin, `connector.way` (`J2.1`) or `chip.name` (`U1.PA15`).
 - **`links`**: what is one line inside the part. Of a fuse, a switch, an emergency stop, a distribution board or a connector, what is joined **when it is closed**.

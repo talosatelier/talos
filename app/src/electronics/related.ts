@@ -22,7 +22,7 @@ export interface Indexed {
   pins: ReadonlyMap<string, ReadonlyMap<string, Pin>>
 }
 
-/** `rules`: whether what they say is shown. If not, it stays out here, and nothing of the page gets to have it. */
+/** `rules`: whether what they say is shown. If not, or if none of them has looked, it stays out here, and nothing of the page gets to have it. */
 export function index(opened: Opened, rules = RULES): Indexed {
   const { design: d, parts } = opened
   const netsOfPin = new Map<string, Net[]>()
@@ -30,7 +30,7 @@ export function index(opened: Opened, rules = RULES): Indexed {
   for (const n of d.nets) for (const p of n.pins) netsOfPin.set(p, [...(netsOfPin.get(p) ?? []), n])
   for (const w of d.wires) for (const c of new Set([splitPin(w.from).component, splitPin(w.to).component])) wiresOf.get(c)!.push(w)
   return {
-    opened: rules ? opened : { ...opened, check: null }, worked: opened.check.wires, netsOfPin, wiresOf,
+    opened: rules && opened.check.rules > 0 ? opened : { ...opened, check: null }, worked: opened.check.wires, netsOfPin, wiresOf,
     components: new Map(d.components.map((c) => [c.id, c])), nets: new Map(d.nets.map((n) => [n.id, n])), wires: new Map(d.wires.map((w) => [w.id, w])), cables: new Map(d.cables.map((c) => [c.id, c])),
     pins: new Map(Object.values(parts).map((p) => [p.id, new Map(pinsOf(p).map((x) => [x.id, x]))])),
   }

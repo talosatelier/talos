@@ -12,7 +12,7 @@ from . import RULES
 from .circuit import CATEGORIES, COMPUTERS, CONTACTS, EFFICIENCY, MOST_NAMED, PASSES, PLAIN, ROLES, SERIAL, Circuit, Joined, by_name, in_rings, listed, over, poles, positions, tidy, tidy_part
 from .drawn import away
 from .flow import Flow
-from .harness import OVER, TIGHTEST, contact, ends_at, length, misplaced
+from .harness import NEAR_MM, OVER, TIGHTEST, contact, ends_at, length, misplaced
 from .reading import Text
 from .volts import widest
 
@@ -35,7 +35,6 @@ SHORT_BUS_MM = 500
 CLOSE = 0.05                                                        # how near the voltage a line says and the one it gets have to be: assumed, ours
 FAR = 2                                                             # times its own voltage: over it, a pin that does not say what it takes is taken to be damaged. Assumed, ours
 SLACK = 2                                                           # times what a wire stands in the open: a fuse before it that lets through more is a danger; and less, that it has not been checked. Assumed, ours: one fuse for a robot and a thinner wire to each motor is ordinary
-NEAR_MM = 5.0                                                       # how far from its contact a wire may end, and a contact from its part: assumed, ours
 HANDS_ON = ("fuse", "switch", "estop", "connector")                 # they have nothing inside that needs a ground
 SOURCES = ("battery", "regulator", "charger", *PASSES)                        # their `max_a` is what they give or let through, not what they take
 BUSES = {**{name: ROLES[name.lower()] for name in ("CAN", "I2C", "USB", "SPI")}, "RS485": ("a", "b")}     # the lines of each one

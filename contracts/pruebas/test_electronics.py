@@ -150,6 +150,13 @@ class SameAsTheTypes(unittest.TestCase):
             self.assertEqual(self.design["$defs"][name], self.part["$defs"][name], name)
         self.assertEqual(self.design["$defs"]["text"], self.opened["$defs"]["text"])
 
+    def test_the_program_and_the_page_have_the_rules_both_on_or_both_off(self):
+        """With only the page off, the program would go on writing what they find, for any agent to read it out."""
+        page = re.findall(r"^export const RULES: boolean = (true|false)$", (CONTRACTS.parents[1] / "app/src/electronics/rules.ts").read_text(encoding="utf-8"), re.M)
+        program = re.findall(r"^WITH_RULES = (True|False)$", (LIBRARY.parent / "__init__.py").read_text(encoding="utf-8"), re.M)
+        self.assertEqual([x.lower() for x in program], page)
+        self.assertEqual(len(page), 1)
+
     def test_the_readme_names_every_rule_and_no_other(self):
         readme = (CONTRACTS / "README.md").read_text(encoding="utf-8")
         table = readme[readme.index("| Rule |"):readme.index("They are errors")]

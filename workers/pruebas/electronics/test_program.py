@@ -3,6 +3,7 @@ import contextlib
 import errno
 import io
 import json
+import math
 import os
 import signal
 import re
@@ -21,6 +22,7 @@ from talos_trabajadores import electronics
 from talos_trabajadores.comun import demostracion as D
 from talos_trabajadores.electronics import __main__ as P, circuit, examples, harness, library, reading, rules
 
+from .kit import Kit, battery, board as plain, regulator
 from .test_parts import board
 from .test_reading import small
 
@@ -38,8 +40,12 @@ class Answers(unittest.TestCase):
     def setUp(self):
         self.project, self.preview = (Path(self.enter(tempfile.TemporaryDirectory())).resolve() for _ in range(2))
         (self.project / "electronics").mkdir()
+        self.rules(True)                                            # said in each test, and not that of the program, which may be either
         before = {s: signal.getsignal(s) for s in D.SENALES}
         self.addCleanup(lambda: [signal.signal(s, h) for s, h in before.items()])
+
+    def rules(self, on):
+        self.enter(mock.patch.object(P, "WITH_RULES", on))
 
     def enter(self, manager):
         x = manager.__enter__()
@@ -141,6 +147,67 @@ class Answers(unittest.TestCase):
         self.assertEqual(valid("opened", opened), [])
         self.assertEqual(([f["code"] for f in opened["check"]["findings"]], opened["check"]["wires"]), (["rules_failed"], {}))
 
+    def test_with_the_rules_off_none_of_them_runs_and_nothing_of_theirs_is_written(self):
+        """What an agent reads here, it tells: with only the page off, it went on giving the advice of rules that may miss a danger."""
+        x = json.dumps({"do": "open", "design": {"source": "example", "id": "foc_biped"}})
+        design = examples.design("foc_biped")
+        parts = {p: library.parts()[p] for p in {c["part"] for c in design["components"]}}
+        told = rules.check(design, parts)
+        says = [t[k] for t in (*(f["text"] for f in told["findings"]), *told["not_checked"]) for k in ("en", "es")]
+        self.assertGreater(len(says), 20)
+        for on in (True, False):
+            with self.subTest(on=on), mock.patch.object(P, "WITH_RULES", on), mock.patch.object(examples, "mechanics", return_value=[]):
+                with mock.patch.object(rules, "check", wraps=rules.check) as ran:
+                    code, said = self.run_it("make", "--project", self.project, "--request", x, "--preview", self.preview)
+                written = (self.preview / "design.json").read_text(encoding="utf-8")
+                opened = json.loads(written)
+                self.assertEqual((code, valid("opened", opened), ran.called), (0, [], on))
+                self.assertEqual({"phase": "checking"} in said, on)
+                self.assertEqual({json.dumps(t, ensure_ascii=False)[1:-1] in written for t in says}, {on})
+                self.assertEqual(opened["check"]["wires"], told["wires"])
+                if not on:
+                    self.assertEqual({k: v for k, v in opened["check"].items() if k != "wires"},
+                                     {"format": "talos-electronics-check/1", "rules": 0, "findings": [], "checked": [], "not_checked": []})
+                self.assertEqual(self.run_it("options")[1][0]["electronics"]["rules"], electronics.RULES if on else 0)
+
+    def test_with_the_rules_off_a_design_that_contradicts_itself_is_not_drawn_in_silence(self):
+        kit = Kit(b=battery(), r=regulator(), i=plain()).net("bat", "power", "b:X.1", "r:I.1").net("v3", "power", "r:O.1", "i:J.1").net("g", "ground", "b:X.2", "r:I.2", "i:J.2").wired()
+        parts, right = kit.parts, {**kit.design, "id": "mine"}
+        (self.project / "electronics" / "parts").mkdir()
+        for name, part in parts.items():
+            self.write(part, f"parts/{name}")
+        wire = next(i for i, w in enumerate(right["wires"]) if w["net"] == "v3")
+        places = {p: harness.contact(next(c for c in right["components"] if c["id"] == "i"), parts[next(c["part"] for c in right["components"] if c["id"] == "i")], p) for p in ("J.1", "J.2")}
+        own = "to" if right["wires"][wire]["to"] == "i:J.1" else "from"
+
+        def spoilt(change):
+            x = json.loads(json.dumps(right))
+            change(x, x["wires"][wire])
+            return x
+
+        def up_to_the_other(x, w):
+            at = 0 if math.dist(w["path_mm"][0], places["J.1"]) < math.dist(w["path_mm"][-1], places["J.1"]) else -1
+            w["path_mm"][at] = places["J.2"]
+        wrongs = {
+            "nets[2].pins[3]": spoilt(lambda x, w: x["nets"][2]["pins"].append("i:J.1")),
+            f"wires[{wire}].{own}": spoilt(lambda x, w: w.update({own: "i:J.2"})),
+            f"wires[{wire}].path_mm": spoilt(up_to_the_other),
+        }
+        self.rules(False)
+        self.write(right)
+        self.assertEqual(self.ask()[0], 0)
+        (self.preview / "design.json").unlink()
+        for at, x in wrongs.items():
+            with self.subTest(at):
+                self.write(x)
+                said = self.fails(1, "design_unreadable")
+                for text in said.values():
+                    self.assertIn(f"«{at}»", text)
+                    self.assertIn("i:J.", text)
+                with mock.patch.object(P, "WITH_RULES", True):      # with them on it is opened, and it is they who say it
+                    self.assertEqual(self.ask()[0], 0)
+                (self.preview / "design.json").unlink()
+
     def test_that_nothing_was_checked_is_never_left_unsaid(self):
         """No rule run and no finding that says so: the contract does not take it."""
         self.write(small())
@@ -150,6 +217,10 @@ class Answers(unittest.TestCase):
         self.assertNotEqual(valid("opened", opened), [])
         opened["check"]["findings"] = []
         self.assertNotEqual(valid("opened", opened), [])
+        opened["check"]["rules"] = 0                                # this says it; and then there is nothing of theirs
+        self.assertNotEqual(valid("opened", opened), [])
+        opened["check"]["not_checked"] = []
+        self.assertEqual(valid("opened", opened), [])
 
     def test_a_stop_or_a_full_disk_while_it_checks_is_not_a_fault_of_the_rules(self):
         self.write(small())
@@ -302,7 +373,7 @@ class Real(unittest.TestCase):
         self.assertLess(len(out), 200_000)
         x = json.loads(out)["electronics"]
         self.assertEqual(set(x), {"version", "rules", "examples", "parts"})
-        self.assertEqual((x["version"], x["rules"]), (electronics.VERSION, electronics.RULES))
+        self.assertEqual((x["version"], x["rules"]), (electronics.VERSION, electronics.RULES if electronics.WITH_RULES else 0))
         said = re.search(r'"rules": (\d+)', (CONTRACTS / "README.md").read_text(encoding="utf-8"))
         self.assertEqual(int(said[1]), x["rules"])                  # the example of the contract is that of these rules, and not of the ones before
         self.assertEqual([e["id"] for e in x["examples"]], list(examples.ALL))
@@ -331,7 +402,7 @@ class Real(unittest.TestCase):
             out, err = p.communicate(timeout=300)
             self.assertEqual(p.returncode, 0, err)
             self.assertEqual([json.loads(line) for line in out.splitlines()],
-                             [{"phase": "reading"}, {"phase": "mechanics"}, {"phase": "checking"}, {"phase": "saving"}, {"done": {"id": "preview"}}])
+                             [{"phase": "reading"}, {"phase": "mechanics"}, *([{"phase": "checking"}] if electronics.WITH_RULES else []), {"phase": "saving"}, {"done": {"id": "preview"}}])
             opened = json.loads(Path(preview, "design.json").read_text(encoding="utf-8"))
             self.assertEqual(valid("opened", opened), [])
             self.assertEqual(valid("design", opened["design"]), [])

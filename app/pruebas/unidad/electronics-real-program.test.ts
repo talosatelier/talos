@@ -7,12 +7,13 @@ import { join } from 'node:path'
 import test, { after } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { Electronics, type State } from '../../electron/electronics.ts'
-import { buscarTrabajadores } from '../../electron/programa-aparte.ts'
+import { buscarTrabajadores, OWN_LIBRARIES_ONLY, type Sitio } from '../../electron/programa-aparte.ts'
 import { buscarProgramas } from '../../electron/programas.ts'
 import { leerStlBinario } from '../../src/dominio/stl.ts'
 import { readOpened } from '../../src/electronics/read.ts'
 import { canBuses } from '../../src/electronics/lines.ts'
 import { index, related } from '../../src/electronics/related.ts'
+import { RULES } from '../../src/electronics/rules.ts'
 import { inside, neighbours, overview } from '../../src/electronics/scheme.ts'
 import { designOf, stretchesOf, twoBusesOf, twoPorts } from '../electronics-design.mjs'
 import { foreignLibraries } from '../foreign-libraries.ts'
@@ -26,11 +27,19 @@ const base = realpathSync(mkdtempSync(join(tmpdir(), 'talos-electronics-real-'))
 after(() => rmSync(base, { recursive: true, force: true }))
 const foreign = 'motivo' in where ? {} : foreignLibraries(where.programa, join(base, 'foreign'), { inPath: 'numpy', atHome: 'manifold3d' })
 
-function bench(name: string) {
+/** The program with its rules on, whatever its switch says (`WITH_RULES`): they are not in this version, and the page and they still have to see the same. */
+class WithRules extends Electronics {
+  protected override lanzar(d: Sitio, args: string[]) {
+    const on = "import runpy, talos_trabajadores.electronics as e; e.WITH_RULES = True; runpy.run_module('talos_trabajadores.electronics', run_name='__main__')"
+    return this.arrancar({ programa: d.programa, args: ['-c', on, ...args], env: { ...this.d.env, ...OWN_LIBRARIES_ONLY, PYTHONUNBUFFERED: '1' } }, d.carpeta)
+  }
+}
+
+function bench(name: string, rules = false) {
   const project = join(base, name)
   mkdirSync(join(project, 'electronics'), { recursive: true })
   const seen: State[] = []
-  const e = new Electronics({ donde: () => where, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', ...foreign }, plazoPreguntar: 60_000, proyecto: () => project, previewFolder: join(base, `${name}-previews`), avisar: (s) => seen.push(structuredClone(s)) })
+  const e = new (rules ? WithRules : Electronics)({ donde: () => where, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', ...foreign }, plazoPreguntar: 60_000, proyecto: () => project, previewFolder: join(base, `${name}-previews`), avisar: (s) => seen.push(structuredClone(s)) })
   const open = async (design: { source: string; id: string }) => {
     assert.deepEqual(await e.do({ do: 'open', design }), { ok: true })
     for (let i = 0; i < 2400 && e.ahora().estado !== null; i++) await new Promise((r) => setTimeout(r, 50))
@@ -54,8 +63,9 @@ test('the real program: its example is read whole, with its files, and every sch
   for (const { id } of can.electronics!.examples) {
     const end = await open({ source: 'example', id })
     assert.deepEqual([end.fallo, end.hecho?.design], [null, { source: 'example', id }], JSON.stringify(end))
-    assert.ok(seen.some((s) => s.estado?.fase === 'checking'))
     const opened = await read()
+    // No rule has looked at it, and the program says so.
+    assert.deepEqual([seen.some((s) => s.estado?.fase === 'checking'), opened.check.rules > 0, opened.check.not_checked.length > 0], [RULES, RULES, RULES])
     for (const m of opened.mechanics) {
       const r = await e.read({ file: m.file })
       assert.ok(r.ok && leerStlBinario(r.bytes).triangulos > 0, m.file)
@@ -79,12 +89,14 @@ test('the real program: its example is read whole, with its files, and every sch
 })
 
 test('the real program: a design of the project, and one with something wrong in it, said in place', { skip, timeout: 240_000 }, async () => {
-  const { project, open, read } = bench('own')
+  const { project, open, read } = bench('own', true)
   const save = (id: string, x: unknown) => writeFileSync(join(project, 'electronics', `${id}.json`), JSON.stringify(x))
   save('leg', designOf())
   const end = await open({ source: 'project', id: 'leg' })
   assert.equal(end.fallo, null, JSON.stringify(end.fallo))
-  assert.deepEqual((await read()).check.findings.filter((f) => f.level === 'error'), [])
+  const { check } = await read()
+  assert.ok(check.rules > 0 && check.checked.length > 0, 'the rules have looked at it')
+  assert.deepEqual(check.findings.filter((f) => f.level === 'error'), [])
   save('bad', { ...designOf({ id: 'bad' }), wires: [{ ...designOf().wires[0], awg: 'thick' }] })
   const wrong = await open({ source: 'project', id: 'bad' })
   assert.equal(wrong.fallo?.codigo, 'design_unreadable')
@@ -92,7 +104,7 @@ test('the real program: a design of the project, and one with something wrong in
 })
 
 test('the real program and the page see the same CAN buses: one written stretch by stretch, and two on a board with two ports', { skip, timeout: 240_000 }, async () => {
-  const { project, open, read } = bench('buses')
+  const { project, open, read } = bench('buses', true)
   mkdirSync(join(project, 'electronics', 'parts'))
   writeFileSync(join(project, 'electronics', 'parts', 'two-ports.json'), JSON.stringify(twoPorts()))
   const look = async (id: string, design: unknown) => {

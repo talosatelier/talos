@@ -132,7 +132,7 @@ const finding: Read<Finding> = obj<Finding>({
   code: matching(/^[a-z][a-z0-9_]{0,63}$/), level: oneOf(['error', 'warning', 'info']), text: said, at: list(obj<{ kind: Selection['kind']; id: string }>({ kind: oneOf(['component', 'pin', 'net', 'wire']), id: name }) as Read<Selection>),
 })
 const check: Read<Check> = obj<Check>({
-  format: oneOf(['talos-electronics-check/1']), rules: int(1), findings: list(finding), checked: list(name), not_checked: list(unseen),
+  format: oneOf(['talos-electronics-check/1']), rules: int(0), findings: list(finding), checked: list(name), not_checked: list(unseen),
   wires: map(obj<Check['wires'][string]>({ length_mm: num(0), min_radius_mm: maybe(num(0)), resistance_ohm: maybe(num(0)) })),
 })
 const opened: Read<Opened> = obj<Opened>({
@@ -194,7 +194,7 @@ export function splitPin(x: string): { component: string; pin: string } {
 export const readOpened = (x: unknown, rules = true): Opened => joined(opened(rules || !isObject(x) || !isObject(x.check) ? x : { ...x, check: { ...x.check, findings: [], not_checked: [], checked: [] } }, ''))
 export const readDesignRef = (x: unknown): DesignRef => obj<DesignRef>({ source: oneOf(['example', 'project']), id: fileId })(x, 'design')
 export const readWhatCan = (x: unknown): WhatCan => obj<WhatCan>({
-  version: str(100), rules: int(1), examples: list(obj<Example>({ id: fileId, name: text, description: text }), 100),
+  version: str(100), rules: int(0), examples: list(obj<Example>({ id: fileId, name: text, description: text }), 100),
   parts: list(obj<LibraryEntry>({ id: fileId, name, maker: name, kind: name }), 5000),
 })(x, '')
 export const readList = (x: unknown): DesignList => obj<DesignList>({

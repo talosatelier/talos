@@ -14,6 +14,7 @@ COPPER_OHM_M = 1.7241e-8
 TIGHTEST = 5.0
 OVER = 2.0                                                          # how far the bend of a wire is measured, in times its outside: assumed, ours
 ARC = math.pi / 4
+NEAR_MM = 5.0                                                       # how far from its contact a wire may end, and a contact from its part: assumed, ours
 SAME_MM = 0.1                                                       # up to here, two contacts are at the same distance of an end: assumed, ours
 
 

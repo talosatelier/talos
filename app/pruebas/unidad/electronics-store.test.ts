@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { changed, Electronics, GHOST, unsure } from '../../src/electronics/store.ts'
+import { readOpened } from '../../src/electronics/read.ts'
 import { index } from '../../src/electronics/related.ts'
 import { RULES } from '../../src/electronics/rules.ts'
 import { designOf, openedOf } from '../electronics-design.mjs'
@@ -98,6 +99,11 @@ test('a finding of many places lights them all, and nothing else; again, or on c
 test('the app goes by the switch: what it opens has what the rules say only if it says so', () => {
   assert.equal(new Electronics({} as never).state.rules, RULES)
   assert.equal(index(openedOf()).opened.check === null, !RULES)
+})
+
+test('of a design that no rule has looked at, the page has no check to show, whatever its switch says', () => {
+  for (const rules of [true, false]) assert.equal(index(readOpened(openedOf({}, { rules: 0, findings: [], checked: [], not_checked: [] }), rules), rules).opened.check, null)
+  assert.notEqual(index(readOpened(openedOf(), true), true).opened.check, null)
 })
 
 test('without the rules, a design is opened also if what they say cannot be understood', async () => {

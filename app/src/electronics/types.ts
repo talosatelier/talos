@@ -234,7 +234,7 @@ export interface Unseen extends Text {
 /** What is worked out of a design. Nothing here is measured. */
 export interface Check {
   format: 'talos-electronics-check/1'
-  /** Goes up when what is found changes. */
+  /** Goes up when what is found changes. 0: none has looked at the design. */
   rules: number
   findings: Finding[]
   /** The rules that ran, and what nobody has looked at. */

@@ -507,6 +507,43 @@ def design(x: object, find, ident: str) -> dict:
     return d
 
 
+def agrees(d: dict, parts: dict) -> None:
+    """Stops at the first place where a design that has been read says one thing and another: a pin on two lines, a wire that goes to a pin of another line than its
+    own, or one that is drawn up to the hole of another pin. It is no rule of electricity: whoever solders by the drawing would join what the lines keep apart."""
+    from . import harness
+    from .circuit import CONTACTS
+    of, kind = {c["id"]: c for c in d["components"]}, {c["id"]: parts[c["part"]]["kind"] for c in d["components"]}
+    line, up = {}, {}
+
+    def one(x):
+        while up.get(x, x) != x:
+            x = up[x]
+        return x
+    for i, n in enumerate(d["nets"]):
+        for j, p in enumerate(n["pins"]):
+            if line.setdefault(p, n["id"]) != n["id"]:
+                raise wrong(f"nets[{i}].pins[{j}]", f"the pin «{p}» is already on the line «{line[p]}», and a pin is on one line", f"la patilla «{p}» ya está en la línea «{line[p]}», y una patilla está en una sola línea")
+    for i, w in enumerate(d["wires"]):
+        for end in ("from", "to"):
+            if line.get(w[end]) != w["net"]:
+                raise wrong(f"wires[{i}].{end}", f"the wire «{w['id']}» says that it is of the line «{w['net']}», and the pin «{w[end]}» is not on it",
+                            f"el hilo «{w['id']}» dice que es de la línea «{w['net']}», y la patilla «{w[end]}» no está en ella")
+    # What a part joins inside is one pole; not the two sides of a fuse or of a contact: a wire on the wrong one goes round it.
+    for c in d["components"]:
+        for l in parts[c["part"]]["links"] if kind[c["id"]] not in (*CONTACTS, "fuse") else ():
+            poles = [one(line.get(p, p)) for p in (f"{c['id']}:{q}" for q in l["pins"])]
+            for p in poles[1:]:
+                up[one(p)] = one(poles[0])
+    places = {f"{c['id']}:{p['id']}": harness.contact(c, parts[c["part"]], p["id"]) for c in d["components"] for p in parts[c["part"]]["pins"]}
+    ends = [(i, at, p) for i, w in enumerate(d["wires"]) if harness.length(w["path_mm"]) and places[w["from"]] and places[w["to"]]
+            for at, p in zip(harness.ends_at(w["path_mm"], places[w["from"]], places[w["to"]]), (w["from"], w["to"]))]
+    for i, p, own, q, mm in harness.misplaced(ends, places, {p: one(line.get(p, p)) for p in places}):
+        if mm <= harness.NEAR_MM:                                   # farther than that from every contact, it is seen to end in the air
+            ident = d["wires"][i]["id"]
+            raise wrong(f"wires[{i}].path_mm", f"the wire «{ident}» goes to «{p}», and it is drawn up to «{q}», of another line: {mm:.1f} mm from it and {own:.1f} mm from its own",
+                        f"el hilo «{ident}» va a «{p}», y está dibujado hasta «{q}», de otra línea: a {mm:.1f} mm de ella y a {own:.1f} mm de la suya")
+
+
 def request(text: str) -> tuple[str, str]:
     """(source, id) of the design to open."""
     def bad(en, es):

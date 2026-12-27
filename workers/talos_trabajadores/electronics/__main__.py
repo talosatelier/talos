@@ -13,7 +13,7 @@ import traceback
 from pathlib import Path
 
 from ..comun import demostracion as D
-from . import RULES, VERSION, library, reading
+from . import RULES, VERSION, WITH_RULES, library, reading
 from .reading import Text, fail
 
 FOLDER, PARTS = "electronics", "electronics/parts"
@@ -31,7 +31,7 @@ FAILED = Text("The check itself has failed on this design: nothing has been chec
 
 def what_there_is() -> dict:
     from . import examples
-    return {"version": VERSION, "rules": RULES, "examples": examples.entries(),
+    return {"version": VERSION, "rules": RULES if WITH_RULES else 0, "examples": examples.entries(),
             "parts": [{k: p[k] for k in ("id", "name", "maker", "kind")} for p in library.parts().values()]}
 
 
@@ -76,24 +76,35 @@ def _of_project(project: Path, ident: str) -> tuple[dict, dict]:
     return design, dict(sorted(found.items()))
 
 
+def _wires(design: dict) -> dict:
+    """The length, the bend and the resistance of each wire: figures of its drawing."""
+    from . import harness
+    wires = {}
+    for w in design["wires"]:
+        try:
+            wires[w["id"]] = harness.measure(w)
+        except Exception:  # noqa: BLE001 — with the rules, it may be this that made them fall: of that wire nothing is worked out
+            continue
+    return wires
+
+
+def _unchecked(design: dict) -> dict:
+    """With the rules off: that none has looked at it, in the only field that says it, and what is worked out of its wires."""
+    return {"format": "talos-electronics-check/1", "rules": 0, "findings": [], "checked": [], "not_checked": [], "wires": _wires(design)}
+
+
 def _checked(design: dict, parts: dict) -> dict:
     """What the rules say. If they fall, the design is opened all the same, since what draws it does not need them, and what is said of it is that nothing has been checked: with no
     rule in `checked`, for nobody to read that they found nothing."""
-    from . import harness, rules
+    from . import rules
     try:
         return rules.check(design, parts)
     except (OSError, D.Fallo):                                      # of the disk, or said already: it is not of the rules
         raise
     except Exception:  # noqa: BLE001 — ours: the trace to the log
         traceback.print_exc()
-    wires = {}
-    for w in design["wires"]:
-        try:
-            wires[w["id"]] = harness.measure(w)
-        except Exception:  # noqa: BLE001 — it may be this that made them fall: of that wire nothing is worked out
-            continue
     return {"format": "talos-electronics-check/1", "rules": RULES, "findings": [{"code": "rules_failed", "level": "error", "text": FAILED, "at": []}], "checked": [],
-            "not_checked": rules.NOT_CHECKED, "wires": wires}
+            "not_checked": rules.NOT_CHECKED, "wires": _wires(design)}
 
 
 def do(project: str, text: str, preview: str | None) -> dict:
@@ -112,6 +123,10 @@ def do(project: str, text: str, preview: str | None) -> dict:
         parts = {p: library.parts()[p] for p in sorted({c["part"] for c in design["components"]})}
     else:
         design, parts = _of_project(Path(project), ident)
+    if not WITH_RULES:                                              # with them, it is opened, and they say it
+        with D.sin_parar():
+            import numpy  # noqa: F401
+        reading.agrees(design, parts)
     try:
         folder.mkdir(parents=True, exist_ok=True)
         if source == "example":
@@ -119,10 +134,11 @@ def do(project: str, text: str, preview: str | None) -> dict:
             with D.sin_parar():                                     # in the middle of an import a stop would be swallowed
                 import cadquery  # noqa: F401
             mechanics = examples.mechanics(ident, folder)
-        D.decir({"phase": "checking"})
+        if WITH_RULES:
+            D.decir({"phase": "checking"})
         with D.sin_parar():                                         # the same with what measures the wires
             import numpy  # noqa: F401
-        check = _checked(design, parts)
+        check = _checked(design, parts) if WITH_RULES else _unchecked(design)
         D.decir({"phase": "saving"})
         models = {}
         for ident_, p in parts.items():
@@ -146,7 +162,7 @@ def _disk(e: OSError) -> tuple[str, str]:
 
 
 def _order(argv):
-    a = D.Argumentos(prog="python -m talos_trabajadores.electronics", description="Opens the electronics of a robot and checks it.")
+    a = D.Argumentos(prog="python -m talos_trabajadores.electronics", description="Opens the electronics of a robot, to draw it.")
     orders = a.add_subparsers(dest="order", required=True, parser_class=D.Argumentos)
     orders.add_parser("options", help="examples and parts there are")
     h = orders.add_parser("make", help="opens a design, and leaves in a folder all that is needed to draw it")
