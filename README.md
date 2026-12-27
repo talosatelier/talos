@@ -160,6 +160,9 @@ TALOS is a **beta**. Before you try it:
   emergency stop. TALOS sends nothing to the machine. 3 axes only. Speeds and feeds are the starting values that
   makers publish, some of them read in the copy of a distributor. The power of the Sienci machines and the lengths of
   the starter tools come from no data sheet: they are supposed, and marked so in the app.
+- **Electronics is only drawn.** TALOS does not check the design of the boards and wires: it says neither that it is right nor
+  that it is dangerous. Nobody has built the example, and some of its figures are *assumed*, and marked so. *Thermal* and
+  *Firmware*: *Coming soon*.
 - **Strength is calculated, not confirmed by breaking parts.** With the material figures TALOS brings, `holds` says
   *to check* at best, not *pass*.
 

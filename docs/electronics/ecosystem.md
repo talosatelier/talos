@@ -38,7 +38,7 @@ The inputs, outputs and scripts of every [run] are not in the repository.
 - **Wokwi.** The [CLI](https://github.com/wokwi/wokwi-cli) is MIT, but it needs an account token and the simulation
   [runs in their cloud](https://docs.wokwi.com/wokwi-ci/getting-started). [Offline use needs the Pro plan](https://docs.wokwi.com/vscode/offline-mode).
 - **Schematik.io.** Commercial web product of Schematik B.V., "all rights reserved"; no source licence found on its site
-  ([terms](https://www.schematik.io/terms), 2026-12-17). Its visual language is a reference; its images and data are not ours to copy.
+  ([terms](https://www.schematik.io/terms), 2026-12-17).
 
 ### How each one could be used
 
@@ -302,7 +302,6 @@ These cases show that the programs run and that the units are right. **They do n
 - Elmer and CalculiX: transient heat, convection, radiation, several materials, and meshing a real box.
 - Correctness of ST's data against the datasheet: only compared with KiCad and modm, which may share the same origin.
 - Legal reading of: GPL programs launched by TALOS or installed by it, WireViz's HTML output, EPL-2.0 WebAssembly inside the app, and one single KiCad model.
-- Schematik.io: whether its terms limit imitating its look; they say nothing about it. Not a legal opinion.
 
 ## Official links (accessed 2026-12-25)
 
