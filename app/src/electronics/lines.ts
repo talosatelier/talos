@@ -22,14 +22,15 @@ function joiner(): { of: (x: string) => string; join: (a: string, b: string) => 
 
 /**
  * The lines that are one past the parts they go through, as the program has them (`circuit.py`): the `links` of a part join the way in with
- * the way out. Gives, for each line, the one that stands for all of them. `which`: the lines that are looked at.
+ * the way out. A diode and a contact that chooses do not: what they join is not always one. Gives, for each line, the one that stands for all of
+ * them. `which`: the lines that are looked at.
  */
 function wholeLines(x: Indexed, which: (n: Net) => boolean): (net: string) => string {
   const inside = joiner()
   for (const c of x.opened.design.components) {
     const part = partOf(x, c.id)
     const own = new Set(part.pins.map((p) => p.id))
-    for (const l of part.links) {
+    for (const l of part.links.filter((k) => !k.one_way && k.position === undefined)) {
       const [first, ...rest] = l.pins.filter((p) => own.has(p)).map((p) => `${c.id}:${p}`)
       for (const p of rest) inside.join(first!, p)
     }
@@ -47,13 +48,30 @@ function wholeLines(x: Indexed, which: (n: Net) => boolean): (net: string) => st
   return lines.of
 }
 
-/** The lines a battery feeds, also after its fuse and its switch: what is at one of them is «VBAT». Another one of the same voltage is not. */
+/**
+ * The lines a battery feeds, also after its fuse and its switch: what is at one of them is «VBAT». Another one of the same voltage is not. Gone
+ * through as the current goes: a diode, only from its first pin; a contact that chooses, by one of its positions and not back by another; and
+ * never to a line that has another voltage, whatever joins them: it would hide it.
+ */
 export function batteryNets(x: Indexed): ReadonlySet<string> {
   const isPower = (n: Net) => n.function === 'power'
-  const of = wholeLines(x, isPower)
-  const power = x.opened.design.nets.filter(isPower)
-  const fed = new Set(power.filter((n) => n.pins.some((p) => partOf(x, splitPin(p).component).kind === 'battery' && pinAt(x, p)?.type === 'power_out')).map((n) => of(n.id)))
-  return new Set(power.filter((n) => fed.has(of(n.id))).map((n) => n.id))
+  const fed = new Set<string>()
+  const next: { net: Net; chosen: ReadonlyMap<string, string> }[] = []
+  const reach = (net: Net, chosen: ReadonlyMap<string, string>): void => { if (!fed.has(net.id)) { fed.add(net.id); next.push({ net, chosen }) } }
+  for (const n of x.opened.design.nets.filter(isPower)) if (n.pins.some((p) => partOf(x, splitPin(p).component).kind === 'battery' && pinAt(x, p)?.type === 'power_out')) reach(n, new Map())
+  for (let at = next.pop(); at !== undefined; at = next.pop()) {
+    for (const full of at.net.pins) {
+      const { component, pin } = splitPin(full)
+      for (const l of partOf(x, component).links) {
+        if (!l.pins.includes(pin) || (l.one_way && l.pins[0] !== pin)) continue
+        const now = at.chosen.get(component)
+        if (l.position !== undefined && now !== undefined && now !== l.position) continue
+        const chosen = l.position === undefined ? at.chosen : new Map(at.chosen).set(component, l.position)
+        for (const p of l.pins) for (const n of x.netsOfPin.get(`${component}:${p}`) ?? []) if (isPower(n) && n.voltage_v === at.net.voltage_v) reach(n, chosen)
+      }
+    }
+  }
+  return fed
 }
 
 /** `3V3`, `5V`, `12V`, `GND`, `VBAT`; null if it is not known. */

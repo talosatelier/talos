@@ -69,6 +69,30 @@ test('VBAT is what comes from the battery through its fuse and its board, and no
   assert.deepEqual([...batteryNets(index(openedOf(two)))].sort(), ['bat', 'bat2', 'motors'])
 })
 
+test('VBAT is not said of another supply that a contact that chooses or a diode joins with the battery', () => {
+  // The fuse of the leg, turned into each of the two: its first pin goes to the board; the battery and the 5 V come by the others.
+  const part = x.opened.parts[x.components.get('fuse')!.part]!
+  const [one, other] = part.links[0]!.pins as [string, string]
+  const third = 'OUT.9'
+  const with_ = (links: object[], v5: number | null) => {
+    const own = { ...part, pins: [...part.pins, { ...part.pins[0]!, id: third }], links: links.map((l, i) => ({ id: `l${i}`, function: 'power', level_v: null, ...l })) }
+    const d = designOf()
+    const its = d.nets.find((n) => n.id === 'v5')!
+    its.voltage_v = v5
+    its.pins.push(`fuse:${third}`)
+    return [...batteryNets(index({ ...openedOf(d), parts: { ...openedOf(d).parts, [part.id]: own } } as never))].sort()
+  }
+  const chooses = [{ pins: [other, one], position: 'battery' }, { pins: [other, third], position: 'usb' }]
+  const diodes = [{ pins: [one, other], one_way: true }, { pins: [third, other], one_way: true }]
+  const backwards = [{ pins: [other, one], one_way: true }]
+  for (const volts of [5, 22.2]) {
+    assert.deepEqual(with_(chooses, volts), ['bat', 'motors'], `a contact, ${volts} V`)
+    assert.deepEqual(with_(diodes, volts), ['bat', 'motors'], `two diodes, ${volts} V`)
+  }
+  assert.deepEqual(with_(backwards, 5), ['bat'], 'against a diode nothing comes')
+  assert.deepEqual(with_([{ pins: [one, other, third] }], 5), ['bat', 'motors'], 'whatever joins them, another voltage is not hidden')
+})
+
 test('a CAN bus, from one end to the other, with its 120 Ω; with branches it has no ends', () => {
   const [bus, ...more] = canBuses(x)
   assert.equal(more.length, 0)
