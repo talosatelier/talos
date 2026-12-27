@@ -60,7 +60,9 @@ def number(low=-1e5, high=1e5, whole=False, above=False):
 
 def words(longest=200, pattern=None, empty=False):
     def read(x, at):
-        if not isinstance(x, str) or not (x or empty) or any(ord(c) < 32 or 0xD800 <= ord(c) < 0xE000 for c in x) \
+        if isinstance(x, str) and any(ord(c) < 32 for c in x):
+            raise wrong(at, "it has a line break or a tab: it has to be a text in one line", "tiene un salto de línea o un tabulador: hace falta un texto en una sola línea")
+        if not isinstance(x, str) or not (x or empty) or any(0xD800 <= ord(c) < 0xE000 for c in x) \
                 or len(x) + sum(ord(c) > 0xFFFF for c in x) > longest:  # as the page counts them: an emoji is two
             raise wrong(at, f"a text of up to {longest} characters is needed", f"hace falta un texto de hasta {longest} caracteres")
         if pattern and not pattern.fullmatch(x):

@@ -1,6 +1,7 @@
 # Electronics: boards, cables and power
 
-You write one JSON file, and the «Electronics» page of the app draws it in 3D and as a schematic. No stage, no receipt.
+You write one JSON file, and the «Electronics» page of the app draws it in 3D and as a schematic. No stage, no
+receipt, no `talos explain`.
 
 **TALOS only draws the design. It does not check whether it is right or dangerous.** Tell the person so every time you hand one
 over, and that before connecting a battery they should measure the wiring with a multimeter and have someone who knows
@@ -12,8 +13,8 @@ so it goes in its `description` and in what you say. Never say that it works, th
 - `electronics/<id>.json` in the project folder. `<id>`: small letters without accents, digits, `-` and `_`, 64 at most, and the
   first one a letter or a digit. The `id` inside is the same.
 - **Every field below is required**, also when it is null, `[]` or `{}`. No other field is allowed, and JSON has no comments.
-- Texts for people (`name`, `description`, `label`) go in both `en` and `es`, neither of them empty. The `name` of a line is one text.
-- Millimetres. The frame is that of the assembly, Z up. Without an assembly, choose one and say it in `description`.
+- Texts for people (`name`, `description`, `label`) go in both `en` and `es`, each of 1 to 2000 characters and **with no line break**.
+  The `name` of a line is one text. Millimetres. The frame is that of the assembly, Z up; without one, choose it and say it in `description`.
 
 This one is whole and valid: a computer and a motion sensor joined by I2C.
 ```json
@@ -60,11 +61,12 @@ from talos_trabajadores.electronics import library
 if not sys.argv[1:]: print(*(f'{p["id"]} | {p["kind"]} | {p["name"]}' for p in library.parts().values()), sep="\n")
 for p in (library.parts()[i] for i in sys.argv[1:]):
     print("\n" + p["id"], p["summary"]["en"], *(c["text"]["en"] for c in p.get("conditions", [])), json.dumps(p["electrical"]), sep="\n- ")
+    print(*(f'{c["id"]}: {c["family"]}, faces {c["out"]}, its ways go along {c["along"]}' for c in p["connectors"]), sep="\n")
     at = {f'{c["id"]}.{n}': library.way_at(c, n) for c in p["connectors"] for n in range(1, c["ways"] + 1)}
     for q in p["pins"]:
-        other = [f'{k}: {v["origin"]}' for k, v in q.get("figures_from", {}).items() if v["origin"] != q["origin"]]
-        print(q["id"], q["name"], q["function"], q["type"], f'level {q["level_v"]} V, max {q["max_v"]} V', q["origin"], *other,
-              [round(v, 2) for v in at[q["id"]]], q.get("condition", {}).get("en", ""), sep=" | ")
+        other = [f'{k}: {v["origin"]}. {v.get("condition", {}).get("en", "")}' for k, v in q.get("figures_from", {}).items()]
+        print(q["id"], q["name"], q["function"], q["type"], f'level {q["level_v"]} V, max {q["max_v"]} V, max {q["max_a"]} A', q["origin"],
+              *other, [round(v, 2) for v in at[q["id"]]], q.get("condition", {}).get("en", ""), sep=" | ")
 PY
 ```
 
@@ -82,8 +84,9 @@ library of the same `kind`, and **none of its figures**.
   maker, `other` for anything else, such as a shop. Without the datasheet, ask the person for it.
 - `model` is null. What is drawn is `board` (its outline, or null) and `shapes` (boxes and cylinders). Of its connectors, only the body
   of these, on a board: `JST-GH`, `-PH`, `-EH`, `-SH`, `-ZH`, `XT30`, `XT60`, `XT90`, `header-2.54`, `usb-c` and `screw`.
-- Each way of each connector is one pin (`J1.1`, `J1.2`…), and each pin is in one of `banks`, once. `verified` is true only if the
-  order of the pins has been seen in the datasheet or on the part. `out` and `along` have length 1 and are square to each other.
+  Loose wires are a connector of the family `leads`. Each way of each connector is one pin (`J1.1`, `J1.2`…), and each pin is in one
+  of `banks`, once. `verified`: only if the order of the pins has been seen in the datasheet or on the part. `out` and `along` have
+  length 1 and are square to each other. `kind` has no word for everything: a fan is a `motor`.
 
 ## Before you hand it over
 

@@ -51,6 +51,11 @@ class Guide(unittest.TestCase):
         for i in {c["part"] for c in self.design["components"]}:
             for p in library.parts()[i]["pins"]:
                 self.assertIn(f"\n{p['id']} | {p['name']} | ", r.stdout)
+        # The limit of a pin and what is said of it: without them an agent gives its ports what they do not stand.
+        r = self.run_in(re.sub(r"python3 - .* <<", "python3 - openrb-150 <<", self.parts), self.example)
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+        self.assertRegex(r.stdout, r"\nJ10\.2 \| VDD \| .*max 3 A.*count on 3 A between them all")
+        self.assertIn("\nJ4: screw, faces [-1, 0, 0], its ways go along [0, -1, 0]\n", r.stdout)
         r = self.run_in(re.sub(r"python3 - .* <<", "python3 - <<", self.parts), self.example)
         self.assertEqual((r.returncode, r.stderr, len(r.stdout.splitlines())), (0, "", len(library.parts())))
 

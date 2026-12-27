@@ -82,6 +82,17 @@ class Reading(unittest.TestCase):
             self.read(x)
         return e.exception
 
+    def test_a_line_break_is_said_to_be_one(self):
+        """It said that a text of up to 2000 characters was needed, and an agent cut one of 1347 twice before it looked at the program."""
+        for bad in ("a\nb", "a\tb", "\r"):
+            with self.assertRaises(D.Fallo) as e:
+                reading.design(put(small(), ["description"], {"en": bad, "es": "a"}), library.parts().get, "mine")
+            self.assertIn("description.en", str(e.exception))
+            self.assertIn("line break", str(e.exception))
+        with self.assertRaises(D.Fallo) as e:
+            reading.design(put(small(), ["description"], {"en": "a" * 2001, "es": "a"}), library.parts().get, "mine")
+        self.assertIn("up to 2000 characters", str(e.exception))
+
     def test_what_is_right_comes_out_as_it_went_in(self):
         self.assertEqual(self.read(small()), small())
         self.assertTrue(self.schema.is_valid(small()))
