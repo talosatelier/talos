@@ -715,6 +715,38 @@ test('from the card of a component of the assembly: it goes in with it, and it i
   }
 })
 
+test('the project changes and the assembly does not: its 3D is not drawn again; when a part of it moves, it is, once', async ({ page, vigilancia }) => {
+  void vigilancia
+  await putElectronicsBridge(page, {}, openedOf({ assembly: 'banco' }))
+  const a = await open(page)
+  const drawn = () => page.evaluate(() => (window as any).__drawn as number)
+  const reads = () => a.malo.cuenta['/api/v1/project'] ?? 0
+  try {
+    await openExample(page, 'wiring')
+    await expect.poll(() => page.evaluate(() => (window as any).__wiringViewer.state().triangles.mechanics as number)).toBeGreaterThan(0)
+    await page.evaluate(() => {
+      const w = window as any
+      const first = w.__wiringViewer.open.bind(w.__wiringViewer)
+      w.__drawn = 0
+      w.__wiringViewer.open = (...x: unknown[]) => { w.__drawn++; return first(...x) }
+    })
+    for (let i = 0; i < 2; i++) {
+      const before = reads()
+      a.malo.emitir()
+      await expect.poll(reads).toBeGreaterThan(before)
+      // The answer has to get to the page, and nothing on it says that it did: the change below would be counted with it.
+      await page.waitForTimeout(700)
+    }
+    expect(await drawn()).toBe(0)
+    a.malo.esc.r.conjuntos.banco.assembly.parts.find((p: any) => p.id === 'base').placement = { position_mm: [0, 0, 5] }
+    a.malo.emitir(['banco.json'])
+    await expect.poll(drawn).toBe(1)
+    await expect(page.locator('[data-wiring="ready"]')).toBeAttached({ timeout: 60_000 })
+  } finally {
+    await a.cerrar()
+  }
+})
+
 test('the designs of the project: one that changes says so and is opened again; one that cannot be read says why', async ({ page, vigilancia }) => {
   void vigilancia
   const server = await putElectronicsBridge(page)

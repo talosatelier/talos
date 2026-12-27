@@ -24,6 +24,16 @@ export function openAssembly(d: Pick<EstadoDatos, 'conjuntoId' | 'conjunto' | 'e
   }
 }
 
+const samePlace = (a: Body['placement'], b: Body['placement']): boolean => a === b || JSON.stringify(a) === JSON.stringify(b)
+/**
+ * The parts as they were if they are the same, in their places: each change of the project reads the assembly again, and the 3D draws all of
+ * it from nothing when it is given others. A mesh that has not changed is the same one (src/datos.ts keeps it by its sha256).
+ */
+export function keepBodies(before: Body[] | null, now: Body[] | null): Body[] | null {
+  if (before === null || now === null || before.length !== now.length) return now
+  return now.every((b, i) => b.id === before[i]!.id && b.mesh === before[i]!.mesh && samePlace(b.placement, before[i]!.placement)) ? before : now
+}
+
 /** Those named with their reason; the rest, counted. */
 const NAMED = 3
 /** What is missing from the parts seen through, in one line; null, nothing. `of`: the assembly the design is of. `loading`: it is not known yet. */

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElemen
 import { IconoEncuadrar } from '../componentes/iconos.tsx'
 import { t, type ClaveSimple } from '../idioma/idioma.ts'
 import { modoPruebas } from '../conexion.ts'
+import { keepBodies } from './mechanics.ts'
 import { Named } from './Named.tsx'
 import type { Electronics, ElectronicsState, OpenDesign } from './store.ts'
 import { WiringViewer, type Body, type Pointed, type View } from './three/viewer.ts'
@@ -18,12 +19,14 @@ const VIEWS: [View, ClaveSimple][] = [['front', 'visor.vista.frente'], ['side', 
 const bufferOf = (b: Uint8Array): ArrayBuffer => (b.byteOffset === 0 && b.byteLength === b.buffer.byteLength ? b.buffer : b.slice().buffer) as ArrayBuffer
 
 /** «3D wiring»: the viewer of three/viewer.ts and its tools. It stays made while the other views are on screen: its camera is not lost. */
-export function WiringView({ store, state, design, bodies, shown }: {
+export function WiringView({ store, state, design, bodies: given, shown }: {
   store: Electronics; state: ElectronicsState; design: OpenDesign
   /** The mechanics of the assembly that is open, if the design is of it. */
   bodies: Body[] | null
   shown: boolean
 }): ReactElement {
+  const held = useRef<Body[] | null>(null)
+  const bodies = held.current = keepBodies(held.current, given)
   const host = useRef<HTMLDivElement>(null)
   const viewer = useRef<WiringViewer | null>(null)
   const [none, setNone] = useState(false)

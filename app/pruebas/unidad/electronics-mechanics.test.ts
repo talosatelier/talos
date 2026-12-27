@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { ConjuntoServido } from '../../src/api/tipos.ts'
 import type { MallaLeida } from '../../src/dominio/stl.ts'
-import { mechanicsNote, openAssembly } from '../../src/electronics/mechanics.ts'
+import { keepBodies, mechanicsNote, openAssembly } from '../../src/electronics/mechanics.ts'
 import { construirDibujable } from '../../src/visor/entrada.ts'
 
 const AT = { position_mm: [1, 2, 3], rotation: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] }
@@ -56,4 +56,19 @@ test('an assembly that is open and cannot be read is not said to be closed', () 
   assert.equal(mechanicsNote('robot', { ...broken, unread: '' }, false), 'El conjunto «robot» está abierto, pero no se ha podido leer, y aquí no se ven sus piezas.')
   assert.equal(mechanicsNote('robot', broken, true), null)
   assert.match(mechanicsNote('arm', broken, false)!, /no está abierto/)
+})
+
+test('the project is read again: the parts seen through are the very same if none has changed, and others if one has, or its place', () => {
+  const d = robot()
+  const again = (x = d) => openAssembly({ ...x, conjunto: structuredClone({ ...x.conjunto, fichas: undefined }) as unknown as ConjuntoServido, mallas: new Map(x.mallas) })!.bodies
+  const before = openAssembly(d)!.bodies
+  assert.notEqual(again(), before)
+  assert.equal(keepBodies(before, again()), before)
+  const other = again({ ...d, mallas: new Map([...d.mallas, ['m0', mesh()]]) })
+  assert.equal(keepBodies(before, other), other)
+  const moved = again().map((b) => ({ ...b, placement: { ...b.placement!, position_mm: [1, 2, 4] as [number, number, number] } }))
+  assert.equal(keepBodies(before, moved), moved)
+  assert.equal(keepBodies(before, null), null)
+  assert.equal(keepBodies(null, before), before)
+  assert.deepEqual(keepBodies(before, []), [])
 })
