@@ -135,16 +135,29 @@ export function cablePaint(shared: Shared): THREE.MeshStandardMaterial {
   return m
 }
 
+/** How many dashes of what is hidden fit in the height of the picture, more or less: from far as from near, they are seen as long. */
+const DASHES = 38
+
 /**
- * What is chosen, where something solid is before it: its colour alone, over that. A wire between a motor and its board has the motor before it
- * from half of the sides. Taken towards who looks by a hair, so that what is already seen of it is not painted twice.
+ * What is chosen, where something solid is before it: in dashes, as a drawing has what is hidden, for it not to look stuck on what covers it.
+ * A wire between a motor and its board has the motor before it from half of the sides. Taken towards who looks by a hair, so that what is
+ * already seen of it is not painted twice.
  */
 export function cableBehind(shared: Shared): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { uTable: shared.table, uApart: shared.apart },
-    vertexShader: `${CABLE_VERTEX}\nflat varying vec3 vInk;\nvoid main() { vInk = rowOf(0).rgb; gl_Position = rowOf(1).y < 0.5 || rowOf(0).w < 0.5 ? vec4(2.0, 2.0, 2.0, 0.0) : projectionMatrix * modelViewMatrix * vec4(position + movedBy(), 1.0); }`,
+    vertexShader: `${CABLE_VERTEX}\nflat varying vec3 vInk;\nflat varying float vStep;\nvarying float vAlong;\nvoid main() { vInk = rowOf(0).rgb; vStep = 2.0 / (projectionMatrix[1][1] * ${DASHES}.0); vAlong = along; gl_Position = rowOf(1).y < 0.5 || rowOf(0).w < 0.5 ? vec4(2.0, 2.0, 2.0, 0.0) : projectionMatrix * modelViewMatrix * vec4(position + movedBy(), 1.0); }`,
+    // A dash is of a power of two of millimetres: on going nearer each one splits in two, and none of them runs along the wire.
     // One that is almost black is not seen on a black motor: it goes in the grey of the rings.
-    fragmentShader: `flat varying vec3 vInk;\nvoid main() { gl_FragColor = vec4(max(vInk.r, max(vInk.g, vInk.b)) < 0.05 ? vec3(0.323, 0.366, 0.434) : vInk, 0.62);\n#include <colorspace_fragment>\n}`,
+    fragmentShader: `flat varying vec3 vInk;
+flat varying float vStep;
+varying float vAlong;
+void main() {
+  float dash = exp2(round(log2(vStep / gl_FragCoord.w)));
+  if (fract(vAlong / dash) > 0.58) discard;
+  gl_FragColor = vec4(max(vInk.r, max(vInk.g, vInk.b)) < 0.05 ? vec3(0.323, 0.366, 0.434) : vInk, 0.8);
+  #include <colorspace_fragment>
+}`,
     transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8,
   })
 }

@@ -268,14 +268,14 @@ test('in 3D: a wire without a path is said by its name, the rest is seen, and a 
   }
 })
 
-test('in 3D: a wire that is chosen is seen through what is before it, and where nothing is it is not painted twice', async ({ page, vigilancia }) => {
+test('in 3D: a wire that is chosen is seen through what is before it, in dashes, and where nothing is it is not painted twice', async ({ page, vigilancia }) => {
   void vigilancia
   test.setTimeout(120_000)
   await putElectronicsBridge(page)
   const a = await open(page)
   try {
     await openExample(page, 'wiring')
-    /** Looking at the wire from there, the points of the canvas that change with what is seen through; and in its middle, how many are red and how many change. */
+    /** Looking at the wire from there, the points of the canvas that change with what is seen through, and in how many dashes; and in its middle, how many are red and how many change. */
     const through = (id: string, from: [number, number, number]) => page.evaluate(([id, from]) => {
       const v = (window as any).__wiringViewer
       v.layers({ functions: null, voltages: null, mechanics: false })
@@ -294,18 +294,34 @@ test('in 3D: a wire that is chosen is seen through what is before it, and where 
       }
       const [on, off] = [px(true), px(false)]
       const [wide, high] = [v.renderer.getContext().drawingBufferWidth, v.renderer.getContext().drawingBufferHeight]
-      const found = { all: 0, red: 0, middle: 0 }
+      const found = { all: 0, dashes: 0, red: 0, middle: 0 }
+      const changed = new Uint8Array(on.length / 4)
       for (let i = 0; i < on.length; i += 4) {
         const near = Math.max(Math.abs((i / 4) % wide - wide / 2), Math.abs(Math.floor(i / 4 / wide) - high / 2)) < 30
         const changes = Math.abs(on[i]! - off[i]!) + Math.abs(on[i + 1]! - off[i + 1]!) + Math.abs(on[i + 2]! - off[i + 2]!) > 24
-        if (changes) found.all++
+        if (changes) { found.all++; changed[i / 4] = 1 }
         if (near && changes) found.middle++
         if (near && off[i]! > 150 && off[i + 1]! < 90) found.red++
+      }
+      // Each piece that changes, apart from the others; one of a few points is an edge.
+      for (let i = 0; i < changed.length; i++) {
+        if (!changed[i]) continue
+        let size = 0
+        const next = [i]
+        changed[i] = 0
+        while (next.length > 0) {
+          const at = next.pop()!
+          size++
+          for (const to of [at - 1, at + 1, at - wide, at + wide]) if (changed[to]) { changed[to] = 0; next.push(to) }
+        }
+        if (size >= 12) found.dashes++
       }
       return found
     }, [id, from] as const)
     // From behind its motor.
-    expect((await through('hip_ph_a', [0, 300, 0])).all).toBeGreaterThan(400)
+    const hidden = await through('hip_ph_a', [0, 300, 0])
+    expect(hidden.all).toBeGreaterThan(250)
+    expect(hidden.dashes, 'in one piece it looks stuck on the motor').toBeGreaterThanOrEqual(4)
     // This one goes into its plug, which hides its end; its middle has nothing before it.
     const open = await through('bat_out', [300, 0, 40])
     expect(open.red).toBeGreaterThan(200)
