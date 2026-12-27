@@ -34,7 +34,7 @@ the folder where you saved it:
 ```sh
 sudo apt update
 sudo apt install ./TALOS-0.2.0-amd64.deb
-talos setup    # asks, then downloads 416 MB for the checks
+talos setup    # downloads 416 MB
 talos          # opens the app
 ```
 
