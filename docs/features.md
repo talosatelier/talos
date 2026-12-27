@@ -40,8 +40,8 @@ Around those checks:
   proof**: if the simulation finds a fault, or the plan warns of a danger, there is no G-code. Nothing it writes has been cut
   on a real machine yet.
 - **Export for simulators.** *Export*, in the title bar, or `talos export`: the assembly as a robot, with the shapes of its
-  parts, joints, masses and motors, as MJCF for MuJoCo or as USD with physics for Isaac Sim, Isaac Lab and Newton. To
-  train it, [the exporter by hand](../workers/README.md#export-talos_trabajadoresexportar) also leaves its base free and
+  parts, joints, masses and motors, as USD with physics for NVIDIA Isaac Sim and Isaac Lab and for Newton, or as MJCF for
+  MuJoCo. To train it, [the exporter by hand](../workers/README.md#export-talos_trabajadoresexportar) also leaves its base free and
   writes `trainable.json` with what **you** declare (trunk, feet, pose…): TALOS never guesses it. It is a demo, not a
   check, and TALOS does not open the simulator or train anything. USD needs `usd-core`, which the packages do not include.
 - **Agents in the app.** Add an account in *Settings → Accounts* (a provider key, or a model on this computer through

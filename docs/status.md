@@ -46,7 +46,7 @@ More detail in [`app/README.md`](../app/README.md) and [`DECISIONS.md`](../DECIS
 | The whole robot in 3D, exploded view | **Yes** |
 | *It assembles. Verified.* | **Yes**: the `fits` check |
 | *It holds* (stress field on the part) | **Partly**: `holds` is a check; the painted stress field is a demo, never proof |
-| *Ready to train*: Newton, Isaac Lab and MuJoCo scenes | **Partly**: TALOS exports the robot for them, but does not open them or train; the scenes were rendered for the video |
+| *Ready to train*: NVIDIA Isaac Lab, Newton and MuJoCo scenes | **Partly**: TALOS exports the robot for them, but does not open them or train; the scenes were rendered for the video |
 | Catalog with bill of materials and assembly steps | No: a design sketch |
 | Accounts from several providers, local models | **Partly**: the accounts screen is in; agents have run for real only with Anthropic and Ollama |
 | Voice notes | **Partly**: typed notes yes, voice *Coming soon* |

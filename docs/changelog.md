@@ -2,12 +2,13 @@
 
 ## On `main`, not in a release yet
 
-- **Models on a server of your own.** An account can now use vLLM, SGLang, TensorRT-LLM, llama.cpp or NVIDIA NIM. TALOS
+- **NVIDIA Nemotron, and models on a server of your own.** *Settings → Accounts* lists 14 **NVIDIA Nemotron** models with
+  what each one asks for and how to get it. An account can now use NVIDIA NIM, TensorRT-LLM, vLLM, SGLang or llama.cpp. TALOS
   works with the context window the server states (TensorRT-LLM states none: 32,768 tokens are assumed, and it says so),
   waits while llama.cpp or Ollama loads the model, and tells you when the server is not separating tool calls or thinking.
-  *Settings → Accounts* lists 14 **NVIDIA Nemotron** models with what each one asks for and how to get it. All of it is
-  prepared from their documentation and tested with stand-in servers: **no Nemotron model has been run with TALOS yet**.
-  If you have one, the [guide to local models](local-models.md) says how to set it up and how to tell us how it went.
+  All of it is prepared from their documentation and tested with stand-in servers: **no Nemotron model has been run with
+  TALOS yet**. If you have one, the [guide to local models](local-models.md) says how to set it up and how to tell us how it
+  went.
 - **Fixes.** What you write to an agent before it has started is no longer lost without a word if you stop it then: TALOS says
   it was not sent, or that it is not known whether the agent read it, if you stopped it just as it started.
 

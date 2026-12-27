@@ -46,7 +46,8 @@ To check how a part prints, TALOS also needs [Bambu Studio](https://github.com/b
 `talos setup --bambu <path to its AppImage>`.
 
 - The AppImage, how to remove TALOS, or a project from `v0.1.0-beta`: [installing TALOS](docs/install.md).
-- Do you already use Claude Code or Codex? [Use TALOS from your agent](docs/trae-tu-agente.md).
+- Do you already work with Claude Code, Codex or a similar program? [It can run TALOS's checks](docs/trae-tu-agente.md) from there,
+  with no account in the app.
 
 ## What it does
 
@@ -73,14 +74,16 @@ Choose the part, your machine and your tools. TALOS works out how to hold it, ev
 
 ### Takes your robot to a simulator
 
-*Export* gives you the robot for MuJoCo, Isaac Sim, Isaac Lab or Newton. The T-rex, our first robot, walks **in simulation**:
-it is not printed yet, and it was trained outside TALOS.
+*Export* gives you the robot for NVIDIA Isaac Sim and Isaac Lab, Newton or MuJoCo. The T-rex, our first robot, walks
+**in simulation**: it is not printed yet, and it was trained outside TALOS.
 
 <!-- VIDEO: walking -->
 
 ## Beta: what is not built or tested yet
 
 - **Linux only,** and tried on a clean Ubuntu only in virtual machines.
+- **NVIDIA:** no Nemotron model has been run with TALOS yet, and to export for Isaac or Newton you have to add
+  `usd-core`, which the packages do not include.
 - **Agents** have worked for real only with Anthropic and Ollama. The other providers in the list are untested.
 - **Strength is calculated.** Nobody has broken a part to confirm it.
 - **Machining is only simulated,** and the simulation does not see forces or vibration.
@@ -97,8 +100,8 @@ it is not printed yet, and it was trained outside TALOS.
 | [What it does](docs/features.md) | Every check and every part of the app |
 | [What is new](docs/changelog.md) | Version by version |
 | [How it works](docs/how-it-works.md) | The pieces inside, and what each folder has |
-| [Your own agent](docs/trae-tu-agente.md) | Claude Code, Claude Desktop, Codex, Grok Build, Hermes |
-| [Local models](docs/local-models.md) | Ollama, LM Studio, vLLM, llama.cpp, NVIDIA Nemotron |
+| [TALOS from Claude Code, Codex…](docs/trae-tu-agente.md) | Already use one of these programs? It can run TALOS's checks from there. Only Claude Code has been tried |
+| [Local models](docs/local-models.md) | NVIDIA Nemotron, Ollama, LM Studio, vLLM, llama.cpp |
 | [Security](SECURITY.md) | What the sandbox of the agents covers, and how to report a problem |
 | [Decisions](DECISIONS.md) | Why everything is the way it is |
 
@@ -117,5 +120,10 @@ issue: see [`SECURITY.md`](SECURITY.md).
 **Contact:** talosteam.dev@gmail.com · **Maintained by** [Ale M.](https://www.linkedin.com/in/alexmiguelez) ·
 [@AAlexmc](https://github.com/AAlexmc)
 
-[MIT](LICENSE) © 2026 AAlexmc and the TALOS contributors. The illustration and the icon in [`brand/`](brand/) were generated
-with AI, and their files say so (C2PA).
+## License
+
+**[MIT License](LICENSE)** © 2026 AAlexmc and the TALOS contributors. You can use it, change it and share it, also in
+commercial products, as long as you keep the notice.
+
+<sub>The illustration and the icon in [`brand/`](brand/) were generated with AI, and their files say so (C2PA). NVIDIA, Isaac and
+Nemotron are trademarks of NVIDIA Corporation; TALOS is not affiliated with or endorsed by NVIDIA.</sub>

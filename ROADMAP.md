@@ -21,7 +21,7 @@ None of this is finished. Most of it has an open issue that says what is missing
 | **Voice notes**: talk instead of typing, in the message box and in the notes | The button is there, disabled | [`area/app`](https://github.com/talosatelier/talos/labels/area%2Fapp) |
 | **More simulations of a part**: heat, vibration, fluids | Only stresses | [`area/simulators`](https://github.com/talosatelier/talos/labels/area%2Fsimulators) |
 | **Motion of the assembly**: see it move, and how much each joint is loaded | `simulate` checks the worst pose, without animation | same |
-| **Robot simulators launched from TALOS**: MuJoCo, Newton, Isaac Sim and Isaac Lab | TALOS exports the assembly with its shapes, from the app or the terminal, as MJCF (MuJoCo's format) or as USD with physics (USD needs `usd-core`, which the packages do not carry yet: D-322). Launching them from the app is missing | same |
+| **Robot simulators launched from TALOS**: NVIDIA Isaac Sim and Isaac Lab, Newton and MuJoCo | TALOS exports the assembly with its shapes, from the app or the terminal, as USD with physics (it needs `usd-core`, which the packages do not carry yet: D-322) or as MJCF (MuJoCo's format). Launching them from the app is missing | same |
 | **Parts list** of a project: what to print, what to buy, how many screws | Not designed | [`area/catalog`](https://github.com/talosatelier/talos/labels/area%2Fcatalog) |
 | **More datasheets** of motors, bearings, screws and boards | One servo | same |
 | **More providers and other agents tried for real** | Two providers and Claude Code | [`area/engine`](https://github.com/talosatelier/talos/labels/area%2Fengine), [`area/mcp`](https://github.com/talosatelier/talos/labels/area%2Fmcp) |
@@ -197,7 +197,7 @@ exploit is a normal issue with the `security` label.
   ([`docs/esquema.md`](docs/esquema.md), section 5).
 - Heat, vibration and motion: listed in the app as *Coming soon*; TALOS cannot compute them yet. Each has its issue.
   Fluids too, but which program would calculate them is not decided: start with an idea issue.
-- Opening it from the app in MuJoCo, Newton, Isaac Sim and Isaac Lab. They are separate programs that each person
+- Opening it from the app in NVIDIA Isaac Sim and Isaac Lab, Newton and MuJoCo. They are separate programs that each person
   installs; what comes out of them is a *demo*, never a check (D-309).
 
 **How to start:** [`workers/README.md`](workers/README.md) (sections *Generate* and *Export*), then
