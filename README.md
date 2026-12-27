@@ -54,7 +54,7 @@ To check how a part prints, TALOS also needs [Bambu Studio](https://github.com/b
 
 Each check leaves a **receipt**: the verdict, what was measured and what was *not* checked.
 
-<!-- VIDEO: part-checks -->
+https://github.com/user-attachments/assets/a5e00daf-30ca-4057-bdeb-49e77f3b3eb8
 
 | Check | The question it answers |
 |---|---|
@@ -69,21 +69,21 @@ Each check leaves a **receipt**: the verdict, what was measured and what was *no
 *Electronics* puts every board, motor and wire inside the robot, in 3D, and draws the same design as a schematic. Choose a
 wire and it lights up in both. **TALOS only draws it: it does not check that the wiring is right or safe.**
 
-<!-- VIDEO: electronics -->
+https://github.com/user-attachments/assets/66f46a7f-7f1a-4952-8dd5-e2b229f22d84
 
 ### Plans how to machine it
 
 Choose the part, your machine and your tools. TALOS works out how to hold it, every cut and the G-code, and simulates it.
 **Nothing it writes has been cut on a real machine yet.**
 
-<!-- VIDEO: machining -->
+https://github.com/user-attachments/assets/f79a0854-713d-44f1-909e-c26058a0c6ee
 
 ### Takes your robot to a simulator
 
 *Export* gives you the robot for NVIDIA Isaac Sim and Isaac Lab, Newton or MuJoCo. The T-rex, our first robot, walks
 **in simulation**: it is not printed yet, and it was trained outside TALOS.
 
-<!-- VIDEO: walking -->
+https://github.com/user-attachments/assets/2a958711-88cb-4a64-b48c-4b6bb4219f70
 
 ## Beta: what is not built or tested yet
 
