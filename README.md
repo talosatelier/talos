@@ -34,8 +34,8 @@ The line on top is where we are going: from a sketch to a robot that walks, with
 checks parts and assemblies, exports the robot for simulators and plans how to machine its parts; the rest is not built
 yet (see the [roadmap](ROADMAP.md)).
 
-> **Download:** [`v0.2.0-beta`](https://github.com/talosatelier/talos/releases/tag/v0.2.0-beta), as an AppImage or a
-> `.deb` for Linux x86_64. [How to install it](#install), and [what is new](#new-in-020).
+> **Download:** [`v0.3.0-beta`](https://github.com/talosatelier/talos/releases/tag/v0.3.0-beta), as an AppImage or a
+> `.deb` for Linux x86_64. [How to install it](#install), and [what is new](#new-in-030).
 
 ## What works today
 
@@ -86,9 +86,9 @@ Around those checks:
 - **Component datasheets.** [`datasheets/`](datasheets/) holds bought components as data (today: the ROBOTIS XL330-M288-T
   servo).
 
-### New since 0.2.0
+### New in 0.3.0
 
-On `main`, and not in the `v0.2.0-beta` packages:
+What `v0.3.0-beta` has and `v0.2.0-beta` did not ([coming from it](#coming-from-v020-beta)):
 
 - **Models on a server of your own.** An account can now use vLLM, SGLang, TensorRT-LLM, llama.cpp or NVIDIA NIM. TALOS
   works with the context window the server states (TensorRT-LLM states none: 32,768 tokens are assumed, and it says so),
@@ -96,8 +96,17 @@ On `main`, and not in the `v0.2.0-beta` packages:
   *Settings → Accounts* lists 14 **NVIDIA Nemotron** models with what each one asks for and how to get it. All of it is
   prepared from their documentation and tested with stand-in servers: **no Nemotron model has been run with TALOS yet**.
   If you have one, the [guide to local models](docs/local-models.md) says how to set it up and how to tell us how it went.
+- **Electronics.** *Electronics*, in the left column: the boards, motors, battery and wires of a robot, seen through its parts in
+  3D, and the same design as a schematic with the pins of each board and chip. Choose a board, a pin or a wire in one view and
+  it lights up in the others, with where each of its figures comes from: a document of its maker, or *assumed*. It opens an
+  example, a biped with ten FOC motors, and the designs that an agent leaves in the `electronics` folder of your project
+  ([format](contracts/electronics/README.md)), with a library of 17 parts or your own.
+  **TALOS only draws the design: it does not say whether it is right or dangerous, and the page says so on top.** Before you
+  connect a battery, test the wiring with a multimeter and have someone who knows electronics look at it. Nobody has built the
+  example. The electrical checks, and the thermal and firmware views, are not ready yet.
 - **Fixes.** What you write to an agent before it has started is no longer lost without a word if you stop it then: TALOS says
-  it was not sent, or that it is not known whether the agent read it, if you stopped it just as it started.
+  it was not sent, or that it is not known whether the agent read it, if you stopped it just as it started. And `prints`
+  (0.7.1) no longer says that a narrow face lacks its skin when it is whole.
 
 ### New in 0.2.0
 
@@ -152,6 +161,9 @@ TALOS is a **beta**. Before you try it:
   emergency stop. TALOS sends nothing to the machine. 3 axes only. Speeds and feeds are the starting values that
   makers publish, some of them read in the copy of a distributor. The power of the Sienci machines and the lengths of
   the starter tools come from no data sheet: they are supposed, and marked so in the app.
+- **Electronics is only drawn.** TALOS does not check the design of the boards and wires: it says neither that it is right nor
+  that it is dangerous. Nobody has built the example, and some of its figures are *assumed*, and marked so. *Thermal* and
+  *Firmware*: *Coming soon*.
 - **Strength is calculated, not confirmed by breaking parts.** With the material figures TALOS brings, `holds` says
   *to check* at best, not *pass*.
 
@@ -203,7 +215,7 @@ More in [`docs/esquema.md`](docs/esquema.md) and [`docs/arquitectura.md`](docs/a
 
 ### Install
 
-From the [`v0.2.0-beta` release](https://github.com/talosatelier/talos/releases/tag/v0.2.0-beta), for Linux x86_64 with
+From the [`v0.3.0-beta` release](https://github.com/talosatelier/talos/releases/tag/v0.3.0-beta), for Linux x86_64 with
 systemd. Agents in the app also need `bubblewrap` (the `.deb` recommends it, and `apt` normally brings it), and `prints`
 needs Bambu Studio (AppImage).
 
@@ -211,7 +223,7 @@ needs Bambu Studio (AppImage).
 
 ```sh
 sudo apt update                                           # with an old list of packages, the next line can fail
-sudo apt install ./TALOS-0.2.0-amd64.deb
+sudo apt install ./TALOS-0.3.0-amd64.deb
 talos setup --bambu <path to Bambu_Studio….AppImage>    # its own Python and libraries (asks first); --bambu can wait
 talos doctor                                              # what is installed, what is missing
 talos                                                     # opens the app
@@ -220,16 +232,24 @@ talos                                                     # opens the app
 **AppImage:**
 
 ```sh
-chmod +x TALOS-0.2.0-x86_64.AppImage
-./TALOS-0.2.0-x86_64.AppImage setup --bambu <path to Bambu_Studio….AppImage>
-./TALOS-0.2.0-x86_64.AppImage                             # opens the app
+chmod +x TALOS-0.3.0-x86_64.AppImage
+./TALOS-0.3.0-x86_64.AppImage setup --bambu <path to Bambu_Studio….AppImage>
+./TALOS-0.3.0-x86_64.AppImage                             # opens the app
 ```
 
 On Ubuntu 24.04 the AppImage does not open until it has an AppArmor profile: it says so, with the command to copy.
 
-**To remove it:** `talos uninstall` (or `./TALOS-0.2.0-x86_64.AppImage uninstall`) takes away what `setup` put in. Then,
+**To remove it:** `talos uninstall` (or `./TALOS-0.3.0-x86_64.AppImage uninstall`) takes away what `setup` put in. Then,
 `sudo apt purge talos`, or delete the AppImage. Your settings stay in `~/.config/TALOS`, and the jobs in
 `~/.local/state/talos`. If you gave the AppImage an AppArmor profile, [how to remove it](app/README.md#packaging-and-installing).
+
+#### Coming from `v0.2.0-beta`
+
+- **Run `setup` again, that of the new TALOS**: `/usr/bin/talos setup` with the `.deb`, or the new AppImage with `setup`. `talos` alone
+  may still be that of 0.2.0, if you put its folder on your `PATH`. Until then the checks do not run and *Electronics* opens no
+  design. It only downloads what has changed. Your projects and your accounts stay as they are; the receipts of `prints` are
+  marked as of an earlier version, and that check has to be run again.
+- **An AppImage with an AppArmor profile needs a new one**: the profile is for one path, and the file has another name.
 
 #### Coming from `v0.1.0-beta`
 

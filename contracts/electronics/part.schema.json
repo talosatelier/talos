@@ -1,0 +1,1455 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-electronic-part/1",
+  "title": "A part of the electronics, of the library of TALOS or of a project",
+  "description": "A board, a motor, a battery, a fuse…: how it is drawn, its pins, what is inside it and its figures, each with its origin. In its own frame (mm): of a board, the origin is the centre of its top face, X to the right and Z out of the side of the components.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "id",
+    "name",
+    "maker",
+    "kind",
+    "summary",
+    "drawn",
+    "model",
+    "board",
+    "shapes",
+    "connectors",
+    "pins",
+    "banks",
+    "devices",
+    "links",
+    "electrical",
+    "sources"
+  ],
+  "properties": {
+    "format": {
+      "const": "talos-electronic-part/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "maker": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "kind": {
+      "enum": [
+        "foc_driver",
+        "mcu_board",
+        "sbc",
+        "imu",
+        "encoder",
+        "servo_bus",
+        "motor",
+        "regulator",
+        "battery",
+        "connector",
+        "distribution",
+        "fuse",
+        "switch",
+        "estop",
+        "can_transceiver",
+        "charger"
+      ]
+    },
+    "summary": {
+      "$ref": "#/$defs/text"
+    },
+    "summary_from": {
+      "description": "Where what its `summary` says comes from: the figures it gives, above all.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "at": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Where in its source it is: page, table or figure."
+          }
+        }
+      }
+    },
+    "conditions": {
+      "description": "What has to be known to use the part and is not of one of its figures or pins. The page shows it always.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
+        "dependentRequired": {
+          "at": [
+            "source"
+          ]
+        },
+        "properties": {
+          "text": {
+            "$ref": "#/$defs/text"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "at": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Where in its source it is: page, table or figure."
+          }
+        }
+      }
+    },
+    "drawn": {
+      "description": "Who drew it and from what: no model of a manufacturer goes in without permission.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "by",
+        "from",
+        "licence",
+        "note"
+      ],
+      "properties": {
+        "by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "from": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "licence": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "model": {
+      "description": "Its solid, in the frame of the part and in millimetres. With it, `placed` and `shapes` are not drawn.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^models/[a-z0-9][a-z0-9_-]*\\.glb$",
+          "maxLength": 200
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "board": {
+      "description": "Null if it is not a board: then `shapes`, or its `model`, is all there is.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "outline",
+            "thickness_mm",
+            "colour",
+            "holes",
+            "placed"
+          ],
+          "properties": {
+            "outline": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/flat_spot"
+              },
+              "minItems": 3,
+              "maxItems": 400
+            },
+            "thickness_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 50
+            },
+            "colour": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "holes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "at",
+                  "d_mm"
+                ],
+                "properties": {
+                  "at": {
+                    "$ref": "#/$defs/flat_spot"
+                  },
+                  "d_mm": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 200
+                  }
+                }
+              },
+              "maxItems": 500
+            },
+            "placed": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/placed"
+              },
+              "maxItems": 300
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "shapes": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "at",
+              "size_mm",
+              "radius_mm",
+              "colour",
+              "metal"
+            ],
+            "properties": {
+              "kind": {
+                "const": "box"
+              },
+              "at": {
+                "$ref": "#/$defs/spot"
+              },
+              "size_mm": {
+                "$ref": "#/$defs/size"
+              },
+              "radius_mm": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "colour": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "metal": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "at",
+              "axis",
+              "d_mm",
+              "length_mm",
+              "colour",
+              "metal"
+            ],
+            "properties": {
+              "kind": {
+                "const": "cylinder"
+              },
+              "at": {
+                "$ref": "#/$defs/spot"
+              },
+              "axis": {
+                "$ref": "#/$defs/direction"
+              },
+              "d_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000
+              },
+              "length_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000
+              },
+              "colour": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "metal": {
+                "type": "boolean"
+              }
+            }
+          }
+        ]
+      },
+      "maxItems": 500
+    },
+    "connectors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/connector"
+      },
+      "maxItems": 100
+    },
+    "pins": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/pin"
+      },
+      "maxItems": 2000
+    },
+    "banks": {
+      "description": "How the pinout is drawn.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "left",
+          "right",
+          "verified"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "#/$defs/text"
+          },
+          "left": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/pin_id"
+            },
+            "maxItems": 2000
+          },
+          "right": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/pin_id"
+            },
+            "maxItems": 2000
+          },
+          "verified": {
+            "description": "Whether the order of the pins is that of the real connector.",
+            "type": "boolean"
+          }
+        }
+      },
+      "maxItems": 100
+    },
+    "devices": {
+      "description": "The chips with a pinout of their own.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "pins"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_+.-]{0,63}$",
+            "maxLength": 40
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "pins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/pin"
+            },
+            "maxItems": 2000
+          }
+        }
+      },
+      "maxItems": 100
+    },
+    "links": {
+      "description": "The lines inside the part, between its chips and its connectors.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "function",
+          "level_v",
+          "pins"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "function": {
+            "$ref": "#/$defs/function"
+          },
+          "level_v": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -1000,
+            "maximum": 1000
+          },
+          "pins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/pin_id"
+            },
+            "minItems": 2,
+            "maxItems": 2000,
+            "uniqueItems": true
+          },
+          "one_way": {
+            "description": "A diode: the current only goes from the first of its `pins` to the others.",
+            "type": "boolean"
+          },
+          "position": {
+            "description": "Of a `switch` or an `estop`: the position in which this link is closed, as it is called on the part. The links that share it close together, and those of another position of the same part are open then. `rest`, the one it has with nobody touching it and no voltage on its coil.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        }
+      },
+      "maxItems": 1000
+    },
+    "own_switches": {
+      "description": "The switches of the part itself that join two of its pins, whatever is joined to these. In the `settings` of a component, with their `id`: `false`, open; `true`, closed.",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "pins"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_+.-]{0,63}$",
+            "maxLength": 40
+          },
+          "pins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/pin_id"
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "uniqueItems": true
+          }
+        }
+      }
+    },
+    "shared_limits": {
+      "description": "What several pins give between them all, such as the USB ports of a computer.",
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "pins",
+          "max_a"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_+.-]{0,63}$",
+            "maxLength": 40
+          },
+          "name": {
+            "$ref": "#/$defs/text"
+          },
+          "pins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/pin_id"
+            },
+            "minItems": 1,
+            "uniqueItems": true,
+            "maxItems": 2000
+          },
+          "max_a": {
+            "$ref": "#/$defs/amps"
+          },
+          "raised": {
+            "description": "The limit there is instead when this one of the `settings` of the component is `true`.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "setting",
+              "max_a"
+            ],
+            "properties": {
+              "setting": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_+.-]{0,63}$"
+              },
+              "max_a": {
+                "$ref": "#/$defs/amps"
+              }
+            }
+          }
+        }
+      }
+    },
+    "electrical": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "supply_min_v",
+        "supply_max_v",
+        "supply_abs_max_v",
+        "typical_a",
+        "max_a",
+        "can_termination",
+        "i2c"
+      ],
+      "properties": {
+        "supply_min_v": {
+          "$ref": "#/$defs/volts"
+        },
+        "supply_max_v": {
+          "$ref": "#/$defs/volts"
+        },
+        "supply_abs_max_v": {
+          "$ref": "#/$defs/volts"
+        },
+        "typical_a": {
+          "$ref": "#/$defs/amps"
+        },
+        "max_a": {
+          "$ref": "#/$defs/amps"
+        },
+        "max_a_at": {
+          "description": "What it lets through without stopping at each temperature around it, such as a fuse, from the coldest to the hottest. `max_a` goes on being its rating. One without `source` is assumed.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "temp_c",
+              "value"
+            ],
+            "dependentRequired": {
+              "at": [
+                "source"
+              ]
+            },
+            "properties": {
+              "temp_c": {
+                "description": "What is around it, in degrees Celsius.",
+                "type": "number",
+                "minimum": -273,
+                "maximum": 1000
+              },
+              "value": {
+                "description": "Amperes.",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "at": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Where in its source it is: page, table or figure."
+              }
+            }
+          }
+        },
+        "efficiency": {
+          "description": "Of a regulator that is not linear: what comes out over what gets in, from 0 to 1.",
+          "$ref": "#/$defs/figure",
+          "properties": {
+            "value": {
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "linear": {
+          "description": "Of a regulator: as much current gets in as goes out, and the rest of the voltage is lost as heat.",
+          "type": "boolean"
+        },
+        "can_termination": {
+          "enum": [
+            "fixed",
+            "selectable",
+            "none",
+            null
+          ]
+        },
+        "max_charge_a": {
+          "description": "Of a battery: the most current that may be put into it to charge it.",
+          "$ref": "#/$defs/amps"
+        },
+        "cuts_itself": {
+          "description": "Whether what gives this voltage cuts by itself when there is a short circuit in its wires, as a battery with a protection board does. Missing: it is not known.",
+          "type": "boolean"
+        },
+        "cuts_itself_from": {
+          "description": "Where its `cuts_itself` comes from, as in a figure. The rules take one that is not of the maker as assumed.",
+          "$ref": "#/$defs/said"
+        },
+        "can_termination_from": {
+          "description": "Where its `can_termination` comes from, as in a figure. The rules take one that is not of the maker as assumed.",
+          "$ref": "#/$defs/said"
+        },
+        "i2c": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "default_address",
+                "addresses",
+                "pullup_ohm"
+              ],
+              "properties": {
+                "default_address": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 119
+                },
+                "addresses": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 3,
+                    "maximum": 119
+                  },
+                  "maxItems": 117,
+                  "uniqueItems": true
+                },
+                "pullup_ohm": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1000000000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "can_termination": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "can_termination_from": {
+            "properties": {
+              "origin": {
+                "enum": [
+                  "not_published",
+                  "not_read"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "can_termination_from": {
+            "properties": {
+              "origin": {
+                "not": {
+                  "enum": [
+                    "not_published",
+                    "not_read"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "cuts_itself"
+            ]
+          },
+          "then": {
+            "properties": {
+              "cuts_itself_from": {
+                "properties": {
+                  "origin": {
+                    "not": {
+                      "enum": [
+                        "not_published",
+                        "not_read"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "cuts_itself_from": {
+                "properties": {
+                  "origin": {
+                    "enum": [
+                      "not_published",
+                      "not_read"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "sources": {
+      "description": "`source` of a figure or of a pin is the `id` of one of these.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "url",
+          "read"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https?://\\S+$",
+            "maxLength": 1000
+          },
+          "read": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Revision, edition or commit of the document."
+          },
+          "kind": {
+            "description": "`maker`: a document of the maker of the part. `other`: any other thing, such as a shop. The rules take the figures of `other` as assumed.",
+            "enum": [
+              "maker",
+              "other"
+            ]
+          }
+        }
+      },
+      "maxItems": 200
+    }
+  },
+  "$defs": {
+    "text": {
+      "description": "In the two languages of the app.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "en",
+        "es"
+      ],
+      "properties": {
+        "en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "es": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      }
+    },
+    "flat_spot": {
+      "description": "A place of its board (mm).",
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": -200,
+        "maximum": 200
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "spot": {
+      "description": "A place of the part, in its own frame (mm).",
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": -1000,
+        "maximum": 1000
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "function": {
+      "description": "What a line does. It decides its colour.",
+      "enum": [
+        "power",
+        "ground",
+        "gpio",
+        "analog",
+        "pwm",
+        "i2c",
+        "spi",
+        "uart",
+        "usb",
+        "can",
+        "rs485",
+        "servo",
+        "phase",
+        "control"
+      ]
+    },
+    "figure": {
+      "description": "A figure and its origin. `value` is null if it is not known. One whose source is not of the maker is taken as assumed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "origin"
+      ],
+      "dependentRequired": {
+        "at": [
+          "source"
+        ]
+      },
+      "properties": {
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -10000,
+          "maximum": 10000
+        },
+        "origin": {
+          "enum": [
+            "source",
+            "measured",
+            "assumed",
+            "not_published",
+            "not_read"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Where in its source it is: page, table or figure."
+        },
+        "condition": {
+          "description": "What has to be so for it to hold, or what it leaves out: the page shows it beside the figure.",
+          "$ref": "#/$defs/text"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "origin": {
+                "enum": [
+                  "not_published",
+                  "not_read"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "value": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "origin": {
+                "const": "source"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "origin": {
+                "enum": [
+                  "assumed",
+                  "not_published",
+                  "not_read"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "note"
+            ]
+          }
+        }
+      ]
+    },
+    "said": {
+      "description": "Where something comes from, in the words of a figure and without its value.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin"
+      ],
+      "dependentRequired": {
+        "at": [
+          "source"
+        ]
+      },
+      "properties": {
+        "origin": {
+          "enum": [
+            "source",
+            "measured",
+            "assumed",
+            "not_published",
+            "not_read"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Where in its source it is: page, table or figure."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "condition": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "origin": {
+                "const": "source"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "origin": {
+                "enum": [
+                  "assumed",
+                  "not_published",
+                  "not_read"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "note"
+            ]
+          }
+        }
+      ]
+    },
+    "pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "function",
+        "type",
+        "alternates",
+        "level_v",
+        "max_v",
+        "max_a",
+        "role",
+        "needed",
+        "origin"
+      ],
+      "dependentRequired": {
+        "at": [
+          "source"
+        ]
+      },
+      "properties": {
+        "id": {
+          "description": "`J2.1`, connector and way, or `U1.PA15`, that of a chip of the board.",
+          "type": "string",
+          "pattern": "^[^\\s:]{1,60}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "function": {
+          "$ref": "#/$defs/function"
+        },
+        "type": {
+          "enum": [
+            "in",
+            "out",
+            "bidir",
+            "open_drain",
+            "passive",
+            "power_in",
+            "power_out",
+            "not_connected"
+          ]
+        },
+        "alternates": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "maxItems": 100
+        },
+        "level_v": {
+          "description": "Its high level, or the voltage it gives.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -1000,
+          "maximum": 1000
+        },
+        "max_v": {
+          "description": "The most that may be put on it in use. Without `abs_max_v` it is not known whether it is that, or what it takes without harm.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -1000,
+          "maximum": 1000
+        },
+        "abs_max_v": {
+          "description": "The most it takes without harm, as its document says: over it, it breaks. It is no voltage to use it at.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -1000,
+          "maximum": 1000
+        },
+        "max_a": {
+          "description": "The most it gives or takes without stopping. What its document gives for a moment is its `peak_a`.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "peak_a": {
+          "description": "The most it gives or takes for a moment. No rule takes it for a current that goes on.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "role": {
+          "description": "What part of a bus it is.",
+          "enum": [
+            "tx",
+            "rx",
+            "sda",
+            "scl",
+            "sck",
+            "mosi",
+            "miso",
+            "cs",
+            "canh",
+            "canl",
+            "dp",
+            "dm",
+            "data",
+            null
+          ]
+        },
+        "needed": {
+          "description": "The part does not work without it. Any pin joined to it inside the part does.",
+          "type": "boolean"
+        },
+        "origin": {
+          "enum": [
+            "source",
+            "measured",
+            "assumed",
+            "not_published",
+            "not_read"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Where in its source it is: page, table or figure."
+        },
+        "condition": {
+          "description": "What has to be known to use it, and is not one of its figures.",
+          "$ref": "#/$defs/text"
+        },
+        "figures_from": {
+          "description": "Where each of its figures comes from, when it is not where the pin does: its `origin`, `source` and `at` are those of its name, its line and what is not here.",
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "level_v": {
+              "$ref": "#/$defs/said"
+            },
+            "max_v": {
+              "$ref": "#/$defs/said"
+            },
+            "abs_max_v": {
+              "$ref": "#/$defs/said"
+            },
+            "max_a": {
+              "$ref": "#/$defs/said"
+            },
+            "peak_a": {
+              "$ref": "#/$defs/said"
+            },
+            "alternates": {
+              "$ref": "#/$defs/said"
+            }
+          }
+        }
+      }
+    },
+    "placed": {
+      "description": "What is soldered on a board.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref",
+        "package",
+        "value",
+        "at",
+        "rotation",
+        "side",
+        "size_mm"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "package": {
+          "description": "One of README.md; another one is drawn as a block.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "at": {
+          "$ref": "#/$defs/flat_spot"
+        },
+        "rotation": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        "side": {
+          "enum": [
+            "top",
+            "bottom"
+          ]
+        },
+        "size_mm": {
+          "description": "Length, width and height, before its rotation.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 200
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      }
+    },
+    "connector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "family",
+        "ways",
+        "rows",
+        "at",
+        "out",
+        "along",
+        "pitch_mm"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_+.-]{0,63}$",
+          "maxLength": 40
+        },
+        "family": {
+          "description": "One of README.md.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "ways": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "rows": {
+          "description": "With 2, the odd ways are in one row and the even ones in the other.",
+          "enum": [
+            1,
+            2
+          ]
+        },
+        "at": {
+          "description": "The middle of its contacts, at its mouth.",
+          "$ref": "#/$defs/spot"
+        },
+        "out": {
+          "description": "Where the plug comes out.",
+          "$ref": "#/$defs/direction"
+        },
+        "along": {
+          "description": "From way 1 to the last.",
+          "$ref": "#/$defs/direction"
+        },
+        "pitch_mm": {
+          "description": "0 if it only has one way.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 300
+        },
+        "pad_mm": {
+          "description": "Only of `pads`: how wide the copper of each one is, on the two faces of the board. Its shape is not said: one that is square is drawn as the circle that fits in it.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 200
+        },
+        "hole_mm": {
+          "description": "Only of `pads`, beside `pad_mm`, and smaller than it: how wide the hole through each one is, that is plated.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 200
+        }
+      }
+    },
+    "size": {
+      "description": "Length, width and height.",
+      "type": "array",
+      "items": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 1000
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "direction": {
+      "description": "Of length 1.",
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": -1.001,
+        "maximum": 1.001
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "pin_id": {
+      "type": "string",
+      "pattern": "^[^\\s:]{1,60}$"
+    },
+    "volts": {
+      "description": "A figure of volts.",
+      "$ref": "#/$defs/figure",
+      "properties": {
+        "value": {
+          "minimum": -1000,
+          "maximum": 1000
+        }
+      }
+    },
+    "amps": {
+      "description": "A figure of amperes.",
+      "$ref": "#/$defs/figure",
+      "properties": {
+        "value": {
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

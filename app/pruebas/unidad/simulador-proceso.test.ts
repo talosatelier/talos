@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import test, { after } from 'node:test'
 import { buscarGenerador, Generador, type EstadoGenerador } from '../../electron/simulador.ts'
+import { ponerIdioma } from '../../src/idioma/idioma.ts'
 import { crearProyecto } from '../proyecto-sintetico.mjs'
 
 const PEGA = resolve(import.meta.dirname, '..', 'generador-pega.mjs')
@@ -46,6 +47,34 @@ test('dónde está el generador: el Python y los trabajadores que dice programas
   assert.deepEqual(buscarGenerador({ python: PEGA, trabajadores: base }), { programa: PEGA, carpeta: base })
   assert.match((buscarGenerador({ python: null, trabajadores: base }) as { motivo: string }).motivo, /Python/)
   assert.match((buscarGenerador({ python: PEGA, trabajadores: null }) as { motivo: string }).motivo, /programas de cálculo/)
+})
+
+test('from an AppImage there is no `talos` yet: it says the AppImage, as it is written in a terminal', () => {
+  const before = process.env.APPIMAGE
+  process.env.APPIMAGE = '/home/ana/My apps/TALOS.AppImage'
+  try {
+    for (const missing of [{ python: null, trabajadores: base }, { python: PEGA, trabajadores: null }]) {
+      const said = (buscarGenerador(missing) as { motivo: string }).motivo
+      assert.ok(said.includes("«'/home/ana/My apps/TALOS.AppImage' setup» en una terminal"), said)
+      assert.doesNotMatch(said, /talos setup/)
+    }
+  } finally {
+    if (before === undefined) delete process.env.APPIMAGE
+    else process.env.APPIMAGE = before
+  }
+})
+
+test('sea lo que sea lo que falte, dice cómo se pone: la app recién instalada no tiene ninguno de los dos', () => {
+  for (const idioma of ['es', 'en'] as const) {
+    ponerIdioma(idioma)
+    try {
+      for (const falta of [{ python: null, trabajadores: base }, { python: PEGA, trabajadores: null }, { python: null, trabajadores: null }]) {
+        assert.match((buscarGenerador(falta) as { motivo: string }).motivo, idioma === 'es' ? /«talos setup» en una terminal/ : /“talos setup” in a terminal/)
+      }
+    } finally {
+      ponerIdioma('es')
+    }
+  }
 })
 
 test('qué puede: lo que dice el programa; si no está, no trae el generador o no contesta, ninguno y por qué', async () => {

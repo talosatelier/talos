@@ -12,6 +12,7 @@ import { abrirContraMalo, borrarCarpeta, dormir, respuestasBase, type Respuestas
 import { ESPACIO_FALSO, llamadas, ponerPuenteFalso } from './puente-ajustes.ts'
 import { ponerPuenteExportar } from './puente-exportar.ts'
 import { putMachiningBridge } from './puente-machining.ts'
+import { putElectronicsBridge } from './puente-electronics.ts'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const panelExportar = (page: Page) => page.getByRole('dialog', { name: 'Exportar' })
@@ -58,6 +59,23 @@ const HACE = new Map<string, Comprobacion>([
     await expect(page.locator('[data-machining]')).toHaveCount(0)
     await trasPrimeraImagen(page)
     // The 3D comes back with its list of parts folded, and the rest of this test needs it as it was.
+    await page.locator('.lista-cuerpos__cabecera').click()
+  }],
+  // Same: electronics.spec.ts has the inventory of what there is inside.
+  ['electronics', async (page, el) => {
+    await el.click()
+    await expect(page.locator('[data-electronics]')).toBeVisible()
+    await page.locator('[data-hace="electronics-leave"]').click()
+    await expect(page.locator('[data-electronics]')).toHaveCount(0)
+    await trasPrimeraImagen(page)
+    await page.locator('.lista-cuerpos__cabecera').click()
+  }],
+  ['component-electronics', async (page, el) => {
+    await el.click()
+    await expect(page.locator('[data-electronics]')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await trasPrimeraImagen(page)
+    await page.keyboard.press('Escape')
     await page.locator('.lista-cuerpos__cabecera').click()
   }],
   ['machine-this-part', async (page, el) => {
@@ -547,6 +565,16 @@ const HACE_HOJA = new Map<string, Comprobacion>([
     await trasPrimeraImagen(page)
     await page.locator('.lista-cuerpos__cabecera').click()
   }),
+  enHoja('atajos', 'atajo-close-electronics', async (page, el) => {
+    await expect(el).toHaveText('Esc')
+    await cerrarHoja(page)
+    await page.locator('[data-hace="electronics"]').click()
+    await expect(page.locator('[data-electronics]')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('[data-electronics]')).toHaveCount(0)
+    await trasPrimeraImagen(page)
+    await page.locator('.lista-cuerpos__cabecera').click()
+  }),
   enHoja('atajos', 'atajo-cerrar-supuestos', async (page, el) => {
     await expect(el).toHaveText('Esc')
     await cerrarHoja(page)
@@ -708,6 +736,7 @@ test('inventario: cada control de la página hace algo comprobable o está apaga
   await ponerPuenteFalso(page, { espacio: ESPACIO_FALSO, respuesta: { ok: false, texto: 'No es un proyecto de TALOS. Sigues con el de antes.' } })
   await ponerPuenteExportar(page)
   await putMachiningBridge(page)
+  await putElectronicsBridge(page)
   const a = await abrirContraMalo(page, { r })
   try {
     await trasPrimeraImagen(page)
@@ -721,6 +750,8 @@ test('inventario: cada control de la página hace algo comprobable o está apaga
     for (const b of await columna(page).locator('[data-hace="desplegar-anteriores"]').all()) await b.click()
     await juntar()
     await page.getByLabel('Piezas del conjunto').locator('[data-cuerpo="tapa"]').click()
+    await juntar()
+    await page.getByLabel('Piezas del conjunto').locator('[data-cuerpo="motor"]').click()
     await juntar()
     await page.keyboard.press('Escape')
     await columna(page).locator('button[data-orden="fits"]').first().click()
@@ -787,6 +818,7 @@ test('inventario: cada control de la página hace algo comprobable o está apaga
       if ((await el.count()) === 0) {
         // Algunos solo salen en un estado: el resultado abierto (volver, datos) o una pieza elegida.
         if (que === 'volver-a-la-lista' || que === 'plegar-datos') await columna(page).locator('button[data-orden="fits"]').first().click()
+        else if (que === 'component-electronics') await page.getByLabel('Piezas del conjunto').locator('[data-cuerpo="motor"]').click()
         else if (que === 'volver-al-conjunto' || que === 'machine-this-part') await page.getByLabel('Piezas del conjunto').locator('[data-cuerpo="tapa"]').click()
         else if (que === 'imagen-de-simulacion') {
           await pulsarSimulacion(page, 'aire_demo')
@@ -851,6 +883,7 @@ test('atajos: toda tecla que la ventana atiende está en «Atajos» de la hoja, 
   await ponerPuenteFalso(page, { espacio: ESPACIO_FALSO })
   await ponerPuenteExportar(page)
   await putMachiningBridge(page)
+  await putElectronicsBridge(page)
   const a = await abrirContraMalo(page, { r })
   try {
     await trasPrimeraImagen(page)

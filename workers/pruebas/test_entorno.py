@@ -88,10 +88,11 @@ class Entorno(unittest.TestCase):
 class ProbarSh(unittest.TestCase):
     """probar.sh en un repo de mentira con el .venv de verdad (enlace) y las mismas versiones: no monta nada."""
 
+    APART = ("machining", "electronics")
     PASSES = "import unittest\n\n\nclass Una(unittest.TestCase):\n    def test_pasa(self):\n        pass\n"
 
-    def correr(self, con_una_prueba: bool, *options: str, machining: "dict | None" = None) -> subprocess.CompletedProcess:
-        """`machining`: {name of the file: what it has inside}. One that passes, if nothing is said."""
+    def correr(self, con_una_prueba: bool, *options: str, apart: "dict | None" = None) -> subprocess.CompletedProcess:
+        """`apart`: {name of the file: what it has inside}, in each of the folders that go apart. One that passes, if nothing is said."""
         import os
         import shutil
         import tempfile
@@ -107,10 +108,10 @@ class ProbarSh(unittest.TestCase):
         os.symlink(TRABAJADORES.parent / ".venv", d / ".venv")
         if con_una_prueba:
             (d / "workers" / "pruebas" / "test_una.py").write_text(self.PASSES)
-        folder = d / "workers" / "pruebas" / "machining"
-        folder.mkdir()
-        for name, inside in {"__init__.py": "", **({"test_planner.py": self.PASSES} if machining is None else machining)}.items():
-            (folder / name).write_text(inside)
+        for folder in self.APART:
+            (d / "workers" / "pruebas" / folder).mkdir()
+            for name, inside in {"__init__.py": "", **({f"test_{folder}.py": self.PASSES} if apart is None else apart)}.items():
+                (d / "workers" / "pruebas" / folder / name).write_text(inside)
         return subprocess.run(["bash", str(d / "workers" / "probar.sh"), *options], capture_output=True, text=True,
                               timeout=120, env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")})
 
@@ -122,25 +123,30 @@ class ProbarSh(unittest.TestCase):
                 self.assertIn("test_parts/pruebas ran no tests", r.stdout)
                 self.assertEqual("workers/pruebas ran no tests" in r.stdout, not una)
 
-    def test_those_of_machining_go_by_files_and_none_is_lost(self):
+    def test_those_that_go_apart_go_by_files_and_none_is_lost(self):
         fails = self.PASSES.replace("pass\n", "self.fail()\n")
-        for name, files, code, said in (
-                ("all pass", {"test_a.py": self.PASSES, "test_planner.py": self.PASSES}, 0, "summary: 2 tests, 2 ran"),
-                ("one fails", {"test_a.py": self.PASSES, "test_b.py": fails}, 1, "workers/pruebas/machining/test_b.py failed (code 1)"),
-                ("one does not even start", {"test_a.py": self.PASSES, "test_b.py": "import nothing_like_this\n"}, 1, "test_b.py failed (code 1)"),
-                ("one has no tests", {"test_a.py": self.PASSES, "test_b.py": ""}, 5, "workers/pruebas/machining/test_b.py ran no tests"),
-                ("there are none", {}, 5, "there are no tests of machining")):
-            with self.subTest(name):
-                r = self.correr(True, "--only-machining", machining=files)
-                self.assertEqual(r.returncode, code, r.stdout[-2000:] + r.stderr[-2000:])
-                self.assertIn(said, r.stdout)
-                self.assertNotIn("test_una", r.stdout)
+        for folder in self.APART:
+            for name, files, code, said in (
+                    ("all pass", {"test_a.py": self.PASSES, "test_planner.py": self.PASSES}, 0, "summary: 2 tests, 2 ran"),
+                    ("one fails", {"test_a.py": self.PASSES, "test_b.py": fails}, 1, f"workers/pruebas/{folder}/test_b.py failed (code 1)"),
+                    ("one does not even start", {"test_a.py": self.PASSES, "test_b.py": "import nothing_like_this\n"}, 1, "test_b.py failed (code 1)"),
+                    ("one has no tests", {"test_a.py": self.PASSES, "test_b.py": ""}, 5, f"workers/pruebas/{folder}/test_b.py ran no tests"),
+                    ("there are none", {}, 5, f"there are no tests of {folder}")):
+                with self.subTest(name, folder=folder):
+                    r = self.correr(True, f"--only-{folder}", apart=files)
+                    self.assertEqual(r.returncode, code, r.stdout[-2000:] + r.stderr[-2000:])
+                    self.assertIn(said, r.stdout)
+                    self.assertNotIn("test_una", r.stdout)
 
-    def test_without_machining_all_the_others_are_run_and_none_of_those(self):
-        r = self.correr(True, "--without-machining")
-        self.assertIn("test_una", r.stdout)
-        self.assertNotIn("test_planner", r.stdout)
-        self.assertIn("summary: 1 tests, 1 ran", r.stdout)
+    def test_each_part_runs_its_own_and_none_of_the_others(self):
+        """And all of it together, with no option, runs each one once."""
+        every = {"test_una", "test_machining", "test_electronics"}
+        for options, mine in ((("--without-apart",), {"test_una"}), (("--only-machining",), {"test_machining"}),
+                              (("--only-electronics",), {"test_electronics"}), ((), every)):
+            with self.subTest(options=options):
+                r = self.correr(True, *options)
+                self.assertEqual({t for t in every if f"({t}." in r.stdout or f".{t}." in r.stdout or f"/{t}.py: code" in r.stdout}, mine, r.stdout[-2000:])
+                self.assertIn(f"summary: {len(mine)} tests, {len(mine)} ran", r.stdout)
 
 
 if __name__ == "__main__":

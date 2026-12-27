@@ -132,7 +132,7 @@ test('with nothing left to do by hand, not a word', () => {
 })
 
 test('without `talos`, or without its Python, nothing is launched and it says what is missing', async () => {
-  for (const [programs, why] of [[{ talos: null }, /talos/], [{ python: null }, /Python/]] as const) {
+  for (const [programs, why] of [[{ talos: null }, /talos/], [{ python: null }, /Python.*«talos setup» en una terminal[^«]*$/]] as const) {
     const b = bench('ok', { programs })
     const r = await b.c.convert(b.project, b.target)
     assert.equal(r.done, false)

@@ -1,0 +1,417 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-electronics-opened/1",
+  "title": "A design opened, with all that is needed to draw it, by TALOS",
+  "description": "`design.json` of the folder of the preview: what `make` leaves. Nothing in `check` is measured.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "design",
+    "parts",
+    "check",
+    "mechanics",
+    "models"
+  ],
+  "properties": {
+    "format": {
+      "const": "talos-electronics-opened/1"
+    },
+    "design": {
+      "description": "As design.schema.json.",
+      "type": "object",
+      "required": [
+        "format"
+      ],
+      "properties": {
+        "format": {
+          "const": "talos-electronics/1"
+        }
+      }
+    },
+    "parts": {
+      "description": "The ones it uses, by their id. Each one, as part.schema.json.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "format"
+        ],
+        "properties": {
+          "format": {
+            "const": "talos-electronic-part/1"
+          }
+        }
+      }
+    },
+    "check": {
+      "$ref": "#/$defs/check"
+    },
+    "mechanics": {
+      "description": "Those of an example: one binary STL each, in the frame of the assembly. Empty in a design of the project, whose mechanics are those of its assembly.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "file"
+        ],
+        "properties": {
+          "id": {
+            "description": "`body` of the components that go with it.",
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "$ref": "#/$defs/text"
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*\\.stl$"
+          }
+        }
+      }
+    },
+    "models": {
+      "description": "part id → its file in the folder.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9_-]*\\.glb$"
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "description": "In the two languages of the app.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "en",
+        "es"
+      ],
+      "properties": {
+        "en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "es": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      }
+    },
+    "unseen": {
+      "description": "Something that no rule looks at, in the two languages of the app.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "en",
+        "es"
+      ],
+      "properties": {
+        "en": {
+          "$ref": "#/$defs/text/properties/en"
+        },
+        "es": {
+          "$ref": "#/$defs/text/properties/es"
+        },
+        "danger": {
+          "description": "Of what may burn, break or not stop: which harm, in one line. The page has these in sight, beside what has been found. Missing, it does no harm by itself.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "en",
+            "es"
+          ],
+          "properties": {
+            "en": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "es": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "rules",
+        "findings",
+        "checked",
+        "not_checked",
+        "wires"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "checked": {
+                "maxItems": 0
+              }
+            }
+          },
+          "then": {
+            "anyOf": [
+              {
+                "properties": {
+                  "rules": {
+                    "const": 0
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "findings": {
+                    "contains": {
+                      "properties": {
+                        "code": {
+                          "const": "rules_failed"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "rules": {
+                "const": 0
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "findings": {
+                "maxItems": 0
+              },
+              "checked": {
+                "maxItems": 0
+              },
+              "not_checked": {
+                "maxItems": 0
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "not_checked": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "format": {
+          "const": "talos-electronics-check/1"
+        },
+        "rules": {
+          "description": "Goes up when what is found changes. 0: no rule has looked at the design, and nothing is said of it but what is measured of its wires.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "findings": {
+          "description": "The errors first.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "level",
+              "text",
+              "at"
+            ],
+            "properties": {
+              "code": {
+                "enum": [
+                  "no_common_ground",
+                  "short_circuit",
+                  "supply_on_another_line",
+                  "output_against_output",
+                  "bus_lines_crossed",
+                  "uart_not_crossed",
+                  "i2c_address_twice",
+                  "i2c_no_pullup",
+                  "spi_cs_shared",
+                  "spi_no_cs",
+                  "can_termination",
+                  "can_id_twice",
+                  "servo_id_twice",
+                  "baud_differs",
+                  "level_too_high",
+                  "supply_out_of_range",
+                  "voltage_differs",
+                  "no_supply",
+                  "supplies_in_parallel",
+                  "too_much_current",
+                  "breaks_too_much",
+                  "own_switch_in_parallel",
+                  "ground_rings",
+                  "needed_pin_free",
+                  "pin_in_two_nets",
+                  "wire_off_its_net",
+                  "net_not_wired",
+                  "wire_off_its_contact",
+                  "contact_in_the_air",
+                  "bend_too_tight",
+                  "not_checkable",
+                  "rules_failed"
+                ]
+              },
+              "level": {
+                "enum": [
+                  "error",
+                  "warning",
+                  "info"
+                ]
+              },
+              "text": {
+                "$ref": "#/$defs/text"
+              },
+              "at": {
+                "description": "What to light up.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "id"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "component",
+                        "pin",
+                        "net",
+                        "wire"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "checked": {
+          "description": "The rules that ran. None if `rules` is 0, or if they failed: then `rules_failed` is in the findings. Either way, nothing has been checked.",
+          "type": "array",
+          "items": {
+            "enum": [
+              "no_common_ground",
+              "short_circuit",
+              "supply_on_another_line",
+              "output_against_output",
+              "bus_lines_crossed",
+              "uart_not_crossed",
+              "i2c_address_twice",
+              "i2c_no_pullup",
+              "spi_cs_shared",
+              "spi_no_cs",
+              "can_termination",
+              "can_id_twice",
+              "servo_id_twice",
+              "baud_differs",
+              "level_too_high",
+              "supply_out_of_range",
+              "voltage_differs",
+              "no_supply",
+              "supplies_in_parallel",
+              "too_much_current",
+              "breaks_too_much",
+              "own_switch_in_parallel",
+              "ground_rings",
+              "needed_pin_free",
+              "pin_in_two_nets",
+              "wire_off_its_net",
+              "net_not_wired",
+              "wire_off_its_contact",
+              "contact_in_the_air",
+              "bend_too_tight",
+              "not_checkable"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "not_checked": {
+          "description": "What nobody has looked at, the same of every design. First, what has a `danger`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/unseen"
+          }
+        },
+        "wires": {
+          "description": "wire id → what is worked out from its path.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "length_mm",
+              "min_radius_mm",
+              "resistance_ohm"
+            ],
+            "properties": {
+              "length_mm": {
+                "type": "number",
+                "minimum": 0
+              },
+              "min_radius_mm": {
+                "description": "Null if it is straight.",
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "resistance_ohm": {
+                "description": "Null if its gauge is not known.",
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

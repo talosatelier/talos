@@ -42,8 +42,14 @@ class Programa(unittest.TestCase):
         for hace_falta in ("workers/correr.py", "workers/talos_trabajadores/aguanta/materials.json",
                            "workers/talos_trabajadores/convert/data.json",
                            "install/ejemplo/hacer.py", "skill/SKILL.md", "skill/template/PROJECT.md",
-                           "datasheets/xl330-m288-t.json", "contracts/assembly.schema.json"):
+                           "datasheets/xl330-m288-t.json", "contracts/assembly.schema.json",
+                           # What skill/electronics.md sends an agent to: the library of parts comes in with the workers.
+                           "skill/electronics.md", "contracts/electronics/design.schema.json", "contracts/electronics/part.schema.json",
+                           "workers/talos_trabajadores/electronics/library/raspberry-pi-zero-2-w.json"):
             self.assertIn(hace_falta, f)
+        # It is about the electrical rules, and this version goes without them (D-508).
+        self.assertNotIn("contracts/electronics/README.md", f)
+        self.assertNotIn("contracts/electronics/opened.schema.json", f)
         self.assertEqual([x for x in f if "/pruebas/" in x or x.startswith(("contracts/app", "contracts/cases"))], [])
 
     def test_ningun_fichero_nombra_una_ruta_de_persona(self):

@@ -153,7 +153,7 @@ jobs:
       - name: Tests of workers/ and test_parts/ (without Bambu Studio)
         env:
           TALOS_BIN: core/target/debug/talos
-        run: bash workers/probar.sh --without-machining
+        run: bash workers/probar.sh --without-apart
 
   # The tests of machining, apart. «Core and checks» took 58 min 33 s on 24-12-2026, and this job, by files and several at once, 8 min 52 s:
   # together, a run 40 % slower, which happens, would go over the 90 minutes of the other.
@@ -180,6 +180,31 @@ jobs:
         env:
           TALOS_TESTS_TIME_FACTOR: "5"
         run: bash workers/probar.sh --only-machining
+
+  # The tests of electronics, apart for the same reason: «Core and checks» took 60 min on 26-12-2026 without them, and one after another they are
+  # 12 min more on a desktop computer. By files and several at once, 4 min 20 s there: what the longest one takes.
+  # Nor is it one of the checks that `main` requires by name.
+  electronics:
+    name: Electronics
+    needs: basico
+    if: needs.basico.outputs.motor == 'si'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache of pip wheels (those of requirements.lock)
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py310-${{ hashFiles('workers/requirements.lock', 'workers/requirements-pruebas.lock', 'contracts/pruebas/requisitos.txt') }}
+
+      - name: Tests of electronics
+        env:
+          TALOS_TESTS_TIME_FACTOR: "5"
+        run: bash workers/probar.sh --only-electronics
 
   # The desktop app (app/): types and unit tests, without browsers or Electron (those are in app/probar.sh).
   ventana:

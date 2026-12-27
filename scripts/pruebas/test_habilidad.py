@@ -23,6 +23,8 @@ TRABAJADORES = RAIZ / "workers" / "talos_trabajadores"
 # Lo que se lee de una vez: la entrada, en una pantalla larga; cada fichero, en una página.
 MAX_LINEAS_ENTRADA = 60
 MAX_LINEAS = 70
+# electronics.md is no page of a stage: it is read alone, when somebody asks for it, and half of it is an example and two commands.
+MAX_LINES_ELECTRONICS = 140
 MAX_LINEAS_PROYECTO = 60   # PROJECT.md: lo que lee cada agente que llega (la misma cifra que `talos stages`)
 MAX_LINEAS_PLANTILLA = 25  # una etapa de la plantilla, de una pantalla como mucho
 # Caracteres de los manuales de una etapa (SKILL.md, su fichero y, en la 3 y la 4, receipts.md) sin las respuestas de
@@ -92,6 +94,22 @@ CAMPOS_DEL_RECIBO = ("verdict", "code", "message", "complete", "scope", "thresho
 
 def leer_json(ruta):
     return json.loads(ruta.read_text(encoding="utf-8"))
+
+
+def names_of_electronics():
+    """The fields and the values that the schemas of a design and of a part have: what electronics.md may name, and no other file of the skill."""
+    names = set()
+
+    def look(x):
+        for k, v in x.items() if isinstance(x, dict) else enumerate(x) if isinstance(x, list) else ():
+            if k == "properties":
+                names.update(v)
+            elif k == "enum":
+                names.update(e for e in v if isinstance(e, str))
+            look(v)
+    for name in ("design", "part"):
+        look(leer_json(CONTRATOS / "electronics" / f"{name}.schema.json"))
+    return names
 
 
 def declaraciones():
@@ -203,10 +221,12 @@ class Habilidad(unittest.TestCase):
         corto = set(leer_json(nucleo / "short-receipt.schema.json")["properties"])
         conocidos = set(self.ordenes) | campos | codigos | corto | OTROS_NOMBRES | set(TIPOS_A_MIRAR)
         nombrados = set()
-        for trozo in entre_acentos(sin_bloques_de_codigo(self.texto)):
-            if es_ruta_de_contratos(trozo):
-                continue  # las rutas las mira test_las_rutas_de_contratos_que_nombra_existen
-            nombrados |= set(IDENTIFICADOR.findall(CON_MARCADOR.sub("", trozo)))
+        for ruta, texto in self.ficheros.items():
+            suyos = names_of_electronics() | {"talos_trabajadores"} if ruta == "electronics.md" else set()
+            for trozo in entre_acentos(sin_bloques_de_codigo(texto)):
+                if es_ruta_de_contratos(trozo):
+                    continue  # las rutas las mira test_las_rutas_de_contratos_que_nombra_existen
+                nombrados |= set(IDENTIFICADOR.findall(CON_MARCADOR.sub("", trozo))) - suyos
         desconocidos = sorted(nombrados - conocidos)
         self.assertFalse(desconocidos, f"the skill names identifiers that do not exist: {desconocidos}")
 
@@ -338,7 +358,7 @@ class Habilidad(unittest.TestCase):
     def test_cada_fichero_se_lee_de_una_vez(self):
         for ruta, texto in self.ficheros.items():
             tope = (MAX_LINEAS_ENTRADA if ruta == HABILIDAD.name else MAX_LINEAS_PROYECTO if ruta.endswith("PROJECT.md")
-                    else MAX_LINEAS_PLANTILLA if ruta.startswith("template/") else MAX_LINEAS)
+                    else MAX_LINEAS_PLANTILLA if ruta.startswith("template/") else MAX_LINES_ELECTRONICS if ruta == "electronics.md" else MAX_LINEAS)
             with self.subTest(fichero=ruta):
                 n = len(texto.splitlines())
                 self.assertLessEqual(n, tope, f"{ruta} has {n} lines; the limit is {tope}")

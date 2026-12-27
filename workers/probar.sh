@@ -9,14 +9,17 @@
 # Sale con 0 si todo pasa y con el código del primer grupo de pruebas que falle; un grupo que no corre ninguna prueba
 # (carpeta vacía o que unittest no encuentra) también falla, con 5.
 # --setup-only: deja .venv al día y sale con 0, sin correr pruebas (lo usa el CI antes de scripts/check.sh).
-# The tests of machining take about as long as all the others together: they go by files, several at once (`at_once`). In the CI they have
-# their own job, so each job says which part is its own: --without-machining, everything else; --only-machining, only those. Without
-# either, everything.
+# The tests of machining and those of electronics take long: they go apart, by files and several at once (`at_once`). In the CI each of the
+# two has its own job, so each job says which part is its own: --only-machining, --only-electronics; --without-apart, everything else.
+# Without any of them, everything.
 set -euo pipefail
 
+apart=(machining electronics)
 case "${1:-}" in
-    ""|--setup-only|--without-machining|--only-machining) ;;
-    *) echo "usage: workers/probar.sh [--setup-only | --without-machining | --only-machining]" >&2; exit 2 ;;
+    "") mine=("${apart[@]}") ;;
+    --setup-only|--without-apart) mine=() ;;
+    --only-machining|--only-electronics) mine=("${1#--only-}") ;;
+    *) echo "usage: workers/probar.sh [--setup-only | --without-apart | --only-machining | --only-electronics]" >&2; exit 2 ;;
 esac
 
 raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -70,9 +73,9 @@ at_once() {     # as many as cores, if they fit in the free memory at 2 GB each 
 ninguna() {     # ¿el grupo que empezó en la línea $1 del registro no corrió ninguna prueba? (Python 3.10 sale con 0)
     [ "$(tail -n +"$1" "$registro" | grep -oP '^Ran \K[0-9]+' | awk '{s += $1} END {print s + 0}')" -eq 0 ]
 }
-if [ "${1:-}" != --only-machining ]; then
-    echo "== workers/pruebas (without machining)"
-    "$py" workers/tests_without.py machining 2>&1 | tee -a "$registro" || codigo=${PIPESTATUS[0]}
+if [[ "${1:-}" != --only-* ]]; then
+    echo "== workers/pruebas (without ${apart[*]})"
+    "$py" workers/tests_without.py "${apart[@]}" 2>&1 | tee -a "$registro" || codigo=${PIPESTATUS[0]}
     if ninguna 1; then
         echo "WARNING: workers/pruebas ran no tests"
         [ "$codigo" -ne 0 ] || codigo=5
@@ -87,35 +90,35 @@ if [ "${1:-}" != --only-machining ]; then
     fi
 fi
 
-if [ "${1:-}" != --without-machining ]; then
-    # Each file in its process; what it says is shown whole when it ends, so that the lines of two do not mix.
+one_file() {    # folder, file: in its process; what it says is shown whole when it ends, so that the lines of two do not mix.
+    local name log r; name="$(basename "$2" .py)"; log="$parts/$1/$name.log"
+    "$py" -m unittest discover -s "workers/pruebas/$1" -t workers/pruebas -p "$name.py" -v > "$log" 2>&1
+    r=$?
+    if [ "$r" -eq 0 ] && ! grep -qE '^Ran [1-9]' "$log"; then
+        echo "WARNING: $2 ran no tests" >> "$log"
+        r=5
+    fi
+    echo "$r" > "$parts/$1/$name.code"
+    flock "$parts/turn" bash -c 'echo "== $1: code $2"; cat "$3"' _ "$2" "$r" "$log"
+}
+export -f one_file
+export py parts
+for folder in ${mine[@]+"${mine[@]}"}; do
     together="$(at_once)"
-    echo "== workers/pruebas/machining, $together files at once"
-    one_file() {
-        local name; name="$(basename "$1" .py)"
-        "$py" -m unittest discover -s workers/pruebas/machining -t workers/pruebas -p "$name.py" -v > "$parts/$name.log" 2>&1
-        local r=$?
-        if [ "$r" -eq 0 ] && ! grep -qE '^Ran [1-9]' "$parts/$name.log"; then
-            echo "WARNING: $1 ran no tests" >> "$parts/$name.log"
-            r=5
-        fi
-        echo "$r" > "$parts/$name.code"
-        flock "$parts/turn" bash -c 'echo "== $1: code $2"; cat "$3"' _ "$1" "$r" "$parts/$name.log"
-    }
-    export -f one_file
-    export py parts
-    mapfile -t files < <(find workers/pruebas/machining -name 'test_*.py' | sort)
+    echo "== workers/pruebas/$folder, $together files at once"
+    mkdir "$parts/$folder"
+    mapfile -t files < <(find "workers/pruebas/$folder" -name 'test_*.py' | sort)
     # The longest first, so that it does not start when the others are ending.
-    printf '%s\n' "${files[@]}" | awk '/test_(planner|pipeline)\.py$/ {print; next} {rest = rest $0 "\n"} END {printf "%s", rest}' \
-        | xargs -P "$together" -I{} bash -c 'one_file "$1"' _ {} || true
-    for f in "${files[@]}"; do
+    printf '%s\n' "${files[@]}" | awk '/test_(planner|pipeline|sweeps|rules|blind|example)\.py$/ {print; next} {rest = rest $0 "\n"} END {printf "%s", rest}' \
+        | xargs -P "$together" -I{} bash -c 'one_file "$1" "$2"' _ "$folder" {} || true
+    for f in ${files[@]+"${files[@]}"}; do
         name="$(basename "$f" .py)"
-        r="$(cat "$parts/$name.code" 2>/dev/null || echo 1)"
+        r="$(cat "$parts/$folder/$name.code" 2>/dev/null || echo 1)"
         [ "$r" = 0 ] || { echo "WARNING: $f failed (code $r)"; [ "$codigo" -ne 0 ] || codigo=$r; }
-        cat "$parts/$name.log" >> "$registro" 2>/dev/null || true
+        cat "$parts/$folder/$name.log" >> "$registro" 2>/dev/null || true
     done
-    [ "${#files[@]}" -gt 0 ] || { echo "WARNING: there are no tests of machining"; [ "$codigo" -ne 0 ] || codigo=5; }
-fi
+    [ "${#files[@]}" -gt 0 ] || { echo "WARNING: there are no tests of $folder"; [ "$codigo" -ne 0 ] || codigo=5; }
+done
 
 # Resumen: lo cuenta de la salida de unittest -v («Ran N tests», una línea «… skipped '<motivo>'» por prueba saltada)
 total=$({ grep -oP '^Ran \K[0-9]+' "$registro" || true; } | awk '{s += $1} END {print s + 0}')
