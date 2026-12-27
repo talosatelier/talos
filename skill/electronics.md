@@ -58,7 +58,7 @@ ids of some, their figures and their pins, each with its place in the frame of t
 P=python3 W=$T/workers E=${TALOS_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/talos}/executors.json
 runs() { PYTHONPATH=$W "$P" -c "import numpy, talos_trabajadores.electronics" 2>/dev/null; }
 runs || { P=$(grep -os '/[^"]*/python3[^"/]*' "$E" | head -1); W=$(grep -os '/[^"]*/correr.py' "$E" | head -1); W=${W%/*}; }
-runs || { echo "The programs of TALOS are not set up here, or are old: the person has to run «talos setup» in a terminal."; exit 1; }
+runs || { echo "The programs of TALOS are not set up here, or are old: the person has to run «talos setup» in a terminal: with the .deb, «/usr/bin/talos setup»; with the AppImage, its path and «setup»."; exit 1; }
 PYTHONPATH=$W "$P" - raspberry-pi-zero-2-w adafruit-4754-bno085 <<'PY'
 import json, sys
 from pathlib import Path
@@ -104,7 +104,7 @@ From the project folder, with the `id` of the design after the `-`. It reads the
 P=python3 W=$T/workers E=${TALOS_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/talos}/executors.json
 runs() { PYTHONPATH=$W "$P" -c "import numpy, talos_trabajadores.electronics" 2>/dev/null; }
 runs || { P=$(grep -os '/[^"]*/python3[^"/]*' "$E" | head -1); W=$(grep -os '/[^"]*/correr.py' "$E" | head -1); W=${W%/*}; }
-runs || { echo "The programs of TALOS are not set up here, or are old: the person has to run «talos setup» in a terminal."; exit 1; }
+runs || { echo "The programs of TALOS are not set up here, or are old: the person has to run «talos setup» in a terminal: with the .deb, «/usr/bin/talos setup»; with the AppImage, its path and «setup»."; exit 1; }
 PYTHONPATH=$W "$P" - imu-bench <<'PY'
 import math, sys
 from pathlib import Path

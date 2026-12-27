@@ -245,9 +245,10 @@ On Ubuntu 24.04 the AppImage does not open until it has an AppArmor profile: it 
 
 #### Coming from `v0.2.0-beta`
 
-- **Run `setup` again**: until then the checks do not run and *Electronics* opens no design. It only downloads what has
-  changed. Your projects and your accounts stay as they are; the receipts of `prints` are marked as of an earlier version, and
-  that check has to be run again.
+- **Run `setup` again, that of the new TALOS**: `/usr/bin/talos setup` with the `.deb`, or the new AppImage with `setup`. `talos` alone
+  may still be that of 0.2.0, if you put its folder on your `PATH`. Until then the checks do not run and *Electronics* opens no
+  design. It only downloads what has changed. Your projects and your accounts stay as they are; the receipts of `prints` are
+  marked as of an earlier version, and that check has to be run again.
 - **An AppImage with an AppArmor profile needs a new one**: the profile is for one path, and the file has another name.
 
 #### Coming from `v0.1.0-beta`

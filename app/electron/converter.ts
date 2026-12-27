@@ -5,7 +5,7 @@
 
 import { spawn, type ChildProcess } from 'node:child_process'
 import { basename, dirname, join } from 'node:path'
-import { buscarTrabajadores, objeto, pararGrupo, texto } from './programa-aparte.ts'
+import { buscarTrabajadores, objeto, pararGrupo, setupCommand, texto } from './programa-aparte.ts'
 import { conDelante, type Programas } from './programas.ts'
 import type { EnDisco } from './proyectos.ts'
 import { t, type ClaveSimple } from '../src/idioma/idioma.ts'
@@ -45,7 +45,7 @@ const LAST_NAME = 9
 /** What the page says for each code. Any other goes with the words of the program. */
 const REASONS: Readonly<Record<string, ClaveSimple>> = {
   folder_exists: 'convert.why.folderExists', folder_inside: 'convert.why.folderInside', no_space: 'convert.why.noSpace', disk: 'convert.why.disk',
-  not_set_up: 'convert.why.notSetUp', already_new: 'convert.why.alreadyNew', not_a_folder: 'convert.why.notAFolder', not_whole: 'convert.why.notWhole',
+  already_new: 'convert.why.alreadyNew', not_a_folder: 'convert.why.notAFolder', not_whole: 'convert.why.notWhole',
 }
 
 export interface ConverterData {
@@ -77,6 +77,7 @@ export function shortList(all: readonly string[]): string {
 
 function whyNot(x: Record<string, unknown>): string {
   const code = typeof x.code === 'string' ? x.code : ''
+  if (code === 'not_set_up') return t('convert.why.notSetUp', { command: setupCommand() })
   if (Object.hasOwn(REASONS, code)) return t(REASONS[code]!)
   if (code === 'same_name') return t('convert.why.sameName', { list: shortList(pathsWith(x.problems, (c) => c === code)) })
   const problems = (Array.isArray(x.problems) ? x.problems : []).flatMap((p) => {

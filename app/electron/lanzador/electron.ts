@@ -113,7 +113,7 @@ export function registrarLanzador(g: Enganche): Lanzador {
       return { orden: talos !== null, env: { PATH: conDelante(path, env.PATH), ...dataFolderVariable(env), ...(ejecutores ? { TALOS_EXECUTORS: ejecutores } : {}) } }
     },
     socat: () => enElPath('socat', env.PATH) !== null,
-    ...(env.APPIMAGE ? { preparar: ordenPreparar(env.APPIMAGE) } : {}),
+    ...(ordenPreparar(env.APPIMAGE) === 'talos setup' ? {} : { preparar: ordenPreparar(env.APPIMAGE) }),
   })
   const listo = lz.arrancar().then(
     (r) => {

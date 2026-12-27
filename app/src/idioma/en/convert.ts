@@ -29,7 +29,7 @@ export const CONVERT: Traduccion<typeof ES> = {
   'convert.why.disk': "the disk doesn't let the project be read or the copy be written. Check the permissions of both folders.",
   'convert.why.notWhole': 'something changed while it was being copied. Leave the project alone and try again.',
   'convert.why.sameName': "the chosen disk doesn't tell capital letters apart, and there these names would be one: {list}. Leave the copy on another disk, or change one of the names.",
-  'convert.why.notSetUp': "TALOS isn't set up on this computer. In a terminal, `talos setup`; then try again.",
+  'convert.why.notSetUp': "TALOS isn't set up on this computer. In a terminal, `{command}`; then try again.",
   'convert.why.alreadyNew': 'it already has the names of now.',
   'convert.why.notAFolder': 'its folder is no longer there.',
   'convert.why.noTalos': "this app's `talos` command can't be found.",

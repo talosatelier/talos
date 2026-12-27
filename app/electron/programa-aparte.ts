@@ -20,7 +20,7 @@ export interface EstadoPrograma<P, H = never> {
   hecho?: H
 }
 
-/** What puts the programs of TALOS in from a terminal: with the AppImage there is no `talos` until it has been done. */
+/** What puts the programs of TALOS in from a terminal. With the AppImage there is no `talos` until it has been done. */
 export const setupCommand = (): string => ordenPreparar(process.env.APPIMAGE)
 
 /** El Python de TALOS y la carpeta de sus trabajadores (`programas.ts`), o cuál de los dos falta. */
