@@ -1,0 +1,33 @@
+# What is new
+
+## On `main`, not in a release yet
+
+- **Models on a server of your own.** An account can now use vLLM, SGLang, TensorRT-LLM, llama.cpp or NVIDIA NIM. TALOS
+  works with the context window the server states (TensorRT-LLM states none: 32,768 tokens are assumed, and it says so),
+  waits while llama.cpp or Ollama loads the model, and tells you when the server is not separating tool calls or thinking.
+  *Settings → Accounts* lists 14 **NVIDIA Nemotron** models with what each one asks for and how to get it. All of it is
+  prepared from their documentation and tested with stand-in servers: **no Nemotron model has been run with TALOS yet**.
+  If you have one, the [guide to local models](local-models.md) says how to set it up and how to tell us how it went.
+- **Fixes.** What you write to an agent before it has started is no longer lost without a word if you stop it then: TALOS says
+  it was not sent, or that it is not known whether the agent read it, if you stopped it just as it started.
+
+## 0.2.0
+
+What `v0.2.0-beta` has and `v0.1.0-beta` did not:
+
+- **Machining** and **Export**, both described in [what TALOS does](features.md). *Machining* says that nothing it writes has been cut on a real machine
+  yet, and marks what is supposed of each reference machine and tool. It drills blind holes drawn with a flat bottom,
+  finishes round floors, such as a bowl's, and offers to cut from a sheet, with tabs, a round part that a vise cannot hold.
+  Its LinuxCNC files raise the tool after each change, and a plan that would take too much memory stops and says so.
+- **Bigger robots.** `simulate` goes through a robot with 15 motors, and the receipt of `holds` for one stays within its
+  size limit. That `holds` calculation still takes longer than a job is given: check it by parts, one assembly per leg.
+- **Stricter checks.** `fits` now looks at the head of each screw against the bought components it holds and the printed
+  part it threads into, and the volume of parts with free-form faces is right. A design that passed before can fail now.
+- **Everything in English:** commands, fields, codes and files. In `v0.1.0-beta` they were in Spanish, and a project from
+  then [needs converting](install.md#coming-from-v010-beta).
+- **Agents easier to read.** What an agent writes is shown with its format (bold, code, lists, tables), its permissions say
+  in words what it wants to do, and the long explanations under the box are behind an ⓘ.
+- **Fixes.** The packaged app no longer asks Google for the spellchecker's dictionary, and the 3D viewer comes back by
+  itself when the graphics process restarts. Machining and export no longer fail when your
+  computer has other versions of the Python 3.10 libraries they use, in `~/.local` or in `PYTHONPATH`, which ROS sets; the
+  simulations start the same way now.
