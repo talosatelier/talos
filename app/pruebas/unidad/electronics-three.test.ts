@@ -148,6 +148,29 @@ test('no letter steps on a part, on a pad, on another letter or out of the board
   assert.equal(placeLabel('U1', [0, 0, 1, 1], [1], [0.34], () => false), null)
 })
 
+test('the name of a contact is clearly nearer to its own pad than to any other: whoever solders goes by it', () => {
+  let read = 0
+  for (const part of PARTS.filter((p) => p.board)) {
+    const nameOf = (id: string): string => part.pins.find((q) => q.id === id)?.name.split(/[\s(/]/)[0] ?? ''
+    for (const f of drawn.get(part.id)!.faces) {
+      const pads = f.pads.flatMap((p) => (p.of ? [{ at: [p.x, p.y] as Vec2, id: `${p.of.k.id}.${p.of.way}` }] : []))
+      for (const l of f.labels) {
+        if (part.connectors.some((k) => k.id === l.text) || part.board!.placed.some((p) => p.ref === l.text)) continue
+        const middle = (p: Vec2): number => Math.hypot(l.at[0] - p[0], l.at[1] - p[1])
+        const edge = (p: Vec2): number => Math.hypot(Math.max(0, l.rect[0] - p[0], p[0] - l.rect[2]), Math.max(0, l.rect[1] - p[1], p[1] - l.rect[3]))
+        const [mine, others] = [pads.filter((p) => nameOf(p.id) === l.text), pads.filter((p) => nameOf(p.id) !== l.text)]
+        assert.ok(mine.length > 0, `${part.id} ${f.side}: «${l.text}» is the name of nothing there`)
+        for (const far of [middle, edge]) {
+          const own = Math.min(...mine.map((p) => far(p.at)))
+          for (const p of others) assert.ok(far(p.at) > own + 0.15, `${part.id} ${f.side}: «${l.text}», ${own.toFixed(2)} mm from its own, and ${far(p.at).toFixed(2)} from ${p.id}, ${nameOf(p.id)}`)
+        }
+        read++
+      }
+    }
+  }
+  assert.ok(read >= 15, `${read}`)
+})
+
 test('a name is beside what it names, and no part stands before it for who reads it', () => {
   let read = 0
   for (const part of PARTS.filter((p) => p.board)) {

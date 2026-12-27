@@ -34,7 +34,7 @@ function middleOf(s: Solid, colour: string, from = 0): Vec3 {
   return sum.map((x) => x / n.all) as Vec3
 }
 const xt = (o: Partial<Connector> = {}): Connector => ({ id: 'J1', family: 'XT60', ways: 2, rows: 1, at: [0, 0, 4], out: [1, 0, 0], along: [0, 1, 0], pitch_mm: 7.2, ...o })
-const poles = (...functions: string[]): Pick<Part, 'pins'> => ({ pins: functions.map((f, i) => ({ id: `J1.${i + 1}`, function: f })) as Part['pins'] })
+const poles = (...functions: string[]): Pick<Part, 'pins'> => ({ pins: functions.map((f, i) => ({ id: `J1.${i + 1}`, name: f === 'ground' ? 'GND' : 'V+', function: f })) as Part['pins'] })
 const ends = (k: Connector, awg: number | null = 12): Parameters<typeof drawPlug>[2] => Array.from({ length: k.ways }, (_, i) => ({ way: i + 1, d: 2, awg, owner: i + 1, straight: 9 }))
 /** On which side of X an outline has its two corners cut: 1, -1, or 0 on none. */
 function cut(points: readonly Vec2[]): number {

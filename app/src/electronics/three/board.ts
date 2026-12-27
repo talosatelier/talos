@@ -85,7 +85,9 @@ function drawSide(solid: Solid, part: Part, board: Board, side: 'top' | 'bottom'
     if (high > 0.05) taken.push({ rect: [x - w, y - h, x + w, y + h], high })
   }
   // `gaps`: how far from it its name may be. That of a connector, further, for it is the one that is looked for; that of a contact, only beside it.
-  const wanted: { text: string; near: Rect; size: number; gaps?: number[] }[] = []
+  const wanted: { text: string; near: Rect; size: number; gaps?: number[]; pad?: Vec2 }[] = []
+  /** The contacts that are seen on this side, with what each one is called. */
+  const contacts: { at: Vec2; text: string }[] = []
   solid.placed(frame, () => {
     for (const p of board.placed.filter((q) => q.side === side)) {
       const [x, y, turn] = [p.at[0], p.at[1] * flip, THREE.MathUtils.degToRad(p.rotation) * flip]
@@ -123,6 +125,7 @@ function drawSide(solid: Solid, part: Part, board: Board, side: 'top' | 'bottom'
   const mine = set.filter((c) => c.own).map((c) => ({ k: c.k, pads: c.pads }))
   for (const { k, own, pads: all, body } of set) {
     const pads = own || !bare(k) ? all : all.filter((p) => !mine.some((c) => c.pads.some((q) => overlap(p, q))))
+    contacts.push(...pads.flatMap((p) => (p.way ? [{ at: [p.x, p.y] as Vec2, text: contactName(part, k, p.way) }] : [])))
     face.pads.push(...pads.map(({ way, ...p }) => ({ ...p, ...(way && through(k) ? { of: { k, way } } : {}) })))
     const covers = join([...pads.map((p) => around(p.x, p.y, p.w, p.h, p.turn ?? 0)), ...(body ? [body.rect] : [])])
     if (!covers) continue
@@ -137,7 +140,7 @@ function drawSide(solid: Solid, part: Part, board: Board, side: 'top' | 'bottom'
   const free = (r: Rect, gap: number): boolean => !busy.hides(r) && inside(r) && !face.labels.some((l) => meet(l.rect, wider(r, gap)))
   const write = (some: typeof wanted): void => {
     for (const w of some.sort((a, b) => b.size - a.size)) {
-      const label = placeLabel(w.text, w.near, w.size >= 10 ? [1.05, 0.9, 0.8] : w.size > 2.4 ? [1.05, 0.9] : [0.8, 0.7], w.gaps ?? [0.34, 1], (r) => free(r, 0.6))
+      const label = placeLabel(w.text, w.near, w.size >= 10 ? [1.05, 0.9, 0.8] : w.size > 2.4 ? [1.05, 0.9] : [0.8, 0.7], w.gaps ?? [0.34, 1], (r) => free(r, 0.6) && (!w.pad || isOf(r, w.pad, contacts.filter((c) => c.text !== w.text))))
       if (!label) continue
       busy.add(flat(label.rect))
       face.labels.push(label)
@@ -220,13 +223,23 @@ const crosses = (line: readonly Vec2[], r: Rect): boolean => line.slice(1).some(
 const wider = (r: Rect, by: number): Rect => [r[0] - by, r[1] - by, r[2] + by, r[3] + by]
 
 /** The names of the contacts of a row of pads, beside each one, as in the boards that are soldered by hand. */
-function namesOf(part: Part, k: Connector, pads: readonly (Pad & { way?: number })[]): { text: string; near: Rect; size: number }[] {
+function namesOf(part: Part, k: Connector, pads: readonly (Pad & { way?: number })[]): { text: string; near: Rect; size: number; pad: Vec2 }[] {
   if (!bare(k) || k.ways > 12) return []
   return pads.flatMap((p) => {
-    const pin = part.pins.find((q) => q.id === `${k.id}.${p.way}`)
-    const text = pin?.name.split(/[\s(/]/)[0] ?? ''
-    return text && text.length <= 6 && text !== k.id ? [{ text, near: around(p.x, p.y, p.w, p.h, p.turn ?? 0), size: 10 }] : []
+    const text = p.way ? contactName(part, k, p.way) : ''
+    return text && text.length <= 6 && text !== k.id ? [{ text, near: around(p.x, p.y, p.w, p.h, p.turn ?? 0), size: 10, pad: [p.x, p.y] as Vec2 }] : []
   })
+}
+const contactName = (part: Part, k: Connector, way: number): string => part.pins.find((q) => q.id === `${k.id}.${way}`)?.name.split(/[\s(/]/)[0] ?? ''
+
+/**
+ * If a name there is read as that of its pad: clearly nearer to it than to any other, by its middle and by its edge. One wider than its pad
+ * slid until it was over the next one, and whoever solders goes by it. With no such place it is not printed: it is in the card.
+ */
+function isOf(r: Rect, pad: Vec2, others: readonly { at: Vec2 }[]): boolean {
+  const middle = (p: Vec2): number => Math.hypot((r[0] + r[2]) / 2 - p[0], (r[1] + r[3]) / 2 - p[1])
+  const edge = (p: Vec2): number => Math.hypot(Math.max(0, r[0] - p[0], p[0] - r[2]), Math.max(0, r[1] - p[1], p[1] - r[3]))
+  return others.every((o) => middle(o.at) > middle(pad) + 0.2 && edge(o.at) > edge(pad) + 0.2)
 }
 
 /** Corners printed around a chip, and two lines along something with two ends. */
