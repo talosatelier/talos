@@ -54,14 +54,14 @@ Linux x86_64. You need `git`, a C compiler and linker (on Ubuntu, `build-essenti
 by itself), Python 3.10, Node ≥ 22.18 and `bubblewrap` (`bwrap`: the agent engine does not start without it).
 [`uv`](https://docs.astral.sh/uv/) is optional; with it, the Python environment is built with `uv venv --python 3.10`,
 which can download Python 3.10 (Ubuntu 24.04 does not ship it); without it, with `python3.10 -m venv`. Bambu Studio
-(AppImage) is needed only for `prints`, and gmsh only for simulations (`bash workers/montar_gmsh.sh`). The
-[README](README.md) (section *From source*) shows how to build and run from source.
+(AppImage) is needed only for `prints`, and gmsh only for simulations (`bash workers/montar_gmsh.sh`). [Installing
+TALOS](docs/install.md#build-it-yourself) shows how to build and run from source.
 
-Without a desktop, Ubuntu also needs the libraries the README names (`libgl1 libxrender1` for the checks' tests).
+Without a desktop, Ubuntu also needs the libraries that page names (`libgl1 libxrender1` for the checks' tests).
 
 **On Ubuntu 24.04**, AppArmor does not let `bwrap` or `unshare` create user namespaces, and the tests that need them
 (the agent's sandbox and the disk-full ones) skip themselves and say so; with `CI=true` they fail instead. To run them
-all, add the profile in the README ([Ubuntu 24.04, from source](README.md#ubuntu-2404-from-source)) and put
+all, add the profile of that page ([Ubuntu 24.04, from source](docs/install.md#ubuntu-2404-from-source)) and put
 `aa-exec -p talos-electron --` in front of the command, for example:
 
 ```sh
