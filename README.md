@@ -64,6 +64,13 @@ Each check leaves a **receipt**: the verdict, what was measured and what was *no
 | **Simulate** | Can the motors hold the robot up? |
 | **Holds** | Is it strong enough? |
 
+### Shows the wiring of your robot
+
+*Electronics* puts every board, motor and wire inside the robot, in 3D, and draws the same design as a schematic. Choose a
+wire and it lights up in both. **TALOS only draws it: it does not check that the wiring is right or safe.**
+
+<!-- VIDEO: electronics -->
+
 ### Plans how to machine it
 
 Choose the part, your machine and your tools. TALOS works out how to hold it, every cut and the G-code, and simulates it.
@@ -86,6 +93,7 @@ Choose the part, your machine and your tools. TALOS works out how to hold it, ev
 - **Agents** have worked for real only with Anthropic and Ollama. The other providers in the list are untested.
 - **Strength is calculated.** Nobody has broken a part to confirm it.
 - **Machining is only simulated,** and the simulation does not see forces or vibration.
+- **Electronics is only drawn,** not checked, and nobody has built the example.
 - **Coming soon:** voice, hooks, and simulations of heat, fluids and vibration.
 - **In the video on top,** the reference drawings, the shopping list and the catalog are design sketches.
 

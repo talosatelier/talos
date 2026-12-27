@@ -33,6 +33,13 @@ Around those checks:
   cover, and simulations (stress fields painted on the part, always marked *demo* and never counted as proof; making
   them needs [gmsh](https://gmsh.info), which the packages do not include).
   Packaged as **AppImage** and **`.deb`**.
+- **Electronics.** *Electronics*, in the left column: the boards, motors, battery and wires of a robot, seen through its parts
+  in 3D, and the same design as a schematic with the pins of each board and chip. Choose a board, a pin or a wire in one view
+  and it lights up in the others, with where each of its figures comes from: a document of its maker, or *assumed*. It opens
+  an example, a biped with ten FOC motors, and the designs that an agent leaves in the `electronics` folder of your project,
+  with a library of 17 parts or your own. **TALOS only draws the design: it does not say whether it is right or dangerous, and
+  the page says so on top.** Before you connect a battery, test the wiring with a multimeter and have someone who knows
+  electronics look at it.
 - **CNC machining plans.** *Machining*, in the left column: choose a part of your robot, one of a library of 14, or your own
   STEP or DXF; say the material, your machine and your tools, and TALOS works out the whole job: how to hold the part, each
   step with its tool, speeds and the source of every figure, where to set the zero, the tool changes, the G-code (grbl,
