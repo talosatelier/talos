@@ -54,10 +54,17 @@ This one is whole and valid: a computer and a motion sensor joined by I2C.
 A pin is `component:connector.way`: `imu:JP1.5`, never `imu:SDA`. With nothing after the `-`, this gives the list of parts; with the
 ids of some, their figures and their pins, each with its place in the frame of the part. Never write an id or a pin from memory.
 ```sh
-T=$(dirname "$(realpath "$(command -v talos)")"); until [ -d "$T/workers" ] || [ ${#T} -le 1 ]; do T=$(dirname "$T"); done
-PYTHONPATH="$T/workers" python3 - raspberry-pi-zero-2-w adafruit-4754-bno085 <<'PY'
+( T=$(dirname "$(realpath "$(command -v talos)")"); until [ -d "$T/workers" ] || [ ${#T} -le 1 ]; do T=$(dirname "$T"); done
+P=python3 W=$T/workers E=${TALOS_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/talos}/executors.json
+runs() { PYTHONPATH=$W "$P" -c "import numpy, talos_trabajadores.electronics" 2>/dev/null; }
+runs || { P=$(grep -os '/[^"]*/python3[^"/]*' "$E" | head -1); W=$(grep -os '/[^"]*/correr.py' "$E" | head -1); W=${W%/*}; }
+runs || { echo "The programs of TALOS are not set up here, or are old: the person has to run «talos setup» in a terminal."; exit 1; }
+PYTHONPATH=$W "$P" - raspberry-pi-zero-2-w adafruit-4754-bno085 <<'PY'
 import json, sys
+from pathlib import Path
 from talos_trabajadores.electronics import library
+home = Path(library.__file__).parent
+print(f"Each part, whole: {home}/<id>.json. The schemas: {home.parents[3]}/contracts/electronics/")
 if not sys.argv[1:]: print(*(f'{p["id"]} | {p["kind"]} | {p["name"]}' for p in library.parts().values()), sep="\n")
 for p in (library.parts()[i] for i in sys.argv[1:]):
     print("\n" + p["id"], p["summary"]["en"], *(c["text"]["en"] for c in p.get("conditions", [])), json.dumps(p["electrical"]), sep="\n- ")
@@ -68,15 +75,16 @@ for p in (library.parts()[i] for i in sys.argv[1:]):
         print(q["id"], q["name"], q["function"], q["type"], f'level {q["level_v"]} V, max {q["max_v"]} V, max {q["max_a"]} A', q["origin"],
               *other, [round(v, 2) for v in at[q["id"]]], q.get("condition", {}).get("en", ""), sep=" | ")
 PY
+)
 ```
 
-Each part, whole: `$T/workers/talos_trabajadores/electronics/library/<id>.json`. If Python finds no `talos_trabajadores`, stop and say so.
+Its first line says where each part is whole, and the schemas. If it says that TALOS is not set up, stop and tell the person.
 
 ## A part that is not there
 
 Write it in `electronics/parts/<id>.json` (`talos-electronic-part/1`), with an `id` that the library does not have. Its schema is
-`$T/contracts/electronics/part.schema.json`; that of the design, `design.schema.json`, is beside it. Take the form from a part of the
-library of the same `kind`, and **none of its figures**.
+`part.schema.json`; that of the design, `design.schema.json`. Take the form from a part of the library of the same `kind`, and **none
+of its figures**.
 
 - Each figure says its `origin`: `source`, with the `source` it comes from and `at`, the page or table; `measured`, by the person;
   `assumed`, with a `note` that says why. What you do not know is null, with `not_published` or `not_read` and a `note`.
@@ -86,14 +94,18 @@ library of the same `kind`, and **none of its figures**.
   of these, on a board: `JST-GH`, `-PH`, `-EH`, `-SH`, `-ZH`, `XT30`, `XT60`, `XT90`, `header-2.54`, `usb-c` and `screw`.
   Loose wires are a connector of the family `leads`. Each way of each connector is one pin (`J1.1`, `J1.2`…), and each pin is in one
   of `banks`, once. `verified`: only if the order of the pins has been seen in the datasheet or on the part. `out` and `along` have
-  length 1 and are square to each other. `kind` has no word for everything: a fan is a `motor`.
+  length 1 and are square to each other. `kind` has no word for everything: take the nearest.
 
 ## Before you hand it over
 
 From the project folder, with the `id` of the design after the `-`. It reads the file as the app does and says where it is wrong:
 ```sh
-T=$(dirname "$(realpath "$(command -v talos)")"); until [ -d "$T/workers" ] || [ ${#T} -le 1 ]; do T=$(dirname "$T"); done
-PYTHONPATH="$T/workers" python3 - imu-bench <<'PY'
+( T=$(dirname "$(realpath "$(command -v talos)")"); until [ -d "$T/workers" ] || [ ${#T} -le 1 ]; do T=$(dirname "$T"); done
+P=python3 W=$T/workers E=${TALOS_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/talos}/executors.json
+runs() { PYTHONPATH=$W "$P" -c "import numpy, talos_trabajadores.electronics" 2>/dev/null; }
+runs || { P=$(grep -os '/[^"]*/python3[^"/]*' "$E" | head -1); W=$(grep -os '/[^"]*/correr.py' "$E" | head -1); W=${W%/*}; }
+runs || { echo "The programs of TALOS are not set up here, or are old: the person has to run «talos setup» in a terminal."; exit 1; }
+PYTHONPATH=$W "$P" - imu-bench <<'PY'
 import math, sys
 from pathlib import Path
 from talos_trabajadores.electronics import harness, library, reading
@@ -116,6 +128,7 @@ try:
     print("The file can be opened. Nobody has checked the design.")
 except reading.D.Fallo as e: sys.exit(f"It cannot be opened. {e}")
 PY
+)
 ```
 
 What keeps a file from opening: a field that is missing or not in the schema; a text in one language; an `id` that is not that of its

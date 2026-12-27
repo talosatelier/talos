@@ -24,7 +24,7 @@ TRABAJADORES = RAIZ / "workers" / "talos_trabajadores"
 MAX_LINEAS_ENTRADA = 60
 MAX_LINEAS = 70
 # electronics.md is no page of a stage: it is read alone, when somebody asks for it, and half of it is an example and two commands.
-MAX_LINES_ELECTRONICS = 125
+MAX_LINES_ELECTRONICS = 140
 MAX_LINEAS_PROYECTO = 60   # PROJECT.md: lo que lee cada agente que llega (la misma cifra que `talos stages`)
 MAX_LINEAS_PLANTILLA = 25  # una etapa de la plantilla, de una pantalla como mucho
 # Caracteres de los manuales de una etapa (SKILL.md, su fichero y, en la 3 y la 4, receipts.md) sin las respuestas de

@@ -26,8 +26,8 @@ TALOS does not design: it **checks**. You bring the files, call its commands and
 | 4 Assembly | `stages/4-assembly.md` and `receipts.md` | `fits`, `simulate`, `holds` | the receipts |
 | 5 Report | `stages/5-report.md` | — | the person |
 
-- **Electronics, boards or cables:** read `electronics.md` (not here? In `skill/`, beside the real path of
-  `talos`). TALOS draws it, and does not check it.
+- **Electronics or cables:** read `electronics.md` (not here? In `skill/` or `resources/skill/`, by
+  the real path of `talos`). TALOS draws it and does not check it.
 - **New project:** copy `template/` into the project folder (`PROJECT.md` and `stages/`) and start with stage 1.
 - **Without `PROJECT.md`:** commands and receipts work the same; read the stage 3, 4 and 5 files.
 - **When the session ends** or the stage changes, update «Where it stands» in `PROJECT.md` (60 lines at most):
