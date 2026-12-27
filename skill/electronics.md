@@ -86,7 +86,7 @@ library of the same `kind`, and **none of its figures**.
   of these, on a board: `JST-GH`, `-PH`, `-EH`, `-SH`, `-ZH`, `XT30`, `XT60`, `XT90`, `header-2.54`, `usb-c` and `screw`.
   Loose wires are a connector of the family `leads`. Each way of each connector is one pin (`J1.1`, `J1.2`…), and each pin is in one
   of `banks`, once. `verified`: only if the order of the pins has been seen in the datasheet or on the part. `out` and `along` have
-  length 1 and are square to each other. `kind` has no word for everything: a fan is a `motor`.
+  length 1 and are square to each other. `kind` has no word for everything: take the nearest.
 
 ## Before you hand it over
 
