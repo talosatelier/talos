@@ -106,6 +106,9 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 
 ## What the rules understand
 
+**The rules are in testing, and the app shows nothing of what they find (D-508):** they still miss dangers, and warn for no reason. Of `check`, the page takes only `wires`. Whoever runs this program by hand
+gets the rest in `design.json`: it is there to work on the rules, and it is no review of a design. Do not build or connect anything by it, nor tell anybody that TALOS has checked it.
+
 - **Pins** are `component:pin`; the pin, `connector.way` (`J2.1`) or `chip.name` (`U1.PA15`).
 - **`links`**: what is one line inside the part. Of a fuse, a switch, an emergency stop, a distribution board or a connector, what is joined **when it is closed**.
   With `one_way`, it is a diode: the current only goes from the first of its `pins` to the others, and it does not let another supply in. On a signal, what it does is not looked at.

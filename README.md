@@ -101,10 +101,9 @@ On `main`, and not in the `v0.2.0-beta` packages:
   it lights up in the others, with where each of its figures comes from: a document of its maker, or *assumed*. It opens an
   example, a biped with ten FOC motors, and the designs that an agent leaves in the `electronics` folder of your project
   ([format](contracts/electronics/README.md)), with a library of 17 parts or your own.
-  **The electrical rules are in testing: they may miss a danger or warn for no reason.** They go over connections, polarity,
-  voltages, currents and buses as the design and the datasheets state them, and the page lists what nobody has looked at. They
-  replace neither a multimeter nor someone who knows electronics: have both before you connect a battery. Nobody has built the
-  example. The thermal and firmware views are *Coming soon*.
+  **TALOS only draws the design: it does not say whether it is right or dangerous, and the page says so on top.** Before you
+  connect a battery, test the wiring with a multimeter and have someone who knows electronics look at it. Nobody has built the
+  example. The electrical checks, and the thermal and firmware views, are not ready yet.
 - **Fixes.** What you write to an agent before it has started is no longer lost without a word if you stop it then: TALOS says
   it was not sent, or that it is not known whether the agent read it, if you stopped it just as it started.
 
