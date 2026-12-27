@@ -268,6 +268,27 @@ test('in 3D: a wire without a path is said by its name, the rest is seen, and a 
   }
 })
 
+test('in 3D: what it says of a wire without a path is said in the language that is chosen, also with the design open', async ({ page, vigilancia }) => {
+  void vigilancia
+  const half = openedOf()
+  half.design.wires.find((w) => w.id === 'bat_plus')!.path_mm = [[0, 0, 0], [0, 0, 0]]
+  await ponerPuenteFalso(page)
+  await putElectronicsBridge(page, {}, half)
+  const a = await open(page)
+  try {
+    await openExample(page, 'wiring')
+    const said = page.locator('[data-wiring-said="untraced"]')
+    await expect(said).toContainText('Un hilo está sin trazar y no se ve')
+    await hace(page, 'abrir-ajustes').click()
+    await page.locator('[data-hace="elegir-idioma"][data-valor="en"]').click()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    await expect(said).toContainText(/^One wire /)
+    await expect(said).not.toContainText('hilo')
+  } finally {
+    await a.cerrar()
+  }
+})
+
 test('in 3D: a wire that is chosen is seen through what is before it, in dashes, and where nothing is it is not painted twice', async ({ page, vigilancia }) => {
   void vigilancia
   test.setTimeout(120_000)
@@ -909,7 +930,7 @@ test('while it opens: its phase in words and «Stop»; if the program cannot be 
     await onElectronics(page, (s) => { s.options.can = { electronics: null, why: 'los programas de TALOS de este equipo son de antes de la electrónica y no saben abrir sus diseños. Ejecuta «talos setup» en una terminal para ponerlos al día y vuelve aquí.' } })
     await trasPrimeraImagen(page)
     await hace(page, 'electronics').click()
-    await expect(page.locator('.electronics-bar[role="alert"]')).toContainText('Ahora no se puede abrir ningún diseño: este TALOS aún no sabe abrir diseños de electrónica.')
+    await expect(page.locator('.electronics-bar[role="alert"]')).toContainText('Ahora no se puede abrir ningún diseño: los programas de TALOS de este equipo son de antes de la electrónica y no saben abrir sus diseños. Ejecuta «talos setup»')
     await onElectronics(page, (s) => { delete s.options.can })
     await hace(page, 'electronics-ask-again').click()
     await expect(page.locator('.electronics-bar')).toHaveCount(0)

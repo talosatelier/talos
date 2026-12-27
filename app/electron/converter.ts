@@ -136,7 +136,7 @@ export class Converter {
     const { talos, ejecutores, path, ...rest } = this.d.programs()
     if (talos === null) return Promise.resolve(no(t('convert.why.noTalos')))
     const where = buscarTrabajadores(rest)
-    if ('motivo' in where) return Promise.resolve(no(t('convert.why.missing', { reason: where.motivo })))
+    if ('motivo' in where) return Promise.resolve(no(where.motivo))
     return new Promise((ready) => {
       const env = { ...this.d.env, PATH: conDelante(path, this.d.env.PATH), ...(ejecutores ? { TALOS_EXECUTORS: ejecutores } : {}) }
       let h: ReturnType<typeof start>

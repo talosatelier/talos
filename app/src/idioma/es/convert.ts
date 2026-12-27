@@ -31,7 +31,6 @@ export const CONVERT = {
   'convert.why.alreadyNew': 'ya tiene los nombres de ahora.',
   'convert.why.notAFolder': 'su carpeta ya no está.',
   'convert.why.noTalos': 'no se encuentra la orden `talos` de esta aplicación.',
-  'convert.why.missing': '{reason} En una terminal, `talos setup`; después vuelve a intentarlo.',
   'convert.why.unknown': 'no se sabe por qué.',
   'convert.why.garbled': 'no se entiende lo que ha contestado TALOS.',
   'convert.why.cut': 'se ha cortado sin decir por qué (salida {code}).',

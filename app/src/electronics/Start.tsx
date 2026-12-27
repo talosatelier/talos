@@ -43,6 +43,7 @@ export function Start({ store, state }: { store: Electronics; state: Electronics
         </section>
 
         {can === null && cannot === null && <p className="parrafo" role="status" data-asking>{t('electronics.start.asking')}</p>}
+        {can === null && cannot !== null && <p className="parrafo" data-example-later>{t('electronics.start.exampleLater')}</p>}
         {can !== null && can.examples.length > 0 && (
           <section aria-label={t('electronics.start.examples')}>
             <h2 className="rotulo-gris">{t('electronics.start.examples')}</h2>

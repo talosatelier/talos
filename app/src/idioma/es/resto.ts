@@ -1,7 +1,7 @@
 // El resto del proceso principal (simulaciones, cadena de pruebas, encierro, preparar el proyecto, conexión MCP): lo que llega a la ventana.
 export const RESTO = {
-  'resto.sim.faltaPython': 'falta el Python de TALOS en este equipo.',
-  'resto.sim.faltanProgramas': 'faltan los programas de cálculo de TALOS en este equipo.',
+  'resto.sim.faltaPython': 'falta el Python de TALOS en este equipo. Ejecuta «talos setup» en una terminal para ponerlo y vuelve aquí.',
+  'resto.sim.faltanProgramas': 'faltan los programas de cálculo de TALOS en este equipo. Ejecuta «talos setup» en una terminal para ponerlos y vuelve aquí.',
   'resto.sim.noContesta': 'el generador de simulaciones no contesta.',
   'resto.sim.peticionMala': 'No se entiende qué hay que generar.',
   'resto.sim.cambioProyecto': 'Se ha cambiado de proyecto.',

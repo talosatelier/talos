@@ -62,6 +62,7 @@ export const ELECTRONICS: Traduccion<typeof ES> = {
   'electronics.start.project': 'In this project',
   'electronics.start.none': 'This project has no electronics design yet.',
   'electronics.start.noProject': 'No project is open. When you open one, its designs show up here.',
+  'electronics.start.exampleLater': 'Once they can be opened, an example design will be here too.',
   'electronics.start.asking': 'Checking whether the program that opens them is there…',
   'electronics.start.misnamed': "can't be opened with that name: only lowercase letters without accents, digits, “-” and “_” (64 at most), ending in “.json”",
   'electronics.start.reading': 'Looking for designs…',

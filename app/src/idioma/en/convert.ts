@@ -33,7 +33,6 @@ export const CONVERT: Traduccion<typeof ES> = {
   'convert.why.alreadyNew': 'it already has the names of now.',
   'convert.why.notAFolder': 'its folder is no longer there.',
   'convert.why.noTalos': "this app's `talos` command can't be found.",
-  'convert.why.missing': '{reason} In a terminal, `talos setup`; then try again.',
   'convert.why.unknown': "it isn't known why.",
   'convert.why.garbled': "what TALOS replied can't be understood.",
   'convert.why.cut': 'it was cut off without saying why (exit {code}).',

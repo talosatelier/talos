@@ -59,6 +59,7 @@ export const ELECTRONICS = {
   'electronics.start.project': 'De este proyecto',
   'electronics.start.none': 'Este proyecto aún no tiene ningún diseño de electrónica.',
   'electronics.start.noProject': 'No hay ningún proyecto abierto. Cuando abras uno, sus diseños salen aquí.',
+  'electronics.start.exampleLater': 'Cuando se puedan abrir, aquí saldrá también un diseño de ejemplo.',
   'electronics.start.asking': 'Mirando si está el programa que los abre…',
   'electronics.start.misnamed': 'no se puede abrir con ese nombre: solo minúsculas sin acento, números, «-» y «_» (64 como mucho), y acabado en «.json»',
   'electronics.start.reading': 'Mirando qué diseños hay…',

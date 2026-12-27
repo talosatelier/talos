@@ -286,6 +286,14 @@ test('the band counts apart what has not been checked of this design and what th
   assert.match(text(page(stateOf(openedOf()))), /\| Lo que la app no mira en ningún diseño \| 2 \|/)
 })
 
+test('with TALOS not set up yet, the first page says that there will be an example; with it, or while it is not known, not a word of that', () => {
+  const start = (x: Partial<ElectronicsState>): string => text(page({ ...stateOf(openedOf()), design: null, can: null, cannot: null, ...x }))
+  const later = /aquí saldrá también un diseño de ejemplo/
+  assert.match(start({ cannot: 'falta el Python de TALOS en este equipo.' }), later)
+  assert.doesNotMatch(start({}), later)
+  assert.doesNotMatch(start({ can: { examples: [{ id: 'x', name: { en: 'X', es: 'X' }, description: { en: 'X', es: 'X' } }] } as never }), later)
+})
+
 test('with the rules fallen, nowhere does it look as if they had found nothing, nor as if there were one error alone', () => {
   const failed = { code: 'rules_failed', level: 'error' as const, text: { en: 'The check itself has failed.', es: 'La propia comprobación ha fallado.' }, at: [] }
   for (const findings of [[failed], []]) {

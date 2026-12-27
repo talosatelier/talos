@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { IconoEncuadrar } from '../componentes/iconos.tsx'
 import { t, type ClaveSimple } from '../idioma/idioma.ts'
+import { useIdioma } from '../idioma/react.ts'
 import { modoPruebas } from '../conexion.ts'
 import { keepBodies } from './mechanics.ts'
 import { Named } from './Named.tsx'
@@ -25,6 +26,7 @@ export function WiringView({ store, state, design, bodies: given, shown }: {
   bodies: Body[] | null
   shown: boolean
 }): ReactElement {
+  const lang = useIdioma()
   const held = useRef<Body[] | null>(null)
   const bodies = held.current = keepBodies(held.current, given)
   const host = useRef<HTMLDivElement>(null)
@@ -103,7 +105,8 @@ export function WiringView({ store, state, design, bodies: given, shown }: {
 
   const named = under ?? selection
   const seen = drawn === 'broken' ? null : drawn
-  const notes = useMemo(() => undrawnNotes(design.index, seen?.said ?? [], seen?.any), [design.index, seen])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const notes = useMemo(() => undrawnNotes(design.index, seen?.said ?? [], seen?.any), [design.index, seen, lang])
   return (
     <div className="visor wiring" hidden={!shown} role="group" aria-label={t('electronics.view.wiring')} data-wiring={drawing ? 'drawing' : 'ready'}>
       <div className="visor__lienzo">
