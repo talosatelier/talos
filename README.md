@@ -46,8 +46,7 @@ To check how a part prints, TALOS also needs [Bambu Studio](https://github.com/b
 `talos setup --bambu <path to its AppImage>`.
 
 - The AppImage, how to remove TALOS, or a project from `v0.1.0-beta`: [installing TALOS](docs/install.md).
-- Do you already work with Claude Code, Codex or a similar program? [It can run TALOS's checks](docs/trae-tu-agente.md) from there,
-  with no account in the app.
+- Do you already use another agent program? [Run TALOS's checks from it](docs/trae-tu-agente.md), with no account in the app.
 
 ## What it does
 
@@ -100,10 +99,10 @@ Choose the part, your machine and your tools. TALOS works out how to hold it, ev
 | [What it does](docs/features.md) | Every check and every part of the app |
 | [What is new](docs/changelog.md) | Version by version |
 | [How it works](docs/how-it-works.md) | The pieces inside, and what each folder has |
-| [TALOS from Claude Code, Codex…](docs/trae-tu-agente.md) | Already use one of these programs? It can run TALOS's checks from there. Only Claude Code has been tried |
 | [Local models](docs/local-models.md) | NVIDIA Nemotron, Ollama, LM Studio, vLLM, llama.cpp |
 | [Security](SECURITY.md) | What the sandbox of the agents covers, and how to report a problem |
 | [Decisions](DECISIONS.md) | Why everything is the way it is |
+| [Use TALOS from another agent](docs/trae-tu-agente.md) | Claude Code (the only one tried), Claude Desktop, Codex, Grok Build, Hermes |
 
 ### From source
 
