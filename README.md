@@ -95,8 +95,9 @@ calculation, its legs would crack within hours. **V1, with new feet and stronger
 ## Beta: what is not built or tested yet
 
 - **Linux only,** and tried on a clean Ubuntu only in virtual machines.
-- **NVIDIA:** no Nemotron model has been run with TALOS yet, and to export for Isaac or Newton you have to add
-  `usd-core`, which the packages do not include.
+- **NVIDIA:** one small Nemotron model (3.5 Bolt E2B) has been tried in the app, with Ollama. It reads files and runs
+  commands, but it did not manage to check or design a part. The bigger ones are untested. To export for Isaac or Newton you
+  have to add `usd-core`, which the packages do not include.
 - **Agents** have worked for real only with Anthropic and Ollama. The other providers in the list are untested.
 - **Strength is calculated.** Nobody has broken a part to confirm it.
 - **Machining is only simulated,** and the simulation does not see forces or vibration.

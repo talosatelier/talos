@@ -8,8 +8,8 @@ What `v0.3.0-beta` has and `v0.2.0-beta` did not ([coming from it](install.md#co
   what each one asks for and how to get it. An account can now use NVIDIA NIM, TensorRT-LLM, vLLM, SGLang or llama.cpp. TALOS
   works with the context window the server states (TensorRT-LLM states none: 32,768 tokens are assumed, and it says so),
   waits while llama.cpp or Ollama loads the model, and tells you when the server is not separating tool calls or thinking.
-  All of it is prepared from their documentation and tested with stand-in servers: **no Nemotron model has been run with
-  TALOS yet**. If you have one, the [guide to local models](local-models.md) says how to set it up and how to tell us how it
+  All of it is prepared from their documentation and tested with stand-in servers: **no Nemotron model had been run with
+  TALOS when this version came out**. One small model has been tried since. If you have one, the [guide to local models](local-models.md) says how to set it up and how to tell us how it
   went.
 - **Electronics.** *Electronics*, in the left column: the boards, motors, battery and wires of a robot, seen through its parts in
   3D, and the same design as a schematic with the pins of each board and chip. Choose a board, a pin or a wire in one view and

@@ -4,9 +4,11 @@ For whoever runs an open model on this computer, or on a server of their own, an
 Nemotron models that TALOS lists, with their sizes, licenses and download commands, are in the app: *Settings → Accounts → NVIDIA
 Nemotron*.
 
-> **No Nemotron model has been run with TALOS yet.** What is here comes from the documentation and the code of each program, read
-> on 25-12-2026, and from tests against stand-in servers. The commands have not been run. Only Anthropic's models and Qwen3-4B on
-> Ollama have been tried for real. If you try another one, [tell us how it went](#try-it-and-tell-us).
+> **One Nemotron model has been tried with TALOS: `nemotron-3.5-bolt:e2b`, on Ollama** (27-12-2026, five jobs in the app). It read
+> the files of a project and ran a command when asked. Asked to measure a part, it did not call the check; asked to design one, it
+> wrote nothing. **The other Nemotron models have not been run.** What is here about them comes from the documentation and the code
+> of each program, read on 25-12-2026, and from tests against stand-in servers. Besides that one, only Anthropic's models and
+> Qwen3-4B on Ollama have been tried for real. If you try another one, [tell us how it went](#try-it-and-tell-us).
 
 ## What a model needs
 
