@@ -85,6 +85,12 @@ https://github.com/user-attachments/assets/f79a0854-713d-44f1-909e-c26058a0c6ee
 
 https://github.com/user-attachments/assets/2a958711-88cb-4a64-b48c-4b6bb4219f70
 
+### Our first robot: a T-rex, in beta
+
+**[talosatelier/t-rex](https://github.com/talosatelier/t-rex)** has its CAD (STEP and STL), the robot for MuJoCo, what we trained
+its walk with, and recordings of it walking, roaring and picking up a ball, all in simulation. **Do not print it yet:** by our own
+calculation, its legs would crack within hours. **V1, with new feet and stronger legs, is coming soon.**
+
 ## Beta: what is not built or tested yet
 
 - **Linux only,** and tried on a clean Ubuntu only in virtual machines.
