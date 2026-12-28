@@ -38,7 +38,8 @@ talos setup    # downloads 416 MB
 talos          # opens the app
 ```
 
-**2. Give it an agent.** In *Settings → Accounts*, add your Anthropic key, or a model on your own computer with Ollama.
+**2. Give it an agent.** In *Settings → Accounts*, add your key, or a model on your own computer with Ollama or
+other services.
 
 **3. Ask for something.** Press *New task*, choose a folder and write what you want to make. You can add photos.
 
