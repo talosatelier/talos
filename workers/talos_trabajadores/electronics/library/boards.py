@@ -74,9 +74,11 @@ PULLED = {"max_v": (3.6, "table 12, note 5; p. 84, table 17, note 3", (
           "abs_max_v": (4, "p. 82, table 14, note 4", (
               "As the chip starts, with a resistor inside it on; and with the board off. Once its program takes the resistor off, with the board on, 7.3 V.",
               "Tal como arranca el chip, con una resistencia interna puesta; y con la placa apagada. Cuando su programa quita la resistencia, con la placa encendida, 7,3 V."))}
-WAITS = ("It is for a moment: its maker does not say how long, nor how much it gives without stopping.", "Es de un momento: su fabricante no dice cuánto, ni cuánto da sin parar.")
+WAITS = ("It is for a moment: its maker does not say how long. The same table gives each phase 5 A uncooled and 14 A cooled, without saying how much cooling that is.",
+         "Es de un momento: su fabricante no dice cuánto. La misma tabla da a cada fase 5 A sin refrigerar y 14 A refrigerado, sin decir cuánta refrigeración es esa.")
+# `max_a` is left with no figure: it is one or the other according to how it is mounted, and there is nowhere to say it. With 14, nothing would be said of one that is not cooled.
 PHASE = {"type": "out", "peak_a": 20, "figures_from": {
-    "max_a": of(None, None, "Only the peak is published", origin="not_published"), "peak_a": of("hardware", "Electrical Limits, Peak Output", condition=WAITS)}}
+    "peak_a": of("readme", "Specifications, c1: Uncooled, Cooled and Peak phase current", condition=WAITS)}}
 
 
 def aux(*others, pulled=False):
@@ -220,6 +222,7 @@ BOARDS = {
             file("pcb", "moteus-c1 r1.2, KiCad board and schematic", f"{MOTEUS}/hw/c1/r1.2/moteus_c1.kicad_pcb", "commit 5d9c669"),
             file("firmware", "moteus firmware, pins of each board", f"{MOTEUS}/fw/moteus_hw.cc", "commit 5d9c669"),
             file("hardware", "moteus, Hardware Specifications", f"{MOTEUS}/docs/reference/hardware.md", "commit 5d9c669"),
+            {**file("readme", "moteus, README: Specifications", f"{MOTEUS}/README.md", "commit 5d9c669"), "read": "2027-01-01"},
             file("encoders", "moteus, I/O pin capabilities and auxiliary supplies", f"{MOTEUS}/docs/reference/encoders.md", "commit 5d9c669"),
             file("termination", "moteus, Pinouts: CAN termination", f"{MOTEUS}/docs/reference/pinouts.md", "commit 5d9c669"),
             file("setup", "moteus, Electrical Setup", f"{MOTEUS}/docs/guides/electrical-setup.md", "commit 5d9c669"),

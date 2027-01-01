@@ -220,8 +220,8 @@ class Biped(unittest.TestCase):
         self.assertEqual(len({root(x) for x in up}), 1)
 
     def test_it_says_what_whoever_copies_it_has_to_know(self):
-        for lang, words in (("en", ("nobody has built it", "of 15 A, cuts a short circuit, but not a fault of 14 A", "18 AWG wires 5 A", "a limit of 20 W", "single path", "small connectors do not take that of silicone", "small switch")),
-                            ("es", ("nadie lo ha construido", "de 15 A, corta un cortocircuito, pero no una avería de 14 A", "AWG 18 una tabla prudente les da 5 A", "un límite de 20 W", "un solo camino", "no cabe la de silicona", "interruptor pequeño"))):
+        for lang, words in (("en", ("nobody has built it", "of 15 A, cuts a short circuit, but not a fault of 14 A", "18 AWG wires 5 A", "a limit of 20 W", "5 A without it and 14 A with it", "single path", "small connectors do not take that of silicone", "small switch")),
+                            ("es", ("nadie lo ha construido", "de 15 A, corta un cortocircuito, pero no una avería de 14 A", "AWG 18 una tabla prudente les da 5 A", "un límite de 20 W", "5 A sin ella y 14 A con ella", "un solo camino", "no cabe la de silicona", "interruptor pequeño"))):
             for w in words:
                 self.assertIn(w, " ".join(self.design["description"][lang].split()))
 

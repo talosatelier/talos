@@ -302,6 +302,12 @@ class Library(unittest.TestCase):
             for p in parts[ident]["pins"]:
                 if p["id"] in pins:
                     self.assertEqual((p["max_a"], p["peak_a"]), (None, amps), p["id"])
+        for p in parts["moteus-c1"]["pins"]:                        # its maker gives two, according to how it is cooled: both are said, and neither is taken
+            if p["id"] in ("X1.1", "X2.1", "X3.1"):
+                self.assertNotIn("max_a", p["figures_from"])
+                self.assertEqual(p["figures_from"]["peak_a"]["source"], "readme")
+                for language, words in (("en", "5 A uncooled and 14 A cooled"), ("es", "5 A sin refrigerar y 14 A refrigerado")):
+                    self.assertIn(words, p["figures_from"]["peak_a"]["condition"][language])
         plug = next(p for p in parts["tattu-funfly-6s-1300"]["pins"] if p["id"] == "XT60.1")
         self.assertEqual((plug["max_a"], plug["peak_a"]), (30, 60))     # of its plug: the 130 A are of its cells
 
