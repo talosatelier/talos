@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime
 from unittest import mock
 
 from talos_trabajadores.gcode_fino import proceso as PR
@@ -111,7 +112,9 @@ class Mirar(C.ConCarpeta):
 
     def test_proceso_json_tiene_reglas_con_nombre_origen_y_estado(self):
         f, _ = C.cubo_3mf(self.t)
+        before = datetime.now().astimezone().replace(microsecond=0)
         self.assertEqual(self.mirar(f)[0], 0)
+        after = datetime.now().astimezone()
         p = json.loads((self.t / "s" / "process.json").read_text())
         r = {x["rule"]: x for x in p["rules"]}
         self.assertLessEqual({"wall_min_lines", "min_gap", "min_detail", "detail_tolerance", "line_width",
@@ -124,7 +127,8 @@ class Mirar(C.ConCarpeta):
         self.assertEqual(r["line_width"]["value"], 0.42)
         self.assertIn("house rule 24-11-2026", r["min_gap"]["origin"])
         self.assertEqual(r["bead_resolution_detail"]["status"], "proposal")
-        self.assertEqual((p["3mf"], p["generated_at"][:4]), ("cubo.3mf", "2026"))
+        self.assertEqual(p["3mf"], "cubo.3mf")
+        self.assertTrue(before <= datetime.fromisoformat(p["generated_at"]) <= after, p["generated_at"])
         rec = json.loads((self.t / "s" / "fine_gcode.json").read_text())
         vals = {k: v["value"] for k, v in rec["thresholds"].items()}
         self.assertEqual((vals["min_lines"], vals["min_gap"], vals["wall_zone"], vals["min_width"],
