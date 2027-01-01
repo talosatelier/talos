@@ -101,7 +101,8 @@ calculation, its legs would crack within hours. **V1, with new feet and stronger
 - **Agents** have worked for real only with Anthropic and Ollama. The other providers in the list are untested.
 - **Strength is calculated.** Nobody has broken a part to confirm it.
 - **Machining is only simulated,** and the simulation does not see forces or vibration.
-- **Electronics is only drawn,** not checked, and nobody has built the example.
+- **Electronics shows your wiring in 3D and as a schematic.** Electrical checks are in progress. Until they're ready, have
+  someone who knows electronics review it before you connect a battery. The example is a design; it hasn't been built.
 - **Coming soon:** voice, hooks, and simulations of heat, fluids and vibration.
 - **In the video on top,** the reference drawings, the shopping list and the catalog are design sketches.
 
